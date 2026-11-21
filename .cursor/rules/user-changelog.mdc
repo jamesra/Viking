@@ -23,6 +23,13 @@ the first time each version starts, so it is written for the people who use Viki
   final behaviour. Keep the developer comments. Delete the folded test sections and record in the file's top comment
   which test builds were folded. `ChangelogTests` fails if a `test-regression` marker is left in a section that is not a
   Viking Test build.
+- **Release state before packing or after an abort.** `DeployVelopack.ps1` bumps the csproj version after a deploy, so an
+  uncommitted bump in `Viking.csproj` is normal, not damage from the aborted run. The newest changelog heading must match
+  the bumped version. Check what is live with
+  `curl -s https://websvc.codepharm.net/Software/Viking/releases.win.json` (`Software/VikingTest/` for test), sorting
+  versions numerically. A changelog fix committed after a build was packed only ships in the next build. An aborted
+  publish needs no cleanup: the script rebuilds and pre-signs only unsigned files, and `releases\` keeps the previous
+  full package that the delta needs.
 - Write bullets for users: what changed and how to use it, naming menus, buttons, hotkeys and preferences as Viking shows
   them. Leave out internal refactors and build changes. Notes only developers need go in an HTML comment (`<!-- -->`),
   which Viking does not show.

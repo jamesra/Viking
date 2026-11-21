@@ -28,7 +28,7 @@ globs below must be read by hand.
 - `.cursor/rules/slack-ai-protocol.mdc` — only when asked to post to or watch Slack `#ai`, `#ai-requests`, `#ai-offtopic`. Do not adopt the `[Viking-Client]` Slack identity otherwise.
 
 ## Skills
-`.claude/skills/` links to `.cursor/skills/` (`deploy-viking-test`, `viking-client-ai-loop`, `viking-client-improve-loop`).
+`.claude/skills/` links to `.cursor/skills/` (`deploy-viking-test`, `viking-client-ai-loop`, `viking-client-improve-loop`, `wpf-offscreen-preview`). The links are local junctions, not in git: after adding a skill, run `New-Item -ItemType Junction -Path .claude\skills\<name> -Target .cursor\skills\<name>`.
 
 The two loop skills set `disable-model-invocation: true`, so they are not in the model's skill list: the user launches
 them by typing `/viking-client-ai-loop` or `/viking-client-improve-loop` in a session started in this repo. Their
