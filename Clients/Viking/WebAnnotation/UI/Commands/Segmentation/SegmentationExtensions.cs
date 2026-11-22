@@ -16,7 +16,8 @@ namespace WebAnnotation.UI.Commands.Segmentation
         /// older than that field, which grew at the threshold of its request only.
         /// </summary>
         internal static bool AnswersThreshold(this SegmentationServiceTypes.SegmentationResponse? response, double threshold) =>
-            response is not null && response.HasGrowthThreshold && threshold >= response.GrowthThreshold - 1e-4;
+            response is not null && response.HasGrowthThreshold &&
+            SegmentationLogitField.AnswersGrowthThreshold(response.GrowthThreshold, threshold);
 
         /// <summary>
         /// The islands of <paramref name="response"/> in island order (1, the largest trusted area, first), or empty when it has

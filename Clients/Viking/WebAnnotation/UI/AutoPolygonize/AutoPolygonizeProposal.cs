@@ -100,7 +100,8 @@ namespace WebAnnotation.UI.AutoPolygonize
 
         /// <summary>True when the field can be drawn at <paramref name="threshold"/> without asking the server again.</summary>
         public bool AnswersThreshold(double threshold) =>
-            !double.IsNaN(Threshold) && GrowthThreshold is double grown && threshold >= grown - 1e-4;
+            !double.IsNaN(Threshold) && GrowthThreshold is double grown &&
+            SegmentationLogitField.AnswersGrowthThreshold(grown, threshold);
 
         /// <summary>
         /// This field with its bytes centred on <paramref name="threshold"/> (<see cref="SegmentationLogitField.Recentre"/>),

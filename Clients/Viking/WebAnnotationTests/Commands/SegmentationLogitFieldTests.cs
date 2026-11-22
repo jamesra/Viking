@@ -3,6 +3,7 @@ using Google.Protobuf;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.Linq;
+using WebAnnotation.UI.AutoPolygonize;
 using WebAnnotation.UI.Commands.Segmentation;
 using SegmentationServiceTypes = Viking.gRPC.SegmentationServiceTypes.V1;
 using IntPoint = Viking.gRPC.Geometry.V1.IntPoint;
@@ -268,6 +269,47 @@ namespace WebAnnotationTests.Commands
             Assert.IsFalse(new SegmentationServiceTypes.SegmentationResponse().AnswersThreshold(3.0), "an older server");
             Assert.IsFalse(((SegmentationServiceTypes.SegmentationResponse?)null).AnswersThreshold(3.0));
         }
+
+        [TestMethod]
+        public void AResponseAnswersAThresholdWithinTheToleranceBelowItsGrowthThreshold()
+        {
+            const double growth = 0.5;
+            var grown = new SegmentationServiceTypes.SegmentationResponse { GrowthThreshold = (float)growth };
+            double tolerance = SegmentationLogitField.GrowthThresholdTolerance;
+
+            Assert.IsTrue(grown.AnswersThreshold(growth - 0.5e-4), "inside the tolerance");
+            Assert.IsTrue(grown.AnswersThreshold(growth - tolerance), "exactly the tolerance below");
+            Assert.IsFalse(grown.AnswersThreshold(growth - 2e-4), "past the tolerance");
+            Assert.IsFalse(grown.AnswersThreshold(double.NaN), "NaN compares false");
+        }
+
+        [TestMethod]
+        public void AMaskOverlayAnswersItsGrowthThresholdAndAnyHigherOne()
+        {
+            AutoPolygonizeMaskOverlay grown = MaskOverlay(threshold: 0.5, growthThreshold: 0.5);
+
+            Assert.IsTrue(grown.AnswersThreshold(0.5));
+            Assert.IsTrue(grown.AnswersThreshold(3.0));
+            Assert.IsFalse(grown.AnswersThreshold(0.25), "a lower threshold may reach past where the walk stopped");
+            Assert.IsFalse(MaskOverlay(threshold: 0.5, growthThreshold: null).AnswersThreshold(3.0), "an older server");
+            Assert.IsFalse(MaskOverlay(threshold: double.NaN, growthThreshold: 0.5).AnswersThreshold(3.0), "a mask PNG has no logits");
+        }
+
+        [TestMethod]
+        public void AMaskOverlayAnswersAThresholdWithinTheToleranceBelowItsGrowthThreshold()
+        {
+            const double growth = 0.5;
+            AutoPolygonizeMaskOverlay grown = MaskOverlay(threshold: growth, growthThreshold: growth);
+            double tolerance = SegmentationLogitField.GrowthThresholdTolerance;
+
+            Assert.IsTrue(grown.AnswersThreshold(growth - 0.5e-4), "inside the tolerance");
+            Assert.IsTrue(grown.AnswersThreshold(growth - tolerance), "exactly the tolerance below");
+            Assert.IsFalse(grown.AnswersThreshold(growth - 2e-4), "past the tolerance");
+            Assert.IsFalse(grown.AnswersThreshold(double.NaN), "NaN compares false");
+        }
+
+        private static AutoPolygonizeMaskOverlay MaskOverlay(double threshold, double? growthThreshold) =>
+            new(new byte[4], 2, 2, new Geometry.Rectangle(0, 10, 0, 10), threshold: threshold, growthThreshold: growthThreshold);
 
         internal static SegmentationServiceTypes.SegmentResult SegmentWithLogits(
             int width,

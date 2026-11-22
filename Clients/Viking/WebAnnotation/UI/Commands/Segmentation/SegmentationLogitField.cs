@@ -74,6 +74,22 @@ namespace WebAnnotation.UI.Commands.Segmentation
         public const double DefaultSmoothingSigma = 0.5;
 
         /// <summary>
+        /// Logits of slack when a threshold is compared with a growth threshold. The server sends <c>growth_threshold</c> as a
+        /// <c>float</c> and the preference it came from is a <c>double</c>, so asking again at the very threshold the field was
+        /// grown at can land a few ulps (about 1e-7 at the usual magnitudes) below it. 1e-4 absorbs that and equals the dead
+        /// band of the <c>SegmentationMaskThreshold</c> setter, which treats a smaller change as no change.
+        /// </summary>
+        public const double GrowthThresholdTolerance = 1e-4;
+
+        /// <summary>
+        /// True when a field grown down to <paramref name="growthThreshold"/> can be drawn at <paramref name="threshold"/>
+        /// without asking the server again: <paramref name="threshold"/> is the growth threshold or higher, within
+        /// <see cref="GrowthThresholdTolerance"/>. Callers decide first whether they have a growth threshold at all; NaN gives false.
+        /// </summary>
+        internal static bool AnswersGrowthThreshold(double growthThreshold, double threshold) =>
+            threshold >= growthThreshold - GrowthThresholdTolerance;
+
+        /// <summary>
         /// True when <paramref name="segment"/> carries logits that match its declared size.
         /// </summary>
         public static bool HasLogits(SegmentationServiceTypes.SegmentResult segment) =>
