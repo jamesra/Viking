@@ -247,7 +247,7 @@ namespace WebAnnotation.ViewModel
         {
             double fromA = (x - radiusA) / Math.Max(radiusA, 1e-6);
             double fromB = (length - x - radiusB) / Math.Max(radiusB, 1e-6);
-            return Math.Max(0, Math.Min(1, Math.Min(fromA, fromB)));
+            return MathUtils.Clamp(Math.Min(fromA, fromB), 0, 1);
         }
 
         /// <summary>
@@ -287,7 +287,7 @@ namespace WebAnnotation.ViewModel
         internal static float ClosenessOpacity(double length, double radiusA, double radiusB)
         {
             double reach = radiusA + radiusB;
-            double peakFadeDepth = reach > 0 ? Math.Max(0, Math.Min(1, (length - reach) / reach)) : 1;
+            double peakFadeDepth = reach > 0 ? MathUtils.Clamp((length - reach) / reach, 0, 1) : 1;
             return MathHelper.Lerp(NearestLinkOpacity, 1f, (float)peakFadeDepth);
         }
 
@@ -320,9 +320,9 @@ namespace WebAnnotation.ViewModel
 
             static byte FromLinear(double c)
             {
-                c = Math.Max(0, Math.Min(1, c));
+                c = MathUtils.Clamp(c, 0, 1);
                 double s = c <= 0.0031308 ? 12.92 * c : (1.055 * Math.Pow(c, 1 / 2.4)) - 0.055;
-                return (byte)Math.Round(Math.Max(0, Math.Min(1, s)) * 255);
+                return (byte)Math.Round(MathUtils.Clamp(s, 0, 1) * 255);
             }
 
             double r = ToLinear(color.R), g = ToLinear(color.G), b = ToLinear(color.B);
@@ -380,7 +380,7 @@ namespace WebAnnotation.ViewModel
             double taperB = 2 * radiusB;
             if (kA + kB > 0)
             {
-                double m = Math.Max(0, Math.Min(length, (radiusA - radiusB + (kB * length)) / (kA + kB)));
+                double m = MathUtils.Clamp((radiusA - radiusB + (kB * length)) / (kA + kB), 0, length);
                 double meet = radiusA - (kA * m);
                 if (meet > w)
                 {
@@ -398,7 +398,7 @@ namespace WebAnnotation.ViewModel
         }
 
         /// <summary>1 at <paramref name="t"/> = 0 and 0 at 1, with zero slope at both ends.</summary>
-        private static double Ease(double t) => 0.5 * (1 + Math.Cos(Math.PI * Math.Max(0, Math.Min(1, t))));
+        private static double Ease(double t) => 0.5 * (1 + Math.Cos(Math.PI * MathUtils.Clamp(t, 0, 1)));
 
         /// <summary>
         /// <paramref name="position"/> in the link's own frame: <paramref name="along"/> from A's centre toward B,
@@ -449,7 +449,7 @@ namespace WebAnnotation.ViewModel
                 return Math.Max(0, fromCentre - end.Radius);
             }
 
-            double clamped = Math.Max(0, Math.Min(length, along));
+            double clamped = MathUtils.Clamp(along, 0, length);
             if (!IsMouseOver && FadeDepthAt(clamped, length, A.Radius, B.Radius) > MaxPickableFadeDepth)
             {
                 normalized = double.MaxValue;
