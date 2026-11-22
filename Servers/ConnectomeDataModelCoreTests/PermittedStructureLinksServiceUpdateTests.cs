@@ -154,6 +154,65 @@ namespace ConnectomeDataModelCoreTests
         }
 
         [Fact]
+        public async Task UpdateOrDeleteOfAMissingLinkFailsThatRowOnly()
+        {
+            var saves = new CaptureSaves();
+            using var db = NewContext(saves, new FakeLinkTable(Stored(1, 2, false)));
+
+            var response = await Update(db, Change(DBAction.Update, 3, 4, true), Change(DBAction.Delete, 5, 6, true), Change(DBAction.Insert, 7, 8));
+
+            Assert.Equal(1, saves.Count);
+            Assert.Equal(new[] { DBAction.Update, DBAction.Delete, DBAction.Insert }, response.Changes.Select(c => c.Action).ToArray());
+            Assert.Equal(new[] { false, false, true }, response.Changes.Select(c => c.Sucess).ToArray());
+            Assert.Null(response.Changes[0].Result);
+            Assert.Null(response.Changes[1].Result);
+            Assert.Equal(new[] { (EntityState.Added, 7L, 8L, false) }, saves.Links);
+        }
+
+        [Fact]
+        public async Task RepeatedDeleteRemovesTheRowOnceAndFailsTheRepeat()
+        {
+            var saves = new CaptureSaves();
+            using var db = NewContext(saves, new FakeLinkTable(Stored(1, 2, false)));
+
+            var response = await Update(db, Change(DBAction.Delete, 1, 2), Change(DBAction.Delete, 1, 2));
+
+            Assert.Equal(new[] { DBAction.Delete, DBAction.Delete }, response.Changes.Select(c => c.Action).ToArray());
+            Assert.Equal(new[] { true, false }, response.Changes.Select(c => c.Sucess).ToArray());
+            Assert.Null(response.Changes[1].Result);
+            Assert.Equal(new[] { (EntityState.Deleted, 1L, 2L, false) }, saves.Links);
+        }
+
+        [Fact]
+        public async Task DeleteEchoesTheRequestNotTheStoredRow()
+        {
+            var saves = new CaptureSaves();
+            using var db = NewContext(saves, new FakeLinkTable(Stored(3, 4, false)));
+
+            var response = await Update(db, Change(DBAction.Delete, 3, 4, true));
+
+            Assert.True(Assert.Single(response.Changes).Sucess);
+            Assert.Equal((3L, 4L, true), Key(response.Changes[0].Result));
+            Assert.Equal(new[] { (EntityState.Deleted, 3L, 4L, false) }, saves.Links);
+        }
+
+        [Fact]
+        public async Task ActionOutsideTheEnumFailsThatRowAndEchoesIt()
+        {
+            var saves = new CaptureSaves();
+            var table = new FakeLinkTable(Stored(1, 2, false));
+            using var db = NewContext(saves, table);
+
+            var response = await Update(db, Change((DBAction)7, 1, 2, true), Change(DBAction.Update, 1, 2, true));
+
+            Assert.Equal(new[] { (DBAction)7, DBAction.Update }, response.Changes.Select(c => c.Action).ToArray());
+            Assert.Equal(new[] { false, true }, response.Changes.Select(c => c.Sucess).ToArray());
+            Assert.Null(response.Changes[0].Result);
+            Assert.Equal(1, table.Queries);
+            Assert.Equal(new[] { (EntityState.Modified, 1L, 2L, true) }, saves.Links);
+        }
+
+        [Fact]
         public async Task SelfLinkIsAnOrdinaryKey()
         {
             // The schema has no self-link check: a type may permit links to its own type (cell to cell).

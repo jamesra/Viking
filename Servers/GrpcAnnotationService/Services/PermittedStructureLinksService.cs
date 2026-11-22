@@ -83,7 +83,8 @@ namespace gRPCAnnotationService
         /// row (keyed by source and target type) already exists or is queued, or that names a source or
         /// target type that does not exist (see <see cref="LiveStructureTypeIdsAsync"/>), and for an update
         /// or delete whose row does not exist or was deleted earlier in the batch. Only <c>Bidirectional</c>
-        /// can change on update. A delete echoes the request key.
+        /// can change on update. A delete echoes the request key. A change whose action is not a <see cref="DBAction"/>
+        /// value fails its own row.
         /// </summary>
         public override async Task<UpdatePermittedStructureLinksResponse> UpdatePermittedStructureLinks(UpdatePermittedStructureLinksRequest request, ServerCallContext context)
         {
@@ -96,50 +97,15 @@ namespace gRPCAnnotationService
 
                 foreach (var r in request.Changes)
                 {
-                    var row_response = new PermittedStructureLinkChangeResponse() { Action = r.Action };
-
-                    switch (r.Action)
+                    var row_response = r.Action switch
                     {
-                        case DBAction.None:
-                            row_response.Sucess = true;
-                            break;
-                        case DBAction.Insert:
-                            if (!liveTypes.Contains(r.Result.SourceTypeId) || !liveTypes.Contains(r.Result.TargetTypeId)
-                                || await FindLiveAsync(r.Result, ct) != null)
-                            {
-                                row_response.Sucess = false;
-                                break;
-                            }
-                            var inserted = await _context.PermittedStructureLinks.AddAsync(r.Result.ToPermittedStructureLink(), ct);
-                            row_response.Sucess = true;
-                            row_response.Result = inserted.Entity.ToProtobufMessage();
-                            break;
-                        case DBAction.Update:
-                            var psl = await FindLiveAsync(r.Result, ct);
-                            if (psl == null)
-                            {
-                                row_response.Sucess = false;
-                                break;
-                            }
-                            // Tracked (stored, or queued by this batch), so change tracking saves the new value.
-                            psl.Bidirectional = r.Result.Bidirectional;
-                            row_response.Sucess = true;
-                            row_response.Result = psl.ToProtobufMessage();
-                            break;
-                        case DBAction.Delete:
-                            var EF_remove_row = await FindLiveAsync(r.Result, ct);
-                            if (EF_remove_row == null)
-                            {
-                                row_response.Sucess = false;
-                                break;
-                            }
-                            _context.PermittedStructureLinks.Remove(EF_remove_row);
-                            row_response.Sucess = true;
-                            // Echo the request key so clients can reconcile DeletedIDs without a row read.
-                            row_response.Result = r.Result;
-                            break;
-                    }
-
+                        DBAction.None => new PermittedStructureLinkChangeResponse { Sucess = true },
+                        DBAction.Insert => await QueueInsertAsync(r.Result, liveTypes, ct),
+                        DBAction.Update => await QueueUpdateAsync(r.Result, ct),
+                        DBAction.Delete => await QueueDeleteAsync(r.Result, ct),
+                        _ => new PermittedStructureLinkChangeResponse { Sucess = false },
+                    };
+                    row_response.Action = r.Action;
                     response.Changes.Add(row_response);
                 }
 
@@ -148,6 +114,53 @@ namespace gRPCAnnotationService
                 return response;
             }
             catch (Exception e) { throw AnnotationRpc.Failure(_logger, nameof(UpdatePermittedStructureLinks), e, context); }
+        }
+
+        /// <summary>
+        /// Adds one insert of an <see cref="UpdatePermittedStructureLinks"/> batch to the change tracker and replies with
+        /// the queued row. Fails the row, adding nothing, when its source or target type is outside
+        /// <paramref name="liveTypes"/> or a link with its key exists as the batch so far leaves it.
+        /// </summary>
+        private async Task<PermittedStructureLinkChangeResponse> QueueInsertAsync(ProtoPermittedStructureLink link,
+            HashSet<long> liveTypes, CancellationToken ct)
+        {
+            if (!liveTypes.Contains(link.SourceTypeId) || !liveTypes.Contains(link.TargetTypeId)
+                || await FindLiveAsync(link, ct) != null)
+                return new PermittedStructureLinkChangeResponse { Sucess = false };
+
+            var inserted = await _context.PermittedStructureLinks.AddAsync(link.ToPermittedStructureLink(), ct);
+            return new PermittedStructureLinkChangeResponse { Sucess = true, Result = inserted.Entity.ToProtobufMessage() };
+        }
+
+        /// <summary>
+        /// Sets <c>Bidirectional</c> on the link with this key, the only field an update of an
+        /// <see cref="UpdatePermittedStructureLinks"/> batch changes, and replies with the row. Fails the row when the link
+        /// is absent as the batch so far leaves it.
+        /// </summary>
+        private async Task<PermittedStructureLinkChangeResponse> QueueUpdateAsync(ProtoPermittedStructureLink link, CancellationToken ct)
+        {
+            var psl = await FindLiveAsync(link, ct);
+            if (psl == null)
+                return new PermittedStructureLinkChangeResponse { Sucess = false };
+
+            // Tracked (stored, or queued by this batch), so change tracking saves the new value.
+            psl.Bidirectional = link.Bidirectional;
+            return new PermittedStructureLinkChangeResponse { Sucess = true, Result = psl.ToProtobufMessage() };
+        }
+
+        /// <summary>
+        /// Marks the link with this key for removal by the <see cref="UpdatePermittedStructureLinks"/> batch's save. Fails
+        /// the row when the link is absent as the batch so far leaves it.
+        /// </summary>
+        private async Task<PermittedStructureLinkChangeResponse> QueueDeleteAsync(ProtoPermittedStructureLink link, CancellationToken ct)
+        {
+            var EF_remove_row = await FindLiveAsync(link, ct);
+            if (EF_remove_row == null)
+                return new PermittedStructureLinkChangeResponse { Sucess = false };
+
+            _context.PermittedStructureLinks.Remove(EF_remove_row);
+            // Echo the request key so clients can reconcile DeletedIDs without a row read.
+            return new PermittedStructureLinkChangeResponse { Sucess = true, Result = link };
         }
 
         /// <summary>
