@@ -63,6 +63,17 @@ INSERT dbo.Location (ParentID, Z, MosaicShape, VolumeShape) VALUES
     (@Far, 1500, geometry::STGeomFromText('POLYGON((0 0, 10 0, 10 10, 0 10, 0 0))', 0),
      geometry::STGeomFromText('POLYGON((1234567.391 -2345678.623, 1234568.391 -2345678.623, 1234568.391 -2345677.623, 1234567.391 -2345677.623, 1234567.391 -2345678.623))', 0));
 
+-- Centre exactly 0: two polygons of equal weight on section 0, with volume centres (101, 201) and (-101, -201). The
+-- three weighted sums are exactly 0 while the weight total is not, so the centre is 0, not NULL: only a zero weight
+-- total makes it undefined. (One polygon drawn around the origin does not do this: its centroid comes out near 1e-15.)
+INSERT dbo.Structure (TypeID) VALUES (@Type);
+DECLARE @Origin bigint = SCOPE_IDENTITY();
+INSERT dbo.Location (ParentID, Z, MosaicShape, VolumeShape) VALUES
+    (@Origin, 0, geometry::STGeomFromText('POLYGON((0 0, 10 0, 10 10, 0 10, 0 0))', 0),
+     geometry::STGeomFromText('POLYGON((100 200, 102 200, 102 202, 100 202, 100 200))', 0)),
+    (@Origin, 0, geometry::STGeomFromText('POLYGON((0 0, 10 0, 10 10, 0 10, 0 0))', 0),
+     geometry::STGeomFromText('POLYGON((-102 -202, -100 -202, -100 -200, -102 -200, -102 -202))', 0));
+
 -- Only points: every weight is 0, so the weighted centre is undefined.
 INSERT dbo.Structure (TypeID) VALUES (@Type);
 DECLARE @Points bigint = SCOPE_IDENTITY();
@@ -88,6 +99,12 @@ IF (SELECT COUNT(*) FROM @Result) <> 1 OR NOT EXISTS (SELECT 1 FROM @Result
                WHERE ABS(X - 1234567.891) < @Tol AND ABS(Y + 2345678.123) < @Tol AND ABS(Z - 1500) < @Tol
                AND ABS(Radius - SQRT(100 / PI())) < @Tol)
     THROW 50003, N'ApproximateStructureLocation: wrong centre at seven-digit coordinates (expected one row 1234567.891 -2345678.123, Z 1500).', 1;
+
+DELETE @Result;
+INSERT @Result EXEC dbo.ApproximateStructureLocation @Origin;
+IF (SELECT COUNT(*) FROM @Result) <> 1 OR NOT EXISTS (SELECT 1 FROM @Result
+               WHERE ABS(X) < @Tol AND ABS(Y) < @Tol AND ABS(Z) < @Tol AND ABS(Radius - SQRT(100 / PI())) < @Tol)
+    THROW 50006, N'ApproximateStructureLocation: a structure whose weighted sums are 0 (centred on the volume origin, section 0) should give one row 0 0, Z 0, not NULLs.', 1;
 
 DELETE @Result;
 INSERT @Result EXEC dbo.ApproximateStructureLocation @Points;
