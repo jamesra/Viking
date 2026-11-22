@@ -835,10 +835,9 @@ namespace Geometry
         /// <returns></returns>
         public static int NearestPoint(this ICollection<Vector2> points, Vector2 testPoint, out double MinDistance)
         {
-            //Find the line segment the NewControlPoint intersects
-            double[] distancesToRemovalPoint = [.. points.Select(p => Vector2.Distance(p, testPoint))];
-            double minDistance = distancesToRemovalPoint.Min();
-            int iNearestPoint = distancesToRemovalPoint.TakeWhile(d => d != distancesToRemovalPoint.Min()).Count();
+            double[] distances = [.. points.Select(p => Vector2.Distance(p, testPoint))];
+            double minDistance = distances.Min();
+            int iNearestPoint = Array.IndexOf(distances, minDistance);
             MinDistance = minDistance;
             return iNearestPoint;
         }
