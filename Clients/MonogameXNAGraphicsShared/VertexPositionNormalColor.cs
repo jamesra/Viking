@@ -45,7 +45,16 @@ namespace VikingXNAGraphics
             vNormal == other.vNormal &&
             vColor == other.vColor;
 
-        public override readonly int GetHashCode() => this.Position.GetHashCode() + this.Position.GetHashCode() + this.Color.GetHashCode();
+        public override readonly int GetHashCode()
+        {
+            unchecked
+            {
+                int hash = vPosition.GetHashCode();
+                hash = hash * 397 + vNormal.GetHashCode();
+                hash = hash * 397 + vColor.GetHashCode();
+                return hash;
+            }
+        }
 
         public override readonly string ToString() => string.Format("P: {0} N: {1} C: {2}", this.vPosition, this.vNormal, this.vColor);
 
