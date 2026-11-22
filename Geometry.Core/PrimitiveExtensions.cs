@@ -1057,16 +1057,21 @@ namespace Geometry
         }
 
         /// <summary>
-        /// Returns the index and distance to the nearest line segment in an array, brute force.
-        /// In the case where the segments are a poly-line and p is an endpoint, the segment with segment.A == p is returned.
+        /// Returns the index and distance to the nearest line segment in a collection, brute force.
+        /// When the segments form a poly-line and <paramref name="p"/> is an endpoint, the segment whose
+        /// <see cref="LineSegment.A"/> equals <paramref name="p"/> is returned with distance 0.
         /// </summary>
-        /// <param name="segments"></param>
-        /// <param name="p"></param>
-        /// <param name="MinDistance"></param>
-        /// <returns></returns>
+        /// <param name="segments">The segments to search.</param>
+        /// <param name="p">The query point.</param>
+        /// <param name="MinDistance">Receives the distance from <paramref name="p"/> to the nearest segment.</param>
+        /// <returns>
+        /// The first index that holds the minimum distance.
+        /// When <paramref name="segments"/> is empty, returns 0 with <paramref name="MinDistance"/> = 0.
+        /// A NaN distance counts as the minimum: the first such index comes back with a NaN
+        /// <paramref name="MinDistance"/>.
+        /// </returns>
         public static int NearestSegment(this ICollection<LineSegment> segments, Vector2 p, out double MinDistance)
         {
-            //Find the line segment the NewControlPoint intersects
             int iNearestSegment = segments.TakeWhile(s => s.A != p).Count();
             if (iNearestSegment < segments.Count || segments.Count == 0)
             {
@@ -1077,7 +1082,7 @@ namespace Geometry
             double[] distancesToNewPoint = [.. segments.Select(l => l.DistanceToPoint(in p))];
             double minDistance = distancesToNewPoint.Min();
 
-            iNearestSegment = distancesToNewPoint.TakeWhile(d => d != minDistance).Count();
+            iNearestSegment = Array.IndexOf(distancesToNewPoint, minDistance);
             MinDistance = minDistance;
             return iNearestSegment;
         }
