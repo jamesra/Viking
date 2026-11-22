@@ -1,0 +1,141 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Collections.Specialized;
+using System.Reflection;
+using System.Threading.Tasks;
+using NUnit.Framework;
+using Viking.AnnotationServiceTypes.Interfaces;
+using WebAnnotationModel.Objects;
+using WebAnnotationModel.ServerInterface;
+
+namespace WebAnnotationModel.gRPC.Tests
+{
+    /// <summary>
+    /// Pins what the keyed store's cache-only <c>Remove(KEY)</c> and <c>Remove(OBJECT)</c> do to the object, the cache,
+    /// the dirty set Save drains, and the Remove notification, including the cases where the two differ: the object
+    /// passed to <c>Remove(OBJECT)</c> is marked DELETE even when it is not cached, and it is the one queued for Save when
+    /// the cache holds another instance with the same key. Runs without a server.
+    /// </summary>
+    [TestFixture]
+    public class StoreRemoveTests
+    {
+        private bool _savedUseAsynchEvents;
+        private StructureStore _structures;
+        private ConcurrentDictionary<long, StructureObj> _changed;
+        private List<StructureObj> _removedNotified;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _savedUseAsynchEvents = State.UseAsynchEvents;
+            State.UseAsynchEvents = false;
+
+            var factory = StructureStoreRegionQueryTests.FakeInterface<IServerAnnotationsClientFactory<IServerAnnotationsClient<long, IStructure, ICreateStructureAndLocationRequestParameter, ICreateStructureResponseParameter>>>
+                .Create("GetOrCreate", _ => throw new InvalidOperationException("no server in this test"));
+            _structures = new StructureStore(factory, null, null, null, null, null, null);
+            _changed = (ConcurrentDictionary<long, StructureObj>)typeof(StructureStore)
+                .GetField("ChangedObjects", BindingFlags.Instance | BindingFlags.NonPublic)
+                .GetValue(_structures);
+
+            _removedNotified = new List<StructureObj>();
+            _structures.OnCollectionChanged += (_, e) =>
+            {
+                if (e.Action == NotifyCollectionChangedAction.Remove)
+                {
+                    foreach (StructureObj obj in e.OldItems)
+                        _removedNotified.Add(obj);
+                }
+            };
+        }
+
+        [TearDown]
+        public void TearDown() => State.UseAsynchEvents = _savedUseAsynchEvents;
+
+        /// <summary>A structure the store holds, as after a load: DBAction NONE and nothing queued.</summary>
+        private StructureObj Loaded(long id)
+        {
+            var obj = ((IStoreEditor<long, StructureObj>)_structures).GetOrAdd(id, key => new StructureObj(key, 1));
+            obj.DBAction = DBACTION.NONE;
+            Assert.That(_changed, Is.Empty, "the test needs an empty dirty set before Remove");
+            return obj;
+        }
+
+        [Test]
+        public async Task RemoveByKey_OfCachedObject_MarksQueuesAndNotifiesTheCachedInstance()
+        {
+            var cached = Loaded(7);
+
+            StructureObj removed = await _structures.Remove(7L);
+
+            Assert.That(removed, Is.SameAs(cached));
+            Assert.That(cached.DBAction, Is.EqualTo(DBACTION.DELETE));
+            Assert.That(_structures.Contains(7L), Is.False);
+            Assert.That(_changed.Keys, Is.EqualTo(new[] { 7L }));
+            Assert.That(_changed[7L], Is.SameAs(cached));
+            Assert.That(_removedNotified, Is.EqualTo(new[] { cached }));
+        }
+
+        [Test]
+        public async Task RemoveByKey_OfUncachedKey_ReturnsNullAndChangesNothing()
+        {
+            var other = Loaded(7);
+
+            StructureObj removed = await _structures.Remove(8L);
+
+            Assert.That(removed, Is.Null);
+            Assert.That(other.DBAction, Is.EqualTo(DBACTION.NONE));
+            Assert.That(_structures.Contains(7L), Is.True);
+            Assert.That(_changed, Is.Empty);
+            Assert.That(_removedNotified, Is.Empty);
+        }
+
+        [Test]
+        public async Task RemoveObject_OfCachedInstance_MarksQueuesAndNotifiesIt()
+        {
+            var cached = Loaded(7);
+
+            bool removed = await _structures.Remove(cached);
+
+            Assert.That(removed, Is.True);
+            Assert.That(cached.DBAction, Is.EqualTo(DBACTION.DELETE));
+            Assert.That(_structures.Contains(7L), Is.False);
+            Assert.That(_changed.Keys, Is.EqualTo(new[] { 7L }));
+            Assert.That(_changed[7L], Is.SameAs(cached));
+            Assert.That(_removedNotified, Is.EqualTo(new[] { cached }));
+        }
+
+        [Test]
+        public async Task RemoveObject_OfUncachedObject_ReturnsFalseButStillMarksItDeleted()
+        {
+            var other = Loaded(7);
+            var uncached = new StructureObj(8, 1) { DBAction = DBACTION.NONE };
+
+            bool removed = await _structures.Remove(uncached);
+
+            Assert.That(removed, Is.False);
+            Assert.That(uncached.DBAction, Is.EqualTo(DBACTION.DELETE));
+            Assert.That(other.DBAction, Is.EqualTo(DBACTION.NONE));
+            Assert.That(_structures.Contains(7L), Is.True);
+            Assert.That(_changed, Is.Empty);
+            Assert.That(_removedNotified, Is.Empty);
+        }
+
+        [Test]
+        public async Task RemoveObject_OfOtherInstanceWithCachedKey_QueuesThePassedObjectAndNotifiesTheCachedOne()
+        {
+            var cached = Loaded(7);
+            var passed = new StructureObj(7, 1) { DBAction = DBACTION.NONE };
+
+            bool removed = await _structures.Remove(passed);
+
+            Assert.That(removed, Is.True);
+            Assert.That(passed.DBAction, Is.EqualTo(DBACTION.DELETE));
+            Assert.That(cached.DBAction, Is.EqualTo(DBACTION.NONE));
+            Assert.That(_structures.Contains(7L), Is.False);
+            Assert.That(_changed[7L], Is.SameAs(passed));
+            Assert.That(_removedNotified, Has.Count.EqualTo(1));
+            Assert.That(_removedNotified[0], Is.SameAs(cached));
+        }
+    }
+}
