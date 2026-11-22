@@ -42,6 +42,32 @@ namespace Viking.Common
         }
 
         /// <summary>
+        /// Awaits <paramref name="action"/> in fault-isolation mode so that an exception in one fire-and-forget
+        /// action does not prevent a subsequent one from starting.
+        /// <see cref="OperationCanceledException"/> propagates unchanged; every other exception is passed to
+        /// <paramref name="onError"/> (if provided) and swallowed.
+        /// Used by <c>SectionViewerControl</c> to preload adjacent-section textures independently.
+        /// </summary>
+        /// <param name="action">The async action to run.</param>
+        /// <param name="onError">Optional handler called with the exception when <paramref name="action"/> faults.
+        /// Receives the raw exception; call <see cref="Exception.GetBaseException"/> for the innermost cause.</param>
+        public static async Task TryAsync(Func<Task> action, Action<Exception>? onError = null)
+        {
+            try
+            {
+                await action();
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                onError?.Invoke(ex);
+            }
+        }
+
+        /// <summary>
         /// Awaits finished tasks, removing them from <paramref name="pending"/>, until at most <paramref name="maxPending"/> remain.
         /// Used to throttle export loops. A task that faulted or was canceled rethrows here instead of vanishing from the list
         /// (the old <c>Task.WhenAny</c> + <c>Remove</c> loops dropped the failure, so a PNG that could not be written went unreported).

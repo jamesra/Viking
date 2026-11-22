@@ -32,6 +32,8 @@ Documentation/source/Client/versionhistory.rst.
 
 ## 1.2.154 — 2026-11-22 (Viking Test, unsigned)
 
+* **Fix: Adjacent section textures now load independently.** When preloading the sections just above and below the current one, an error loading one (such as a network failure or a missing section) no longer prevents the other from loading.
+<!-- SectionViewerControl Section setter: TaskChaining.TryAsync wraps each preload so a fault in one is traced and swallowed, leaving the other to proceed. -->
 * **Fix: Structure Properties page crash.** When a structure had a Confidence value outside the 0–1 range (for example a stale server record), opening its Properties page caused an error. The page now clamps the value instead of crashing, and opening then closing without editing no longer rounds a high-precision server value through the two decimal places shown in the control.
 <!-- StructureExtendedPropertiesPage.OnShowObject: numConfidence.Value = DisplayValue(_originalConfidence, min, max) using Math.Max/Min clamp. OnSaveChanges: returns _originalConfidence when spinner has not moved (preserves double precision beyond 2 d.p.). -->
 

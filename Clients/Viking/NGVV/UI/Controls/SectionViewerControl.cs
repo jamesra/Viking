@@ -443,15 +443,21 @@ namespace Viking.UI.Controls
                         var token = CancellationToken.None;
                         _ = Task.Run(async () =>
                         {
+                            // Each section's preload goes through TaskChaining.TryAsync so a fault in one
+                            // (missing volume data, cancelled token) does not skip the other.
                             if (iSectionAbove < sections.Count)
                             {
                                 var secAbove = sections.Values[iSectionAbove];
-                                await QueueTextureLoadsForSectionAsync(scene, secAbove.Number, highestResolutionOnly: true, token);
+                                await TaskChaining.TryAsync(
+                                    () => QueueTextureLoadsForSectionAsync(scene, secAbove.Number, highestResolutionOnly: true, token),
+                                    ex => Trace.WriteLine($"Adjacent section preload failed for section {secAbove.Number}: {ex.GetBaseException().Message}"));
                             }
                             if (iSectionBelow >= 0)
                             {
                                 var secBelow = sections.Values[iSectionBelow];
-                                await QueueTextureLoadsForSectionAsync(scene, secBelow.Number, highestResolutionOnly: true, token);
+                                await TaskChaining.TryAsync(
+                                    () => QueueTextureLoadsForSectionAsync(scene, secBelow.Number, highestResolutionOnly: true, token),
+                                    ex => Trace.WriteLine($"Adjacent section preload failed for section {secBelow.Number}: {ex.GetBaseException().Message}"));
                             }
                         });
                     }
