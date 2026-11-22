@@ -213,6 +213,37 @@ namespace ConnectomeDataModelCoreTests
         }
 
         [Fact]
+        public async Task NoneSucceedsWithoutALookupAChangeOrAnEcho()
+        {
+            var saves = new CaptureSaves();
+            var table = new FakeLinkTable(Stored(1, 2, false));
+            using var db = NewContext(saves, table);
+
+            var response = await Update(db, Change(DBAction.None, 1, 2, true));
+
+            var row = Assert.Single(response.Changes);
+            Assert.Equal(DBAction.None, row.Action);
+            Assert.True(row.Sucess);
+            Assert.Null(row.Result);
+            Assert.Equal(0, table.Queries);
+            Assert.Empty(saves.Links);
+        }
+
+        [Fact]
+        public async Task EveryLookupRunsUnderTheCallsToken()
+        {
+            using var cancel = new CancellationTokenSource();
+            var table = new FakeLinkTable(Stored(1, 2, false), Stored(3, 4, false));
+            using var db = NewContext(new CaptureSaves(), table);
+
+            var response = await Update(db, cancel.Token, Change(DBAction.Insert, 5, 6), Change(DBAction.Update, 1, 2, true), Change(DBAction.Delete, 3, 4));
+
+            Assert.All(response.Changes, c => Assert.True(c.Sucess));
+            // The type query, then the key lookup of the insert, the update and the delete.
+            Assert.Equal(Enumerable.Repeat(cancel.Token, 4), table.QueryTokens);
+        }
+
+        [Fact]
         public async Task SelfLinkIsAnOrdinaryKey()
         {
             // The schema has no self-link check: a type may permit links to its own type (cell to cell).
@@ -362,12 +393,15 @@ namespace ConnectomeDataModelCoreTests
                 new CreatePermittedStructureLinkRequest { NewObj = new ProtoLink { SourceTypeId = source, TargetTypeId = target, Bidirectional = bidirectional } },
                 new TestCallContext());
 
-        private static Task<UpdatePermittedStructureLinksResponse> Update(AnnotationContext db, params PermittedStructureLinkChange[] changes)
+        private static Task<UpdatePermittedStructureLinksResponse> Update(AnnotationContext db, params PermittedStructureLinkChange[] changes) =>
+            Update(db, CancellationToken.None, changes);
+
+        private static Task<UpdatePermittedStructureLinksResponse> Update(AnnotationContext db, CancellationToken callToken, params PermittedStructureLinkChange[] changes)
         {
             var request = new UpdatePermittedStructureLinksRequest();
             request.Changes.AddRange(changes);
             return new PermittedStructureLinksService(db, NullLogger<PermittedStructureLinksService>.Instance)
-                .UpdatePermittedStructureLinks(request, new TestCallContext());
+                .UpdatePermittedStructureLinks(request, new TestCallContext(callToken));
         }
 
         private static PermittedStructureLinkChange Change(DBAction action, long source, long target, bool bidirectional = false) =>
@@ -422,6 +456,9 @@ namespace ConnectomeDataModelCoreTests
 
             public int TypeQueries { get; private set; }
 
+            /// <summary>The cancellation token each query ran under, in query order.</summary>
+            public List<CancellationToken> QueryTokens { get; } = new();
+
             public InterceptionResult ConnectionOpening(DbConnection connection, ConnectionEventData eventData, InterceptionResult result) =>
                 InterceptionResult.Suppress();
 
@@ -439,6 +476,7 @@ namespace ConnectomeDataModelCoreTests
             public ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
             {
                 Queries++;
+                QueryTokens.Add(cancellationToken);
                 var key = command.Parameters.Cast<DbParameter>().Select(p => Convert.ToInt64(p.Value)).ToArray();
                 var selectList = command.CommandText.Substring(0, command.CommandText.IndexOf("FROM", StringComparison.Ordinal));
                 var columns = SelectedColumn.Matches(selectList).Select(m => m.Groups[1].Value).ToArray();
@@ -468,20 +506,29 @@ namespace ConnectomeDataModelCoreTests
             };
         }
 
-        /// <summary>Call context carrying an anonymous HTTP context (as ASP.NET Core hosting supplies) and an uncancelled token.</summary>
+        /// <summary>
+        /// Call context carrying an anonymous HTTP context (as ASP.NET Core hosting supplies) and the call's
+        /// cancellation token, which is never cancelled unless the test passes one that is.
+        /// </summary>
         private sealed class TestCallContext : ServerCallContext
         {
             /// <summary>Key Grpc.AspNetCore's GetHttpContext reads from <see cref="ServerCallContext.UserState"/>.</summary>
             private const string HttpContextKey = "__HttpContext";
 
-            public TestCallContext() => UserState[HttpContextKey] = new DefaultHttpContext();
+            private readonly CancellationToken _callToken;
+
+            public TestCallContext(CancellationToken callToken = default)
+            {
+                _callToken = callToken;
+                UserState[HttpContextKey] = new DefaultHttpContext();
+            }
 
             protected override string MethodCore => "test";
             protected override string HostCore => "localhost";
             protected override string PeerCore => "127.0.0.1";
             protected override DateTime DeadlineCore => DateTime.MaxValue;
             protected override Metadata RequestHeadersCore { get; } = new();
-            protected override CancellationToken CancellationTokenCore => CancellationToken.None;
+            protected override CancellationToken CancellationTokenCore => _callToken;
             protected override Metadata ResponseTrailersCore { get; } = new();
             protected override Status StatusCore { get; set; }
             protected override WriteOptions WriteOptionsCore { get; set; }
