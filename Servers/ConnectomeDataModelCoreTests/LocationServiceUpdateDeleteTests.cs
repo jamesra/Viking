@@ -10,6 +10,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Data.Common;
 using System.Linq;
+using System.Security.Claims;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -757,13 +758,22 @@ namespace ConnectomeDataModelCoreTests
             public override void Rollback() { }
         }
 
-        /// <summary>Call context carrying an anonymous HTTP context (as ASP.NET Core hosting supplies) and an uncancelled token.</summary>
+        /// <summary>
+        /// Call context carrying an HTTP context (as ASP.NET Core hosting supplies) and an uncancelled token. The
+        /// HTTP context is anonymous unless a caller name is given, which signs it in under that name.
+        /// </summary>
         internal sealed class TestCallContext : ServerCallContext
         {
             /// <summary>Key Grpc.AspNetCore's GetHttpContext reads from <see cref="ServerCallContext.UserState"/>.</summary>
             private const string HttpContextKey = "__HttpContext";
 
-            public TestCallContext() => UserState[HttpContextKey] = new DefaultHttpContext();
+            public TestCallContext(string caller = null)
+            {
+                var http = new DefaultHttpContext();
+                if (caller != null)
+                    http.User = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimTypes.Name, caller) }, authenticationType: "test"));
+                UserState[HttpContextKey] = http;
+            }
 
             protected override string MethodCore => "test";
             protected override string HostCore => "localhost";

@@ -465,56 +465,15 @@ namespace gRPCAnnotationService
 
                 foreach (var change in request.Objs)
                 {
-                    var rowResponse = new StructureChangeResponse();
-
-                    switch (change.ActionCase)
+                    response.Results.Add(change.ActionCase switch
                     {
-                        case StructureChangeRequest.ActionOneofCase.Create:
-                            if (!liveTypes.Contains(change.Create.TypeId))
-                            {
-                                rowResponse.Success = false;
-                                break;
-                            }
-
-                            var toInsert = change.Create.ToStructure();
-                            toInsert.Username = username;
-                            toInsert.Created = DateTime.UtcNow;
-                            toInsert.LastModified = toInsert.Created;
-                            var inserted = await _context.Structures.AddAsync(toInsert, ct);
-                            pendingCreates.Add((rowResponse, inserted.Entity));
-                            rowResponse.Success = true;
-                            break;
-
-                        case StructureChangeRequest.ActionOneofCase.Update:
-                            var existing = await _context.Structures.FirstOrDefaultAsync(s => s.Id == change.Update.Id, ct);
-                            if (existing == null || (change.Update.TypeId != 0 && !liveTypes.Contains(change.Update.TypeId))
-                                || (change.Update.HasParentId && change.Update.ParentId != existing.ParentId
-                                    && await IsSelfOrDescendantAsync(change.Update.ParentId, existing.Id, ct)))
-                            {
-                                rowResponse.Success = false;
-                                break;
-                            }
-
-                            ApplyUpdate(change.Update, existing, username);
-                            pendingUpdates.Add((rowResponse, existing));
-                            rowResponse.Success = true;
-                            rowResponse.Updated = existing.ToProtobufMessage();
-                            break;
-
-                        case StructureChangeRequest.ActionOneofCase.Delete:
-                            // DeepDeleteStructure removes the locations, links and child structures
-                            // that would otherwise block the delete on a foreign key.
-                            await _context.Procedures.DeepDeleteStructureAsync(change.Delete, cancellationToken: ct);
-                            rowResponse.Success = true;
-                            rowResponse.DeletedId = change.Delete;
-                            break;
-
-                        default:
-                            rowResponse.Success = false;
-                            break;
-                    }
-
-                    response.Results.Add(rowResponse);
+                        StructureChangeRequest.ActionOneofCase.Create =>
+                            await QueueCreateAsync(change.Create, username, liveTypes, pendingCreates, ct),
+                        StructureChangeRequest.ActionOneofCase.Update =>
+                            await QueueUpdateAsync(change.Update, username, liveTypes, pendingUpdates, ct),
+                        StructureChangeRequest.ActionOneofCase.Delete => await DeepDeleteAsync(change.Delete, ct),
+                        _ => new StructureChangeResponse { Success = false },
+                    });
                 }
 
                 await ForgetEditsOfMissingStructuresAsync(request, pendingCreates, pendingUpdates, ct);
@@ -527,6 +486,63 @@ namespace gRPCAnnotationService
                 return response;
             }
             catch (Exception e) { throw AnnotationRpc.Failure(_logger, nameof(Update), e, context); }
+        }
+
+        /// <summary>
+        /// Adds one create of an <see cref="Update"/> batch to the change tracker, stamped with <paramref name="username"/>
+        /// and Created/LastModified. Fails the row, adding nothing, when its TypeId is outside <paramref name="liveTypes"/>.
+        /// A queued row goes in <paramref name="pendingCreates"/>, so its Created can carry the Id the save assigns and
+        /// <see cref="ForgetEditsOfMissingStructuresAsync"/> can fail it when its parent is gone.
+        /// </summary>
+        private async Task<StructureChangeResponse> QueueCreateAsync(ProtoStructure create, string username,
+            HashSet<long> liveTypes, List<(StructureChangeResponse Response, EfStructure Entity)> pendingCreates, CancellationToken ct)
+        {
+            if (!liveTypes.Contains(create.TypeId))
+                return new StructureChangeResponse { Success = false };
+
+            var row = create.ToStructure();
+            row.Username = username;
+            row.Created = DateTime.UtcNow;
+            row.LastModified = row.Created;
+            var inserted = await _context.Structures.AddAsync(row, ct);
+            var rowResponse = new StructureChangeResponse { Success = true };
+            pendingCreates.Add((rowResponse, inserted.Entity));
+            return rowResponse;
+        }
+
+        /// <summary>
+        /// Applies one update of an <see cref="Update"/> batch to the tracked structure, stamped with <paramref name="username"/>.
+        /// Fails the row, changing nothing, when no stored structure has its Id, when it names a nonzero TypeId outside
+        /// <paramref name="liveTypes"/>, or when it changes ParentId to the structure itself or one of its descendants.
+        /// A queued row goes in <paramref name="pendingUpdates"/>, so <see cref="ForgetEditsOfMissingStructuresAsync"/> can
+        /// fail it when its new parent is gone.
+        /// </summary>
+        private async Task<StructureChangeResponse> QueueUpdateAsync(ProtoStructure update, string username,
+            HashSet<long> liveTypes, List<(StructureChangeResponse Response, EfStructure Entity)> pendingUpdates, CancellationToken ct)
+        {
+            var existing = await _context.Structures.FirstOrDefaultAsync(s => s.Id == update.Id, ct);
+            if (existing == null || (update.TypeId != 0 && !liveTypes.Contains(update.TypeId)))
+                return new StructureChangeResponse { Success = false };
+
+            if (update.HasParentId && update.ParentId != existing.ParentId
+                && await IsSelfOrDescendantAsync(update.ParentId, existing.Id, ct))
+                return new StructureChangeResponse { Success = false };
+
+            ApplyUpdate(update, existing, username);
+            var rowResponse = new StructureChangeResponse { Success = true, Updated = existing.ToProtobufMessage() };
+            pendingUpdates.Add((rowResponse, existing));
+            return rowResponse;
+        }
+
+        /// <summary>
+        /// Runs one delete of an <see cref="Update"/> batch at once, inside the batch's transaction, and reports it as
+        /// succeeded. DeepDeleteStructure removes the locations, links and child structures that would otherwise block
+        /// the delete on a foreign key.
+        /// </summary>
+        private async Task<StructureChangeResponse> DeepDeleteAsync(long id, CancellationToken ct)
+        {
+            await _context.Procedures.DeepDeleteStructureAsync(id, cancellationToken: ct);
+            return new StructureChangeResponse { Success = true, DeletedId = id };
         }
 
         /// <summary>

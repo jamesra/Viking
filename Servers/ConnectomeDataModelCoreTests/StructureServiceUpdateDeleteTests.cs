@@ -18,6 +18,7 @@ using Xunit;
 using static ConnectomeDataModelCoreTests.LocationServiceUpdateDeleteTests;
 using EfStructure = Viking.DataModel.Annotation.Structure;
 using ProtoStructure = Viking.AnnotationServiceTypes.gRPC.V1.Protos.Structure;
+using Timestamp = Google.Protobuf.WellKnownTypes.Timestamp;
 
 namespace ConnectomeDataModelCoreTests
 {
@@ -544,6 +545,61 @@ namespace ConnectomeDataModelCoreTests
                 Assert.Equal(expectedSuccess, response.Results.Select(r => r.Success).ToArray());
                 Assert.Equal(expectedParents.OrderBy(p => p.Key), store.Rows.OrderBy(p => p.Key));
             }).QuickCheckThrowOnFailure();
+        }
+
+        /// <summary>The Username a write stores is the caller's, never the one the payload carries.</summary>
+        [Fact]
+        public async Task CreateAndUpdateAreStampedWithTheCallerNotThePayloadUsername()
+        {
+            var store = new FakeStructureDatabase();
+            store.AddStructure(5);
+            using var db = NewContext(store);
+            Track(db, store, 5);
+            var create = Create(parentId: null);
+            create.Create.Username = "forged";
+            var update = Update(5);
+            update.Update.Username = "forged";
+
+            var response = await NewService(db).Update(Request(create, update), new TestCallContext("caller"));
+
+            Assert.Equal("caller", response.Results[0].Created.Username);
+            Assert.Equal("caller", response.Results[1].Updated.Username);
+        }
+
+        /// <summary>A create's Created and LastModified are the time of the call, never the times the payload carries.</summary>
+        [Fact]
+        public async Task CreateIsStampedWithTheTimeOfTheCallNotThePayloadTimes()
+        {
+            var store = new FakeStructureDatabase();
+            using var db = NewContext(store);
+            var create = Create(parentId: null);
+            create.Create.Created = Timestamp.FromDateTime(new DateTime(2001, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+            create.Create.LastModified = Timestamp.FromDateTime(new DateTime(2002, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+
+            var before = DateTime.UtcNow;
+            var response = await NewService(db).Update(Request(create), new TestCallContext());
+            var after = DateTime.UtcNow;
+
+            var created = Assert.Single(response.Results).Created;
+            Assert.InRange(created.Created.ToDateTime(), before, after);
+            Assert.Equal(created.Created, created.LastModified);
+        }
+
+        /// <summary>A change with none of create, update or delete set fails its own row, reporting nothing, and the rest of the batch is saved.</summary>
+        [Fact]
+        public async Task ChangeWithNoActionFailsItsRowAndKeepsTheRest()
+        {
+            var store = new FakeStructureDatabase();
+            store.AddStructure(5);
+            using var db = NewContext(store);
+            Track(db, store, 5);
+
+            var response = await NewService(db).Update(Request(new StructureChangeRequest(), Update(5)), new TestCallContext());
+
+            Assert.Equal(new[] { false, true }, response.Results.Select(r => r.Success).ToArray());
+            Assert.Equal(StructureChangeResponse.ActionOneofCase.None, response.Results[0].ActionCase);
+            Assert.Equal(new[] { 5L }, store.Saved);
+            Assert.True(store.Committed);
         }
 
         private static StructureService NewService(AnnotationContext db) => new(db, NullLogger<StructureService>.Instance);
