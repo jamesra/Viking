@@ -2066,6 +2066,12 @@ namespace Viking.UI.Controls
             foreach ((ChannelInfo channel, Section section) in visibleSection.ChannelSectionsToDraw())
             {
                 MappingBase Mapping = Viking.UI.State.volume.GetTileMapping(section.Number, ChannelToDraw(channel, visibleSection), this.CurrentTransform);
+                // A channel absent from this section (e.g., ABOVE on the first section of a multi-channel volume)
+                // has no tile mapping; skip it rather than dereferencing null, matching the sibling loops in
+                // QueueTextureLoadsForSectionAsync, CollectVisibleTilesForCaptureAsync, and DrawSection.
+                if (Mapping is null)
+                    continue;
+
                 await Mapping.Initialize(token);
                 if (token.IsCancellationRequested)
                     return false;
