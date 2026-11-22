@@ -1,4 +1,5 @@
 using System;
+using Google.Protobuf.WellKnownTypes;
 using gRPCAnnotationService;
 using gRPCAnnotationService.Protos;
 using Viking.AnnotationServiceTypes.gRPC.V1;
@@ -256,6 +257,68 @@ namespace ConnectomeDataModelCoreTests
 
             Assert.Throws<ArgumentException>(() => LocationService.ApplyUpdate(incoming, stored, "reviewer"));
             Assert.Equal("original", stored.Username);
+        }
+    }
+
+    /// <summary>
+    /// Pins <see cref="LocationService.BeginIncrementalQuery"/>, the watermark-stamping helper shared by
+    /// GetLocationChanges, GetLocationChangesInMosaicRegion, GetAnnotationsInMosaicRegion,
+    /// StreamLocationChangesInMosaicRegion and StreamAnnotationsInMosaicRegion: ModifiedAfter must agree with
+    /// <see cref="TimestampFilters.ModifiedAfterOrNull"/> for an unset and a real watermark, and QueryExecutedTime
+    /// must stamp QueryStart exactly, since a polling caller relies on it to not miss a concurrent write. Needs no
+    /// database.
+    /// </summary>
+    public class LocationServiceBeginIncrementalQueryTests
+    {
+        [Fact]
+        public void BeginIncrementalQuery_NullTimestamp_ModifiedAfterIsNull()
+        {
+            var (_, _, modifiedAfter) = LocationService.BeginIncrementalQuery(null);
+
+            Assert.Null(modifiedAfter);
+        }
+
+        /// <summary>
+        /// Before SqlDateTime.MinValue is where TimestampFilters.ModifiedAfterOrNull and a naive
+        /// Timestamp.ToDateTime() disagree, so this is the case that actually proves ModifiedAfter is
+        /// delegated to TimestampFilters rather than reimplemented.
+        /// </summary>
+        [Fact]
+        public void BeginIncrementalQuery_PreSqlMinimumTimestamp_ModifiedAfterIsNull()
+        {
+            var watermark = Timestamp.FromDateTime(DateTime.SpecifyKind(DateTime.MinValue, DateTimeKind.Utc));
+
+            var (_, _, modifiedAfter) = LocationService.BeginIncrementalQuery(watermark);
+
+            Assert.Equal(TimestampFilters.ModifiedAfterOrNull(watermark), modifiedAfter);
+            Assert.Null(modifiedAfter);
+        }
+
+        [Fact]
+        public void BeginIncrementalQuery_RealTimestamp_ModifiedAfterMatchesTimestampFilters()
+        {
+            var watermark = Timestamp.FromDateTime(new DateTime(2026, 1, 15, 12, 30, 0, DateTimeKind.Utc));
+
+            var (_, _, modifiedAfter) = LocationService.BeginIncrementalQuery(watermark);
+
+            Assert.Equal(TimestampFilters.ModifiedAfterOrNull(watermark), modifiedAfter);
+            Assert.Equal(new DateTime(2026, 1, 15, 12, 30, 0, DateTimeKind.Utc), modifiedAfter);
+        }
+
+        /// <summary>
+        /// QueryStart must be the same instant QueryExecutedTime reports (not a second, separately sampled
+        /// "now"), since a polling caller trusts QueryExecutedTime as the instant the read started, and it
+        /// must be real UTC, since Timestamp.ToDateTime() always returns UTC.
+        /// </summary>
+        [Fact]
+        public void BeginIncrementalQuery_QueryExecutedTimeRoundTripsQueryStart()
+        {
+            var before = DateTime.UtcNow;
+            var (queryStart, queryExecutedTime, _) = LocationService.BeginIncrementalQuery(null);
+            var after = DateTime.UtcNow;
+
+            Assert.Equal(DateTime.SpecifyKind(queryStart, DateTimeKind.Utc), queryExecutedTime.ToDateTime());
+            Assert.InRange(queryStart, before, after);
         }
     }
 }

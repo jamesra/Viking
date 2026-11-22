@@ -165,8 +165,7 @@ namespace gRPCAnnotationService
             try
             {
                 var ct = context.CancellationToken;
-                var queryStart = DateTime.UtcNow;
-                var modifiedAfter = TimestampFilters.ModifiedAfterOrNull(request.ModifiedAfterThisUtcTime);
+                var (_, queryExecutedTime, modifiedAfter) = BeginIncrementalQuery(request.ModifiedAfterThisUtcTime);
 
                 var query = _context.Locations.AsNoTracking().Where(l => l.Z == request.Section);
                 if (modifiedAfter.HasValue)
@@ -176,7 +175,7 @@ namespace gRPCAnnotationService
 
                 var response = new GetLocationChangesResponse
                 {
-                    QueryExecutedTime = Timestamp.FromDateTime(queryStart)
+                    QueryExecutedTime = queryExecutedTime
                 };
                 response.Results.AddRange(rows.Select(l => l.ToProtobufMessage()));
                 await AttachLocationLinksAsync(response.Results, ct);
@@ -194,15 +193,14 @@ namespace gRPCAnnotationService
             try
             {
                 var ct = context.CancellationToken;
-                var queryStart = DateTime.UtcNow;
-                var modifiedAfter = TimestampFilters.ModifiedAfterOrNull(request.ModifiedAfterThisUtcTime);
+                var (_, queryExecutedTime, modifiedAfter) = BeginIncrementalQuery(request.ModifiedAfterThisUtcTime);
 
                 var rows = await MosaicRegionQuery(request.Z, request.Region, request.MinRadius, modifiedAfter)
                     .ToListAsync(ct);
 
                 var response = new GetLocationChangesInMosaicRegionResponse
                 {
-                    QueryExecutedTime = Timestamp.FromDateTime(queryStart)
+                    QueryExecutedTime = queryExecutedTime
                 };
                 response.Results.AddRange(rows.Select(l => l.ToProtobufMessage()));
                 await AttachLocationLinksAsync(response.Results, ct);
@@ -221,13 +219,12 @@ namespace gRPCAnnotationService
             try
             {
                 var ct = context.CancellationToken;
-                var queryStart = DateTime.UtcNow;
-                var modifiedAfter = TimestampFilters.ModifiedAfterOrNull(request.ModifiedAfterThisUtcTime);
+                var (_, queryExecutedTime, modifiedAfter) = BeginIncrementalQuery(request.ModifiedAfterThisUtcTime);
                 var loaded = await LoadMosaicAnnotationsAsync(request.Z, request.Region, request.MinRadius, modifiedAfter, ct);
                 var response = new GetAnnotationsInMosaicRegionResponse
                 {
                     Result = ToAnnotationSet(loaded),
-                    QueryExecutedTime = Timestamp.FromDateTime(DateTime.SpecifyKind(queryStart, DateTimeKind.Utc))
+                    QueryExecutedTime = queryExecutedTime
                 };
                 response.DeletedIds.AddRange(await DeletedIdsSince(request.Z, modifiedAfter, ct));
                 return response;
@@ -246,9 +243,7 @@ namespace gRPCAnnotationService
         {
             try
             {
-                var queryStart = DateTime.UtcNow;
-                var queryExecutedTime = Timestamp.FromDateTime(DateTime.SpecifyKind(queryStart, DateTimeKind.Utc));
-                var modifiedAfter = TimestampFilters.ModifiedAfterOrNull(request.ModifiedAfterThisUtcTime);
+                var (_, queryExecutedTime, modifiedAfter) = BeginIncrementalQuery(request.ModifiedAfterThisUtcTime);
                 var ct = context.CancellationToken;
 
                 var batch = new List<EfLocation>(RegionStreamBatchSize);
@@ -299,9 +294,7 @@ namespace gRPCAnnotationService
         {
             try
             {
-                var queryStart = DateTime.UtcNow;
-                var queryExecutedTime = Timestamp.FromDateTime(DateTime.SpecifyKind(queryStart, DateTimeKind.Utc));
-                var modifiedAfter = TimestampFilters.ModifiedAfterOrNull(request.ModifiedAfterThisUtcTime);
+                var (_, queryExecutedTime, modifiedAfter) = BeginIncrementalQuery(request.ModifiedAfterThisUtcTime);
                 var ct = context.CancellationToken;
 
                 var loaded = await LoadMosaicAnnotationsAsync(request.Z, request.Region, request.MinRadius, modifiedAfter, ct);
@@ -589,6 +582,19 @@ namespace gRPCAnnotationService
 
         /// <summary>Mosaic pixels within which two stored points are the same point.</summary>
         private const double PointTolerance = 1e-6;
+
+        /// <summary>
+        /// Stamps the time before an incremental query reads, so a caller polling for changes cannot miss a
+        /// write that lands while the query runs, and decodes the client's watermark. Shared by
+        /// GetLocationChanges, GetLocationChangesInMosaicRegion, GetAnnotationsInMosaicRegion,
+        /// StreamLocationChangesInMosaicRegion and StreamAnnotationsInMosaicRegion.
+        /// </summary>
+        internal static (DateTime QueryStart, Timestamp QueryExecutedTime, DateTime? ModifiedAfter) BeginIncrementalQuery(Timestamp modifiedAfterThisUtcTime)
+        {
+            var queryStart = DateTime.UtcNow;
+            var queryExecutedTime = Timestamp.FromDateTime(DateTime.SpecifyKind(queryStart, DateTimeKind.Utc));
+            return (queryStart, queryExecutedTime, TimestampFilters.ModifiedAfterOrNull(modifiedAfterThisUtcTime));
+        }
 
         async Task<SectionAnnotationsInMosaicBoundsResult> LoadMosaicAnnotationsAsync(
             long z, ProtoRectangle region, double minRadius, DateTime? queryDate, CancellationToken ct)
