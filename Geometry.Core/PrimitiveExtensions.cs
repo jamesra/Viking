@@ -832,7 +832,12 @@ namespace Geometry
         /// <param name="points"></param>
         /// <param name="testPoint"></param>
         /// <param name="MinDistance"></param>
-        /// <returns></returns>
+        /// <returns>
+        /// The first index that holds the minimum distance, so a closed ring's first vertex wins over its closing
+        /// duplicate. A NaN distance counts as the minimum: the first such index comes back with a NaN
+        /// <paramref name="MinDistance"/>.
+        /// </returns>
+        /// <exception cref="InvalidOperationException"><paramref name="points"/> is empty.</exception>
         public static int NearestPoint(this ICollection<Vector2> points, Vector2 testPoint, out double MinDistance)
         {
             double[] distances = [.. points.Select(p => Vector2.Distance(p, testPoint))];
