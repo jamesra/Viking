@@ -45,6 +45,19 @@ namespace WebAnnotationTests
             Assert.IsTrue(vm.SegmentationUseMaskInput);
         }
 
+        /// <summary>Polygon control-point opacity is a 0–1 fraction; out-of-range values are clamped.</summary>
+        [TestMethod]
+        public void PolygonPointOpacity_ClampedToZeroOneRange()
+        {
+            var vm = new AnnotationPreferencesDialogViewModel();
+            vm.PolygonPointOpacity = -0.5;
+            Assert.AreEqual(0.0, vm.PolygonPointOpacity, Tolerance);
+            vm.PolygonPointOpacity = 1.5;
+            Assert.AreEqual(1.0, vm.PolygonPointOpacity, Tolerance);
+            vm.PolygonPointOpacity = 0.6;
+            Assert.AreEqual(0.6, vm.PolygonPointOpacity, Tolerance);
+        }
+
         /// <summary>The Max Auto-Segment Downsample preference reaches 6 (Muller cell main columns) and no further.</summary>
         [TestMethod]
         public void AutoPolygonizeMaxDownsample_AcceptsSixAndClampsAboveIt()

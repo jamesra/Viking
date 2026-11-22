@@ -2,6 +2,7 @@
 
 using System;
 using System.Windows.Forms;
+using Viking.Common;
 using WebAnnotation.UI.AutoPolygonize;
 using GeometryVector2 = Geometry.Vector2;
 
@@ -104,8 +105,8 @@ namespace WebAnnotation.UI.Commands.Segmentation
             double leftX = mask.Left - BoundsGapPixels - r;
             bool buttonsRight = rightX + r <= right;
             double buttonX = buttonsRight ? rightX : leftX - r >= left ? leftX : right - r;
-            buttonX = Clamp(buttonX, left + r, right - r);
-            double buttonY = Clamp(mask.Center.Y, top + offset + r, bottom - offset - r);
+            buttonX = MathUtils.Clamp(buttonX, left + r, right - r);
+            double buttonY = MathUtils.Clamp(mask.Center.Y, top + offset + r, bottom - offset - r);
             GeometryVector2 accept = new(buttonX, buttonY - offset);
             GeometryVector2 cancel = new(buttonX, buttonY + offset);
             ScreenBox buttons = new(buttonX - r, accept.Y - r, buttonX + r, cancel.Y + r);
@@ -113,7 +114,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
             const double h = LabelFontPixels;
             double labelX = labelWidth >= right - left
                 ? (left + right) / 2
-                : Clamp(mask.Center.X, left + labelWidth / 2, right - labelWidth / 2);
+                : MathUtils.Clamp(mask.Center.X, left + labelWidth / 2, right - labelWidth / 2);
 
             double belowY = mask.Bottom + BoundsGapPixels + h / 2;
             double aboveY = mask.Top - BoundsGapPixels - h / 2;
@@ -125,11 +126,8 @@ namespace WebAnnotation.UI.Commands.Segmentation
             if (label.Overlaps(buttons))
                 labelY = labelBelow ? buttons.Bottom + BoundsGapPixels + h / 2 : buttons.Top - BoundsGapPixels - h / 2;
 
-            labelY = Clamp(labelY, top + h / 2, bottom - h / 2);
+            labelY = MathUtils.Clamp(labelY, top + h / 2, bottom - h / 2);
             return new MaskEditChrome(accept, cancel, r, new GeometryVector2(labelX, labelY), buttonsRight, labelBelow);
         }
-
-        /// <summary><paramref name="value"/> kept in [<paramref name="low"/>, <paramref name="high"/>]; <paramref name="low"/> wins when they cross.</summary>
-        private static double Clamp(double value, double low, double high) => Math.Max(low, Math.Min(high, value));
     }
 }

@@ -255,7 +255,7 @@ namespace WebAnnotation.WPF.Forms
             get => _labelRotation;
             set
             {
-                double clampedValue = double.IsNaN(value) ? DefaultLabelRotation : Math.Round(Math.Max(0.0, Math.Min(1.0, value)), 2);
+                double clampedValue = double.IsNaN(value) ? DefaultLabelRotation : Math.Round(MathUtils.Clamp(value, 0.0, 1.0), 2);
                 if (_labelRotation != clampedValue)
                 {
                     _labelRotation = clampedValue;
@@ -1133,7 +1133,7 @@ namespace WebAnnotation.WPF.Forms
             get => _polygonPointOpacity;
             set
             {
-                double clamped = Math.Max(0.0, Math.Min(1.0, value));
+                double clamped = MathUtils.Clamp(value, 0.0, 1.0);
                 if (Math.Abs(_polygonPointOpacity - clamped) > 0.0001)
                 {
                     _polygonPointOpacity = clamped;

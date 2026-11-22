@@ -455,7 +455,7 @@ namespace WebAnnotation
             }
 
             private static double ClampLabelRotation(double value) =>
-                double.IsNaN(value) ? DEFAULT_LABEL_ROTATION : Math.Max(0.0, Math.Min(1.0, value));
+                double.IsNaN(value) ? DEFAULT_LABEL_ROTATION : MathUtils.Clamp(value, 0.0, 1.0);
 
             /// <summary>
             /// The rotation gain G <see cref="Geometry.LabelLayout.Fit(Geometry.LabelContent, double)"/> takes for
