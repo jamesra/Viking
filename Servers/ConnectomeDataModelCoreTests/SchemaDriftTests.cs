@@ -30,9 +30,12 @@ namespace ConnectomeDataModelCoreTests
     /// that no longer matches a difference also fails, so fixing the drift forces the entry to be removed.
     /// </para>
     /// <para>
-    /// Stored procedures are compared by name only, between the update script (replayed by
+    /// Stored procedures are compared by name, between the update script (replayed by
     /// <see cref="ReplayProcedures"/>) and <c>dbo/Stored Procedures</c>, and the sqlproj build list must hold
-    /// exactly those files. Procedure bodies are not compared.
+    /// exactly those files. The body is otherwise not compared, except for which table-valued type named
+    /// <c>..._list</c> (<see cref="ReplayProcedureListTypes"/>) each <c>@parameter</c> or <c>DECLARE</c> uses:
+    /// <c>integer_list</c> and <c>mem_integer_list</c> (the memory-optimized one added by DBVersion 79) are not
+    /// interchangeable, so using the wrong one changes behavior, unlike a formatting difference elsewhere in the body.
     /// </para>
     /// <para>
     /// Functions get the same name-only check (<see cref="ReplayFunctions"/>, <c>dbo/Functions</c>, the sqlproj build
@@ -119,6 +122,30 @@ namespace ConnectomeDataModelCoreTests
             [$"procedure SelectNearestChildAttachLocationCandidates only in {SqlProject}, not in {UpdateScript}"] = NoDbVersionStep,
             [$"procedure SelectNearestParentAttachCandidatesForLocations only in {SqlProject}, not in {UpdateScript}"] = NoDbVersionStep,
             [$"procedure SelectNearestParentAttachLocationCandidates only in {SqlProject}, not in {UpdateScript}"] = NoDbVersionStep,
+        };
+
+        private const string StaleMemoryOptimizedCopy =
+            "A later DBVersion step (after the sqlproj copy under dbo/Stored Procedures was last updated) ALTERed this " +
+            "procedure to declare mem_integer_list, the memory-optimized table type (see DBVersion 79), where it had none " +
+            "or had integer_list before. The sqlproj has no mem_integer_list type to switch to (see NoSqlProjectFile on " +
+            "WeightedStructureCenters3D), so a database built from the SSDT project would run the older, slower body. " +
+            "Fixing it needs the memory-optimized type and filegroup added to the sqlproj: a separate, higher-risk SQL change.";
+
+        /// <summary>
+        /// Differences in which table-valued type named <c>..._list</c> a procedure's parameters or <c>DECLARE</c>s use,
+        /// between <c>CreateUpdateDatabase.sql</c> and <c>dbo/Stored Procedures</c>, keyed by the text
+        /// <see cref="CompareProcedureListTypes"/> reports.
+        /// </summary>
+        private static readonly Dictionary<string, string> AllowedProcedureListTypeDifferences = new()
+        {
+            [$"procedure SelectSectionAnnotationsInVolumeBounds list types: mem_integer_list in {UpdateScript}, integer_list in {SqlProject}"] =
+                StaleMemoryOptimizedCopy,
+            [$"procedure SelectSectionAnnotationsInMosaicBounds list types: mem_integer_list in {UpdateScript}, integer_list in {SqlProject}"] =
+                StaleMemoryOptimizedCopy,
+            [$"procedure SelectSectionLocationsAndLinksInVolumeBounds list types: mem_integer_list in {UpdateScript},  in {SqlProject}"] =
+                StaleMemoryOptimizedCopy,
+            [$"procedure SelectSectionLocationsAndLinksInMosaicBounds list types: mem_integer_list in {UpdateScript},  in {SqlProject}"] =
+                StaleMemoryOptimizedCopy,
         };
 
         /// <summary>
@@ -568,6 +595,69 @@ namespace ConnectomeDataModelCoreTests
         }
 
         [Fact]
+        public void UpdateScriptAndSqlProjectAgreeOnProcedureListTypeUsage()
+        {
+            var differences = new SortedSet<string>(
+                CompareProcedureListTypes(
+                    UpdateScript, ReplayProcedureListTypes(ReadUpdateScript()), SqlProject, ReadSqlProjectProcedureListTypes()),
+                StringComparer.Ordinal);
+
+            AssertOnlyAllowed(differences, AllowedProcedureListTypeDifferences, "procedure list-type difference");
+        }
+
+        [Fact]
+        public void ReplayProcedureListTypesIgnoresDescriptiveTextAndStopsAtTheNextStatement()
+        {
+            // "Added integer_list type" is a PRINT message, not a declaration: this is a real regression an earlier
+            // version of this parser had, since it matched any "..._list" word anywhere in the procedure's span.
+            // dbo.unrelated_list is likewise text, not a declaration of P's, and must not leak in from past the
+            // next statement the span is bounded by.
+            var types = ReplayProcedureListTypes(
+                "CREATE PROCEDURE [dbo].[P] @A integer_list READONLY AS BEGIN\n" +
+                "  DECLARE @B mem_integer_list\n" +
+                "  PRINT N'Added integer_list type'\n" +
+                "END\n" +
+                "CREATE TYPE dbo.unrelated_list AS TABLE ([ID] bigint NOT NULL)\n");
+
+            Assert.Equal(new[] { "integer_list", "mem_integer_list" }, types["P"].ToArray());
+        }
+
+        [Fact]
+        public void ReplayProcedureListTypesReplacesOnAlterAndForgetsOnDrop()
+        {
+            var types = ReplayProcedureListTypes(
+                "CREATE PROCEDURE [dbo].[P] @A integer_list READONLY AS BEGIN SELECT 1 END\n" +
+                "ALTER PROCEDURE [dbo].[P] @A mem_integer_list READONLY AS BEGIN SELECT 1 END\n" +
+                "CREATE PROCEDURE [dbo].[Q] @C integer_list READONLY AS BEGIN SELECT 1 END\n" +
+                "DROP PROCEDURE Q\n");
+
+            Assert.Equal(new[] { "mem_integer_list" }, types["P"].ToArray());
+            Assert.False(types.ContainsKey("Q"), "a dropped procedure should not be reported");
+        }
+
+        [Fact]
+        public void ProcedureListTypeCompareReportsAKnownMismatchAndNoOthers()
+        {
+            // Confirms the comparator is not silent by construction: SelectStructureCenter3D agrees on integer_list
+            // in both sources, so mutating the sqlproj copy to mem_integer_list must be the one difference reported.
+            var script = ReplayProcedureListTypes(ReadUpdateScript());
+            var sqlproj = ReadSqlProjectProcedureListTypes();
+            Assert.Empty(CompareProcedureListTypes(UpdateScript, script, SqlProject, sqlproj)
+                .Where(d => d.StartsWith("procedure SelectStructureCenter3D ")));
+
+            var mutatedSqlproj = new Dictionary<string, SortedSet<string>>(sqlproj)
+            {
+                ["SelectStructureCenter3D"] = new SortedSet<string>(new[] { "mem_integer_list" }, StringComparer.Ordinal),
+            };
+
+            var differences = CompareProcedureListTypes(UpdateScript, script, SqlProject, mutatedSqlproj).ToList();
+
+            Assert.Contains(
+                $"procedure SelectStructureCenter3D list types: integer_list in {UpdateScript}, mem_integer_list in {SqlProject}",
+                differences);
+        }
+
+        [Fact]
         public void CompareReportsADroppedColumn()
         {
             var original = ParseCreateTables(ReadMinimalSchema());
@@ -873,6 +963,72 @@ namespace ConnectomeDataModelCoreTests
                 yield return $"procedure {name} only in {nameA}, not in {nameB}";
             foreach (var name in setB.Except(setA))
                 yield return $"procedure {name} only in {nameB}, not in {nameA}";
+        }
+
+        /// <summary>Marks the start of a CREATE/ALTER/DROP of a table, type, procedure, function, trigger or view, used
+        /// only to bound one procedure's span in <see cref="ReplayProcedureListTypes"/>: the span runs from its own
+        /// CREATE/ALTER to the next statement this matches, so a later object's text (a PRINT message, a sibling
+        /// procedure) is never read as part of it.</summary>
+        private static readonly Regex DdlStatementStart = new(
+            @"\b(?:CREATE(?:\s+OR\s+ALTER)?|ALTER|DROP)\s+(?:PROC(?:EDURE)?|FUNCTION|TRIGGER|TABLE|TYPE|VIEW)\b",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        /// <summary>An <c>@parameter</c> or <c>DECLARE @variable</c> typed as a table-valued type named <c>..._list</c>.
+        /// Requires the leading <c>@</c> so a PRINT message or comment that merely mentions a type's name by itself
+        /// (<c>N'Added integer_list type'</c>) is not read as a declaration.</summary>
+        private static readonly Regex ListTypeDeclaration = new(@"@\w+\s+(?<type>\w*_list)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        /// <summary>
+        /// For each dbo procedure a database built by CreateUpdateDatabase.sql ends with (replayed like
+        /// <see cref="ReplayProcedures"/>), the set of <c>..._list</c> table-valued types its parameters and
+        /// <c>DECLARE</c>s use in its last CREATE/ALTER, bounded by the next statement <see cref="DdlStatementStart"/>
+        /// matches (or end of file). CREATE/ALTER replaces the set, DROP removes the entry. Comments are removed first.
+        /// </summary>
+        private static Dictionary<string, SortedSet<string>> ReplayProcedureListTypes(string sql)
+        {
+            sql = StripComments(sql);
+            var boundaries = DdlStatementStart.Matches(sql).Select(m => m.Index).Append(sql.Length).OrderBy(i => i).ToArray();
+            var result = new Dictionary<string, SortedSet<string>>(StringComparer.Ordinal);
+            foreach (Match m in ProcedureStatement.Matches(sql))
+            {
+                var name = m.Groups["name"].Value;
+                var verb = Regex.Replace(m.Groups["verb"].Value, @"\s+", " ").ToUpperInvariant();
+                if (verb == "DROP")
+                {
+                    result.Remove(name);
+                    continue;
+                }
+
+                var end = boundaries.First(b => b > m.Index);
+                var body = sql.Substring(m.Index, end - m.Index);
+                result[name] = new SortedSet<string>(
+                    ListTypeDeclaration.Matches(body).Select(t => t.Groups["type"].Value.ToLowerInvariant()), StringComparer.Ordinal);
+            }
+            return result;
+        }
+
+        /// <summary>The <c>..._list</c> table-valued types each <c>dbo/Stored Procedures/*.sql</c> file's parameters and
+        /// <c>DECLARE</c>s use, by the procedure's file name.</summary>
+        private static Dictionary<string, SortedSet<string>> ReadSqlProjectProcedureListTypes()
+        {
+            var directory = RepoFile("Servers/AnnotationDatabase/dbo/Stored Procedures");
+            var result = new Dictionary<string, SortedSet<string>>(StringComparer.Ordinal);
+            foreach (var file in Directory.GetFiles(directory, "*.sql"))
+            {
+                var text = StripComments(File.ReadAllText(file));
+                result[Path.GetFileNameWithoutExtension(file)] = new SortedSet<string>(
+                    ListTypeDeclaration.Matches(text).Select(t => t.Groups["type"].Value.ToLowerInvariant()), StringComparer.Ordinal);
+            }
+            return result;
+        }
+
+        /// <summary>Procedures present in both sources whose <c>..._list</c> type sets differ, as stable sentences (the allow-list keys).</summary>
+        private static IEnumerable<string> CompareProcedureListTypes(
+            string nameA, Dictionary<string, SortedSet<string>> a, string nameB, Dictionary<string, SortedSet<string>> b)
+        {
+            foreach (var name in a.Keys.Intersect(b.Keys))
+                if (!a[name].SetEquals(b[name]))
+                    yield return $"procedure {name} list types: {string.Join(",", a[name])} in {nameA}, {string.Join(",", b[name])} in {nameB}";
         }
 
         // ---- Functions --------------------------------------------------------------------------------
