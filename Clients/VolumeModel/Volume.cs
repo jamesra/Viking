@@ -362,6 +362,13 @@ namespace Viking.VolumeModel
         //A list of all channel names found in the volume
         //TODO: Modify to a per section basis?
         private static readonly List<string> _ChannelNames = [];
+
+        /// <summary>
+        /// Held for every read and write of <see cref="_ChannelNames"/>. The list is static, so every
+        /// <see cref="Volume"/> in the process shares it: a volume's load writes it from the thread that runs the load
+        /// (a thread-pool thread in Viking) and the channel setup UI reads it from the UI thread. Nothing is called
+        /// while it is held, so it cannot deadlock.
+        /// </summary>
         private static readonly object _channelNamesLock = new();
 
         /// <summary>
