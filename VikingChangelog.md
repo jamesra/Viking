@@ -11,7 +11,7 @@ Notes for whoever updates this file. Comments like this one are not shown in Vik
   changes, rename the unreleased heading to the new version; when a version ships, replace "not yet released" with the date
   and channel, for example "2026-10-26 (Viking Test, unsigned)".
 
-Committed application version: 1.2.153.0.
+Committed application version: 1.2.153.0. Last Viking Test build: 1.2.153 (2026-11-21).
 1.2.70, 1.2.75 and 1.2.143 were intermediate bumps and have no section of their own (1.2.143's change is listed under 1.2.144). Neither do the builds between 1.2.78 and 1.2.109;
 their changes are listed under 1.2.109. Builds 1.2.128 and 1.2.129 are listed under 1.2.129 (it went out as Viking Test
 and as a signed release on 2026-10-27). Viking Test builds 1.2.130 to 1.2.136 were folded into the 1.2.136 release on
@@ -30,7 +30,7 @@ version recorded in Clients/Viking/Viking/Viking.csproj when that work shipped. 
 Documentation/source/Client/versionhistory.rst.
 -->
 
-## 1.2.153 — not yet released
+## 1.2.153 — 2026-11-21 (Viking Test, unsigned)
 
 * **Clear Image Cache no longer freezes Viking.** The image cache is now cleared in the background, so you can keep working while a large cache is deleted. The status bar says when clearing starts and when it is done; only a failure still opens a message box.
 <!-- SectionViewerControl.menuClearTextureCache_Click runs State.ClearTextureCache on Task.Run (menu item disabled meanwhile). The folder is renamed aside and recreated first so tiles loading meanwhile go into the new folder; leftovers named Textures.clearing-* are removed by the next clear. -->
