@@ -71,7 +71,6 @@ namespace Microsoft.Extensions.DependencyInjection
             service.AddSingleton<IObjectConverter<IStructureLink, StructureLinkObj>, StructureLinkServerToClientConverter>();
             service.AddSingleton<IObjectConverter<StructureLinkObj, StructureLink>, StructureLinkClientToServerConverter>();
             service.AddSingleton<IObjectConverter<StructureLinkObj, IStructureLink>, StructureLinkClientToServerConverter>();
-            service.AddTransient<IObjectUpdater<StructureLinkObj, StructureLink>, StructureLinkServerToClientUpdater>();
             return service;
         }
 
@@ -81,7 +80,6 @@ namespace Microsoft.Extensions.DependencyInjection
             service.AddSingleton<IObjectConverter<IPermittedStructureLink, PermittedStructureLinkObj>, PermittedStructureLinkServerToClientConverter>();
             service.AddSingleton<IObjectConverter<PermittedStructureLinkObj, PermittedStructureLink>, PermittedStructureLinkClientToServerConverter>();
             service.AddSingleton<IObjectConverter<PermittedStructureLinkObj, IPermittedStructureLink>, PermittedStructureLinkClientToServerConverter>();
-            service.AddTransient<IObjectUpdater<PermittedStructureLinkObj, PermittedStructureLink>, PermittedStructureLinkServerToClientUpdater>();
             return service;
         }
          
