@@ -9436,7 +9436,8 @@ BEGIN TRANSACTION main
 	 EXEC('-- ufnCenterToCenterIntersectionPoint: where the segment from the centroid of @AShape to the centroid of @BShape
 -- meets @BShape. Returns the centroid of @AShape when @BShape contains it; otherwise the part of that segment
 -- inside @BShape (for a convex @BShape, a line from where the segment crosses its boundary to its centroid).
--- NULL when either shape has no centroid (points and lines).
+-- NULL when @AShape has no centroid (points and lines), or when @BShape has none and does not contain the centroid
+-- of @AShape.
 -- Parameters: @AShape, @BShape, geometries in the same space; @BShape should be a closed shape.
 -- Callers: none in this script; mapped by the EF model (AnnotationContext.ufnCenterToCenterIntersectionPoint).
 CREATE OR ALTER FUNCTION [dbo].[ufnCenterToCenterIntersectionPoint]

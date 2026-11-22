@@ -55,9 +55,10 @@ It skips SSDT extras (spatial indexes, morphology UDFs, `StructureSpatialCache`
 triggers, stored procedures). Geometry columns use SQL Server `geometry` so
 EF Core + NetTopologySuite still work.
 
-SQL tests for objects in the minimal schema are in
-`Servers/AnnotationDatabase/scripts/tests/`; each file's header gives its
-`sqlcmd` run command, and each rolls back everything it adds.
+SQL tests are in `Servers/AnnotationDatabase/scripts/tests/`; each file's header gives its
+`sqlcmd` run command and the database it needs. Most run on the minimal schema; the two `ufn*`
+tests need the database built by `CreateUpdateDatabase.sql`, because the minimal schema lacks
+those functions. Each test rolls back everything it adds, or only reads.
 
 ### Option B — Full AnnotationDatabase SSDT / sqlproj
 
