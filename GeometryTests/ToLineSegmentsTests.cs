@@ -216,6 +216,95 @@ namespace GeometryTests
             }).QuickCheckThrowOnFailure();
         }
 
+        /// <summary>
+        /// The rule the method had while it built every pair and caught the failure: a pair is skipped exactly when
+        /// the <see cref="LineSegment"/> constructor refuses it. The method now makes that decision itself, so this
+        /// reference fails the property if the two rules ever drift apart.
+        /// </summary>
+        private static LineSegment[] ConstructorReference(IList<Vector2> points)
+        {
+            List<LineSegment> segments = [];
+            for (int i = 0; i < points.Count - 1; i++)
+            {
+                try
+                {
+                    segments.Add(new LineSegment(points[i], points[i + 1]));
+                }
+                catch (ArgumentException)
+                {
+                }
+            }
+
+            return [.. segments];
+        }
+
+        /// <summary>
+        /// Distances between consecutive generated points: none, either side of <see cref="Tolerance.Epsilon"/>, and
+        /// ordinary pen-sample steps.
+        /// </summary>
+        private static readonly double[] Steps =
+            [0, 0, 0.0004, -0.0007, 0.00099, 0.00101, -0.0011, 0.0015, 1, -3, 250];
+
+        private static readonly double[] NonFinite = [double.NaN, double.PositiveInfinity, double.NegativeInfinity];
+
+        /// <summary>
+        /// A path that starts anywhere in a volume (coordinates to 900,000) and moves by <see cref="Steps"/> on each
+        /// axis, so adjacent points are often identical, within tolerance, or just outside it. About one point in
+        /// twenty has a NaN or infinite coordinate; the path continues from the finite position after it.
+        /// </summary>
+        private static Gen<Vector2[]> VolumeScalePath =>
+            from originX in Gen.Choose(-900_000, 900_000)
+            from originY in Gen.Choose(-900_000, 900_000)
+            from n in Gen.Choose(2, 40)
+            from stepsX in Gen.ArrayOf(n, Gen.Elements(Steps))
+            from stepsY in Gen.ArrayOf(n, Gen.Elements(Steps))
+            from nonFinite in Gen.ArrayOf(n, Gen.Choose(0, 119))
+            select BuildPath(originX, originY, stepsX, stepsY, nonFinite);
+
+        private static Vector2[] BuildPath(double x, double y, double[] stepsX, double[] stepsY, int[] nonFinite)
+        {
+            Vector2[] points = new Vector2[stepsX.Length];
+            for (int i = 0; i < points.Length; i++)
+            {
+                x += stepsX[i];
+                y += stepsY[i];
+                points[i] = nonFinite[i] switch
+                {
+                    < 3 => new Vector2(NonFinite[nonFinite[i]], y),
+                    < 6 => new Vector2(x, NonFinite[nonFinite[i] - 3]),
+                    _ => new Vector2(x, y),
+                };
+            }
+
+            return points;
+        }
+
+        /// <summary>
+        /// At volume-scale coordinates the method never throws and skips exactly the pairs the
+        /// <see cref="LineSegment"/> constructor rejects, for indexed and enumerated input.
+        /// </summary>
+        [TestMethod]
+        public void ToLineSegments_FsCheck_VolumeScale_SkipsExactlyThePairsLineSegmentRejects()
+        {
+            Prop.ForAll(Arb.From(VolumeScalePath), points =>
+            {
+                LineSegment[] expected = ConstructorReference(points);
+                bool hasSkip = expected.Length < points.Length - 1;
+                bool hasNonFinite = points.Any(p =>
+                    double.IsNaN(p.X) || double.IsInfinity(p.X) || double.IsNaN(p.Y) || double.IsInfinity(p.Y));
+
+                return SameEndpoints(expected, points.ToLineSegments()).Label("array matches the constructor's rule")
+                    .And(SameEndpoints(expected, new LinkedList<Vector2>(points).ToLineSegments())
+                        .Label("linked list matches the constructor's rule"))
+                    .Classify(hasSkip, "skipped pair")
+                    .Classify(hasNonFinite, "non-finite coordinate");
+            }).QuickCheckThrowOnFailure();
+        }
+
+        /// <summary>
+        /// Compares endpoints exactly, as <see cref="AssertSameSegments"/> does. <see cref="double.Equals(double)"/>
+        /// rather than <c>==</c>, so a NaN coordinate matches the same NaN coordinate.
+        /// </summary>
         private static bool SameEndpoints(LineSegment[] expected, LineSegment[] actual)
         {
             if (expected.Length != actual.Length)
@@ -223,8 +312,8 @@ namespace GeometryTests
 
             for (int i = 0; i < expected.Length; i++)
             {
-                if (expected[i].A.X != actual[i].A.X || expected[i].A.Y != actual[i].A.Y ||
-                    expected[i].B.X != actual[i].B.X || expected[i].B.Y != actual[i].B.Y)
+                if (!expected[i].A.X.Equals(actual[i].A.X) || !expected[i].A.Y.Equals(actual[i].A.Y) ||
+                    !expected[i].B.X.Equals(actual[i].B.X) || !expected[i].B.Y.Equals(actual[i].B.Y))
                     return false;
             }
 
