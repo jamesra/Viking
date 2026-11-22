@@ -1,9 +1,11 @@
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Viking.GrpcSectionCorrectionService;
@@ -166,12 +168,15 @@ namespace GrpcSectionCorrectionService.Tests
                 var publisher = new RecordingPublisher { ThrowOnVolumeUrl = "http://example/RC1.vikingxml" };
                 using VolumeCorrectionCatalog catalog = new(root);
                 var status = new RebuildStatusStore();
+                List<string> volumesDuringPublish = [];
+                publisher.OnPublish = () => volumesDuringPublish.Add(status.Snapshot().CurrentVolume);
                 IConfiguration config = new ConfigurationBuilder()
                     .AddInMemoryCollection(new Dictionary<string, string>
                     {
                         ["Corrections:RootDirectory"] = root
                     })
                     .Build();
+                var logger = new RecordingLogger<CorrectionRebuildRunner>();
 
                 var runner = new CorrectionRebuildRunner(
                     volumes,
@@ -180,13 +185,60 @@ namespace GrpcSectionCorrectionService.Tests
                     catalog,
                     status,
                     config,
-                    NullLogger<CorrectionRebuildRunner>.Instance);
+                    logger);
 
                 await runner.RunAsync(CancellationToken.None);
 
                 Assert.AreEqual(2, publisher.Calls.Count);
-                StringAssert.Contains(status.Snapshot().LastError, "RC1");
-                Assert.IsFalse(status.Snapshot().InProgress);
+                CollectionAssert.AreEqual(new[] { "RC1", "RC2" }, volumesDuringPublish);
+                CollectionAssert.AreEqual(
+                    new[] { "Section-correction rebuild failed for RC1 / (default)." },
+                    logger.Entries.Where(e => e.Level == LogLevel.Error).Select(e => e.Message).ToArray());
+                var snapshot = status.Snapshot();
+                Assert.AreEqual("RC1/(default): publish failed", snapshot.LastError);
+                Assert.AreEqual(2, snapshot.GroupsDone);
+                Assert.IsFalse(snapshot.InProgress);
+            }
+            finally
+            {
+                Directory.Delete(root, true);
+            }
+        }
+
+        [TestMethod]
+        public async Task RunAsync_PublisherCancels_StopsRunAndRecordsCancellationNotGroupFailure()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "rebuild-midcancel-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            try
+            {
+                var volumes = new StaticIdentityVolumeSource(
+                [
+                    new IdentityVolumeRow("RC1", "http://example/RC1.vikingxml", null, "RC1"),
+                    new IdentityVolumeRow("RC2", "http://example/RC2.vikingxml", null, "RC2")
+                ]);
+                var connections = new AnnotationConnectionResolver(
+                    new Dictionary<string, string> { ["RC1"] = "Server=a", ["RC2"] = "Server=b" }, template: null);
+                var publisher = new RecordingPublisher
+                {
+                    ThrowOnVolumeUrl = "http://example/RC1.vikingxml",
+                    ThrowError = new OperationCanceledException()
+                };
+                using VolumeCorrectionCatalog catalog = new(root);
+                var status = new RebuildStatusStore();
+                IConfiguration config = new ConfigurationBuilder()
+                    .AddInMemoryCollection(new Dictionary<string, string> { ["Corrections:RootDirectory"] = root })
+                    .Build();
+                var runner = new CorrectionRebuildRunner(
+                    volumes, connections, publisher, catalog, status, config, NullLogger<CorrectionRebuildRunner>.Instance);
+
+                await Assert.ThrowsExceptionAsync<OperationCanceledException>(() => runner.RunAsync(CancellationToken.None));
+
+                Assert.AreEqual(1, publisher.Calls.Count);
+                var snapshot = status.Snapshot();
+                Assert.AreEqual("Rebuild cancelled before it finished.", snapshot.LastError);
+                Assert.AreEqual(1, snapshot.GroupsDone);
+                Assert.IsFalse(snapshot.InProgress);
             }
             finally
             {

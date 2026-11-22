@@ -130,22 +130,9 @@ namespace Viking.GrpcSectionCorrectionService
                 _status.SetPlan(groups.Count);
                 foreach (IGrouping<(string Database, string StosGroup), IdentityVolumeRow> group in groups)
                 {
-                    _status.BeginGroup(group.Key.Database);
-                    try
-                    {
-                        await RebuildGroupAsync(group.Key.Database, group.Key.StosGroup, [.. group], force, cancellationToken)
-                            .ConfigureAwait(false);
-                    }
-                    catch (Exception ex) when (ex is not OperationCanceledException)
-                    {
-                        _logger.LogError(ex, "Section-correction rebuild failed for {Database} / {StosGroup}.",
-                            group.Key.Database, DisplayStos(group.Key.StosGroup));
-                        failures.Add($"{group.Key.Database}/{DisplayStos(group.Key.StosGroup)}: {ex.Message}");
-                    }
-                    finally
-                    {
-                        _status.EndGroup();
-                    }
+                    string failure = await TryRebuildGroupAsync(group, force, cancellationToken).ConfigureAwait(false);
+                    if (failure is not null)
+                        failures.Add(failure);
                 }
 
                 if (failures.Count > 0)
@@ -191,6 +178,38 @@ namespace Viking.GrpcSectionCorrectionService
                     CorrectionKeyComparer.Instance)];
 
         static string DisplayStos(string stosGroup) => string.IsNullOrEmpty(stosGroup) ? "(default)" : stosGroup;
+
+        /// <summary>
+        /// Rebuilds one group inside its status BeginGroup/EndGroup pair, logging a failure instead of throwing it.
+        /// </summary>
+        /// <param name="group">Contexts sharing one (database, StosGroup) correction set.</param>
+        /// <param name="force">See <see cref="RunAsync(string, bool, CancellationToken)"/>.</param>
+        /// <param name="cancellationToken">Passed to the publisher.</param>
+        /// <returns>The failure text for the status error, or null when the group succeeded or was skipped.</returns>
+        /// <exception cref="OperationCanceledException">Not caught, so cancellation ends the whole run.</exception>
+        async Task<string> TryRebuildGroupAsync(
+            IGrouping<(string Database, string StosGroup), IdentityVolumeRow> group,
+            bool force,
+            CancellationToken cancellationToken)
+        {
+            _status.BeginGroup(group.Key.Database);
+            try
+            {
+                await RebuildGroupAsync(group.Key.Database, group.Key.StosGroup, [.. group], force, cancellationToken)
+                    .ConfigureAwait(false);
+                return null;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogError(ex, "Section-correction rebuild failed for {Database} / {StosGroup}.",
+                    group.Key.Database, DisplayStos(group.Key.StosGroup));
+                return $"{group.Key.Database}/{DisplayStos(group.Key.StosGroup)}: {ex.Message}";
+            }
+            finally
+            {
+                _status.EndGroup();
+            }
+        }
 
         async Task RebuildGroupAsync(
             string database,

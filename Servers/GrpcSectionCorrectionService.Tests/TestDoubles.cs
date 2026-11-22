@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
 using Viking.GrpcSectionCorrectionService;
 using Viking.SectionCorrectionBuilder;
 
@@ -31,8 +32,9 @@ namespace GrpcSectionCorrectionService.Tests
             CancellationToken cancellationToken)
         {
             Calls.Add((annotationConnection, volumeUrl, options.OutputDirectory, options.StosGroups));
+            OnPublish?.Invoke();
             if (ThrowOnVolumeUrl is not null && volumeUrl == ThrowOnVolumeUrl)
-                throw new InvalidOperationException("publish failed");
+                throw ThrowError ?? new InvalidOperationException("publish failed");
             return Task.FromResult(0);
         }
 
@@ -49,6 +51,25 @@ namespace GrpcSectionCorrectionService.Tests
         }
 
         public string ThrowOnVolumeUrl { get; set; }
+
+        /// <summary>Thrown for <see cref="ThrowOnVolumeUrl"/>; null throws an <see cref="InvalidOperationException"/>.</summary>
+        public Exception ThrowError { get; set; }
+
+        /// <summary>Runs inside each SQL publish call, so a test can look at the rebuild status mid-group.</summary>
+        public Action OnPublish { get; set; }
+    }
+
+    sealed class RecordingLogger<T> : ILogger<T>
+    {
+        public List<(LogLevel Level, string Message)> Entries { get; } = [];
+
+        public IDisposable BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception exception,
+            Func<TState, Exception, string> formatter) =>
+            Entries.Add((logLevel, formatter(state, exception)));
     }
 
     sealed class ThrowingIdentityVolumeSource : IIdentityVolumeSource
