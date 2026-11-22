@@ -118,6 +118,7 @@
         <Compile Include="Commands\PenModeContactTests.cs" />
         <Compile Include="View\LocationLineHitTestTests.cs" />
         <Compile Include="View\LocationCanvasViewCompareToTests.cs" />
+        <Compile Include="View\FindVisibleLocationsTests.cs" />
         <Compile Include="View\LocationViewIndexTests.cs" />
         <Compile Include="Commands\SegmentationServiceSessionTests.cs" />
         <Compile Include="Commands\CommandConstructorBinderTests.cs" />
