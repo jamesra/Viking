@@ -427,6 +427,12 @@ namespace Geometry
         public T[] Values => [.. tableValueToLine.Keys];
 
 
+        /// <summary>
+        /// Files <paramref name="line"/> under <paramref name="value"/>. The unchecked add: the caller guarantees that
+        /// neither is in the grid yet. A Debug build asserts that. A Release build does not search the cells, so a
+        /// repeat is caught only by the lookup tables (<see cref="ArgumentException"/>), after the line has been filed
+        /// in its cells a second time. Use <see cref="TryAdd"/> when a line or value may repeat.
+        /// </summary>
         public void Add(LineSegment line, T value)
         {
             try
@@ -442,7 +448,15 @@ namespace Geometry
                     return;
                 }*/
 
-                AddLineToCells(in line);
+                //Not shared with TryAdd's loop on purpose. TryAdd searches each cell for the line before filing it;
+                //here the search is only a Debug.Assert, so a Release build does not scan every cell the line crosses.
+                IEnumerable<Coord> coords = GetCoordsForLine(in line);
+                foreach (Coord coord in coords)
+                {
+                    List<LineSegment> lines = _LineGrid[coord.iX, coord.iY];
+                    Debug.Assert(lines.Contains(line) == false);
+                    lines.Add(line);
+                }
 
                 tableLineToValue.Add(line, value);
                 tableValueToLine.Add(value, line);
@@ -455,6 +469,11 @@ namespace Geometry
 
 
 
+        /// <summary>
+        /// Files <paramref name="line"/> under <paramref name="value"/> unless either is already in the grid. The
+        /// checked add, for data that may repeat (duplicated structure links or location links).
+        /// </summary>
+        /// <returns>False, with the grid unchanged, when the line or the value is already present.</returns>
         public bool TryAdd(LineSegment line, T value)
         {
             try
@@ -475,7 +494,18 @@ namespace Geometry
                     if (tableLineToValue.ContainsKey(line))
                         return false;
 
-                    AddLineToCells(in line);
+                    //Add the line to all cells it belongs in 
+                    IEnumerable<Coord> coords = GetCoordsForLine(in line);
+                    foreach (Coord coord in coords)
+                    {
+                        List<LineSegment> lines = _LineGrid[coord.iX, coord.iY];
+
+                        //This happens when structurelinks or location links are duplicated in the database.f
+                        bool ContainsLine = lines.Contains(line);
+                        Debug.Assert(ContainsLine == false);
+                        if (!ContainsLine)
+                            lines.Add(line);
+                    }
 
                     Debug.Assert(tableLineToValue.ContainsKey(line) == false);
                     if (!tableLineToValue.ContainsKey(line))
@@ -502,6 +532,11 @@ namespace Geometry
 
         }
 
+        /// <summary>
+        /// Removes <paramref name="line"/> and its value. Use <see cref="TryRemove(LineSegment, out T)"/> when the
+        /// line may be absent.
+        /// </summary>
+        /// <exception cref="KeyNotFoundException">The line is not in the grid. Nothing has been changed.</exception>
         public void Remove(LineSegment line)
         {
             try
@@ -573,25 +608,6 @@ namespace Geometry
             finally
             {
                 rwLock.ExitUpgradeableReadLock();
-            }
-        }
-
-        /// <summary>
-        /// Files <paramref name="line"/> in every cell <see cref="GetCoordsForLine"/> returns for it, at most once per
-        /// cell, so a single <see cref="List{T}.Remove"/> per cell in <see cref="RemoveLine"/> clears it. Called by
-        /// <see cref="Add"/> and <see cref="TryAdd"/> while they hold the write lock.
-        /// </summary>
-        private void AddLineToCells(in LineSegment line)
-        {
-            foreach (Coord coord in GetCoordsForLine(in line))
-            {
-                List<LineSegment> lines = _LineGrid[coord.iX, coord.iY];
-
-                //This happens when structurelinks or location links are duplicated in the database.
-                bool ContainsLine = lines.Contains(line);
-                Debug.Assert(ContainsLine == false);
-                if (!ContainsLine)
-                    lines.Add(line);
             }
         }
 

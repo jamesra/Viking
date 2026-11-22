@@ -1,6 +1,7 @@
 using FsCheck;
 using Geometry;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace GeometryTests
@@ -258,6 +259,39 @@ namespace GeometryTests
             Assert.AreEqual(new LineSegment(), oldLine);
             Assert.AreEqual(1, grid.Count);
             CollectionAssert.AreEquivalent(new[] { 7 }, grid.GetValues(VolumeBounds));
+        }
+
+        /// <summary>
+        /// <c>Remove</c> of a line the grid does not hold throws before it touches a cell. The second missing line is
+        /// the case where touching the cells first would do damage: it equals the filed line within
+        /// <see cref="Tolerance.Epsilon"/>, so a cell's <c>List.Remove</c> would give up the filed line for it, but it
+        /// hashes apart, so the lookup table does not know it.
+        /// </summary>
+        [TestMethod]
+        public void LineSearchGrid_Remove_Missing_ThrowsBeforeAnyCellChanges()
+        {
+            LineSearchGrid<int> grid = new(VolumeBounds, 100);
+            LineSegment filed = new(new Vector2(100.0004, 200), new Vector2(90_000, 80_000));
+            grid.Add(filed, 7);
+
+            LineSegment elsewhere = new(new Vector2(500, 900), new Vector2(70_000, 20_000));
+            LineSegment nearEqual = new(new Vector2(100.0006, 200), new Vector2(90_000, 80_000));
+            Assert.IsTrue(filed.Equals(nearEqual), "premise: equal within the tolerance");
+            Assert.AreNotEqual(filed.GetHashCode(), nearEqual.GetHashCode(), "premise: hashed apart");
+
+            foreach (LineSegment missing in new[] { elsewhere, nearEqual })
+            {
+                Assert.ThrowsExactly<KeyNotFoundException>(() => grid.Remove(missing), $"Remove {missing}");
+                Assert.IsFalse(grid.TryRemove(missing, out int _), $"TryRemove {missing}");
+
+                Assert.AreEqual(1, grid.Count);
+                Assert.IsTrue(grid.Contains(filed));
+                CollectionAssert.AreEquivalent(new[] { 7 }, grid.GetValues(VolumeBounds), $"cells after {missing}");
+            }
+
+            grid.Remove(filed);
+            Assert.AreEqual(0, grid.Count);
+            CollectionAssert.AreEquivalent(new int[0], grid.GetValues(VolumeBounds));
         }
     }
 }
