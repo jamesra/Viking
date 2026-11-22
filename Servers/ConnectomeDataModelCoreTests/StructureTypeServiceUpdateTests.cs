@@ -10,6 +10,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Data.Common;
 using System.Linq;
+using System.Security.Claims;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -18,6 +19,7 @@ using Viking.DataModel.Annotation;
 using Xunit;
 using EfStructureType = Viking.DataModel.Annotation.StructureType;
 using ProtoStructureType = Viking.AnnotationServiceTypes.gRPC.V1.Protos.StructureType;
+using Timestamp = Google.Protobuf.WellKnownTypes.Timestamp;
 
 namespace ConnectomeDataModelCoreTests
 {
@@ -27,7 +29,9 @@ namespace ConnectomeDataModelCoreTests
     /// structure batch Update do, and that each change sees the changes before it in the same batch:
     /// an update or delete of a type the batch deleted fails its own row and the delete stands. A delete of a
     /// type still in use, or a create or move under a parent that is missing or that the batch deleted, fails its own row instead of
-    /// failing the whole save, and so does a move of a type under itself or one of its descendants. No database is contacted: interceptors stand in for the connection, the Id lookups and
+    /// failing the whole save, and so does a move of a type under itself or one of its descendants,
+    /// and a change with no action set. Each write is stamped with the caller's name, and a create with the time of the call,
+    /// whatever the payload carries. No database is contacted: interceptors stand in for the connection, the Id lookups and
     /// SaveChanges, which assigns identity values the way SQL Server would.
     /// </summary>
     public class StructureTypeServiceUpdateTests
@@ -438,14 +442,67 @@ namespace ConnectomeDataModelCoreTests
             }).QuickCheckThrowOnFailure();
         }
 
+        /// <summary>The Username a write stores is the caller's, never the one the payload carries.</summary>
+        [Fact]
+        public async Task CreateAndUpdateAreStampedWithTheCallerNotThePayloadUsername()
+        {
+            using var db = NewContext(new IdentityOnSave(firstId: 1000), new FakeStructureTypeTable(Stored(1, "Old")));
+            var create = CreateOf("A");
+            create.Create.Username = "forged";
+            var update = UpdateOf(1, "New");
+            update.Update.Username = "forged";
+
+            var response = await UpdateAs("caller", db, create, update);
+
+            Assert.Equal("caller", response.Results[0].Created.Username);
+            Assert.Equal("caller", response.Results[1].Updated.Username);
+        }
+
+        /// <summary>A create's Created and LastModified are the time of the call, never the times the payload carries.</summary>
+        [Fact]
+        public async Task CreateIsStampedWithTheTimeOfTheCallNotThePayloadTimes()
+        {
+            using var db = NewContext(new IdentityOnSave(firstId: 1000));
+            var create = CreateOf("A");
+            create.Create.Created = Timestamp.FromDateTime(new DateTime(2001, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+            create.Create.LastModified = Timestamp.FromDateTime(new DateTime(2002, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+
+            var before = DateTime.UtcNow;
+            var response = await Update(db, create);
+            var after = DateTime.UtcNow;
+
+            var created = Assert.Single(response.Results).Created;
+            Assert.InRange(created.Created.ToDateTime(), before, after);
+            Assert.Equal(created.Created, created.LastModified);
+        }
+
+        /// <summary>A change with none of create, update or delete set fails its own row, reporting nothing, and the rest of the batch is saved.</summary>
+        [Fact]
+        public async Task ChangeWithNoActionFailsItsRowAndKeepsTheRest()
+        {
+            var identity = new IdentityOnSave(firstId: 1000);
+            using var db = NewContext(identity, new FakeStructureTypeTable(Stored(1, "Old")));
+
+            var response = await Update(db, new StructureTypeChangeRequest(), UpdateOf(1, "New"));
+
+            Assert.Equal(1, identity.SaveCount);
+            Assert.Equal(new[] { false, true }, response.Results.Select(r => r.Success).ToArray());
+            Assert.Equal(StructureTypeChangeResponse.ActionOneofCase.None, response.Results[0].ActionCase);
+            Assert.Equal((EntityState.Modified, 1L, "New"), Assert.Single(identity.Types));
+        }
+
         private static Dictionary<long, long?> TrackedParents(AnnotationContext db) =>
             db.ChangeTracker.Entries<EfStructureType>().ToDictionary(e => e.Entity.Id, e => e.Entity.ParentId);
 
-        private static Task<UpdateStructureTypesResponse> Update(AnnotationContext db, params StructureTypeChangeRequest[] changes)
+        private static Task<UpdateStructureTypesResponse> Update(AnnotationContext db, params StructureTypeChangeRequest[] changes) =>
+            UpdateAs(null, db, changes);
+
+        /// <summary>Sends the batch as <paramref name="caller"/>; null sends it as an anonymous caller.</summary>
+        private static Task<UpdateStructureTypesResponse> UpdateAs(string caller, AnnotationContext db, params StructureTypeChangeRequest[] changes)
         {
             var request = new UpdateStructureTypesRequest();
             request.Objs.AddRange(changes);
-            return new StructureTypeService(db, NullLogger<StructureTypeService>.Instance).Update(request, new TestCallContext());
+            return new StructureTypeService(db, NullLogger<StructureTypeService>.Instance).Update(request, new TestCallContext(caller));
         }
 
         private static StructureTypeChangeRequest UpdateOf(long id, string name, long? parentId = null)
@@ -582,13 +639,22 @@ namespace ConnectomeDataModelCoreTests
             }
         }
 
-        /// <summary>Call context carrying an anonymous HTTP context (as ASP.NET Core hosting supplies) and an uncancelled token.</summary>
+        /// <summary>
+        /// Call context carrying an HTTP context (as ASP.NET Core hosting supplies) and an uncancelled token. The
+        /// HTTP context is anonymous unless a caller name is given, which signs it in under that name.
+        /// </summary>
         private sealed class TestCallContext : ServerCallContext
         {
             /// <summary>Key Grpc.AspNetCore's GetHttpContext reads from <see cref="ServerCallContext.UserState"/>.</summary>
             private const string HttpContextKey = "__HttpContext";
 
-            public TestCallContext() => UserState[HttpContextKey] = new DefaultHttpContext();
+            public TestCallContext(string caller = null)
+            {
+                var http = new DefaultHttpContext();
+                if (caller != null)
+                    http.User = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimTypes.Name, caller) }, authenticationType: "test"));
+                UserState[HttpContextKey] = http;
+            }
 
             protected override string MethodCore => "test";
             protected override string HostCore => "localhost";
