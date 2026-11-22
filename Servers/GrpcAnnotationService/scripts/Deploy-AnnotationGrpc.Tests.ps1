@@ -14,6 +14,8 @@
     arguments, so no real docker command runs: -WhatIf must skip `up`, a real run must call
     `up -d --build grpc-annotation-service`, and a running project must keep its port. -Status
     must print each project's endpoint and health line and call nothing but `compose ls` and `ps`.
+    A first run (no env file yet) must take the Identity block from -Environment: Test keeps the
+    template's DevTest block, Production lists the identity.codepharm.net introspection client to fill in.
 
     The Production guard is tested in a child PowerShell process, with arguments that stop the
     script before docker: -Environment Production without -ConfirmProduction (or with -Remove)
@@ -39,7 +41,8 @@ if ($errors.Count -gt 0) { throw "Cannot parse ${scriptPath}: $($errors[0].Messa
 $helperNames = 'Get-ProjectName', 'Find-FreePort', 'Get-UnfilledKeys', 'Get-ComposeVariables',
                'Invoke-ComposeService', 'Get-PublishedPort', 'Get-ServicePorts', 'Test-TlsHandshake',
                'Wait-ServiceReady', 'Start-ComposeProject', 'Get-StatusLine',
-               'Read-EnvFileValues', 'Get-HostComposeVariables', 'Get-MissingComposeInputs'
+               'Read-EnvFileValues', 'Get-HostComposeVariables', 'Get-MissingComposeInputs',
+               'Get-TemplateLinesForEnvironment'
 $helperSource = $ast.FindAll({
         param($node)
         $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $helperNames -contains $node.Name
@@ -103,8 +106,8 @@ function Stop-LoopbackTlsServer($Server) {
 }
 
 Describe 'Deploy-AnnotationGrpc helper loading' {
-    It 'finds all fourteen helpers and all four settings in the script' {
-        @($helperSource).Count | Should Be 14
+    It 'finds all fifteen helpers and all four settings in the script' {
+        @($helperSource).Count | Should Be 15
         @($settingSource).Count | Should Be 4
     }
 }
@@ -188,6 +191,47 @@ Describe 'Deploy-AnnotationGrpc helpers' {
         }
         It 'trims leading whitespace from key names' {
             @(Get-UnfilledKeys @('   A=REPLACE_WITH_X'))[0] | Should BeExactly 'A'
+        }
+    }
+
+    Context 'Get-TemplateLinesForEnvironment' {
+        $template = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\config-template\build\docker-env-template.txt'))
+        $activeIdentity = { param($l) @($l | Where-Object { $_ -match '^\s*IdentityServer__' }) }
+        $sample = @('# --- Identity ---', 'IdentityServer__Endpoint=http://devtest/', 'Other=1',
+                    '# IdentityServer__Endpoint=https://prod/', '#IdentityServer__ClientId=REPLACE_WITH_ID',
+                    '# see Servers/IdentityServer/DevTest', '# Other=2')
+
+        It 'returns the template unchanged for Test' {
+            $out = @(Get-TemplateLinesForEnvironment $template 'Test')
+            ($out -join "`n") | Should BeExactly ($template -join "`n")
+        }
+        It 'keeps the template''s DevTest Identity block active for Test' {
+            $id = & $activeIdentity @(Get-TemplateLinesForEnvironment $template 'Test')
+            ($id -join "`n") | Should Match ([regex]::Escape('IdentityServer__Endpoint=http://host.docker.internal:5020/'))
+        }
+        It 'makes the template''s identity.codepharm.net block the only active Identity block for Production' {
+            $out = @(Get-TemplateLinesForEnvironment $template 'Production')
+            $id = & $activeIdentity $out
+            @($id | Where-Object { $_ -like 'IdentityServer__Endpoint=*' }) -join '|' | Should BeExactly 'IdentityServer__Endpoint=https://identity.codepharm.net:5001/'
+            @($id | Where-Object { $_ -like 'IdentityServer__AllowHttpMetadata=*' }) -join '|' | Should BeExactly 'IdentityServer__AllowHttpMetadata=false'
+            ($id -join "`n") | Should Not Match 'host\.docker\.internal|DevTestIntrospectionSecret'
+            $keys = @($id | ForEach-Object { ($_ -split '=', 2)[0] })
+            @($keys | Sort-Object -Unique).Count | Should Be $keys.Count
+        }
+        It 'lists the Production introspection client as unfilled, beside the template''s other placeholders' {
+            $keys = @(Get-UnfilledKeys @(Get-TemplateLinesForEnvironment $template 'Production'))
+            $keys -join ',' | Should BeExactly ((@(Get-UnfilledKeys $template) + 'IdentityServer__ClientId', 'IdentityServer__ClientSecret') -join ',')
+        }
+        It 'changes only IdentityServer__ lines, and only by adding or removing the comment marker' {
+            $out = @(Get-TemplateLinesForEnvironment $sample 'Production')
+            $out.Count | Should Be $sample.Count
+            $out -join "`n" | Should BeExactly (@('# --- Identity ---', '# IdentityServer__Endpoint=http://devtest/', 'Other=1',
+                    'IdentityServer__Endpoint=https://prod/', 'IdentityServer__ClientId=REPLACE_WITH_ID',
+                    '# see Servers/IdentityServer/DevTest', '# Other=2') -join "`n")
+        }
+        It 'leaves every line alone for an environment other than Production' {
+            (@(Get-TemplateLinesForEnvironment $sample 'Test') -join "`n") | Should BeExactly ($sample -join "`n")
+            (@(Get-TemplateLinesForEnvironment $sample '') -join "`n") | Should BeExactly ($sample -join "`n")
         }
     }
 
@@ -517,6 +561,37 @@ Describe 'Deploy-AnnotationGrpc start step (docker faked)' {
             { & $scriptPath -Database Pester -EnvFile $envPath -Port $port -WhatIf 6>$null } | Should Throw 'already in use'
         }
         finally { $listeners | ForEach-Object { $_.Stop() } }
+    }
+    It 'first run -WhatIf for Test lists the connection string and the DevTest hint, and creates nothing' {
+        $calls.Clear(); $fake.ps = ''
+        $newEnv = Join-Path $TestDrive 'NewTest.env'
+        $out = & $scriptPath -Database Pester -EnvFile $newEnv -WhatIf 6>&1 | Out-String
+        $out | Should Match '(?m)^  ConnectionStrings__AnnotationConnection\r?$'
+        $out | Should Not Match 'IdentityServer__Client'
+        $out | Should Match ([regex]::Escape('template defaults are the retired DevTest instance'))
+        Test-Path -LiteralPath $newEnv | Should Be $false
+        @(& $composeCalls).Count | Should Be 0
+    }
+    It 'first run -WhatIf for Production lists the identity.codepharm.net introspection client to fill in' {
+        $calls.Clear(); $fake.ps = ''
+        $newEnv = Join-Path $TestDrive 'NewProduction.env'
+        $out = & $scriptPath -Database Pester -Environment Production -ConfirmProduction -EnvFile $newEnv -WhatIf 6>&1 | Out-String
+        $out | Should Match '(?m)^  ConnectionStrings__AnnotationConnection\r?$'
+        $out | Should Match '(?m)^  IdentityServer__ClientId\r?$'
+        $out | Should Match '(?m)^  IdentityServer__ClientSecret\r?$'
+        $out | Should Not Match 'DevTest'
+        Test-Path -LiteralPath $newEnv | Should Be $false
+        @(& $composeCalls).Count | Should Be 0
+    }
+    It 'first run for Production writes the identity.codepharm.net block active and the DevTest block commented' {
+        $calls.Clear(); $fake.ps = ''
+        $newEnv = Join-Path $TestDrive 'WrittenProduction.env'
+        & $scriptPath -Database Pester -Environment Production -ConfirmProduction -EnvFile $newEnv 6>$null
+        $written = @(Get-Content -LiteralPath $newEnv)
+        @($written | Where-Object { $_ -match '^IdentityServer__Endpoint=' }) -join '|' | Should BeExactly 'IdentityServer__Endpoint=https://identity.codepharm.net:5001/'
+        @($written | Where-Object { $_ -match '^# IdentityServer__Endpoint=http://host\.docker\.internal:5020/$' }).Count | Should Be 1
+        @($written | Where-Object { $_ -match '^ConnectionStrings__AnnotationConnection=.*Database=Pester;' }).Count | Should Be 1
+        @(& $composeCalls).Count | Should Be 0
     }
 }
 

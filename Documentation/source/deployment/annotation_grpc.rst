@@ -61,7 +61,10 @@ hostname and proxy upstream if it is reached through the proxy.
    name (and ``-SqlServer``) filled in, then stops and lists the keys that still hold a
    ``REPLACE_WITH_`` placeholder. The file is ``D:\Docker\Builds\GrpcAnnotationService\<database>.env``
    unless ``-EnvFile`` names another; it must be outside the repo because it holds credentials.
-   Fill in those keys and the ``IdentityServer__*`` values (see Configuration above).
+   Fill in those keys and the ``IdentityServer__*`` values (see Configuration above). ``-Environment``
+   picks the Identity block: ``Test`` keeps the DevTest Identity Server; ``Production`` makes the
+   identity.codepharm.net block active and lists its ``IdentityServer__ClientId`` and
+   ``IdentityServer__ClientSecret`` among the keys to fill in.
 3. Run the command again. It refuses to go on while a placeholder is left; otherwise it checks the
    configuration with ``docker compose config --quiet``, runs
    ``docker compose up -d --build grpc-annotation-service``, waits up to 120 s for the HTTPS port to

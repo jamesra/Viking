@@ -37,8 +37,10 @@
         pwsh -NonInteractive.
       - The env file must live outside the repo, and its values are never printed: only
         key names are shown.
-      - Identity settings are left exactly as the template has them; this script does not
-        choose an Identity Server.
+      - Identity settings come from -Environment only: when the env file is created, Test keeps the
+        template's DevTest Identity Server block and Production makes its identity.codepharm.net block
+        active, whose introspection client is then listed as keys to fill in. A token from one issuer
+        is a 401 against the other. An existing env file is never rewritten.
       - The script never runs schema changes or connects to the database.
 
 .PARAMETER Database
@@ -57,7 +59,8 @@
     above 5011, skipping 5020 (Identity DevTest).
 
 .PARAMETER Environment
-    Test (default) or Production. Production also requires -ConfirmProduction.
+    Test (default) or Production. Production also requires -ConfirmProduction. Picks the
+    Identity Server block of a new env file (see Safety contract).
 
 .PARAMETER ConfirmProduction
     Acknowledges a Production deployment or removal. Separate from -Confirm so it works
@@ -190,6 +193,25 @@ function Get-UnfilledKeys([string[]] $Lines) {
     return @($Lines |
         Where-Object { $_ -notmatch '^\s*#' -and $_ -match '^\s*([^=\s]+)\s*=.*REPLACE_WITH_' } |
         ForEach-Object { ($_ -split '=', 2)[0].Trim() })
+}
+
+<#
+.SYNOPSIS
+    Returns the env template lines with the IdentityServer__* block that the environment selects made active.
+.DESCRIPTION
+    Pure. Test (or any other value) returns the lines unchanged: the template's active block is the
+    DevTest Identity Server. Production swaps the IdentityServer__* lines: each active one is commented
+    out and each commented one (the template's identity.codepharm.net block, whose client id and secret
+    are REPLACE_WITH_ placeholders) becomes active, so Get-UnfilledKeys asks for the introspection client
+    instead of the DevTest values being kept. No value is read or invented.
+#>
+function Get-TemplateLinesForEnvironment([string[]] $Lines, [string] $Environment) {
+    if ($Environment -ne 'Production') { return $Lines }
+    return @($Lines | ForEach-Object {
+            if ($_ -match '^\s*#\s*(IdentityServer__[^=\s]+\s*=.*)$') { $Matches[1] }
+            elseif ($_ -match '^\s*IdentityServer__[^=\s]+\s*=') { "# $_" }
+            else { $_ }
+        })
 }
 
 <#
@@ -503,7 +525,7 @@ if (-not (Test-Path -LiteralPath $envFull)) {
     if (-not (Test-Path -LiteralPath $templatePath)) {
         throw "Missing template $templatePath"
     }
-    $lines = Get-Content -LiteralPath $templatePath
+    $lines = Get-TemplateLinesForEnvironment (Get-Content -LiteralPath $templatePath) $Environment
     $lines = $lines | ForEach-Object {
         if ($_ -match '^\s*ConnectionStrings__AnnotationConnection=') {
             $line = $_ -replace '(?i)(Database=)[^;]*', "`${1}$Database"
@@ -524,7 +546,9 @@ if (-not (Test-Path -LiteralPath $envFull)) {
     }
     Write-Host 'Fill in these keys in the env file, then re-run:'
     Get-UnfilledKeys $lines | ForEach-Object { Write-Host "  $_" }
-    Write-Host '  IdentityServer__* : point at the real Identity issuer (template defaults are the retired DevTest instance).'
+    if ($Environment -ne 'Production') {
+        Write-Host '  IdentityServer__* : point at the real Identity issuer (template defaults are the retired DevTest instance).'
+    }
     return
 }
 
