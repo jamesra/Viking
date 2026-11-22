@@ -602,6 +602,46 @@ namespace ConnectomeDataModelCoreTests
             Assert.True(store.Committed);
         }
 
+        /// <summary>A batch with no rows answers with no results and commits, without a query or a change to what is stored.</summary>
+        [Fact]
+        public async Task EmptyBatchAnswersNoResultsWithoutAQuery()
+        {
+            var store = new FakeStructureDatabase();
+            store.AddStructure(1);
+            using var db = NewContext(store);
+
+            var response = await NewService(db).Update(Request(), new TestCallContext());
+
+            Assert.Empty(response.Results);
+            Assert.Equal(0, store.Queries);
+            Assert.Equal(0, store.TypeQueries);
+            Assert.Empty(store.Saved);
+            Assert.Equal(new[] { 1L }, store.Rows.Keys);
+            Assert.True(store.Committed);
+        }
+
+        /// <summary>
+        /// Two updates of one structure in a batch both succeed, in order: each row reports the structure as its own
+        /// update left it, and the structure is saved once.
+        /// </summary>
+        [Fact]
+        public async Task UpdatingAStructureTwiceReportsEachUpdateAndSavesItOnce()
+        {
+            var store = new FakeStructureDatabase();
+            store.AddStructure(1);
+            using var db = NewContext(store);
+            Track(db, store, 1);
+            var again = Update(1);
+            again.Update.Label = "again";
+
+            var response = await NewService(db).Update(Request(Update(1), again), new TestCallContext());
+
+            Assert.Equal(new[] { (true, "edited"), (true, "again") },
+                response.Results.Select(r => (r.Success, r.Updated.Label)).ToArray());
+            Assert.Equal(new[] { 1L }, store.Saved);
+            Assert.True(store.Committed);
+        }
+
         private static StructureService NewService(AnnotationContext db) => new(db, NullLogger<StructureService>.Instance);
 
         private static StructureChangeRequest Delete(long id) => new() { Delete = id };
