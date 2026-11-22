@@ -117,7 +117,7 @@ namespace RTree
         private readonly Dictionary<T, Rectangle> ItemsToRects = [];
 
         //the recursion methods require a delegate to retrieve data
-        private delegate void intproc(int x);
+        private delegate void IntProc(int x);
 
         [NonSerialized]
         readonly System.Threading.ReaderWriterLockSlim rwLock = new();
@@ -542,7 +542,7 @@ namespace RTree
         }
 
 
-        private void nearest(Point p, intproc v, double furthestDistance)
+        private void nearest(Point p, IntProc v, double furthestDistance)
         {
             Node<T> rootNode = getNode(rootNodeId);
 
@@ -660,7 +660,7 @@ namespace RTree
         }
 
 
-        private void intersects(Rectangle r, intproc v)
+        private void intersects(Rectangle r, IntProc v)
         {
             Node<T> rootNode = getNode(rootNodeId);
             intersects(r, v, rootNode);
@@ -739,7 +739,7 @@ namespace RTree
         /// </summary>
         private bool ContainsKeyUnlocked(T obj) => ItemsToIds.ContainsKey(obj);
 
-        private void contains(Rectangle r, intproc v)
+        private void contains(Rectangle r, IntProc v)
         {
             // find all rectangles in the tree that are contained by the passed rectangle
             // written to be non-recursive (should model other searches on this?)
@@ -1226,7 +1226,7 @@ namespace RTree
         /// <param name="r"></param>
         /// <param name="v"></param>
         /// <param name="n"></param>
-        private void intersects(Rectangle r, intproc v, Node<T> n)
+        private void intersects(Rectangle r, IntProc v, Node<T> n)
         {
             for (int i = 0; i < n.entryCount; i++)
             {
