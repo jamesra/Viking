@@ -209,7 +209,7 @@ namespace Viking.UI.WPF
                 return 1;
 
             int fit = (int)Math.Floor(width / ColumnWidth);
-            return Math.Max(1, Math.Min(fit, rowCount));
+            return MathUtils.Clamp(fit, 1, rowCount);
         }
 
         /// <summary>
@@ -218,7 +218,7 @@ namespace Viking.UI.WPF
         /// </summary>
         public static IReadOnlyList<(int Start, int Count)> SplitIntoColumns(int rowCount, int columns)
         {
-            columns = Math.Max(1, Math.Min(columns, Math.Max(rowCount, 1)));
+            columns = MathUtils.Clamp(columns, 1, Math.Max(rowCount, 1));
             List<(int, int)> runs = new(columns);
             int start = 0;
             for (int c = 0; c < columns; c++)

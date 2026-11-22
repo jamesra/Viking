@@ -64,7 +64,7 @@ namespace Viking.UI.WPF
             if (entryCount <= 1 || double.IsNaN(width) || width <= 0)
                 return 1;
 
-            return Math.Max(1, Math.Min((int)Math.Floor(width / ColumnWidth), entryCount));
+            return MathUtils.Clamp((int)Math.Floor(width / ColumnWidth), 1, entryCount);
         }
 
         /// <summary>The strip pages from where an entry picked in the dropdown is; the combo box keeps no selection.</summary>

@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Data;
+using Viking.Common;
 
 namespace Viking.UI.WPF.Converters
 {
@@ -76,7 +77,7 @@ namespace Viking.UI.WPF.Converters
         {
             if (value is string s && int.TryParse(s, NumberStyles.Integer, culture ?? CultureInfo.InvariantCulture, out int result))
             {
-                int clamped = Math.Max(Minimum, Math.Min(Maximum, result));
+                int clamped = MathUtils.Clamp(result, Minimum, Maximum);
                 return clamped;
             }
             return Binding.DoNothing;
