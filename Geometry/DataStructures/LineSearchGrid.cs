@@ -442,13 +442,7 @@ namespace Geometry
                     return;
                 }*/
 
-                IEnumerable<Coord> coords = GetCoordsForLine(in line);
-                foreach (Coord coord in coords)
-                {
-                    List<LineSegment> lines = _LineGrid[coord.iX, coord.iY];
-                    Debug.Assert(lines.Contains(line) == false);
-                    lines.Add(line);
-                }
+                AddLineToCells(in line);
 
                 tableLineToValue.Add(line, value);
                 tableValueToLine.Add(value, line);
@@ -481,18 +475,7 @@ namespace Geometry
                     if (tableLineToValue.ContainsKey(line))
                         return false;
 
-                    //Add the line to all cells it belongs in 
-                    IEnumerable<Coord> coords = GetCoordsForLine(in line);
-                    foreach (Coord coord in coords)
-                    {
-                        List<LineSegment> lines = _LineGrid[coord.iX, coord.iY];
-
-                        //This happens when structurelinks or location links are duplicated in the database.f
-                        bool ContainsLine = lines.Contains(line);
-                        Debug.Assert(ContainsLine == false);
-                        if (!ContainsLine)
-                            lines.Add(line);
-                    }
+                    AddLineToCells(in line);
 
                     Debug.Assert(tableLineToValue.ContainsKey(line) == false);
                     if (!tableLineToValue.ContainsKey(line))
@@ -525,19 +508,7 @@ namespace Geometry
             {
                 rwLock.EnterWriteLock();
 
-                //Add the line to all cells it belongs in 
-                IEnumerable<Coord> coords = GetCoordsForLine(in line);
-                foreach (Coord coord in coords)
-                {
-                    List<LineSegment> lines = _LineGrid[coord.iX, coord.iY];
-                    Debug.Assert(lines.Contains(line));
-                    lines.Remove(line);
-                }
-
-                T value = tableLineToValue[line];
-                bool LineRemove = tableLineToValue.Remove(line);
-                bool ValueRemove = tableValueToLine.Remove(value);
-                Debug.Assert(LineRemove == ValueRemove);
+                RemoveLine(in line, tableLineToValue[line]);
             }
             finally
             {
@@ -558,19 +529,8 @@ namespace Geometry
                 {
                     rwLock.EnterWriteLock();
 
-                    //Add the line to all cells it belongs in 
-                    IEnumerable<Coord> coords = GetCoordsForLine(in line);
-                    foreach (Coord coord in coords)
-                    {
-                        List<LineSegment> lines = _LineGrid[coord.iX, coord.iY];
-                        Debug.Assert(lines.Contains(line));
-                        lines.Remove(line);
-                    }
-
                     value = tableLineToValue[line];
-                    bool LineRemove = tableLineToValue.Remove(line);
-                    bool ValueRemove = tableValueToLine.Remove(value);
-                    Debug.Assert(LineRemove == ValueRemove);
+                    RemoveLine(in line, value);
                     return true;
                 }
                 finally
@@ -602,18 +562,7 @@ namespace Geometry
                 {
                     rwLock.EnterWriteLock();
 
-                    //Add the line to all cells it belongs in 
-                    IEnumerable<Coord> coords = GetCoordsForLine(in OldLine);
-                    foreach (Coord coord in coords)
-                    {
-                        List<LineSegment> lines = _LineGrid[coord.iX, coord.iY];
-                        Debug.Assert(lines.Contains(OldLine));
-                        lines.Remove(OldLine);
-                    }
-
-                    bool LineRemove = tableLineToValue.Remove(OldLine);
-                    bool ValueRemove = tableValueToLine.Remove(value);
-                    Debug.Assert(LineRemove == ValueRemove);
+                    RemoveLine(in OldLine, value);
                     return true;
                 }
                 finally
@@ -625,6 +574,45 @@ namespace Geometry
             {
                 rwLock.ExitUpgradeableReadLock();
             }
+        }
+
+        /// <summary>
+        /// Files <paramref name="line"/> in every cell <see cref="GetCoordsForLine"/> returns for it, at most once per
+        /// cell, so a single <see cref="List{T}.Remove"/> per cell in <see cref="RemoveLine"/> clears it. Called by
+        /// <see cref="Add"/> and <see cref="TryAdd"/> while they hold the write lock.
+        /// </summary>
+        private void AddLineToCells(in LineSegment line)
+        {
+            foreach (Coord coord in GetCoordsForLine(in line))
+            {
+                List<LineSegment> lines = _LineGrid[coord.iX, coord.iY];
+
+                //This happens when structurelinks or location links are duplicated in the database.
+                bool ContainsLine = lines.Contains(line);
+                Debug.Assert(ContainsLine == false);
+                if (!ContainsLine)
+                    lines.Add(line);
+            }
+        }
+
+        /// <summary>
+        /// Removes <paramref name="line"/> from every cell it was filed in and drops its pairing with
+        /// <paramref name="value"/> from both lookup tables. Called by <see cref="Remove"/> and both
+        /// <c>TryRemove</c> overloads while they hold the write lock. The pair must be present: <see cref="Remove"/>
+        /// looks the value up before calling, so a missing line throws before any cell changes.
+        /// </summary>
+        private void RemoveLine(in LineSegment line, T value)
+        {
+            foreach (Coord coord in GetCoordsForLine(in line))
+            {
+                List<LineSegment> lines = _LineGrid[coord.iX, coord.iY];
+                Debug.Assert(lines.Contains(line));
+                lines.Remove(line);
+            }
+
+            bool LineRemove = tableLineToValue.Remove(line);
+            bool ValueRemove = tableValueToLine.Remove(value);
+            Debug.Assert(LineRemove == ValueRemove);
         }
 
         private Coord GetCoord(Vector2 position) => GetCoord(position.X, position.Y);
