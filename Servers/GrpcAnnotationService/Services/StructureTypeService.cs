@@ -9,6 +9,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Viking.DataModel.Annotation;
 using Viking.AnnotationServiceTypes.gRPC.V1.Protos;
+using EfStructureType = Viking.DataModel.Annotation.StructureType;
+using ProtoStructureType = Viking.AnnotationServiceTypes.gRPC.V1.Protos.StructureType;
 
 namespace gRPCAnnotationService
 {
@@ -113,7 +115,7 @@ namespace gRPCAnnotationService
                 var ct = context.CancellationToken;
                 var username = AnnotationRpc.CallerName(context);
                 var response = new UpdateStructureTypesResponse();
-                var pendingCreates = new List<(StructureTypeChangeResponse Response, Viking.DataModel.Annotation.StructureType Entity)>();
+                var pendingCreates = new List<(StructureTypeChangeResponse Response, EfStructureType Entity)>();
                 var inUse = await TypesInUseAsync(request.Objs
                     .Where(c => c.ActionCase == StructureTypeChangeRequest.ActionOneofCase.Delete)
                     .Select(c => c.Delete).ToHashSet(), ct);
@@ -122,67 +124,16 @@ namespace gRPCAnnotationService
 
                 foreach (var req in request.Objs)
                 {
-                    var row_response = new StructureTypeChangeResponse();
-
-                    switch (req.ActionCase)
+                    response.Results.Add(req.ActionCase switch
                     {
-                        case StructureTypeChangeRequest.ActionOneofCase.Create:
-                            if (req.Create.HasParentId && !liveParents.Contains(req.Create.ParentId))
-                            {
-                                row_response.Success = false;
-                                break;
-                            }
-
-                            var ef_obj = req.Create.ToStructureType();
-                            ef_obj.Username = username;
-                            ef_obj.Created = DateTime.UtcNow;
-                            ef_obj.LastModified = ef_obj.Created;
-                            var insertResult = await _context.StructureTypes.AddAsync(ef_obj, ct);
-                            row_response.Success = true;
-                            pendingCreates.Add((row_response, insertResult.Entity));
-                            if (ef_obj.ParentId.HasValue)
-                                newParents.Add(ef_obj.ParentId.Value);
-                            break;
-                        case StructureTypeChangeRequest.ActionOneofCase.Update:
-                            var obj = await FindLiveAsync(req.Update.Id, ct);
-                            var moves = obj != null && req.Update.HasParentId && req.Update.ParentId != obj.ParentId;
-                            if (obj != null && (!moves || (liveParents.Contains(req.Update.ParentId)
-                                                           && !await IsSelfOrDescendantAsync(req.Update.ParentId, obj.Id, ct))))
-                            {
-                                if (moves)
-                                    newParents.Add(req.Update.ParentId);
-
-                                // Tracked, so change tracking saves the new values.
-                                req.Update.Sync(ref obj);
-                                obj.Username = username;
-                                row_response.Success = true;
-                                row_response.Updated = obj.ToProtobufMessage();
-                            }
-                            else
-                            {
-                                row_response.Success = false;
-                            }
-                            break;
-                        case StructureTypeChangeRequest.ActionOneofCase.Delete:
-                            var EF_remove_row = await FindLiveAsync(req.Delete, ct);
-                            if (EF_remove_row != null && !inUse.Contains(req.Delete) && !newParents.Contains(req.Delete))
-                            {
-                                _context.StructureTypes.Remove(EF_remove_row);
-                                liveParents.Remove(req.Delete);
-                                row_response.Success = true;
-                                row_response.DeletedId = req.Delete;
-                            }
-                            else
-                            {
-                                row_response.Success = false;
-                            }
-                            break;
-                        default:
-                            row_response.Success = false;
-                            break;
-                    }
-
-                    response.Results.Add(row_response);
+                        StructureTypeChangeRequest.ActionOneofCase.Create =>
+                            await QueueCreateAsync(req.Create, username, liveParents, newParents, pendingCreates, ct),
+                        StructureTypeChangeRequest.ActionOneofCase.Update =>
+                            await QueueUpdateAsync(req.Update, username, liveParents, newParents, ct),
+                        StructureTypeChangeRequest.ActionOneofCase.Delete =>
+                            await QueueDeleteAsync(req.Delete, inUse, liveParents, newParents, ct),
+                        _ => new StructureTypeChangeResponse { Success = false },
+                    });
                 }
 
                 await _context.SaveChangesAsync(ct);
@@ -193,6 +144,74 @@ namespace gRPCAnnotationService
                 return response;
             }
             catch (Exception e) { throw AnnotationRpc.Failure(_logger, nameof(Update), e, context); }
+        }
+
+        /// <summary>
+        /// Adds one create of an <see cref="Update"/> batch to the change tracker, stamped with <paramref name="username"/>
+        /// and Created/LastModified, and records its ParentId in <paramref name="newParents"/>. Fails the row, adding
+        /// nothing, when it names a parent outside <paramref name="liveParents"/>. A queued row goes in
+        /// <paramref name="pendingCreates"/> so its Created can carry the Id the save assigns.
+        /// </summary>
+        private async Task<StructureTypeChangeResponse> QueueCreateAsync(ProtoStructureType create, string username,
+            HashSet<long> liveParents, HashSet<long> newParents,
+            List<(StructureTypeChangeResponse Response, EfStructureType Entity)> pendingCreates, CancellationToken ct)
+        {
+            if (create.HasParentId && !liveParents.Contains(create.ParentId))
+                return new StructureTypeChangeResponse { Success = false };
+
+            var row = create.ToStructureType();
+            row.Username = username;
+            row.Created = DateTime.UtcNow;
+            row.LastModified = row.Created;
+            var insertResult = await _context.StructureTypes.AddAsync(row, ct);
+            var rowResponse = new StructureTypeChangeResponse { Success = true };
+            pendingCreates.Add((rowResponse, insertResult.Entity));
+            if (row.ParentId.HasValue)
+                newParents.Add(row.ParentId.Value);
+            return rowResponse;
+        }
+
+        /// <summary>
+        /// Applies one update of an <see cref="Update"/> batch to the tracked type, stamped with <paramref name="username"/>.
+        /// Fails the row, changing nothing, when the type is absent as the batch so far leaves it, or when the update
+        /// changes ParentId to a parent outside <paramref name="liveParents"/> or to the type itself or one of its
+        /// descendants. A move that succeeds records its new parent in <paramref name="newParents"/>.
+        /// </summary>
+        private async Task<StructureTypeChangeResponse> QueueUpdateAsync(ProtoStructureType update, string username,
+            HashSet<long> liveParents, HashSet<long> newParents, CancellationToken ct)
+        {
+            var obj = await FindLiveAsync(update.Id, ct);
+            if (obj == null)
+                return new StructureTypeChangeResponse { Success = false };
+
+            var moves = update.HasParentId && update.ParentId != obj.ParentId;
+            if (moves && (!liveParents.Contains(update.ParentId) || await IsSelfOrDescendantAsync(update.ParentId, obj.Id, ct)))
+                return new StructureTypeChangeResponse { Success = false };
+
+            if (moves)
+                newParents.Add(update.ParentId);
+
+            // Tracked, so change tracking saves the new values.
+            update.Sync(ref obj);
+            obj.Username = username;
+            return new StructureTypeChangeResponse { Success = true, Updated = obj.ToProtobufMessage() };
+        }
+
+        /// <summary>
+        /// Marks one delete of an <see cref="Update"/> batch and takes the type out of <paramref name="liveParents"/>.
+        /// Fails the row when the type is absent as the batch so far leaves it, is in <paramref name="inUse"/>, or is a
+        /// parent an earlier create or update of the batch named (<paramref name="newParents"/>).
+        /// </summary>
+        private async Task<StructureTypeChangeResponse> QueueDeleteAsync(long id, HashSet<long> inUse,
+            HashSet<long> liveParents, HashSet<long> newParents, CancellationToken ct)
+        {
+            var row = await FindLiveAsync(id, ct);
+            if (row == null || inUse.Contains(id) || newParents.Contains(id))
+                return new StructureTypeChangeResponse { Success = false };
+
+            _context.StructureTypes.Remove(row);
+            liveParents.Remove(id);
+            return new StructureTypeChangeResponse { Success = true, DeletedId = id };
         }
 
         /// <summary>
@@ -287,7 +306,7 @@ namespace gRPCAnnotationService
         /// The type with this Id as the batch so far leaves it: Find looks in the change tracker before the
         /// database, and a type queued for delete counts as absent.
         /// </summary>
-        private async Task<Viking.DataModel.Annotation.StructureType> FindLiveAsync(long id, CancellationToken ct)
+        private async Task<EfStructureType> FindLiveAsync(long id, CancellationToken ct)
         {
             var row = await _context.StructureTypes.FindAsync(new object[] { id }, ct);
             return row == null || _context.Entry(row).State == EntityState.Deleted ? null : row;
