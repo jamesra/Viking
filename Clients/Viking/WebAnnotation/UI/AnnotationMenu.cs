@@ -28,11 +28,11 @@ namespace WebAnnotation
         private static ToolStripMenuItem? menuAutoPolygonizeCircles;
         /// <summary>Cancels the running opacity preview pass. Read and replaced only under <see cref="_circleOpacityUpdateLock"/>.</summary>
         private static CancellationTokenSource? _opacityUpdateCancellationTokenSource;
-        private static System.Threading.Timer? _circleOpacityUpdateTimer;
+        internal static System.Threading.Timer? _circleOpacityUpdateTimer;
         /// <summary>Guards the circle debounce timer and pending values, and <see cref="_opacityUpdateCancellationTokenSource"/>.</summary>
-        private static readonly object _circleOpacityUpdateLock = new();
-        private static double _pendingCircleOpacityParentless;
-        private static double _pendingCircleOpacityWithParent;
+        internal static readonly object _circleOpacityUpdateLock = new();
+        internal static double _pendingCircleOpacityParentless;
+        internal static double _pendingCircleOpacityWithParent;
 
         /// <summary>Shortest time between the starts of two label relayout passes while the Label rotation slider moves.</summary>
         internal static readonly TimeSpan LabelRelayoutInterval = TimeSpan.FromMilliseconds(50);
@@ -301,48 +301,7 @@ namespace WebAnnotation
             viewModel.CircleOpacityChanged += (parentlessOpacity, withParentOpacity) =>
             {
                 opacityPreviewed = true;
-
-                // Use the same throttling mechanism as polygon opacity
-                lock (_circleOpacityUpdateLock)
-                {
-                    _pendingCircleOpacityParentless = parentlessOpacity;
-                    _pendingCircleOpacityWithParent = withParentOpacity;
-
-                    _circleOpacityUpdateTimer?.Dispose();
-                    System.Threading.Timer? timer = null;
-                    timer = new System.Threading.Timer(_ =>
-                    {
-                        lock (_circleOpacityUpdateLock)
-                        {
-                            // Disposing a timer does not stop a callback already queued; skip one that was
-                            // replaced by a newer slider change or stopped by Cancel.
-                            if (!ReferenceEquals(timer, _circleOpacityUpdateTimer))
-                                return;
-
-                            CancellationToken token = StartNewOpacityPreviewPass();
-
-                            double parentless = _pendingCircleOpacityParentless;
-                            double withParent = _pendingCircleOpacityWithParent;
-
-                            _ = Task.Run(() =>
-                            {
-                                try
-                                {
-                                    UpdateVisibleSectionCircleOpacity(
-                                        parentless,
-                                        withParent,
-                                        token);
-                                }
-                                catch (OperationCanceledException) { }
-                                catch (Exception ex)
-                                {
-                                    Debug.WriteLine($"Error updating circle opacity: {ex.Message}");
-                                }
-                            });
-                        }
-                    }, null, 100, Timeout.Infinite);
-                    _circleOpacityUpdateTimer = timer;
-                }
+                StartDebouncedCircleOpacityUpdate(parentlessOpacity, withParentOpacity);
             };
 
             _preferencesDialog = new WebAnnotation.WPF.Forms.AnnotationPreferencesDialog(viewModel);
@@ -697,6 +656,78 @@ namespace WebAnnotation
                 _opacityUpdateCancellationTokenSource?.Dispose();
                 _opacityUpdateCancellationTokenSource = new CancellationTokenSource();
                 return _opacityUpdateCancellationTokenSource.Token;
+            }
+        }
+
+        /// <summary>
+        /// Debounces a circle-opacity slider change: stores the pending values and (re)starts a 100 ms one-shot
+        /// <see cref="System.Threading.Timer"/>. When the timer fires it cancels any running preview pass, reads
+        /// the latest pending values and updates visible-section circles on the thread pool. A newer call within
+        /// the debounce window replaces the timer, so only the last value is applied. All shared state is guarded
+        /// by <see cref="_circleOpacityUpdateLock"/>.
+        /// </summary>
+        internal static void StartDebouncedCircleOpacityUpdate(double parentlessOpacity, double withParentOpacity)
+        {
+            lock (_circleOpacityUpdateLock)
+            {
+                _pendingCircleOpacityParentless = parentlessOpacity;
+                _pendingCircleOpacityWithParent = withParentOpacity;
+
+                _circleOpacityUpdateTimer?.Dispose();
+                System.Threading.Timer? timer = null;
+                timer = new System.Threading.Timer(_ =>
+                {
+                    lock (_circleOpacityUpdateLock)
+                    {
+                        // Disposing a timer does not stop a callback already queued; skip one that was
+                        // replaced by a newer slider change or stopped by Cancel.
+                        if (!ReferenceEquals(timer, _circleOpacityUpdateTimer))
+                            return;
+
+                        CancellationToken token = StartNewOpacityPreviewPass();
+
+                        double parentless = _pendingCircleOpacityParentless;
+                        double withParent = _pendingCircleOpacityWithParent;
+
+                        _ = Task.Run(() =>
+                        {
+                            try
+                            {
+                                UpdateVisibleSectionCircleOpacity(
+                                    parentless,
+                                    withParent,
+                                    token);
+                            }
+                            catch (OperationCanceledException) { }
+                            catch (Exception ex)
+                            {
+                                Debug.WriteLine($"Error updating circle opacity: {ex.Message}");
+                            }
+                        });
+                    }
+                }, null, CircleOpacityDebounceMs, Timeout.Infinite);
+                _circleOpacityUpdateTimer = timer;
+            }
+        }
+
+        /// <summary>Debounce delay in milliseconds for the circle-opacity preview timer.</summary>
+        internal const int CircleOpacityDebounceMs = 100;
+
+        /// <summary>
+        /// Resets the circle-opacity debounce state for test isolation. Disposes any pending timer and
+        /// cancellation source, and clears the pending values. Must be called outside production code.
+        /// </summary>
+        internal static void ResetCircleOpacityDebounceForTests()
+        {
+            lock (_circleOpacityUpdateLock)
+            {
+                _circleOpacityUpdateTimer?.Dispose();
+                _circleOpacityUpdateTimer = null;
+                _opacityUpdateCancellationTokenSource?.Cancel();
+                _opacityUpdateCancellationTokenSource?.Dispose();
+                _opacityUpdateCancellationTokenSource = null;
+                _pendingCircleOpacityParentless = 0;
+                _pendingCircleOpacityWithParent = 0;
             }
         }
 
