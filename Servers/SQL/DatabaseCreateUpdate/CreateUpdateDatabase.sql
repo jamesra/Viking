@@ -9680,5 +9680,50 @@ CREATE OR ALTER FUNCTION [dbo].[ufnWeightedStructureCentroidXY]
 		      N'Weighted structure centroids keep full precision' ,getDate(),User_ID())
 	 COMMIT TRANSACTION ninetyseven
 	end
+
+	if(not(exists(select (1) from DBVersion where DBVersionID = 98)))
+	begin
+     print N'ufnLineFromPoints keeps full precision'
+	 BEGIN TRANSACTION ninetyeight
+
+	 /*The earlier definition wrote each coordinate with STR(x, 10, 8), ten characters in all, so a volume X of
+	   120003.3333 became 120003.333 and -120003.3333 became -120003.33. CONVERT(varchar(30), x, 3) writes the 17
+	   significant digits that read back as the same float. A line has no constructor that takes numbers, so the
+	   text stays; the rest of the body is unchanged.*/
+	 EXEC('-- ufnLineFromPoints: the line from point @P1 to point @P2, SRID 0. It is 3D when both points have Z, otherwise 2D.
+-- NULL when either point is NULL.
+-- Parameters: @P1, @P2, points in the same space.
+-- Callers: ufnLineFromLinkedShapes, ufnPerpendicularLineToIntersectionPointOfCircles,
+-- ufnCenterToCenterIntersectionPoint; mapped by the EF model (AnnotationContext.ufnLineFromPoints).
+CREATE OR ALTER FUNCTION dbo.ufnLineFromPoints(@P1 geometry, @P2 geometry)
+RETURNS geometry 
+AS 
+BEGIN
+	DECLARE @ret geometry
+	if @P1.Z IS NOT NULL AND @P2.Z IS NOT NULL
+		SET @ret = geometry::STLineFromText( ''LINESTRING ( '' + CONVERT(varchar(30), @P1.STX, 3) + '' '' +
+												   CONVERT(varchar(30), @P1.STY, 3) + '' '' +
+												   CONVERT(varchar(30), @P1.Z, 3) + '', '' +
+												   CONVERT(varchar(30), @P2.STX, 3) + '' '' +
+												   CONVERT(varchar(30), @P2.STY, 3) + '' '' +
+												   CONVERT(varchar(30), @P2.Z, 3) + '')'',0)
+	ELSE
+		SET @ret = geometry::STLineFromText( ''LINESTRING ( '' + CONVERT(varchar(30), @P1.STX, 3) + '' '' +
+												   CONVERT(varchar(30), @P1.STY, 3) + '', '' +
+												   CONVERT(varchar(30), @P2.STX, 3) + '' '' +
+												   CONVERT(varchar(30), @P2.STY, 3) + '')'',0)
+	RETURN @ret
+END ')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	INSERT INTO DBVersion values (98,
+		      N'ufnLineFromPoints keeps full precision' ,getDate(),User_ID())
+	 COMMIT TRANSACTION ninetyeight
+	end
 		   
 COMMIT TRANSACTION main

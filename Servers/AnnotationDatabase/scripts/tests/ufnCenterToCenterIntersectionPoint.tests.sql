@@ -18,10 +18,8 @@ IF OBJECT_ID(N'dbo.ufnCenterToCenterIntersectionPoint', N'FN') IS NULL
     THROW 50000, N'dbo.ufnCenterToCenterIntersectionPoint is missing: the database needs DBVersion 96 of CreateUpdateDatabase.sql.', 1;
 GO
 
--- Absolute tolerances in the shapes' own units. ufnLineFromPoints writes the two centroids with STR(x, 10, 8), ten
--- characters in all, so a coordinate keeps 7 or 8 decimals below 100 and 3 decimals at six digits. Each tolerance
--- is at least ten times that rounding.
-DECLARE @Tol float = 1e-6, @FarTol float = 5e-3;
+-- Absolute tolerance in the shapes' own units; ufnLineFromPoints passes the two centroids through exactly.
+DECLARE @Tol float = 1e-6;
 DECLARE @r geometry;
 
 -- B is the square (0,0)-(10,10), centroid (5, 5).
@@ -85,8 +83,8 @@ SET @r = dbo.ufnCenterToCenterIntersectionPoint(
     geometry::STGeomFromText('POLYGON((120000 40000, 120010 40000, 120000 40010, 120000 40000))', 0),
     geometry::STGeomFromText('POLYGON((121000 40000, 121120 40000, 121000 40120, 121000 40000))', 0));
 IF @r IS NULL OR @r.STGeometryType() <> N'LineString'
-   OR ABS(@r.STLength() - SQRT(POWER(40e0, 2) + POWER(40040 - @CrossY, 2))) > @FarTol
-   OR @r.STDistance(geometry::Point(121000, @CrossY, 0)) > @FarTol OR @r.STDistance(geometry::Point(121040, 40040, 0)) > @FarTol
+   OR ABS(@r.STLength() - SQRT(POWER(40e0, 2) + POWER(40040 - @CrossY, 2))) > @Tol
+   OR @r.STDistance(geometry::Point(121000, @CrossY, 0)) > @Tol OR @r.STDistance(geometry::Point(121040, 40040, 0)) > @Tol
     THROW 50010, N'Six-digit coordinates: expected the line from the crossing of B''s left edge to B''s centroid.', 1;
 
 PRINT N'ufnCenterToCenterIntersectionPoint tests passed.';
