@@ -22,4 +22,4 @@ Each wake works one track. The scout rotates tracks as well as categories (see [
 - Stage by path only.
 - **`.proto` files** live only in `gRPC_Protos`. A field number, name, type, or enum value change is a wire-format change: proposal only.
 - **Config and secrets.** Connection strings and credentials come from configuration (`appsettings`, `.env` under `D:\Docker\Builds\`). Never write secrets, filled-in env files, or `secrets.json` into a commit, the ledger, or a report.
-- **No production data.** SQL and server tests run only against the throwaway SQL container (`docker-compose.annotation-db.yml`, database `AnnotationTest`), never against `OpR-Marc-DB2` or any real annotation database.
+- **No production data.** SQL and server tests run only against the throwaway SQL container (`local-sql` profile of `Servers/GrpcAnnotationService/docker-compose.yml`, database `AnnotationTest`), never against `OpR-Marc-DB2` or any real annotation database.

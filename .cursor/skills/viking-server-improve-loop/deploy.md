@@ -4,7 +4,7 @@ The goal: one command stands up the gRPC annotation service for one annotation d
 
 ## What exists
 
-- `docker-compose.yml` plus `docker-compose.annotation-db.yml`: `grpc-annotation-service` with a local `annotation-sql` container.
+- `Servers/GrpcAnnotationService/docker-compose.yml`: `grpc-annotation-service` plus, under the `local-sql` profile, a local `annotation-sql` container.
 - `Servers/GrpcAnnotationService/scripts/Start-AnnotationTestStack.ps1`: test stack with DevTest identity.
 - `Servers/AnnotationDatabase/scripts/Apply-MinimalSchema.ps1` and `Start-AnnotationTestDab.ps1`.
 - Templates in `Servers/AnnotationDatabase/config-template/` and `Servers/GrpcAnnotationService/config-template/`. Real env files live under `D:\Docker\Builds\` and are never committed.
