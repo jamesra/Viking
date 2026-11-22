@@ -153,12 +153,15 @@ namespace WebAnnotationModel.gRPC.Converters
     public class LocationServerToClientUpdater : IObjectUpdater<LocationObj, Location>,
         IObjectUpdater<LocationObj, ILocation>
     {
+        /// <summary>The store's entry point; the gRPC client only ever receives proto <see cref="Location"/>s.</summary>
+        /// <exception cref="ArgumentException"><paramref name="update"/> is not a proto <see cref="Location"/>.</exception>
         public Task<bool> Update(LocationObj obj, ILocation update)
         {
             if (update is Location loc)
                 return Update(obj, loc);
-
-            return UpdateFromInterface(obj, update);
+            throw new ArgumentException(
+                $"Expected {nameof(Location)}, got {update?.GetType().FullName ?? "null"}",
+                nameof(update));
         }
 
         public async Task<bool> Update(LocationObj obj, Location update)
@@ -194,46 +197,6 @@ namespace WebAnnotationModel.gRPC.Converters
                     obj.LastModified = update.LastModified.ToDateTime();
                 });
                 await obj.SetAttributes(update.Attributes.ParseAttributes());
-                await obj.SetLinksFromServerAsync(update.Links);
-            }
-            finally
-            {
-                obj.PropertyChanged -= OnPropertyChanged;
-            }
-
-            return updated;
-        }
-
-        static async Task<bool> UpdateFromInterface(LocationObj obj, ILocation update)
-        {
-            if (obj.DBAction != DBACTION.NONE)
-                return false;
-
-            if (update.LastModified != default && obj.LastModified == update.LastModified && obj.Section == update.SectionNumber)
-            {
-                await obj.SetLinksFromServerAsync(update.Links);
-                return false;
-            }
-
-            bool updated = false;
-            void OnPropertyChanged(object s, PropertyChangedEventArgs e) => updated = true;
-            try
-            {
-                obj.PropertyChanged += OnPropertyChanged;
-
-                obj.ApplyServerValues(() =>
-                {
-                    obj.Section = update.SectionNumber;
-                    obj.MosaicShape = LocationShapeConversion.ParseShape(update.MosaicGeometryWKT);
-                    obj.VolumeShape = LocationShapeConversion.ParseShape(update.VolumeGeometryWKT);
-                    obj.TypeCode = update.TypeCode;
-                    obj.Terminal = update.Terminal;
-                    obj.OffEdge = update.OffEdge;
-                    obj.Width = update.Width;
-                    obj.Username = update.Username;
-                    obj.LastModified = update.LastModified;
-                });
-                await obj.SetAttributes(ObjAttributeParser.ParseAttributes(update.Attributes ?? string.Empty));
                 await obj.SetLinksFromServerAsync(update.Links);
             }
             finally
