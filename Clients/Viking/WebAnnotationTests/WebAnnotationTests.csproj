@@ -191,6 +191,7 @@
     <Compile Include="WpfButtonWiringTests.cs" />
     <Compile Include="StructureTypeManagerClosePromptTests.cs" />
     <Compile Include="StructureDeletePromptTests.cs" />
+    <Compile Include="StructureExtendedPropertiesPageTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="app.config" />
