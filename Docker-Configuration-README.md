@@ -1,141 +1,38 @@
-# Docker Configuration with appsettings.json Volume Mounts
+# Docker Configuration
 
-This document explains how to run the Viking Legacy services in Docker containers with proper configuration file mapping.
-
-## Overview
-
-The Docker setup has been updated to map `appsettings.json` files from the project directories into the containers at runtime. This allows you to modify configuration without rebuilding the Docker images.
+The root `docker-compose.yml` includes each service's own compose file so `docker compose config` /
+`up <service>` keeps working from the repo root; it is not a one-command, all-services stack. See the
+comment at the top of that file for the variables it needs and why `stack.ps1` (nornir-docker) is the
+normal way to run it.
 
 ## Services
 
-### 1. GrpcAnnotationService
-- **Ports**: HTTPS only (5011), mapped from container 443, with the container's self-signed certificate unless a real one is mounted. No plain HTTP/h2c port.
-- **Configuration**: `Servers/GrpcAnnotationService/appsettings.json`
-- **Development Config**: `Servers/GrpcAnnotationService/appsettings.Development.json`
+- **GrpcAnnotationService** — ports, environment variables, TLS, and the per-database deploy script
+  are documented once in
+  [`Documentation/source/deployment/annotation_grpc.rst`](Documentation/source/deployment/annotation_grpc.rst).
+  For local gRPC annotation plus a throwaway SQL container (integration tests), run
+  `Servers/GrpcAnnotationService/scripts/Start-AnnotationTestStack.ps1 -ApplySchema -Build`.
+- **GrpcSectionCorrectionService** — included the same way; see its own `docker-compose.yml` and
+  `Dockerfile` under `Servers/GrpcSectionCorrectionService`.
+- **SegmentationServer (SAM2)** — moved out of this repo to the Sam2Trainer repository on 2026-11-20
+  and no longer builds or runs from here; see
+  [`Servers/SegmentationServer/MOVED.md`](Servers/SegmentationServer/MOVED.md). Setup, ports and
+  models are documented in `SegmentationServer/README.md` in
+  [Sam2Trainer](https://github.com/jamesra/Sam2SegmentationTrainer)
+  (`D:\src\git\Sam2Trainer\SegmentationServer` on this workstation).
 
-### 2. SegmentationServer (SAM2)
-- **Ports**: Web (8080), gRPC (50051)
-- **Configuration**: Uses Python-based configuration
+## Configuration files
 
-## Running Services
-
-### Option 1: Using Docker Compose (Recommended)
-
-```bash
-# Start all services
-docker-compose up -d
-
-# View logs
-docker-compose logs -f
-
-# Stop all services
-docker-compose down
-```
-
-### Option 2: Using Individual Run Scripts
-
-#### GrpcAnnotationService
-```bash
-cd Servers/GrpcAnnotationService
-run-with-config.cmd
-```
-
-#### SegmentationServer
-```bash
-cd <Sam2Trainer>/SegmentationServer   # moved out of Viking 2026-11-20
-run-with-config.cmd
-```
-
-### Option 3: Manual Docker Commands
-
-#### GrpcAnnotationService
-```bash
-docker build -t grpc-annotation-service -f Servers/GrpcAnnotationService/Dockerfile .
-docker run -it -p 5011:443 \
-  -v "$(pwd)/Servers/GrpcAnnotationService/appsettings.json:/app/appsettings.json:ro" \
-  -v "$(pwd)/Servers/GrpcAnnotationService/appsettings.Development.json:/app/appsettings.Development.json:ro" \
-  -e ASPNETCORE_ENVIRONMENT=Development \
-  -e ASPNETCORE_URLS=https://+:443 \
-  --name grpc-annotation-service \
-  grpc-annotation-service
-```
-
-## Configuration Management
-
-### Modifying Configuration
-
-1. **Edit the appsettings.json files** in the project directories:
-   - `Servers/GrpcAnnotationService/appsettings.json`
-
-2. **Restart the containers** to pick up changes:
-   ```bash
-   docker-compose restart
-   # or
-   docker restart <container-name>
-   ```
-
-### Environment-Specific Configuration
-
-- **Development**: Uses `appsettings.Development.json` when `ASPNETCORE_ENVIRONMENT=Development`
-- **Production**: Uses `appsettings.json` when `ASPNETCORE_ENVIRONMENT=Production`
-
-### Volume Mount Details
-
-- **Read-Only Mounts**: Configuration files are mounted as read-only (`:ro`) to prevent accidental modification from within the container
-- **Host Path**: Absolute paths to the project's appsettings.json files
-- **Container Path**: `/app/appsettings.json` (standard .NET Core location)
-
-## Accessing Services
-
-Once containers are running, access the services at:
-
-- **GrpcAnnotationService**: 
-  - HTTPS: https://localhost:5011
-- **SegmentationServer**: 
-  - Web: http://localhost:8080
-  - gRPC: localhost:40080
+`Servers/GrpcAnnotationService/docker-compose.yml` mounts `appsettings.json` and
+`appsettings.Development.json` from that folder into the container read-only, so editing either file
+and restarting the container (not the process inside it) picks up the change without a rebuild.
+Everything else about the service's configuration — connection strings, Identity settings, TLS
+certificate paths — comes from the environment; see `annotation_grpc.rst` above.
 
 ## Troubleshooting
 
-### Configuration Not Loading
-1. Verify the volume mount paths are correct
-2. Check that appsettings.json files exist in the project directories
-3. Ensure the container has read permissions to the mounted files
-
-### Port Conflicts
-If you get port binding errors, modify the port mappings in:
-- `docker-compose.yml` for compose-based deployment
-- Run scripts for individual container deployment
-
-### Container Not Starting
-1. Check Docker logs: `docker logs <container-name>`
-2. Verify the Dockerfile builds successfully
-3. Ensure all required dependencies are available
-
-## Network Configuration
-
-All services are connected to a custom bridge network (`viking-network`) for inter-service communication while maintaining isolation from the host network.
-
-## Security Notes
-
-- Configuration files are mounted as read-only to prevent container modification
-- Services run with appropriate environment variables
-- Network isolation is maintained through Docker networks
-- GPU access is properly configured for the SegmentationServer
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+| Symptom | Check |
+|---|---|
+| `docker compose` fails with "required variable ... is missing a value" | The root `docker-compose.yml` needs the variables `stack.ps1` exports (`STACK_RUN_DIR`, `DOCKER_CERTS_DIR`, `VIKING_HOSTNAME_IDENTITY`, ...). Use `stack.ps1 up viking-annotation` or `Start-AnnotationTestStack.ps1` instead of running `docker compose` directly from the repo root. |
+| Edited `appsettings*.json` has no effect | Confirm `ASPNETCORE_ENVIRONMENT` selects the file you edited, then restart the container; it does not reload the file on its own. |
+| Container exits immediately | `docker logs <container-name>` for the first error; `annotation_grpc.rst` and `Start-AnnotationTestStack.ps1` cover the required environment. |
