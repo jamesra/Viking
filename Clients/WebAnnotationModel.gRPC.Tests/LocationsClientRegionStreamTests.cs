@@ -51,8 +51,12 @@ namespace WebAnnotationModel.gRPC.Tests
 
             public T Current { get; private set; }
 
+            /// <summary>The token each <see cref="MoveNext"/> call was given, in call order.</summary>
+            public List<CancellationToken> MoveNextTokens { get; } = new List<CancellationToken>();
+
             public Task<bool> MoveNext(CancellationToken cancellationToken)
             {
+                MoveNextTokens.Add(cancellationToken);
                 if (_items.Count > 0)
                 {
                     Current = _items.Dequeue();
@@ -76,11 +80,17 @@ namespace WebAnnotationModel.gRPC.Tests
                 _unary = unary;
             }
 
+            /// <summary>The token the streaming call was opened with.</summary>
+            public CancellationToken StreamCallToken { get; private set; }
+
             public override AsyncServerStreamingCall<LocationRegionChunk> StreamLocationChangesInMosaicRegion(
                 GetLocationChangesInMosaicRegionRequest request, Metadata headers = null, DateTime? deadline = null,
-                CancellationToken cancellationToken = default) =>
-                new AsyncServerStreamingCall<LocationRegionChunk>(
+                CancellationToken cancellationToken = default)
+            {
+                StreamCallToken = cancellationToken;
+                return new AsyncServerStreamingCall<LocationRegionChunk>(
                     _stream(request), Task.FromResult(new Metadata()), () => Status.DefaultSuccess, () => new Metadata(), () => { });
+            }
 
             public override AsyncUnaryCall<GetLocationChangesInMosaicRegionResponse> GetLocationChangesInMosaicRegionAsync(
                 GetLocationChangesInMosaicRegionRequest request, Metadata headers = null, DateTime? deadline = null,
@@ -103,11 +113,17 @@ namespace WebAnnotationModel.gRPC.Tests
                 _unary = unary;
             }
 
+            /// <summary>The token the streaming call was opened with.</summary>
+            public CancellationToken StreamCallToken { get; private set; }
+
             public override AsyncServerStreamingCall<AnnotationRegionChunk> StreamAnnotationsInMosaicRegion(
                 GetAnnotationsInMosaicRegionRequest request, Metadata headers = null, DateTime? deadline = null,
-                CancellationToken cancellationToken = default) =>
-                new AsyncServerStreamingCall<AnnotationRegionChunk>(
+                CancellationToken cancellationToken = default)
+            {
+                StreamCallToken = cancellationToken;
+                return new AsyncServerStreamingCall<AnnotationRegionChunk>(
                     _stream(request), Task.FromResult(new Metadata()), () => Status.DefaultSuccess, () => new Metadata(), () => { });
+            }
 
             public override AsyncUnaryCall<GetAnnotationsInMosaicRegionResponse> GetAnnotationsInMosaicRegionAsync(
                 GetAnnotationsInMosaicRegionRequest request, Metadata headers = null, DateTime? deadline = null,
@@ -256,15 +272,47 @@ namespace WebAnnotationModel.gRPC.Tests
         public void CancelledStatusWithoutLocalCancellation_StillBridgesToOperationCanceledException(RegionStreamCall call)
         {
             // IsClientCancel also fires on a bare StatusCode.Cancelled from the server/peer, even when the
-            // caller's own token was never canceled.
+            // caller's own token was never canceled. A live token rather than CancellationToken.None, so the
+            // exception can be seen to carry the caller's token and not the default one.
+            using var cts = new CancellationTokenSource();
             var cancelled = new RpcException(new Status(StatusCode.Cancelled, "canceled upstream"));
 
-            var ex = Assert.ThrowsAsync<OperationCanceledException>(() => call(cancelled, CancellationToken.None, () => { }));
+            var ex = Assert.ThrowsAsync<OperationCanceledException>(() => call(cancelled, cts.Token, () => { }));
 
             Assert.That(ex, Is.Not.InstanceOf<RpcException>());
             Assert.That(ex.InnerException, Is.SameAs(cancelled),
                 "the token itself was never canceled, so the wrap comes from the explicit throw, carrying the RpcException");
             Assert.That(ex.Message, Is.EqualTo("gRPC call canceled by the client"));
+            Assert.That(ex.CancellationToken, Is.EqualTo(cts.Token));
+        }
+
+        [Test]
+        public async Task CallersToken_ReachesTheStreamCall_AndEveryRead()
+        {
+            // Pan/zoom cancels this token mid-stream; that stops the RPC only if the call and its reads hold it.
+            using var cts = new CancellationTokenSource();
+            var reader = new FakeStreamReader<LocationRegionChunk>(new[] { new LocationRegionChunk { IsLast = true } });
+            var fake = new FakeAnnotateLocationsClient(_ => reader);
+
+            await GetAsync(CreateClient(fake), cts.Token);
+
+            Assert.That(fake.StreamCallToken, Is.EqualTo(cts.Token), "the streaming call is opened with the caller's token");
+            Assert.That(reader.MoveNextTokens, Is.EqualTo(new[] { cts.Token, cts.Token }),
+                "both reads (the chunk, then the end of the stream) carry the caller's token");
+        }
+
+        [Test]
+        public async Task AnnotationSet_CallersToken_ReachesTheStreamCall_AndEveryRead()
+        {
+            using var cts = new CancellationTokenSource();
+            var reader = new FakeStreamReader<AnnotationRegionChunk>(new[] { new AnnotationRegionChunk { IsLast = true } });
+            var fake = new FakeAnnotationRegionClient(_ => reader);
+
+            await GetAnnotationsAsync(CreateClient(fake), cts.Token);
+
+            Assert.That(fake.StreamCallToken, Is.EqualTo(cts.Token), "the streaming call is opened with the caller's token");
+            Assert.That(reader.MoveNextTokens, Is.EqualTo(new[] { cts.Token, cts.Token }),
+                "both reads (the chunk, then the end of the stream) carry the caller's token");
         }
 
         [TestCaseSource(nameof(RegionStreams))]
