@@ -25,6 +25,9 @@ namespace GrpcSectionCorrectionService.Tests
     {
         public List<(string Connection, string VolumeUrl, string Output, string StosGroups)> Calls { get; } = [];
 
+        /// <summary>The Force option and the cancellation token of each SQL publish call, in the order of <see cref="Calls"/>.</summary>
+        public List<(bool Force, CancellationToken Token)> CallArguments { get; } = [];
+
         public Task<int> PublishVolumeAsync(
             string annotationConnection,
             string volumeUrl,
@@ -32,6 +35,7 @@ namespace GrpcSectionCorrectionService.Tests
             CancellationToken cancellationToken)
         {
             Calls.Add((annotationConnection, volumeUrl, options.OutputDirectory, options.StosGroups));
+            CallArguments.Add((options.Force, cancellationToken));
             OnPublish?.Invoke();
             if (ThrowOnVolumeUrl is not null && volumeUrl == ThrowOnVolumeUrl)
                 throw ThrowError ?? new InvalidOperationException("publish failed");

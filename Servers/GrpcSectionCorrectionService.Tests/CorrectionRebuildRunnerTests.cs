@@ -246,6 +246,40 @@ namespace GrpcSectionCorrectionService.Tests
             }
         }
 
+        [TestMethod]
+        public async Task RunAsync_PassesForceAndCancellationTokenToThePublisher()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "rebuild-args-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            try
+            {
+                var volumes = new StaticIdentityVolumeSource([new IdentityVolumeRow("RC1", "http://example/RC1.vikingxml", null, "RC1")]);
+                var connections = new AnnotationConnectionResolver(
+                    new Dictionary<string, string> { ["RC1"] = "Server=a" }, template: null);
+                var publisher = new RecordingPublisher();
+                using VolumeCorrectionCatalog catalog = new(root);
+                // Rebuild:Force is unset, so the publish option is exactly the caller's force.
+                IConfiguration config = new ConfigurationBuilder()
+                    .AddInMemoryCollection(new Dictionary<string, string> { ["Corrections:RootDirectory"] = root })
+                    .Build();
+                var runner = new CorrectionRebuildRunner(
+                    volumes, connections, publisher, catalog, new RebuildStatusStore(), config,
+                    NullLogger<CorrectionRebuildRunner>.Instance);
+                using CancellationTokenSource cts = new();
+
+                await runner.RunAsync(null, force: true, cts.Token);
+                await runner.RunAsync(null, force: false, CancellationToken.None);
+
+                CollectionAssert.AreEqual(
+                    new[] { (true, cts.Token), (false, CancellationToken.None) },
+                    publisher.CallArguments);
+            }
+            finally
+            {
+                Directory.Delete(root, true);
+            }
+        }
+
         /// <summary>Identity source that fails or cancels instead of listing, for runner error-path tests.</summary>
         sealed class FailingVolumeSource(Exception toThrow) : IIdentityVolumeSource
         {
