@@ -79,6 +79,14 @@ INSERT dbo.Location (ParentID, Z, MosaicShape, VolumeShape) VALUES
     (@Points, 7, geometry::Point(1, 2, 0), geometry::Point(1000, 2000, 0)),
     (@Points, 9, geometry::Point(3, 4, 0), geometry::Point(3000, 4000, 0));
 
+-- A total below 1: one mosaic line of length 0.5 with volume centre (20.25, 30.75) on section 12. Only a total of 0
+-- gives the 0, 0, 0 centre; any total above 0 weighs the locations, so this centre is the line's own.
+INSERT dbo.Structure (TypeID) VALUES (@Type);
+DECLARE @Small bigint = SCOPE_IDENTITY();
+INSERT dbo.Location (ParentID, Z, MosaicShape, VolumeShape) VALUES
+    (@Small, 12, geometry::STGeomFromText('LINESTRING(0 0, 0.5 0)', 0),
+     geometry::STGeomFromText('LINESTRING(19.75 30.75, 20.75 30.75)', 0));
+
 -- A structure with no locations, and one with locations that is not asked for.
 INSERT dbo.Structure (TypeID) VALUES (@Type);
 DECLARE @Empty bigint = SCOPE_IDENTITY();
@@ -92,21 +100,22 @@ DECLARE @Expected TABLE (StructureID bigint PRIMARY KEY, X float, Y float, Z flo
 INSERT @Expected VALUES
     (@Mixed, 123459.7, 98768.4, 103),
     (@Lines, 1234570.891, -2345675.123, 1503),
-    (@Points, 0, 0, 0);
+    (@Points, 0, 0, 0),
+    (@Small, 20.25, 30.75, 12);
 
 -- SelectStructureCenter3D: one row for each asked-for structure with locations; none for the empty structure, an ID
 -- no structure has, or the structure that was not asked for.
 DECLARE @IDs integer_list;
-INSERT @IDs (ID) VALUES (@Mixed), (@Lines), (@Points), (@Empty), (@Other + 1000000);
+INSERT @IDs (ID) VALUES (@Mixed), (@Lines), (@Points), (@Small), (@Empty), (@Other + 1000000);
 DECLARE @One TABLE (StructureID bigint, X float, Y float, Z float);
 INSERT @One EXEC dbo.SelectStructureCenter3D @IDs;
 
-IF (SELECT COUNT(*) FROM @One) <> 3 OR (SELECT COUNT(DISTINCT StructureID) FROM @One) <> 3
-   OR EXISTS (SELECT 1 FROM @One WHERE StructureID NOT IN (@Mixed, @Lines, @Points))
+IF (SELECT COUNT(*) FROM @One) <> 4 OR (SELECT COUNT(DISTINCT StructureID) FROM @One) <> 4
+   OR EXISTS (SELECT 1 FROM @One WHERE StructureID NOT IN (@Mixed, @Lines, @Points, @Small))
     THROW 50002, N'SelectStructureCenter3D: expected one row for each asked-for structure with locations and no others.', 1;
 IF EXISTS (SELECT 1 FROM @Expected E LEFT JOIN @One R ON R.StructureID = E.StructureID
            WHERE R.StructureID IS NULL OR ABS(R.X - E.X) >= @Tol OR ABS(R.Y - E.Y) >= @Tol OR ABS(R.Z - E.Z) >= @Tol)
-    THROW 50003, N'SelectStructureCenter3D: wrong centre (expected 123459.7 98768.4 Z 103; 1234570.891 -2345675.123 Z 1503; points 0 0 0).', 1;
+    THROW 50003, N'SelectStructureCenter3D: wrong centre (expected 123459.7 98768.4 Z 103; 1234570.891 -2345675.123 Z 1503; points 0 0 0; total 0.5: 20.25 30.75 Z 12).', 1;
 IF NOT EXISTS (SELECT 1 FROM @One WHERE StructureID = @Points AND X = 0 AND Y = 0 AND Z = 0)
     THROW 50004, N'SelectStructureCenter3D: a structure of points only should give X, Y and Z exactly 0.', 1;
 
