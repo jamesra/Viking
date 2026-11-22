@@ -82,7 +82,7 @@ namespace WebAnnotationModel
 
         protected void OnObjectPropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
-            if (e.PropertyName.ToLower() == "dbaction")
+            if (e.PropertyName == nameof(WCFObjBase<WCFOBJECT>.DBAction))
             {
                 if (sender is not OBJECT obj)
                     return;
