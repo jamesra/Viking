@@ -404,10 +404,23 @@ namespace Geometry
         }
 
         /// <summary>
-        /// Create line segments between adjacent points in the collection.  Identical adjacent points are ignored.
+        /// Create line segments between adjacent points in the collection, in enumeration order.  Identical adjacent
+        /// points are ignored.
         /// </summary>
-        /// <param name="points"></param>
-        /// <returns></returns>
+        /// <remarks>
+        /// Each pair is compared on its own with the tolerant <c>==</c> of <see cref="Vector2"/>, and a kept segment
+        /// runs from the pair's first point to its second.  After a skipped pair the next segment starts at the second
+        /// point of that pair, and a chain of points that each equal their neighbour yields no segment even when its
+        /// ends are farther apart than <see cref="Tolerance.Epsilon"/>.
+        /// </remarks>
+        /// <param name="points">
+        /// The points.  An <see cref="IList{T}"/> is read by index; any other collection is copied once first.
+        /// </param>
+        /// <returns>
+        /// One segment per adjacent pair that differs; an array shorter than <c>Count - 1</c> when pairs were skipped.
+        /// Null when <paramref name="points"/> is null.
+        /// </returns>
+        /// <exception cref="ArgumentException"><paramref name="points"/> has fewer than two points.</exception>
         public static LineSegment[] ToLineSegments(this ICollection<Vector2> points)
         {
             if (points is null)
@@ -416,23 +429,17 @@ namespace Geometry
             if (points.Count <= 1)
                 throw new ArgumentException("Must have two points to create line segments");
 
-            LineSegment[] segments = new LineSegment[points.Count - 1];
+            IList<Vector2> list = points as IList<Vector2> ?? [.. points];
+            LineSegment[] segments = new LineSegment[list.Count - 1];
             int iLine = 0;
-            for (int iPoint = 0; iPoint < points.Count - 1; iPoint++)
+            Vector2 previous = list[0];
+            for (int iPoint = 1; iPoint < list.Count; iPoint++)
             {
-                try
-                {
-                    segments[iLine] = new LineSegment(points.ElementAt(iPoint), points.ElementAt(iPoint + 1));
-                    iLine++;
-                }
-                catch (ArgumentException)
-                {
-                    //If points are identical, do not add them to the result set
-                    if (points.ElementAt(iPoint) == points.ElementAt(iPoint + 1))
-                        continue;
-                    else
-                        throw;
-                }
+                Vector2 next = list[iPoint];
+                if (previous != next)
+                    segments[iLine++] = new LineSegment(previous, next);
+
+                previous = next;
             }
 
             //Resize the array if we omitted any identical point pairs
