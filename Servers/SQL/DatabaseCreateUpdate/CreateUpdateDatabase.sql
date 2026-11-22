@@ -9781,5 +9781,95 @@ END
 		      N'Add ApproximateStructureLocations' ,getDate(),User_ID())
 	 COMMIT TRANSACTION ninetynine
 	end
+
+	if(not(exists(select (1) from DBVersion where DBVersionID = 100)))
+	begin
+     print N'Add SelectChildStructureCenters3D'
+	 BEGIN TRANSACTION onehundred
+
+	 /*The procedure was defined only in the SSDT project (Servers/AnnotationDatabase/dbo/Stored Procedures) and mapped
+	   by the EF model, so a database built or upgraded by this script lacked it and the EF call failed there. The body
+	   is the SSDT project's; its only division already tests the total, as WeightedStructureCenters3D (step 97) does.
+	   The SSDT project grants nothing on it, so neither does this step. CREATE OR ALTER keeps the step safe on a
+	   database that already has it from an SSDT deploy or a hand fix.*/
+	 EXEC('-- SelectChildStructureCenters3D: one row per structure that has a parent structure and locations. X, Y and Z
+-- are the VolumeX, VolumeY and Z of its locations averaged with each location weighted by its share of the
+-- structure''s total MosaicShape area (polygons) or length (lines); points weigh 0. A structure whose weights are
+-- all 0 gets X, Y and Z 0, as WeightedStructureCenters3D does.
+-- Parameters: none; reads every location of every structure with a ParentID.
+-- Callers: AnnotationContextProcedures.SelectChildStructureCenters3DAsync (EF Core); no service calls it.
+-- SET NOCOUNT ON: the table-variable inserts send no row-count messages; only the result set reaches the client.
+CREATE OR ALTER PROCEDURE [dbo].[SelectChildStructureCenters3D]
+AS
+BEGIN
+	SET NOCOUNT ON;
+
+	declare @TotalArea TABLE(
+		StructureID bigint NOT NULL PRIMARY KEY,
+		TotalArea float NOT NULL
+	);
+	  
+	DECLARE @StructureLocations TABLE(
+		StructureID bigint NOT NULL,
+		Area Float NOT NULL,
+		X Float NOT NULL,
+		Y Float NOT NULL,
+		Z Float NOT NULL
+	);
+
+	DECLARE @StructureLocationWeights TABLE(
+		StructureID bigint NOT NULL,
+		[Weight] Float NOT NULL,
+		X Float NOT NULL,
+		Y Float NOT NULL,
+		Z Float NOT NULL
+	);
+	  
+	insert into @StructureLocations 
+		select L.ParentID as StructureID, 
+			case L.VolumeShape.STDimension()
+				when 0 then 0
+				when 1 then L.MosaicShape.STLength()
+				when 2 then L.MosaicShape.STArea()
+				else 0
+			end as Area,
+			L.VolumeX as X,
+			L.VolumeY as Y,
+			L.Z as Z 
+		from Location L  
+		inner join Structure S ON S.ID = L.ParentID
+		where S.ParentID is not NULL
+
+	insert into @TotalArea 
+		Select L.StructureID as StructureID, SUM(L.Area) as TotalArea 
+		from @StructureLocations L
+		group by L.StructureID
+		 
+	insert into @StructureLocationWeights
+		select SL.StructureID, 
+			CASE 
+				WHEN A.TotalArea > 0 THEN SL.Area / A.TotalArea
+				ELSE 0
+			END as [Weight],
+			SL.X, SL.Y, SL.Z
+			from @StructureLocations SL
+			inner join @TotalArea A ON A.StructureID = SL.StructureID
+
+	select SLW.StructureID as StructureID, SUM(SLW.X * SLW.[Weight]) as X,  SUM(SLW.Y * SLW.[Weight]) as Y,  SUM(SLW.Z * SLW.[Weight]) as Z 
+		from @StructureLocationWeights SLW
+		group by SLW.StructureID 
+END
+	 ')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	INSERT INTO DBVersion values (100,
+		      N'Add SelectChildStructureCenters3D' ,getDate(),User_ID())
+	 COMMIT TRANSACTION onehundred
+	end
 		   
 COMMIT TRANSACTION main

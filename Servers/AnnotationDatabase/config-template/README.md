@@ -57,9 +57,9 @@ EF Core + NetTopologySuite still work.
 
 SQL tests are in `Servers/AnnotationDatabase/scripts/tests/`; each file's header gives its
 `sqlcmd` run command and the database it needs. Most run on the minimal schema; the function
-tests (`ufn*`, `WeightedStructureCentroids`) and `ApproximateStructureLocations` need the database built by
-`CreateUpdateDatabase.sql`, because the minimal schema lacks those objects. Each test rolls back everything it adds,
-or only reads.
+tests (`ufn*`, `WeightedStructureCentroids`) and the procedure tests `ApproximateStructureLocations` and
+`SelectChildStructureCenters3D` need the database built by `CreateUpdateDatabase.sql`, because the minimal schema
+lacks those objects. Each test rolls back everything it adds, or only reads.
 
 ### Option B — Full AnnotationDatabase SSDT / sqlproj
 

@@ -1,10 +1,12 @@
-﻿-- SelectChildStructureCenters3D: SelectStructureCenter3D for every structure that has a parent
--- and locations.
--- Parameters: none.
--- Callers: AnnotationContextProcedures.SelectChildStructureCenters3DAsync (EF Core).
--- SET NOCOUNT ON: the table-variable inserts and deletes send no row-count messages; only the
--- result sets reach the client.
-CREATE PROCEDURE SelectChildStructureCenters3D
+﻿-- SelectChildStructureCenters3D: one row per structure that has a parent structure and locations. X, Y and Z
+-- are the VolumeX, VolumeY and Z of its locations averaged with each location weighted by its share of the
+-- structure's total MosaicShape area (polygons) or length (lines); points weigh 0. A structure whose weights are
+-- all 0 gets X, Y and Z 0, as WeightedStructureCenters3D does.
+-- Parameters: none; reads every location of every structure with a ParentID.
+-- Callers: AnnotationContextProcedures.SelectChildStructureCenters3DAsync (EF Core); no service calls it.
+-- SET NOCOUNT ON: the table-variable inserts send no row-count messages; only the result set reaches the client.
+-- Created on deployed databases by DBVersion 100 of Servers/SQL/DatabaseCreateUpdate/CreateUpdateDatabase.sql.
+CREATE PROCEDURE [dbo].[SelectChildStructureCenters3D]
 AS
 BEGIN
 	SET NOCOUNT ON;
