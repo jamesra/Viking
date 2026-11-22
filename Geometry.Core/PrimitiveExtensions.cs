@@ -840,11 +840,32 @@ namespace Geometry
         /// <exception cref="InvalidOperationException"><paramref name="points"/> is empty.</exception>
         public static int NearestPoint(this ICollection<Vector2> points, Vector2 testPoint, out double MinDistance)
         {
-            double[] distances = [.. points.Select(p => Vector2.Distance(p, testPoint))];
-            double minDistance = distances.Min();
-            int iNearestPoint = Array.IndexOf(distances, minDistance);
-            MinDistance = minDistance;
-            return iNearestPoint;
+            if (points.Count == 0)
+                throw new InvalidOperationException("Sequence contains no elements");
+
+            int bestIndex = 0;
+            double bestDist = double.PositiveInfinity;
+            int i = 0;
+            foreach (Vector2 p in points)
+            {
+                double d = Vector2.Distance(p, testPoint);
+                if (double.IsNaN(d))
+                {
+                    MinDistance = double.NaN;
+                    return i;
+                }
+
+                if (d < bestDist)
+                {
+                    bestDist = d;
+                    bestIndex = i;
+                }
+
+                i++;
+            }
+
+            MinDistance = bestDist;
+            return bestIndex;
         }
 
         public static double PerimeterLength(this Vector2[] points)
@@ -1083,12 +1104,29 @@ namespace Geometry
                 return iNearestSegment;
             }
 
-            double[] distancesToNewPoint = [.. segments.Select(l => l.DistanceToPoint(in p))];
-            double minDistance = distancesToNewPoint.Min();
+            int bestIndex = 0;
+            double bestDist = double.PositiveInfinity;
+            int j = 0;
+            foreach (LineSegment seg in segments)
+            {
+                double d = seg.DistanceToPoint(in p);
+                if (double.IsNaN(d))
+                {
+                    MinDistance = double.NaN;
+                    return j;
+                }
 
-            iNearestSegment = Array.IndexOf(distancesToNewPoint, minDistance);
-            MinDistance = minDistance;
-            return iNearestSegment;
+                if (d < bestDist)
+                {
+                    bestDist = d;
+                    bestIndex = j;
+                }
+
+                j++;
+            }
+
+            MinDistance = bestDist;
+            return bestIndex;
         }
 
         static bool IsRing(this ICollection<LineSegment> segments) => segments.First().A == segments.Last().B;

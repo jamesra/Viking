@@ -179,6 +179,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "gRPCGeometryTypes", "gRPCGe
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GeometryTypes.gRPC", "gRPCGeometryTypes\GeometryTypes.gRPC.csproj", "{15567708-6613-4BF6-9F40-5E04A5740DE2}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VikingBenchmarks", "Clients\VikingBenchmarks\VikingBenchmarks.csproj", "{E5D46D68-4A39-4DDC-9B00-D11258C7D378}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -1849,6 +1851,30 @@ Global
 		{15567708-6613-4BF6-9F40-5E04A5740DE2}.ReleaseWithSymbols|x64.Build.0 = Debug|Any CPU
 		{15567708-6613-4BF6-9F40-5E04A5740DE2}.ReleaseWithSymbols|x86.ActiveCfg = Debug|Any CPU
 		{15567708-6613-4BF6-9F40-5E04A5740DE2}.ReleaseWithSymbols|x86.Build.0 = Debug|Any CPU
+		{E5D46D68-4A39-4DDC-9B00-D11258C7D378}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E5D46D68-4A39-4DDC-9B00-D11258C7D378}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E5D46D68-4A39-4DDC-9B00-D11258C7D378}.Debug|Mixed Platforms.ActiveCfg = Debug|Any CPU
+		{E5D46D68-4A39-4DDC-9B00-D11258C7D378}.Debug|Mixed Platforms.Build.0 = Debug|Any CPU
+		{E5D46D68-4A39-4DDC-9B00-D11258C7D378}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{E5D46D68-4A39-4DDC-9B00-D11258C7D378}.Debug|x64.Build.0 = Debug|Any CPU
+		{E5D46D68-4A39-4DDC-9B00-D11258C7D378}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{E5D46D68-4A39-4DDC-9B00-D11258C7D378}.Debug|x86.Build.0 = Debug|Any CPU
+		{E5D46D68-4A39-4DDC-9B00-D11258C7D378}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E5D46D68-4A39-4DDC-9B00-D11258C7D378}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E5D46D68-4A39-4DDC-9B00-D11258C7D378}.Release|Mixed Platforms.ActiveCfg = Release|Any CPU
+		{E5D46D68-4A39-4DDC-9B00-D11258C7D378}.Release|Mixed Platforms.Build.0 = Release|Any CPU
+		{E5D46D68-4A39-4DDC-9B00-D11258C7D378}.Release|x64.ActiveCfg = Release|Any CPU
+		{E5D46D68-4A39-4DDC-9B00-D11258C7D378}.Release|x64.Build.0 = Release|Any CPU
+		{E5D46D68-4A39-4DDC-9B00-D11258C7D378}.Release|x86.ActiveCfg = Release|Any CPU
+		{E5D46D68-4A39-4DDC-9B00-D11258C7D378}.Release|x86.Build.0 = Release|Any CPU
+		{E5D46D68-4A39-4DDC-9B00-D11258C7D378}.ReleaseWithSymbols|Any CPU.ActiveCfg = Debug|Any CPU
+		{E5D46D68-4A39-4DDC-9B00-D11258C7D378}.ReleaseWithSymbols|Any CPU.Build.0 = Debug|Any CPU
+		{E5D46D68-4A39-4DDC-9B00-D11258C7D378}.ReleaseWithSymbols|Mixed Platforms.ActiveCfg = Debug|Any CPU
+		{E5D46D68-4A39-4DDC-9B00-D11258C7D378}.ReleaseWithSymbols|Mixed Platforms.Build.0 = Debug|Any CPU
+		{E5D46D68-4A39-4DDC-9B00-D11258C7D378}.ReleaseWithSymbols|x64.ActiveCfg = Debug|Any CPU
+		{E5D46D68-4A39-4DDC-9B00-D11258C7D378}.ReleaseWithSymbols|x64.Build.0 = Debug|Any CPU
+		{E5D46D68-4A39-4DDC-9B00-D11258C7D378}.ReleaseWithSymbols|x86.ActiveCfg = Debug|Any CPU
+		{E5D46D68-4A39-4DDC-9B00-D11258C7D378}.ReleaseWithSymbols|x86.Build.0 = Debug|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -1897,6 +1923,7 @@ Global
 		{B2BC18B8-6EDC-183D-251A-35D9DF8216A5} = {3377B811-CB5D-41CA-9CD9-2417483C943D}
 		{5929951B-44F4-8EA7-E35E-0D54CC3035AA} = {3377B811-CB5D-41CA-9CD9-2417483C943D}
 		{15567708-6613-4BF6-9F40-5E04A5740DE2} = {4FF5DDF9-4F79-468C-F54E-9E8A052C719B}
+		{E5D46D68-4A39-4DDC-9B00-D11258C7D378} = {155AD3E4-3129-491A-8416-F94DAE798A3D}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {F9607612-2CF2-4BF6-BA54-42F646BAA65D}
