@@ -41,6 +41,13 @@ namespace WebAnnotationModel.Objects
 
 
 
+        /// <summary>
+        /// What the next save does with this object on the server. Setting it raises <see cref="PropertyChanging"/>
+        /// and <see cref="PropertyChanged"/> under <c>nameof(DBAction)</c>; the store that holds the object matches
+        /// that exact name to queue it for, or drop it from, its next save, so the name raised here and the one the
+        /// store compares must stay the same symbol. UPDATE on an object that is still INSERT is ignored without an
+        /// event: the object is not on the server yet, so it stays an insert.
+        /// </summary>
         public DBACTION DBAction
         {
             get => Data.DBAction;
@@ -49,14 +56,14 @@ namespace WebAnnotationModel.Objects
                 if (Data.DBAction == DBACTION.INSERT && value == DBACTION.UPDATE)
                     return;
 
-                OnPropertyChanging("DBAction");
+                OnPropertyChanging(nameof(DBAction));
 
                 //Just a precaution. I haven't thought whether I could undelete an object
                 //     Debug.Assert(false == (Data.DBAction == DBACTION.DELETE && value != DBACTION.DELETE));
 
                 Data.DBAction = value;
 
-                OnPropertyChanged("DBAction");
+                OnPropertyChanged(nameof(DBAction));
             }
         }
 

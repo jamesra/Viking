@@ -190,8 +190,8 @@
     <Compile Include="TranslateCurveLocationCommandTests.cs" />
     <Compile Include="PenLocationLinksTests.cs" />
     <Compile Include="WpfButtonWiringTests.cs" />
-        <Compile Include="StoreBasePropertyChangedTests.cs" />
-        <Compile Include="StructureTypeManagerClosePromptTests.cs" />
+    <Compile Include="StoreBasePropertyChangedTests.cs" />
+    <Compile Include="StructureTypeManagerClosePromptTests.cs" />
     <Compile Include="StructureDeletePromptTests.cs" />
     <Compile Include="StructureExtendedPropertiesPageTests.cs" />
   </ItemGroup>

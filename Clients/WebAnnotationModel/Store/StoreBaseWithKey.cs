@@ -80,6 +80,15 @@ namespace WebAnnotationModel
             OnOBJECTPropertyChangedEventHandler = new System.ComponentModel.PropertyChangedEventHandler(OnObjectPropertyChanged);
         }
 
+        /// <summary>
+        /// Keeps <see cref="ChangedObjects"/>, the set the next <see cref="Save()"/> sends, in step with an object's
+        /// <see cref="WCFObjBase{T}.DBAction"/>: NONE drops the object, any other value queues it. The store
+        /// subscribes this (through <see cref="OnOBJECTPropertyChangedEventHandler"/>) to every object it holds, so it
+        /// sees only changes made after the object joined the store, and it runs on the thread that set the property.
+        /// The event's name is matched exactly, case included, against <c>nameof(DBAction)</c>, which is what the
+        /// <see cref="WCFObjBase{T}.DBAction"/> setter raises. An event raised under another spelling is ignored, and
+        /// that object's edit is then never saved.
+        /// </summary>
         protected void OnObjectPropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
             if (e.PropertyName == nameof(WCFObjBase<WCFOBJECT>.DBAction))
