@@ -77,8 +77,10 @@ $rootReply = "HTTP/1.1 200 OK`r`nContent-Type: text/plain`r`nConnection: close`r
     Without Response the server closes right after the handshake, as a TLS listener that does not
     route requests yet. With Response it reads the request headers, writes Response, keeps the
     connection open for HoldMilliseconds, and Complete-LoopbackTlsServer returns the request text it read.
+    Response may be several strings: each is written on its own, 50 ms apart, so the probe gets
+    them in separate reads (Kestrel sends the real reply in two).
 #>
-function Start-LoopbackTlsServer([string] $Response, [int] $HoldMilliseconds = 0) {
+function Start-LoopbackTlsServer([string[]] $Response, [int] $HoldMilliseconds = 0) {
     $s = @{ Rsa = [System.Security.Cryptography.RSA]::Create(2048) }
     $request = [System.Security.Cryptography.X509Certificates.CertificateRequest]::new('CN=pester', $s.Rsa,
         [System.Security.Cryptography.HashAlgorithmName]::SHA256, [System.Security.Cryptography.RSASignaturePadding]::Pkcs1)
@@ -104,9 +106,13 @@ function Start-LoopbackTlsServer([string] $Response, [int] $HoldMilliseconds = 0
                     if ($n -le 0) { break }
                     $request += [System.Text.Encoding]::ASCII.GetString($buffer, 0, $n)
                 }
-                $bytes = [System.Text.Encoding]::ASCII.GetBytes($response)
-                $ssl.Write($bytes, 0, $bytes.Length)
-                $ssl.Flush()
+                $written = 0
+                foreach ($part in $response) {
+                    if ($written++ -gt 0) { Start-Sleep -Milliseconds 50 }
+                    $bytes = [System.Text.Encoding]::ASCII.GetBytes($part)
+                    $ssl.Write($bytes, 0, $bytes.Length)
+                    $ssl.Flush()
+                }
                 if ($holdMilliseconds -gt 0) { Start-Sleep -Milliseconds $holdMilliseconds }
                 $request
             }
@@ -474,6 +480,35 @@ Describe 'Deploy-AnnotationGrpc helpers' {
                 $request = @(Complete-LoopbackTlsServer $tls) -join ''
                 $request | Should Match '^GET / HTTP/1\.1\r\n'
                 $request | Should Not Match '(?im)^Authorization:'
+            }
+            finally { Stop-LoopbackTlsServer $tls }
+        }
+        It 'sends the Host header Kestrel requires and asks the server to close the connection' {
+            # Kestrel answers an HTTP/1.1 request that has no Host header with 400, so the real service would never be ready.
+            $tls = Start-LoopbackTlsServer $rootReply
+            try {
+                Test-HttpsRoot $tls.Port 5000 | Should Be $true
+                $request = @(Complete-LoopbackTlsServer $tls) -join ''
+                $request | Should Match "\r\nHost: localhost:$($tls.Port)\r\n"
+                $request | Should Match '\r\nConnection: close\r\n\r\n$'
+            }
+            finally { Stop-LoopbackTlsServer $tls }
+        }
+        It 'returns $true as soon as the text arrives, though the server keeps the connection open past the timeout' {
+            $tls = Start-LoopbackTlsServer $rootReply 3000
+            try {
+                Test-HttpsRoot $tls.Port 1500 | Should Be $true
+                Complete-LoopbackTlsServer $tls | Out-Null
+            }
+            finally { Stop-LoopbackTlsServer $tls }
+        }
+        It 'returns $true when the reply arrives in many small reads and the service''s text comes last' {
+            # More reads than fill the 64 KiB limit if each one were counted as a whole 4096-byte buffer.
+            $parts = @("HTTP/1.1 200 OK`r`nContent-Type: text/plain`r`n`r`n") + @(1..17 | ForEach-Object { 'x' * 10 }) + @($startupRootText)
+            $tls = Start-LoopbackTlsServer $parts
+            try {
+                Test-HttpsRoot $tls.Port 5000 | Should Be $true
+                Complete-LoopbackTlsServer $tls | Out-Null
             }
             finally { Stop-LoopbackTlsServer $tls }
         }
