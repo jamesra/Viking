@@ -9913,5 +9913,100 @@ END
 		      N'ApproximateStructureLocation gives NULL centres for a structure of points' ,getDate(),User_ID())
 	 COMMIT TRANSACTION onehundredone
 	end
+
+	if(not(exists(select (1) from DBVersion where DBVersionID = 102)))
+	begin
+     print N'ufnLineFromThreePoints and ufnLineFromAngleAndDistance keep full precision'
+	 BEGIN TRANSACTION onehundredtwo
+
+	 /*Both functions wrote each coordinate with STR(x, 10, 8), ten characters in all, so a volume X of 120003.3333
+	   became 120003.333, as ufnLineFromPoints did before step 98. CONVERT(varchar(30), x, 3) writes the 17 significant
+	   digits that read back as the same float. A line has no constructor that takes numbers, so the text stays; the rest
+	   of each body is unchanged. CREATE OR ALTER keeps the EXECUTE grant to public.*/
+	 EXEC('-- ufnLineFromThreePoints: the line @P1 to @P2 to @P3, SRID 0. It is 3D when @P1 and @P2 have Z (NULL if @P3 then
+-- has none), otherwise 2D. NULL when any point is NULL.
+-- Parameters: @P1, @P2, @P3, points in the same space.
+-- Callers: ufnIntersectingCurveForCircles; mapped by the EF model (AnnotationContext.ufnLineFromThreePoints).
+CREATE OR ALTER FUNCTION dbo.ufnLineFromThreePoints(@P1 geometry, @P2 geometry, @P3 geometry)
+RETURNS geometry 
+AS 
+BEGIN
+	DECLARE @ret geometry
+	if @P1.Z IS NOT NULL AND @P2.Z IS NOT NULL
+		SET @ret = geometry::STLineFromText( ''LINESTRING ( '' + CONVERT(varchar(30), @P1.STX, 3) + '' '' +
+												   CONVERT(varchar(30), @P1.STY, 3) + '' '' +
+												   CONVERT(varchar(30), @P1.Z, 3) + '', '' +
+												   CONVERT(varchar(30), @P2.STX, 3) + '' '' +
+												   CONVERT(varchar(30), @P2.STY, 3) + '' '' +
+												   CONVERT(varchar(30), @P2.Z, 3) + '', '' +
+												   CONVERT(varchar(30), @P3.STX, 3) + '' '' +
+												   CONVERT(varchar(30), @P3.STY, 3) + '' '' +
+												   CONVERT(varchar(30), @P3.Z, 3) + '')'',0)
+	ELSE
+		SET @ret = geometry::STLineFromText( ''LINESTRING ( '' + CONVERT(varchar(30), @P1.STX, 3) + '' '' +
+												   CONVERT(varchar(30), @P1.STY, 3) + '', '' +
+												   CONVERT(varchar(30), @P2.STX, 3) + '' '' +
+												   CONVERT(varchar(30), @P2.STY, 3) + '', '' +
+												   CONVERT(varchar(30), @P3.STX, 3) + '' '' +
+												   CONVERT(varchar(30), @P3.STY, 3) + '')'',0)
+	RETURN @ret
+END ')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 EXEC('-- ufnLineFromAngleAndDistance: the line of length @distance centred on @offset at @Angle radians, SRID 0. It runs
+-- from @offset - (cos @Angle, sin @Angle) * @distance / 2 to @offset + (cos @Angle, sin @Angle) * @distance / 2, at
+-- @offset''s Z when @offset has one, otherwise in 2D. NULL when any argument is NULL.
+-- Parameters: @Angle in radians; @distance, the line''s length; @offset, the centre point.
+-- Callers: ufnLineFromLinkedShapes, ufnLineThroughCircle, ufnPerpendicularLineToIntersectionPointOfCircles; mapped by
+-- the EF model (AnnotationContext.ufnLineFromAngleAndDistance).
+CREATE OR ALTER FUNCTION dbo.ufnLineFromAngleAndDistance(@Angle float, @distance float, @offset geometry)
+RETURNS geometry
+AS 
+BEGIN
+	DECLARE @ret geometry
+	DECLARE @P1X float
+	DECLARE @P1Y float
+	DECLARE @P2X float
+	DECLARE @P2Y float
+	DECLARE @Radius float
+	DECLARE @Tau float
+	set @Radius = @distance / 2.0 
+
+	--Need to create a line centered on 0,0 so we can translate it to the center of S
+	set @P1X = (COS(@Angle - PI()) * @Radius) + @offset.STX
+	set @P1Y = (SIN(@Angle - PI()) * @Radius) + @offset.STY
+	set @P2X = (COS(@Angle) * @Radius) + @offset.STX
+	set @P2Y = (SIN(@Angle) * @Radius) + @offset.STY
+
+	if @Offset.Z is NOT NULL
+		set @ret = geometry::STLineFromText( ''LINESTRING ( '' + CONVERT(varchar(30), @P1X, 3) + '' '' +
+												CONVERT(varchar(30), @P1Y, 3) + '' '' +
+												CONVERT(varchar(30), @offset.Z, 3) + '', '' +
+												CONVERT(varchar(30), @P2X, 3) + '' '' +
+												CONVERT(varchar(30), @P2Y, 3) + '' '' +
+												CONVERT(varchar(30), @offset.Z, 3) + '')'',0)
+	ELSE
+		set @ret = geometry::STLineFromText( ''LINESTRING ( '' + CONVERT(varchar(30), @P1X, 3) + '' '' +
+												CONVERT(varchar(30), @P1Y, 3) + '', '' +
+												CONVERT(varchar(30), @P2X, 3) + '' '' +
+												CONVERT(varchar(30), @P2Y, 3) + '')'',0)
+	RETURN @ret
+END ')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	INSERT INTO DBVersion values (102,
+		      N'ufnLineFromThreePoints and ufnLineFromAngleAndDistance keep full precision' ,getDate(),User_ID())
+	 COMMIT TRANSACTION onehundredtwo
+	end
 		   
 COMMIT TRANSACTION main
