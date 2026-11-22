@@ -11,6 +11,11 @@
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 	</PropertyGroup>
 	<ItemGroup>
+		<AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
+			<_Parameter1>AnnotationVizLibTests</_Parameter1>
+		</AssemblyAttribute>
+	</ItemGroup>
+	<ItemGroup>
 		<ProjectReference Include="..\AnnotationInterfaces\AnnotationInterfaces.csproj" />
 		<ProjectReference Include="..\Geometry\Geometry.csproj" />
 		<ProjectReference Include="..\SqlGeometryUtils\SqlGeometryUtils.csproj" />
