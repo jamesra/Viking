@@ -59,10 +59,7 @@
     FROM @StructureLocations SL 
 
 	DECLARE @Result Geometry 
-    SELECT @Result = geometry::STPointFromText(
-        'POINT(' + CAST(SUM(SLW.X * SLW.[Weight]) AS VARCHAR(20)) + ' ' +
-        CAST(SUM(SLW.Y * SLW.[Weight]) AS VARCHAR(20)) + ')', 0
-    )
+    SELECT @Result = geometry::Point(SUM(SLW.X * SLW.[Weight]), SUM(SLW.Y * SLW.[Weight]), 0)
     FROM @StructureLocationWeights SLW
     GROUP BY SLW.StructureID;
 	 

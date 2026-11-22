@@ -9509,5 +9509,176 @@ END ')
 		      N'Add ufnCenterToCenterIntersectionPoint and ufnShapeDistance3D' ,getDate(),User_ID())
 	 COMMIT TRANSACTION ninetysix
 	end
+
+	if(not(exists(select (1) from DBVersion where DBVersionID = 97)))
+	begin
+     print N'Weighted structure centroids keep full precision'
+	 BEGIN TRANSACTION ninetyseven
+
+	 /*Step 81 built the centroid point from text, CAST(float AS VARCHAR(20)), which keeps six significant digits:
+	   a volume X of 123457.98 came back as 123458, and from 1e6 the text is scientific notation (1.23457e+006).
+	   geometry::Point takes the two floats as they are. The bodies are step 81's with only the point changed.*/
+	 EXEC('-- WeightedStructureCenters3D: for each structure in @StructureIDs, the volume-space XY centroid and the Z of its
+-- locations, each location weighted by its share of the structure''s total MosaicShape area (polygons) or length
+-- (lines); points weigh 0. A structure with no locations has no row; one whose weights are all 0 gets POINT(0 0), Z 0.
+-- @StructureIDs: Structure.IDs whose locations (Location.ParentID) are averaged.
+-- Callers: none in this script or the services.
+CREATE OR ALTER FUNCTION [dbo].[WeightedStructureCenters3D](
+				@StructureIDs mem_integer_list READONLY
+			)
+			RETURNS @Result TABLE (
+				ID bigint,
+				XY geometry,
+				Z float
+			)
+			AS
+			BEGIN
+				DECLARE @TotalArea TABLE(
+					StructureID bigint NOT NULL PRIMARY KEY,
+					TotalArea float NOT NULL
+				)
+    
+				DECLARE @StructureLocations TABLE(
+					StructureID bigint NOT NULL,
+					Area float NOT NULL,
+					X float NOT NULL,
+					Y float NOT NULL,
+					Z float NOT NULL
+				);
+
+				DECLARE @StructureLocationWeights TABLE(
+					StructureID bigint NOT NULL,
+					[Weight] float NOT NULL,
+					X float NOT NULL,
+					Y float NOT NULL,
+					Z float NOT NULL
+				);
+	 
+				INSERT INTO @StructureLocations 
+				SELECT L.ParentID as StructureID, 
+					CASE L.VolumeShape.STDimension()
+						WHEN 0 THEN 0
+						WHEN 1 THEN L.MosaicShape.STLength()
+						WHEN 2 THEN L.MosaicShape.STArea()
+						ELSE 0
+					END as Area,
+					L.VolumeX as X,
+					L.VolumeY as Y,
+					L.Z as Z 
+				FROM Location L
+				inner join @StructureIDs SIDs ON SIDs.ID = L.ParentID; 
+
+				INSERT INTO @TotalArea 
+				SELECT L.StructureID as StructureID, SUM(L.Area) as TotalArea 
+				FROM @StructureLocations L
+				GROUP BY L.StructureID;
+
+				INSERT INTO @StructureLocationWeights
+				SELECT SL.StructureID, 
+					CASE 
+						WHEN A.TotalArea > 0 THEN SL.Area / A.TotalArea
+						ELSE 0
+					END as [Weight],
+					SL.X, SL.Y, SL.Z
+				FROM @StructureLocations SL
+				INNER JOIN @TotalArea A ON A.StructureID = SL.StructureID;
+
+				INSERT INTO @Result
+				SELECT SLW.StructureID as ID, 
+					geometry::Point(SUM(SLW.X * SLW.[Weight]), SUM(SLW.Y * SLW.[Weight]), 0) as XY,
+					SUM(SLW.Z * SLW.[Weight]) as Z 
+				FROM @StructureLocationWeights SLW
+				GROUP BY SLW.StructureID;
+
+				RETURN;
+			END;
+	 ')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 EXEC('-- ufnWeightedStructureCentroidXY: volume-space XY centroid of structure @StructureID''s locations, each location
+-- weighted by its share of the structure''s total MosaicShape area (polygons) or length (lines); points weigh 0.
+-- Returns NULL when the structure has no locations, and POINT(0 0) when every weight is 0.
+-- @StructureID: Structure.ID whose locations (Location.ParentID) are averaged.
+-- Callers: Servers/SQL/UtilityScripts/SelectChildStructureCentroids.sql; no service calls it.
+CREATE OR ALTER FUNCTION [dbo].[ufnWeightedStructureCentroidXY]
+	(
+		@StructureID bigint
+	)
+	RETURNS geometry -- The center of the structure annotations in XY, weighted by either area of each location or the length of the location.
+					 --This function cannot return the Z position because it is a scalar valued function
+	AS
+	BEGIN 
+    
+    DECLARE @StructureLocations TABLE(
+        StructureID bigint NOT NULL,
+        Area float NOT NULL,
+        X float NOT NULL,
+        Y float NOT NULL,
+        Z float NOT NULL
+    );
+
+    DECLARE @StructureLocationWeights TABLE(
+        StructureID bigint NOT NULL,
+        [Weight] float NOT NULL,
+        X float NOT NULL,
+        Y float NOT NULL,
+        Z float NOT NULL
+    );
+
+    INSERT INTO @StructureLocations 
+    SELECT L.ParentID as StructureID, 
+        CASE L.VolumeShape.STDimension()
+            WHEN 0 THEN 0
+            WHEN 1 THEN L.MosaicShape.STLength()
+            WHEN 2 THEN L.MosaicShape.STArea()
+            ELSE 0
+        END as Area,
+        L.VolumeX as X,
+        L.VolumeY as Y,
+        L.Z as Z 
+    FROM Location L 
+	WHERE L.ParentID = @StructureID
+	;
+
+	DECLARE @TotalArea FLOAT
+	SELECT @TotalArea = SUM(L.Area) 
+					 FROM @StructureLocations L
+					 GROUP BY L.StructureID;
+
+    INSERT INTO @StructureLocationWeights
+    SELECT SL.StructureID, 
+        CASE 
+            WHEN @TotalArea > 0 THEN SL.Area / @TotalArea
+            ELSE 0
+        END as [Weight],
+        SL.X, SL.Y, SL.Z
+    FROM @StructureLocations SL 
+
+	DECLARE @Result Geometry 
+    SELECT @Result = geometry::Point(SUM(SLW.X * SLW.[Weight]), SUM(SLW.Y * SLW.[Weight]), 0)
+    FROM @StructureLocationWeights SLW
+    GROUP BY SLW.StructureID;
+	 
+	-- Return the result of the function
+	RETURN @Result
+
+	END
+	 ')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	INSERT INTO DBVersion values (97,
+		      N'Weighted structure centroids keep full precision' ,getDate(),User_ID())
+	 COMMIT TRANSACTION ninetyseven
+	end
 		   
 COMMIT TRANSACTION main
