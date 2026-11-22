@@ -185,5 +185,23 @@ namespace CommonTests
         {
             Assert.IsTrue(float.IsNaN(MathUtils.Clamp(float.NaN, 0.0, 1.0)));
         }
+
+        /// <summary>
+        /// Verifies that <c>MathUtils.Clamp(x, 0.0, 1.0)</c> produces the same result as the
+        /// hand-rolled <c>Math.Max(0f, Math.Min(1f, x))</c> pattern it replaces, for all 32-bit
+        /// float inputs including infinities (NaN is covered by <see cref="ClampFloat_NaN_PassesThrough"/>).
+        /// </summary>
+        [TestMethod]
+        public void ClampFloat_UnitInterval_EquivalentToMaxMin()
+        {
+            // Arb.Default.Float32() yields Arbitrary<float> (32-bit); Float() yields Arbitrary<double>.
+            var nonNaN = Arb.Default.Float32().Filter(f => !float.IsNaN(f));
+            Prop.ForAll(nonNaN, f =>
+            {
+                float expected = System.Math.Max(0f, System.Math.Min(1f, f));
+                float actual = MathUtils.Clamp(f, 0.0, 1.0);
+                return actual == expected;
+            }).QuickCheckThrowOnFailure();
+        }
     }
 }

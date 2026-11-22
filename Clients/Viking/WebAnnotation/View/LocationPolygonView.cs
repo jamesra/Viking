@@ -10,6 +10,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Viking.Common;
 using Viking.VolumeModel;
 using VikingXNA;
 using VikingXNAGraphics;
@@ -126,9 +127,9 @@ namespace WebAnnotation.View
             // To preserve hue, add/subtract the same value from all RGB components
             // This maintains the relative ratios between R, G, B (which defines hue)
             // Clamp to [0,1] to stay within valid RGB range
-            float newR = Math.Max(0.0f, Math.Min(1.0f, r + lumaDifference));
-            float newG = Math.Max(0.0f, Math.Min(1.0f, g + lumaDifference));
-            float newB = Math.Max(0.0f, Math.Min(1.0f, b + lumaDifference));
+            float newR = MathUtils.Clamp(r + lumaDifference, 0.0, 1.0);
+            float newG = MathUtils.Clamp(g + lumaDifference, 0.0, 1.0);
+            float newB = MathUtils.Clamp(b + lumaDifference, 0.0, 1.0);
 
             // If we hit the caps, boost saturation for better visibility
             // while maintaining approximate hue
