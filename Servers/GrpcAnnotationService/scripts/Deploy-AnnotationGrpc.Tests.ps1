@@ -233,6 +233,15 @@ Describe 'Deploy-AnnotationGrpc helpers' {
             (@(Get-TemplateLinesForEnvironment $sample 'Test') -join "`n") | Should BeExactly ($sample -join "`n")
             (@(Get-TemplateLinesForEnvironment $sample '') -join "`n") | Should BeExactly ($sample -join "`n")
         }
+        It 'takes Production in any case, as the script''s ValidateSet does' {
+            $out = @(Get-TemplateLinesForEnvironment $sample 'production')
+            $out[1] | Should BeExactly '# IdentityServer__Endpoint=http://devtest/'
+            $out[3] | Should BeExactly 'IdentityServer__Endpoint=https://prod/'
+        }
+        It 'leaves a line alone when the IdentityServer__ key is not at its start' {
+            $midLine = @('Other=1 # IdentityServer__Endpoint=https://prod/', 'Note=IdentityServer__Endpoint=http://devtest/')
+            (@(Get-TemplateLinesForEnvironment $midLine 'Production') -join "`n") | Should BeExactly ($midLine -join "`n")
+        }
     }
 
     Context 'Get-ComposeVariables' {
