@@ -48,8 +48,8 @@ One deployment per annotation database
 ======================================
 
 ``Servers/GrpcAnnotationService/scripts/Deploy-AnnotationGrpc.ps1`` deploys compose project
-``viking-annotation-<database>`` with its own env file and port pair (``GRPC_ANNOTATION_ENV_FILE``,
-``GRPC_ANNOTATION_HTTP_PORT``, ``GRPC_ANNOTATION_HTTPS_PORT``). Each extra database needs its own
+``viking-annotation-<database>`` with its own env file and port (``GRPC_ANNOTATION_ENV_FILE``,
+``GRPC_ANNOTATION_HTTPS_PORT``). Each extra database needs its own
 hostname and proxy upstream if it is reached through the proxy.
 
 1. Preview. ``-WhatIf`` prints the project, ports and env file and starts nothing::
