@@ -61,6 +61,9 @@ StrykerTemp/
 StrykerOutput/
 Clients/Viking/VikingCoreTests/stryker-util-coords-config.json
 
+# BenchmarkDotNet writes its logs and reports under the directory a benchmark project is run from
+BenchmarkDotNet.Artifacts/
+
 # A WebAnnotationModel build that resolves the Viking output path relative to itself drops its gRPC native libraries here
 Clients/WebAnnotationModel/Viking/
 

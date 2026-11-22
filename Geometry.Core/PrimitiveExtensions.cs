@@ -837,9 +837,13 @@ namespace Geometry
         /// duplicate. A NaN distance counts as the minimum: the first such index comes back with a NaN
         /// <paramref name="MinDistance"/>.
         /// </returns>
+        /// <exception cref="ArgumentNullException"><paramref name="points"/> is null.</exception>
         /// <exception cref="InvalidOperationException"><paramref name="points"/> is empty.</exception>
         public static int NearestPoint(this ICollection<Vector2> points, Vector2 testPoint, out double MinDistance)
         {
+            if (points == null)
+                throw new ArgumentNullException(nameof(points));
+
             if (points.Count == 0)
                 throw new InvalidOperationException("Sequence contains no elements");
 

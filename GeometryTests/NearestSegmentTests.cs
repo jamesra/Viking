@@ -98,8 +98,8 @@ namespace GeometryTests
         }
 
         /// <summary>
-        /// When two segments are equidistant, the first (lowest index) wins. This is the contract
-        /// <c>Array.IndexOf</c> provides; the <c>TakeWhile(...).Count()</c> body it replaced did the same.
+        /// When two segments are equidistant, the first (lowest index) wins: the scan moves only to a strictly nearer
+        /// segment. The <c>Array.IndexOf</c> and <c>TakeWhile(...).Count()</c> bodies it replaced did the same.
         /// </summary>
         [TestMethod]
         public void NearestSegment_FirstOccurrenceOnTie()
@@ -122,7 +122,7 @@ namespace GeometryTests
 
         /// <summary>
         /// A NaN distance from a degenerate segment does not cause an out-of-range index.
-        /// <c>Array.IndexOf</c> returns the NaN's position; the old <c>TakeWhile</c> body would
+        /// The scan stops at the first NaN and returns its position; the old <c>TakeWhile</c> body would
         /// return <c>segments.Count</c> because <c>d != NaN</c> is always true.
         /// </summary>
         [TestMethod]

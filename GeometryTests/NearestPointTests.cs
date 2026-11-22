@@ -52,8 +52,23 @@ namespace GeometryTests
         [TestMethod]
         public void NearestPoint_EmptyCollection_Throws()
         {
-            Assert.ThrowsException<InvalidOperationException>(
+            InvalidOperationException ex = Assert.ThrowsException<InvalidOperationException>(
                 () => Array.Empty<Vector2>().NearestPoint(new Vector2(0, 0), out _));
+
+            // The cause LINQ's Min reported when this method was built on it; a log of the message still names it.
+            StringAssert.Contains(ex.Message, "no elements");
+        }
+
+        /// <summary>
+        /// A null collection is reported as a bad argument, as the LINQ-based body did, not as a NullReferenceException
+        /// from inside the scan.
+        /// </summary>
+        [TestMethod]
+        public void NearestPoint_NullCollection_ThrowsArgumentNull()
+        {
+            Vector2[] points = null;
+
+            Assert.ThrowsException<ArgumentNullException>(() => points.NearestPoint(new Vector2(0, 0), out _));
         }
 
         /// <summary>
