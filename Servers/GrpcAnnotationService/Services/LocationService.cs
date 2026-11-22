@@ -793,7 +793,7 @@ namespace gRPCAnnotationService
 
         private IQueryable<EfLocation> MosaicRegionQuery(long z, ProtoRectangle region, double minRadius, DateTime? modifiedAfter)
         {
-            var bounds = BoundsOf(region);
+            var bounds = RegionBounds.BoundsOf(region);
 
             // Filter on the persisted centroid and radius columns rather than the geometry so
             // the predicate stays translatable. Circle CurvePolygons are omitted on read by
@@ -808,15 +808,6 @@ namespace gRPCAnnotationService
                 query = query.Where(l => l.LastModified > modifiedAfter.Value);
 
             return query;
-        }
-
-        /// <summary>The region's bounds; a missing region is an invalid argument.</summary>
-        private static (double MinX, double MinY, double MaxX, double MaxY) BoundsOf(ProtoRectangle region)
-        {
-            if (region == null)
-                throw new RpcException(new Status(StatusCode.InvalidArgument, "A region is required"));
-
-            return (region.XMin, region.YMin, region.XMax, region.YMax);
         }
 
         /// <summary>

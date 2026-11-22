@@ -972,7 +972,7 @@ namespace gRPCAnnotationService
         private async Task<List<EfStructure>> StructuresInRegion(long z, Viking.gRPC.Geometry.V1.Rectangle region,
             double minRadius, DateTime? modifiedAfter, bool useVolumeCoordinates, CancellationToken ct)
         {
-            var bounds = BoundsOf(region);
+            var bounds = RegionBounds.BoundsOf(region);
 
             // Compare against the persisted centroid columns rather than the geometry, so the
             // query translates to SQL and never parses a CurvePolygon.
@@ -987,15 +987,6 @@ namespace gRPCAnnotationService
                 query = query.Where(s => s.LastModified > modifiedAfter.Value);
 
             return await query.ToListAsync(ct);
-        }
-
-        /// <summary>The region's bounds; a missing region is an invalid argument.</summary>
-        private static (double MinX, double MinY, double MaxX, double MaxY) BoundsOf(Viking.gRPC.Geometry.V1.Rectangle region)
-        {
-            if (region == null)
-                throw new RpcException(new Status(StatusCode.InvalidArgument, "A region is required"));
-
-            return (region.XMin, region.YMin, region.XMax, region.YMax);
         }
 
         private static void ApplyUpdate(ProtoStructure src, EfStructure dst, string username)
