@@ -362,29 +362,44 @@ namespace Viking.VolumeModel
         //A list of all channel names found in the volume
         //TODO: Modify to a per section basis?
         private static readonly List<string> _ChannelNames = [];
+        private static readonly object _channelNamesLock = new();
 
         /// <summary>
-        /// A list of all channel names found on sections in the volume
+        /// A sorted, thread-safe snapshot of all channel names found on sections in the volume.
         /// </summary>
-        public static string[] ChannelNames => [.. _ChannelNames];
-
-        private static void AddChannel(string name)
+        public static string[] ChannelNames
         {
-            //TODO: This needs a more thorough fix.  Sections are created on threads and they race to add entries to this list.
-            //We should import all sections and then build the list from the results
-            if (false == _ChannelNames.Contains(name))
+            get
             {
-                _ChannelNames.Add(name);
-                _ChannelNames.Sort();
+                lock (_channelNamesLock)
+                    return [.. _ChannelNames];
             }
         }
 
+        /// <summary>
+        /// Adds a channel name if not already present, keeping the list sorted. Thread-safe and idempotent.
+        /// </summary>
+        private static void AddChannel(string name)
+        {
+            lock (_channelNamesLock)
+            {
+                if (false == _ChannelNames.Contains(name))
+                {
+                    _ChannelNames.Add(name);
+                    _ChannelNames.Sort();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Removes a channel name if present. Thread-safe.
+        /// </summary>
         public static void RemoveChannel(string name)
         {
-            if (false == _ChannelNames.Contains(name))
-                return;
-
-            _ChannelNames.Remove(name);
+            lock (_channelNamesLock)
+            {
+                _ChannelNames.Remove(name);
+            }
         }
 
         #endregion
@@ -1157,7 +1172,6 @@ namespace Viking.VolumeModel
                 foreach (string name in section.ChannelNames)
                 {
                     AddChannel(name);
-                    Volume.AddChannel(name);
                 }
 
                 this.AddTileServerToSectionMappings(section);
