@@ -45,6 +45,12 @@ namespace VikingXNAGraphics
             vNormal == other.vNormal &&
             vColor == other.vColor;
 
+        /// <summary>
+        /// Combines the position, normal and colour hashes, so equal vertices hash alike as
+        /// <see cref="Equals(VertexPositionNormalColor)"/> requires. The multiplier is odd, so a change in any one
+        /// field's hash always changes the result, and the fields are ordered: swapping position and normal gives a
+        /// different hash. VertexPositionNormalColorTests checks both.
+        /// </summary>
         public override readonly int GetHashCode()
         {
             unchecked
