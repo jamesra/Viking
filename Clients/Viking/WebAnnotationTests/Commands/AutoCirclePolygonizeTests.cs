@@ -1445,6 +1445,64 @@ namespace WebAnnotationTests.Commands
         }
 
         [TestMethod]
+        public void FitMinErrorCurvePolygonKeepsAGreenPointAtASpike()
+        {
+            // A thin spike that the min-error curve fit at a large tolerance would remove; the green point sits in its tip.
+            // FitMinErrorCurvePolygon retries at smaller tolerances (÷2 each time) until it keeps all required points.
+            Polygon spiky = new([
+                new Vector2(0, 0), new Vector2(50, 0), new Vector2(50, 20), new Vector2(51, 20), new Vector2(51, 60),
+                new Vector2(52, 20), new Vector2(100, 20), new Vector2(100, 100), new Vector2(0, 100), new Vector2(0, 0)]);
+            Vector2 green = new(51, 55);
+            Assert.IsTrue(spiky.Covers(green) || spiky.Contains(green), "Precondition: the tip is inside the input.");
+
+            Polygon result = AutoPolygonizeSelection.FitMinErrorCurvePolygon(spiky, 30, [green]);
+
+            Assert.IsTrue(result.Covers(green));
+        }
+
+        /// <summary>
+        /// A spike of height 1 sits in a 10×10 square. At <c>tolerance = 3</c> the DP stage
+        /// (half-budget = 1.5) erases the spike, losing the green point; at <c>tolerance/2 = 1.5</c>
+        /// (DP stage = 0.75) the spike survives. <c>SimplifyProposal</c> must retry and return a
+        /// result that matches what the half-tolerance simplification produces directly (not the unchanged
+        /// original polygon). The <c>TotalUniqueVertices</c> comparison catches a mutant that removes
+        /// the retry and falls back to the original.
+        /// </summary>
+        [TestMethod]
+        public void SimplifyProposalRetriesWhenFirstAttemptLosesAGreenPoint()
+        {
+            // Spike: base from (5,0) to (6,0), tip at (5.5,-1). The DP half-budget at tolerance=3 is 1.5 > 1,
+            // so the first attempt removes the spike. At tolerance/2=1.5, DP half-budget=0.75 < 1, tip kept.
+            Polygon polygon = new([
+                new Vector2(0, 0), new Vector2(5, 0), new Vector2(5.5, 0), new Vector2(5.5, -1),
+                new Vector2(6, 0), new Vector2(10, 0), new Vector2(10, 10), new Vector2(0, 10),
+                new Vector2(0, 0)]);
+            Vector2 green = new(5.5, -0.9);
+            Assert.IsTrue(polygon.Covers(green) || polygon.Contains(green), "Precondition: green is inside the spike.");
+
+            // Without mustContain, the first (tolerant) attempt is accepted even though it removes the spike.
+            Polygon withoutGreen = AutoPolygonizeSelection.SimplifyProposal(polygon, 3.0)!;
+            Assert.IsFalse(withoutGreen.Covers(green), "Precondition: tolerance=3 removes the spike.");
+
+            // The expected result is what a direct call at half tolerance produces (attempt 1 of the retry loop).
+            Polygon expectedHalfTolerance = AutoPolygonizeSelection.SimplifyProposal(polygon, 1.5)!;
+            Assert.IsTrue(expectedHalfTolerance.Covers(green), "Precondition: half-tolerance keeps the spike.");
+            // The half-tolerance result differs from the original in vertex count (the Catmull-Rom step may
+            // add or remove control points vs the original ring). This distinguishes a successful retry from
+            // a broken loop that falls back to the unmodified original polygon.
+            Assert.AreNotEqual(polygon.TotalUniqueVertices, expectedHalfTolerance.TotalUniqueVertices,
+                "Precondition: half-tolerance simplification must change the vertex count so the mutant is detectable.");
+
+            // With mustContain, the method must retry at half tolerance and return that result, not the original.
+            Polygon result = AutoPolygonizeSelection.SimplifyProposal(polygon, 3.0, [green])!;
+
+            Assert.IsTrue(result.Covers(green), "After retrying at half tolerance the spike is preserved.");
+            Assert.AreEqual(expectedHalfTolerance.TotalUniqueVertices, result.TotalUniqueVertices,
+                $"The retry result ({result.TotalUniqueVertices} verts) should match the half-tolerance simplification " +
+                $"({expectedHalfTolerance.TotalUniqueVertices} verts), not the original ({polygon.TotalUniqueVertices} verts).");
+        }
+
+        [TestMethod]
         public void KeepsCoveredPointsIgnoresPointsTheOriginalNeverCovered()
         {
             Polygon original = Square(0, 0, 10);

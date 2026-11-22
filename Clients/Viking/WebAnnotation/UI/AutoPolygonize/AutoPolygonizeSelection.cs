@@ -222,12 +222,34 @@ namespace WebAnnotation.UI.AutoPolygonize
             if (polygon is null || tolerance <= 0)
                 return polygon;
 
-            double current = tolerance;
+            return RetryWithHalvedTolerance(polygon, tolerance, mustContain, FitMinErrorCurvePolygonAt);
+        }
+
+        /// <summary>
+        /// Attempts up to four simplifications, halving <paramref name="startTolerance"/> after each attempt that
+        /// fails to cover a required point. Returns the first result that passes
+        /// <see cref="KeepsCoveredPoints"/>, or <paramref name="polygon"/> when all four fail.
+        /// </summary>
+        /// <param name="polygon">The polygon to simplify; callers must check for null before calling.</param>
+        /// <param name="startTolerance">Initial tolerance passed to <paramref name="simplifyAt"/>.</param>
+        /// <param name="mustContain">Points that must remain covered after each attempt; null skips the check.</param>
+        /// <param name="simplifyAt">
+        /// Called with the polygon and the current tolerance. Must not return null when given a non-null polygon.
+        /// Shared by <see cref="FitMinErrorCurvePolygon"/>, <see cref="SimplifyProposal"/>, and
+        /// <see cref="SimplifyForSave"/>; each supplies its own <c>*At</c> delegate.
+        /// </param>
+        private static Polygon RetryWithHalvedTolerance(
+            Polygon polygon,
+            double startTolerance,
+            IReadOnlyList<Vector2>? mustContain,
+            Func<Polygon, double, Polygon> simplifyAt)
+        {
+            double current = startTolerance;
             for (int attempt = 0; attempt < 4; attempt++, current /= 2.0)
             {
-                Polygon fitted = FitMinErrorCurvePolygonAt(polygon, current);
-                if (KeepsCoveredPoints(polygon, fitted, mustContain))
-                    return fitted;
+                Polygon reduced = simplifyAt(polygon, current);
+                if (KeepsCoveredPoints(polygon, reduced, mustContain))
+                    return reduced;
             }
 
             return polygon;
@@ -295,15 +317,8 @@ namespace WebAnnotation.UI.AutoPolygonize
             int penThreshold = Properties.Settings.Default.PenSimplifyThreshold;
             if (penThreshold < 1) penThreshold = 1;
             else if (penThreshold > 100) penThreshold = 100;
-            double tolerance = penThreshold;
-            for (int attempt = 0; attempt < 4; attempt++, tolerance /= 2.0)
-            {
-                Polygon reduced = SimplifyForSaveAt(polygon, tolerance);
-                if (KeepsCoveredPoints(polygon, reduced, mustContain))
-                    return reduced;
-            }
 
-            return polygon;
+            return RetryWithHalvedTolerance(polygon, penThreshold, mustContain, SimplifyForSaveAt);
         }
 
         private static Polygon SimplifyForSaveAt(Polygon polygon, double tolerance)
@@ -345,15 +360,7 @@ namespace WebAnnotation.UI.AutoPolygonize
                 return polygon;
 
             // A reduction may not cut off a point the user placed as certainly inside: retry finer, else keep the input.
-            double current = tolerance;
-            for (int attempt = 0; attempt < 4; attempt++, current /= 2.0)
-            {
-                Polygon reduced = SimplifyProposalAt(polygon, current);
-                if (KeepsCoveredPoints(polygon, reduced, mustContain))
-                    return reduced;
-            }
-
-            return polygon;
+            return RetryWithHalvedTolerance(polygon, tolerance, mustContain, SimplifyProposalAt);
         }
 
         private static Polygon SimplifyProposalAt(Polygon polygon, double tolerance)
