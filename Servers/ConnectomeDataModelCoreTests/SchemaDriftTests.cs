@@ -131,8 +131,6 @@ namespace ConnectomeDataModelCoreTests
         /// </summary>
         private static readonly Dictionary<string, string> AllowedFunctionDifferences = new()
         {
-            [$"function ufnCenterToCenterIntersectionPoint only in {SqlProject}, not in {UpdateScript}"] = NoDbVersionStep,
-            [$"function ufnShapeDistance3D only in {SqlProject}, not in {UpdateScript}"] = NoDbVersionStep,
             [$"function WeightedStructureCenters3D only in {UpdateScript}, not in {SqlProject}"] = NoSqlProjectFile,
         };
 

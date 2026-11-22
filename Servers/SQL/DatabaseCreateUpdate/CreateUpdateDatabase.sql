@@ -9424,5 +9424,89 @@ BEGIN TRANSACTION main
 		      N'SplitStructureAtLocationLink returns the new structure''s ID' ,getDate(),User_ID())
 	 COMMIT TRANSACTION ninetyfive
 	end
+
+	if(not(exists(select (1) from DBVersion where DBVersionID = 96)))
+	begin
+     print N'Add ufnCenterToCenterIntersectionPoint and ufnShapeDistance3D'
+	 BEGIN TRANSACTION ninetysix
+
+	 /*Both functions were defined only in the SSDT project (Servers/AnnotationDatabase/dbo/Functions) and mapped by
+	   the EF model, so a database built or upgraded by this script lacked them. The bodies are the SSDT project's.
+	   CREATE OR ALTER keeps the step safe on a database that already has them from an SSDT deploy or a hand fix.*/
+	 EXEC('-- ufnCenterToCenterIntersectionPoint: where the segment from the centroid of @AShape to the centroid of @BShape
+-- meets @BShape. Returns the centroid of @AShape when @BShape contains it; otherwise the part of that segment
+-- inside @BShape (for a convex @BShape, a line from where the segment crosses its boundary to its centroid).
+-- NULL when either shape has no centroid (points and lines).
+-- Parameters: @AShape, @BShape, geometries in the same space; @BShape should be a closed shape.
+-- Callers: none in this script; mapped by the EF model (AnnotationContext.ufnCenterToCenterIntersectionPoint).
+CREATE OR ALTER FUNCTION [dbo].[ufnCenterToCenterIntersectionPoint]
+(
+	@AShape geometry,
+	@BShape geometry
+)
+RETURNS geometry
+AS
+BEGIN
+	DECLARE @ACenter geometry
+	DECLARE @BCenter geometry
+	DECLARE @line    geometry
+	DECLARE @intersections    geometry
+
+	set @ACenter = @AShape.STCentroid()
+	set @BCenter = @BShape.STCentroid()
+
+	if( 1 = @BShape.STContains(@ACenter)  )
+	BEGIN
+		return @ACenter
+	END
+	
+	set @line = dbo.ufnLineFromPoints(@ACenter, @BCenter)
+
+	set @intersections = @BShape.STIntersection(@Line)
+	return @intersections
+END ')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 EXEC('-- ufnShapeDistance3D: 3D distance between the nearest points of two shapes on two sections, in the units of
+-- XYScaleUnits() and ZScaleUnits(): the XY distance (STDistance) times XYScale() and the section difference times
+-- ZScale(), combined by Pythagoras.
+-- Parameters: @AShape, @BShape, volume-space geometries; @AZ, @BZ, their section numbers.
+-- Callers: none in this script; mapped by the EF model (AnnotationContext.ufnShapeDistance3D).
+CREATE OR ALTER FUNCTION [dbo].[ufnShapeDistance3D]
+(
+	@AShape geometry,
+	@AZ float,
+	@BShape geometry,
+	@BZ float
+)
+RETURNS FLOAT
+AS
+BEGIN
+	DECLARE @XYDistance FLOAT
+	DECLARE @ZDist FLOAT
+	DECLARE @XYZ_Distance FLOAT
+	set @ZDist = (@AZ - @BZ) * [dbo].ZScale()
+	set @XYDistance = @AShape.STDistance( @BShape ) * [dbo].XYScale()
+	 
+	set @XYZ_Distance = SQRT( POWER(@ZDist,2) + POWER(@XYDistance, 2) )
+
+	return @XYZ_Distance
+END ')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	INSERT INTO DBVersion values (96,
+		      N'Add ufnCenterToCenterIntersectionPoint and ufnShapeDistance3D' ,getDate(),User_ID())
+	 COMMIT TRANSACTION ninetysix
+	end
 		   
 COMMIT TRANSACTION main

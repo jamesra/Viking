@@ -1,13 +1,11 @@
-﻿-- =============================================
--- Author:		<Author,,Name>
--- Create date: <Create Date, ,>
--- Description:	3D Distance between two shapes. 
---  this distance is measured from the nearest 
---  points on both shapes
--- =============================================
+﻿-- ufnShapeDistance3D: 3D distance between the nearest points of two shapes on two sections, in the units of
+-- XYScaleUnits() and ZScaleUnits(): the XY distance (STDistance) times XYScale() and the section difference times
+-- ZScale(), combined by Pythagoras.
+-- Parameters: @AShape, @BShape, volume-space geometries; @AZ, @BZ, their section numbers.
+-- Callers: none in CreateUpdateDatabase.sql (DBVersion 96 creates it); mapped by the EF model
+-- (AnnotationContext.ufnShapeDistance3D).
 CREATE FUNCTION ufnShapeDistance3D 
 (
-	-- Add the parameters for the function here
 	@AShape geometry,
 	@AZ float,
 	@BShape geometry,

@@ -1,15 +1,12 @@
-﻿-- =============================================
--- Author:		<Author,,Name>
--- Create date: <Create Date, ,>
--- Description:	Takes the center of A, draws a line to 
--- the center of B.  B should be a closed shape.
--- Returns the first intersection along the line.
--- If the center of A is contained within B then 
--- the center of A is returned.
--- =============================================
+﻿-- ufnCenterToCenterIntersectionPoint: where the segment from the centroid of @AShape to the centroid of @BShape
+-- meets @BShape. Returns the centroid of @AShape when @BShape contains it; otherwise the part of that segment
+-- inside @BShape (for a convex @BShape, a line from where the segment crosses its boundary to its centroid).
+-- NULL when either shape has no centroid (points and lines).
+-- Parameters: @AShape, @BShape, geometries in the same space; @BShape should be a closed shape.
+-- Callers: none in CreateUpdateDatabase.sql (DBVersion 96 creates it); mapped by the EF model
+-- (AnnotationContext.ufnCenterToCenterIntersectionPoint).
 CREATE FUNCTION ufnCenterToCenterIntersectionPoint
 (
-	-- Add the parameters for the function here
 	@AShape geometry,
 	@BShape geometry
 )
