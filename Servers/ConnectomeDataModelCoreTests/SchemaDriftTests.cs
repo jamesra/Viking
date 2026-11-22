@@ -115,7 +115,6 @@ namespace ConnectomeDataModelCoreTests
         /// </summary>
         private static readonly Dictionary<string, string> AllowedProcedureDifferences = new()
         {
-            [$"procedure ApproximateStructureLocations only in {SqlProject}, not in {UpdateScript}"] = NoDbVersionStep,
             [$"procedure SelectAllNearestParentChildAttachLocationCandidates only in {SqlProject}, not in {UpdateScript}"] = NoDbVersionStep,
             [$"procedure SelectChildStructureCenters3D only in {SqlProject}, not in {UpdateScript}"] = NoDbVersionStep,
             [$"procedure SelectNearestChildAttachLocationCandidates only in {SqlProject}, not in {UpdateScript}"] = NoDbVersionStep,

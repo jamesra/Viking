@@ -9725,5 +9725,61 @@ END ')
 		      N'ufnLineFromPoints keeps full precision' ,getDate(),User_ID())
 	 COMMIT TRANSACTION ninetyeight
 	end
+
+	if(not(exists(select (1) from DBVersion where DBVersionID = 99)))
+	begin
+     print N'Add ApproximateStructureLocations'
+	 BEGIN TRANSACTION ninetynine
+
+	 /*The procedure was defined only in the SSDT project (Servers/AnnotationDatabase/dbo/Stored Procedures), mapped by
+	   both EF models and called by the WCF annotation service, so a database built or upgraded by this script lacked it.
+	   The body is the SSDT project's except that NULLIF turns the divide by zero, which a structure whose locations all
+	   have Radius 0 (points) raised for the whole result, into NULL centres for that structure only. CREATE OR ALTER
+	   keeps the step safe on a database that already has it from an SSDT deploy or a hand fix.*/
+	 EXEC('-- ApproximateStructureLocations: one row per structure that has locations, ParentID first. X, Y and Z are the
+-- VolumeX, VolumeY and Z of its locations averaged with each location weighted by Radius squared; Radius is the mean
+-- Radius. X, Y and Z are NULL when every location of the structure has Radius 0 (points only).
+-- Parameters: none; reads every row of dbo.Location.
+-- Callers: the WCF annotation service (getGraph); mapped by the EF model
+-- (AnnotationContextProcedures.ApproximateStructureLocationsAsync).
+CREATE OR ALTER PROCEDURE [dbo].[ApproximateStructureLocations]
+AS
+BEGIN
+	-- SET NOCOUNT ON added to prevent extra result sets from
+	-- interfering with SELECT statements.
+	SET NOCOUNT ON;
+
+	select ParentID,
+		SUM(VolumeX*Radius*Radius)/NULLIF(SUM(Radius*Radius), 0) as X,
+		SUM(VolumeY*Radius*Radius)/NULLIF(SUM(Radius*Radius), 0) as Y,
+		SUM(Z*Radius*Radius)/NULLIF(SUM(Radius*Radius), 0) as Z,
+		AVG(Radius) as Radius
+	from dbo.Location
+	group by ParentID
+END
+	 ')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 IF DATABASE_PRINCIPAL_ID('AnnotationPowerUser') IS NOT NULL
+	 begin
+		GRANT EXECUTE ON [dbo].[ApproximateStructureLocations] TO [AnnotationPowerUser]
+		GRANT VIEW DEFINITION ON [dbo].[ApproximateStructureLocations] TO [AnnotationPowerUser]
+	 end
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	INSERT INTO DBVersion values (99,
+		      N'Add ApproximateStructureLocations' ,getDate(),User_ID())
+	 COMMIT TRANSACTION ninetynine
+	end
 		   
 COMMIT TRANSACTION main
