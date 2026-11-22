@@ -222,105 +222,51 @@ namespace WebAnnotationModel.gRPC
             }
         }
 
-        protected bool TryAddRootObject(KEY key)
-        {
-            bool added = PrivateTryAddRootObject(key);
-            if (added && PropertyChanged != null)
-            {  
-                PropertyChanged.RaiseEventOnUIThread(this, new PropertyChangedEventArgs(nameof(RootObjects)));
-            }
-
-            return added;
-        }
+        /// <summary>
+        /// Adds <paramref name="key"/> to RootObjects unless it is already there. Returns true and raises
+        /// PropertyChanged(RootObjects) only when the key was added.
+        /// </summary>
+        protected bool TryAddRootObject(KEY key) =>
+            NotifyIfRootObjectsChanged(ChangeRootObjects(roots =>
+            {
+                if (roots.Contains(key))
+                    return false;
+                roots.Add(key);
+                return true;
+            }));
 
         /// <summary>
-        /// Adds several keys to RootObjects under one lock, then raises PropertyChanged once if any were new.
+        /// Removes <paramref name="key"/> from RootObjects. Returns true and raises PropertyChanged(RootObjects)
+        /// only when the key was there.
         /// </summary>
-        protected bool[] TryAddRootObjects(KEY[] keys)
+        protected bool TryRemoveRootObject(KEY key) =>
+            NotifyIfRootObjectsChanged(ChangeRootObjects(roots => roots.Remove(key)));
+
+        /// <summary>
+        /// Runs <paramref name="change"/> on the root set under the write lock, so a check and the edit it guards
+        /// cannot interleave with another caller's. RootObjects raises CollectionChanged inside the lock, so a
+        /// CollectionChanged handler must not add or remove roots (LockRecursionException).
+        /// </summary>
+        /// <param name="change">Edits the set; returns true when it changed it.</param>
+        private bool ChangeRootObjects(Func<ObservableCollection<KEY>, bool> change)
         {
-            bool[] results = new bool[keys.Length];
-
-            for(int i = 0; i < keys.Length; i++)
-            { 
-                results[i] = PrivateTryAddRootObject(keys[i]);
-            }
-            
-            if (results.Any(added => added) && PropertyChanged != null)
-            { 
-                PropertyChanged.RaiseEventOnUIThread(this, new PropertyChangedEventArgs(nameof(RootObjects)));
-            }
-
-            return results;
-        }
-
-        private bool PrivateTryAddRootObject(KEY key)
-        {
+            _rwLockRootObjects.EnterWriteLock();
             try
             {
-                _rwLockRootObjects.TryEnterUpgradeableReadLock(-1);
-                if (_rootObjects.Contains(key))
-                    return false;
-                else
-                {
-                    try
-                    {
-                        _rwLockRootObjects.TryEnterWriteLock(-1);
-                        if (_rootObjects.Contains(key) == false)
-                        {
-                            _rootObjects.Add(key);
-                            return true;
-                        }
-
-                        return false;
-                    }
-                    finally
-                    {
-                        _rwLockRootObjects.ExitWriteLock();
-                    }
-                }
+                return change(_rootObjects);
             }
             finally
             {
-                _rwLockRootObjects.ExitUpgradeableReadLock();
+                _rwLockRootObjects.ExitWriteLock();
             }
-        } 
-
-        protected bool TryRemoveRootObject(KEY key)
-        {
-            bool added = PrivateTryRemoveRootObject(key);
-            if (added && PropertyChanged != null)
-            { 
-                PropertyChanged.RaiseEventOnUIThread(this, new PropertyChangedEventArgs("RootObjects"));
-            }
-
-            return added;
         }
 
-        private bool PrivateTryRemoveRootObject(KEY key)
+        private bool NotifyIfRootObjectsChanged(bool changed)
         {
-            try
-            {
-                _rwLockRootObjects.TryEnterUpgradeableReadLock(-1);
-                if (false == _rootObjects.Contains(key))
-                    return false;
-                else
-                {
-                    try
-                    {
-                        _rwLockRootObjects.TryEnterWriteLock(-1);
-                        bool removed = _rootObjects.Remove(key);
-                        return removed;
-                    }
-                    finally
-                    {
-                        _rwLockRootObjects.ExitWriteLock();
-                    }
-                }
-            }
-            finally
-            {
-                _rwLockRootObjects.ExitUpgradeableReadLock();
-            }
+            if (changed)
+                PropertyChanged?.RaiseEventOnUIThread(this, new PropertyChangedEventArgs(nameof(RootObjects)));
+
+            return changed;
         }
 
         /// <summary>
