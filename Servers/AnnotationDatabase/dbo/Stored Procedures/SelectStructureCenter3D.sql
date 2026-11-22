@@ -1,12 +1,13 @@
-﻿-- SelectStructureCenter3D: the volume-space centre (X, Y, Z) of each given structure, the mean
--- of its locations' VolumeX, VolumeY and Z weighted by each location's share of the structure's
--- total MosaicShape length (lines) or area (polygons); points weigh 0. A structure whose total
--- is 0 gets X = Y = Z = 0.
--- Parameters: @IDs, the structure IDs.
+﻿-- SelectStructureCenter3D: one row per given structure that has locations. X, Y and Z are the
+-- VolumeX, VolumeY and Z of its locations averaged with each location weighted by its share of
+-- the structure's total MosaicShape length (lines) or area (polygons); points weigh 0. A
+-- structure whose total is 0 gets X = Y = Z = 0. An ID with no locations gets no row.
+-- Parameters: @IDs (integer_list), the structure IDs.
 -- Callers: none in the services; Servers/SQL/InDevelopment scripts (INSERT ... EXECUTE).
--- SET NOCOUNT ON: the table-variable inserts and deletes send no row-count messages; only the
--- result sets reach the client.
-CREATE PROCEDURE SelectStructureCenter3D(
+-- SET NOCOUNT ON: the table-variable inserts send no row-count messages; only the result set
+-- reaches the client.
+-- Created on deployed databases by DBVersion 103 of Servers/SQL/DatabaseCreateUpdate/CreateUpdateDatabase.sql.
+CREATE PROCEDURE [dbo].[SelectStructureCenter3D](
 	@IDs integer_list READONLY
 	)
 AS

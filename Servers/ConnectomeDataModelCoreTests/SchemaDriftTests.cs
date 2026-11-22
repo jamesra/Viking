@@ -119,8 +119,6 @@ namespace ConnectomeDataModelCoreTests
             [$"procedure SelectNearestChildAttachLocationCandidates only in {SqlProject}, not in {UpdateScript}"] = NoDbVersionStep,
             [$"procedure SelectNearestParentAttachCandidatesForLocations only in {SqlProject}, not in {UpdateScript}"] = NoDbVersionStep,
             [$"procedure SelectNearestParentAttachLocationCandidates only in {SqlProject}, not in {UpdateScript}"] = NoDbVersionStep,
-            [$"procedure SelectStructureCenter3D only in {SqlProject}, not in {UpdateScript}"] = NoDbVersionStep,
-            [$"procedure SelectStructureCenters3D only in {SqlProject}, not in {UpdateScript}"] = NoDbVersionStep,
         };
 
         /// <summary>
