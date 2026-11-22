@@ -44,7 +44,7 @@ namespace WebAnnotationModel.gRPC.Converters
                     DBAction = DBACTION.NONE,
                 };
 
-            obj.SetAttributes(ObjAttributeParser.ParseAttributes(src.Attributes ?? string.Empty)).Wait();
+            ServerAttributes.Apply(obj.SetAttributes, src.Attributes, "structure", src.Id);
             // Type stays null until StructureTypes is initialized; views that assume Type must wait for GetAll.
             if (Store.IsInitialized)
             {
@@ -71,7 +71,7 @@ namespace WebAnnotationModel.gRPC.Converters
                     DBAction = DBACTION.NONE,
                 };
 
-            obj.SetAttributes(ObjAttributeParser.ParseAttributes(src.Attributes ?? string.Empty)).Wait();
+            ServerAttributes.Apply(obj.SetAttributes, src.Attributes, "structure", (long)src.ID);
             if (Store.IsInitialized)
             {
                 Store.StructureTypes.TryGetObjectByID(src.TypeID, out var type);
@@ -155,7 +155,7 @@ namespace WebAnnotationModel.gRPC.Converters
                     obj.LastModified = update.LastModified.ToDateTime();
                     obj.Created = update.Created.ToDateTime();
                 });
-                await obj.SetAttributes(update.Attributes.ParseAttributes());
+                await obj.SetAttributes(ServerAttributes.Parse(update.Attributes, "structure", update.Id));
             }
             finally
             {

@@ -38,7 +38,7 @@ namespace WebAnnotationModel.gRPC.Converters
                     DBAction = DBACTION.NONE,
                 };
 
-            ApplyAttributes(obj, src.Attributes);
+            ServerAttributes.Apply(obj.SetAttributes, src.Attributes, "structure type", src.Id);
 
             return obj;
         }
@@ -62,23 +62,9 @@ namespace WebAnnotationModel.gRPC.Converters
                     DBAction = DBACTION.NONE,
                 };
 
-            ApplyAttributes(obj, src.Attributes);
+            ServerAttributes.Apply(obj.SetAttributes, src.Attributes, "structure type", (long)src.ID);
 
             return obj;
-        }
-
-        private static void ApplyAttributes(StructureTypeObj obj, string attributes)
-        {
-            try
-            {
-                obj.SetAttributes(ObjAttributeParser.ParseAttributes(attributes ?? string.Empty)).Wait();
-            }
-            catch (Exception e)
-            {
-                System.Diagnostics.Trace.WriteLine(
-                    $"Ignoring unparsable attributes on structure type {obj.ID}: {e.Message}",
-                    "WebAnnotation");
-            }
         }
     }
 
@@ -147,7 +133,7 @@ namespace WebAnnotationModel.gRPC.Converters
                     obj.Notes = update.Notes;
                     obj.ParentID = update.HasParentId ? (long?)update.ParentId : (long?)null;
                 });
-                await obj.SetAttributes(update.Attributes.ParseAttributes());
+                await obj.SetAttributes(ServerAttributes.Parse(update.Attributes, "structure type", update.Id));
             }
             finally
             {

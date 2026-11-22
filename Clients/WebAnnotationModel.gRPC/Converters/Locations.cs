@@ -40,7 +40,7 @@ namespace WebAnnotationModel.gRPC.Converters
                 DBAction = DBACTION.NONE,
             };
 
-            obj.SetAttributes(ObjAttributeParser.ParseAttributes(src.Attributes ?? string.Empty)).ConfigureAwait(false).GetAwaiter().GetResult();
+            ServerAttributes.Apply(obj.SetAttributes, src.Attributes, "location", src.Id);
             obj.SetLinksFromServerAsync(src.Links).ConfigureAwait(false).GetAwaiter().GetResult();
             return obj;
         }
@@ -183,7 +183,7 @@ namespace WebAnnotationModel.gRPC.Converters
                     obj.Username = update.Username;
                     obj.LastModified = update.LastModified.ToDateTime();
                 });
-                await obj.SetAttributes(update.Attributes.ParseAttributes());
+                await obj.SetAttributes(ServerAttributes.Parse(update.Attributes, "location", update.Id));
                 await obj.SetLinksFromServerAsync(update.Links);
             }
             finally

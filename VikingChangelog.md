@@ -19,6 +19,8 @@ gained from about 2026-10-20 on. Earlier changes are not listed.
 
 ## 1.2.111 — not yet released
 
+* **Fix: annotations with unreadable tags load.** A structure or location whose stored tags could not be read (for example, tags a script wrote as several separate entries) stopped every annotation that arrived with it from loading. It now loads without those tags, and the rest load normally.
+<!-- WebAnnotationModel.gRPC Converters: Structures/Locations converters and all three updaters read Attributes through ServerAttributes.Parse (XmlException -> traced, empty), as StructureTypes already did. -->
 * **The status bar says why annotations did not load.** When a section's annotations cannot load (a server error, a timeout, or an unreachable server), the status bar shows the reason, with the server's message, instead of leaving the section empty without explanation.
 * **Closed-curve labels load when readable.** Labels on closed curves (smooth outlines) are built in the background only when they are large enough to read on screen, so flipping through dense sections stays responsive. A label that should be visible may appear a moment after you stop panning or zooming in.
 <!-- LocationClosedCurveView: LabelLayout deferred to Task.Run from IsLabelVisible; ctor no longer layouts under ViewIndex lock. Mirrored from Viking-Net4.8. -->
