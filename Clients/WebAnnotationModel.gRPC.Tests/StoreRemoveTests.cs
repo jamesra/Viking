@@ -137,5 +137,34 @@ namespace WebAnnotationModel.gRPC.Tests
             Assert.That(_removedNotified, Has.Count.EqualTo(1));
             Assert.That(_removedNotified[0], Is.SameAs(cached));
         }
+
+        [Test]
+        public async Task RemoveByKey_QueuesTheDeleteBeforeTheListenersRun()
+        {
+            var cached = Loaded(7);
+            StructureObj queuedWhenNotified = null;
+            _structures.OnCollectionChanged += (_, _) => _changed.TryGetValue(7L, out queuedWhenNotified);
+
+            await _structures.Remove(7L);
+
+            Assert.That(queuedWhenNotified, Is.SameAs(cached));
+        }
+
+        /// <summary>
+        /// The passed instance is not the cached one, so the store never subscribed to its DBAction change: only
+        /// Remove's own queueing puts it in the dirty set, and a listener must already find it there.
+        /// </summary>
+        [Test]
+        public async Task RemoveObject_OfOtherInstanceWithCachedKey_QueuesThePassedObjectBeforeTheListenersRun()
+        {
+            Loaded(7);
+            var passed = new StructureObj(7, 1) { DBAction = DBACTION.NONE };
+            StructureObj queuedWhenNotified = null;
+            _structures.OnCollectionChanged += (_, _) => _changed.TryGetValue(7L, out queuedWhenNotified);
+
+            await _structures.Remove(passed);
+
+            Assert.That(queuedWhenNotified, Is.SameAs(passed));
+        }
     }
 }
