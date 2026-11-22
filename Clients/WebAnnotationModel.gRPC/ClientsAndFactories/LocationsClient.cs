@@ -193,50 +193,8 @@ namespace WebAnnotationModel.gRPC
 
             try
             {
-                using (var call = Client.StreamLocationChangesInMosaicRegion(request, cancellationToken: token))
-                {
-                    DateTime? queryTime = null;
-                    var locations = new List<ILocation>();
-                    var deletedIds = new List<long>();
-                    var sawLast = false;
-
-                    while (await call.ResponseStream.MoveNext(token).ConfigureAwait(false))
-                    {
-                        var chunk = call.ResponseStream.Current;
-                        if (chunk.QueryExecutedTime != null)
-                            queryTime = chunk.QueryExecutedTime.ToDateTime();
-
-                        var chunkLocations = chunk.Locations.Cast<ILocation>().ToArray();
-                        var chunkDeleted = chunk.DeletedIds.ToArray();
-                        locations.AddRange(chunkLocations);
-                        deletedIds.AddRange(chunkDeleted);
-
-                        if (onChunk != null)
-                        {
-                            await onChunk(new ServerUpdate<long, ILocation[]>(
-                                queryTime ?? DateTime.UtcNow, chunkLocations, chunkDeleted))
-                                .ConfigureAwait(false);
-                        }
-
-                        if (chunk.IsLast)
-                            sawLast = true;
-                    }
-
-                    if (!sawLast && queryTime == null)
-                        throw new RpcException(new Status(StatusCode.Internal, "Location region stream ended without chunks"));
-
-                    return new ServerUpdate<long, ILocation[]>(
-                        queryTime ?? DateTime.UtcNow, locations.ToArray(), deletedIds.ToArray());
-                }
-            }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch (RpcException ex) when (IsClientCancel(ex, token))
-            {
-                token.ThrowIfCancellationRequested();
-                throw new OperationCanceledException("gRPC call canceled by the client", ex, token);
+                return await BridgeClientCancelAsync(() => ReadLocationRegionStreamAsync(request, token, onChunk), token)
+                    .ConfigureAwait(false);
             }
             catch (RpcException ex) when (ex.StatusCode == StatusCode.Unimplemented)
             {
@@ -246,6 +204,49 @@ namespace WebAnnotationModel.gRPC
                 if (onChunk != null)
                     await onChunk(update).ConfigureAwait(false);
                 return update;
+            }
+        }
+
+        /// <summary>Drains the location region stream, passing each chunk to <paramref name="onChunk"/> and returning them merged.</summary>
+        private async Task<ServerUpdate<long, ILocation[]>> ReadLocationRegionStreamAsync(
+            GetLocationChangesInMosaicRegionRequest request,
+            CancellationToken token,
+            Func<ServerUpdate<long, ILocation[]>, Task> onChunk)
+        {
+            using (var call = Client.StreamLocationChangesInMosaicRegion(request, cancellationToken: token))
+            {
+                DateTime? queryTime = null;
+                var locations = new List<ILocation>();
+                var deletedIds = new List<long>();
+                var sawLast = false;
+
+                while (await call.ResponseStream.MoveNext(token).ConfigureAwait(false))
+                {
+                    var chunk = call.ResponseStream.Current;
+                    if (chunk.QueryExecutedTime != null)
+                        queryTime = chunk.QueryExecutedTime.ToDateTime();
+
+                    var chunkLocations = chunk.Locations.Cast<ILocation>().ToArray();
+                    var chunkDeleted = chunk.DeletedIds.ToArray();
+                    locations.AddRange(chunkLocations);
+                    deletedIds.AddRange(chunkDeleted);
+
+                    if (onChunk != null)
+                    {
+                        await onChunk(new ServerUpdate<long, ILocation[]>(
+                            queryTime ?? DateTime.UtcNow, chunkLocations, chunkDeleted))
+                            .ConfigureAwait(false);
+                    }
+
+                    if (chunk.IsLast)
+                        sawLast = true;
+                }
+
+                if (!sawLast && queryTime == null)
+                    throw new RpcException(new Status(StatusCode.Internal, "Location region stream ended without chunks"));
+
+                return new ServerUpdate<long, ILocation[]>(
+                    queryTime ?? DateTime.UtcNow, locations.ToArray(), deletedIds.ToArray());
             }
         }
 
@@ -264,51 +265,8 @@ namespace WebAnnotationModel.gRPC
 
             try
             {
-                using (var call = Client.StreamAnnotationsInMosaicRegion(request, cancellationToken: token))
-                {
-                    DateTime? queryTime = null;
-                    var merged = new AnnotationSet();
-                    var deletedIds = new List<long>();
-                    var sawLast = false;
-
-                    while (await call.ResponseStream.MoveNext(token).ConfigureAwait(false))
-                    {
-                        var chunk = call.ResponseStream.Current;
-                        if (chunk.QueryExecutedTime != null)
-                            queryTime = chunk.QueryExecutedTime.ToDateTime();
-                        AnnotationSet partial = chunk.Partial ?? new AnnotationSet();
-                        if (chunk.Partial != null)
-                        {
-                            merged.Locations.AddRange(chunk.Partial.Locations);
-                            merged.Structures.AddRange(chunk.Partial.Structures);
-                        }
-                        var chunkDeleted = chunk.DeletedIds.ToArray();
-                        deletedIds.AddRange(chunkDeleted);
-                        if (onChunk != null)
-                        {
-                            await onChunk(new ServerUpdate<long, AnnotationSet[]>(
-                                queryTime ?? DateTime.UtcNow, new AnnotationSet[] { partial }, chunkDeleted))
-                                .ConfigureAwait(false);
-                        }
-                        if (chunk.IsLast)
-                            sawLast = true;
-                    }
-
-                    if (!sawLast && queryTime == null)
-                        throw new RpcException(new Status(StatusCode.Internal, "Annotation region stream ended without chunks"));
-
-                    return new ServerUpdate<long, AnnotationSet[]>(
-                        queryTime ?? DateTime.UtcNow, new AnnotationSet[] { merged }, deletedIds.ToArray());
-                }
-            }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch (RpcException ex) when (IsClientCancel(ex, token))
-            {
-                token.ThrowIfCancellationRequested();
-                throw new OperationCanceledException("gRPC call canceled by the client", ex, token);
+                return await BridgeClientCancelAsync(() => ReadAnnotationRegionStreamAsync(request, token, onChunk), token)
+                    .ConfigureAwait(false);
             }
             catch (RpcException ex) when (ex.StatusCode == StatusCode.Unimplemented)
             {
@@ -318,6 +276,50 @@ namespace WebAnnotationModel.gRPC
                 if (onChunk != null)
                     await onChunk(update).ConfigureAwait(false);
                 return update;
+            }
+        }
+
+        /// <summary>Drains the annotation-set region stream, passing each chunk's partial set to <paramref name="onChunk"/> and returning them merged.</summary>
+        private async Task<ServerUpdate<long, AnnotationSet[]>> ReadAnnotationRegionStreamAsync(
+            GetAnnotationsInMosaicRegionRequest request,
+            CancellationToken token,
+            Func<ServerUpdate<long, AnnotationSet[]>, Task> onChunk)
+        {
+            using (var call = Client.StreamAnnotationsInMosaicRegion(request, cancellationToken: token))
+            {
+                DateTime? queryTime = null;
+                var merged = new AnnotationSet();
+                var deletedIds = new List<long>();
+                var sawLast = false;
+
+                while (await call.ResponseStream.MoveNext(token).ConfigureAwait(false))
+                {
+                    var chunk = call.ResponseStream.Current;
+                    if (chunk.QueryExecutedTime != null)
+                        queryTime = chunk.QueryExecutedTime.ToDateTime();
+                    AnnotationSet partial = chunk.Partial ?? new AnnotationSet();
+                    if (chunk.Partial != null)
+                    {
+                        merged.Locations.AddRange(chunk.Partial.Locations);
+                        merged.Structures.AddRange(chunk.Partial.Structures);
+                    }
+                    var chunkDeleted = chunk.DeletedIds.ToArray();
+                    deletedIds.AddRange(chunkDeleted);
+                    if (onChunk != null)
+                    {
+                        await onChunk(new ServerUpdate<long, AnnotationSet[]>(
+                            queryTime ?? DateTime.UtcNow, new AnnotationSet[] { partial }, chunkDeleted))
+                            .ConfigureAwait(false);
+                    }
+                    if (chunk.IsLast)
+                        sawLast = true;
+                }
+
+                if (!sawLast && queryTime == null)
+                    throw new RpcException(new Status(StatusCode.Internal, "Annotation region stream ended without chunks"));
+
+                return new ServerUpdate<long, AnnotationSet[]>(
+                    queryTime ?? DateTime.UtcNow, new AnnotationSet[] { merged }, deletedIds.ToArray());
             }
         }
 
@@ -405,6 +407,27 @@ namespace WebAnnotationModel.gRPC
         /// </summary>
         static bool IsClientCancel(RpcException ex, CancellationToken token) =>
             ex.StatusCode == StatusCode.Cancelled || token.IsCancellationRequested;
+
+        /// <summary>
+        /// Awaits a region stream read, rethrowing a client cancel (see <see cref="IsClientCancel"/>) as
+        /// <see cref="OperationCanceledException"/>. Other <see cref="RpcException"/>s, including Unimplemented,
+        /// pass through so the caller can fall back to its unary RPC; a canceled caller never reaches that fallback.
+        /// </summary>
+        /// <param name="readStream">Opens and drains the stream.</param>
+        /// <param name="token">The caller's token; carried by the thrown exception.</param>
+        /// <returns>The result of <paramref name="readStream"/>.</returns>
+        static async Task<T> BridgeClientCancelAsync<T>(Func<Task<T>> readStream, CancellationToken token)
+        {
+            try
+            {
+                return await readStream().ConfigureAwait(false);
+            }
+            catch (RpcException ex) when (IsClientCancel(ex, token))
+            {
+                token.ThrowIfCancellationRequested();
+                throw new OperationCanceledException("gRPC call canceled by the client", ex, token);
+            }
+        }
 
         public async Task<ILocation> GetLastModifiedLocation()
         {
