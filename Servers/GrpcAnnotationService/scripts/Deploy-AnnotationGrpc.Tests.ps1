@@ -5,9 +5,9 @@
 .DESCRIPTION
     Loads the helper function definitions from the script through the PowerShell AST, so the
     helper tests never run the script's main body. The port helper is given its in-use list as an
-    argument; the TLS probe is tested only against loopback listeners these tests open.
+    argument; the HTTPS probe is tested only against loopback listeners these tests open.
 
-    The script-level settings the helpers read ($projectPrefix, $firstPort, $reservedPorts) are
+    The script-level settings the helpers read ($projectPrefix, $firstPort, $reservedPorts, $rootReplyMarker) are
     re-read from the script's own assignments, so a changed setting is tested, not a copy of it.
 
     The whole-script tests replace docker with a function named docker that records its
@@ -39,7 +39,7 @@ $ast = [System.Management.Automation.Language.Parser]::ParseFile($scriptPath, [r
 if ($errors.Count -gt 0) { throw "Cannot parse ${scriptPath}: $($errors[0].Message)" }
 
 $helperNames = 'Get-ProjectName', 'Find-FreePort', 'Get-UnfilledKeys', 'Get-ComposeVariables',
-               'Invoke-ComposeService', 'Get-PublishedPort', 'Get-ServicePorts', 'Test-TlsHandshake',
+               'Invoke-ComposeService', 'Get-PublishedPort', 'Get-ServicePorts', 'Test-HttpsRoot',
                'Wait-ServiceReady', 'Start-ComposeProject', 'Get-StatusLine',
                'Read-EnvFileValues', 'Get-HostComposeVariables', 'Get-MissingComposeInputs',
                'Get-TemplateLinesForEnvironment'
@@ -49,7 +49,7 @@ $helperSource = $ast.FindAll({
     }, $true) | ForEach-Object { $_.Extent.Text }
 
 # Top-level assignments of the settings the helpers read, evaluated without running anything else.
-$settingNames = 'projectPrefix', 'firstPort', 'reservedPorts', 'serviceName'
+$settingNames = 'projectPrefix', 'firstPort', 'reservedPorts', 'serviceName', 'rootReplyMarker'
 $settingSource = $ast.EndBlock.Statements |
     Where-Object {
         $_ -is [System.Management.Automation.Language.AssignmentStatementAst] -and
@@ -57,16 +57,28 @@ $settingSource = $ast.EndBlock.Statements |
         $settingNames -contains $_.Left.VariablePath.UserPath
     } | ForEach-Object { $_.Extent.Text }
 
+# The text the real service answers GET / with, read from Startup.cs so the probe is tested against it, not a copy.
+$startupPath = Join-Path $PSScriptRoot '..\Startup.cs'
+if ((Get-Content -LiteralPath $startupPath -Raw) -notmatch 'MapGet\("/",[^"]*WriteAsync\(\s*"([^"]+)"') {
+    throw "Cannot find the GET / reply text in $startupPath"
+}
+$startupRootText = $Matches[1]
+$rootReply = "HTTP/1.1 200 OK`r`nContent-Type: text/plain`r`nConnection: close`r`n`r`n$startupRootText"
+
 <#
 .SYNOPSIS
-    Starts a loopback TLS server that completes one handshake; returns its parts for Complete-/Stop-LoopbackTlsServer.
+    Starts a loopback TLS server for one connection; returns its parts for Complete-/Stop-LoopbackTlsServer.
 .DESCRIPTION
     Uses a throwaway self-signed certificate whose name is not "localhost" (the probe must accept
     any certificate). The server runs on its own runspace so the server and client sides of the
     handshake run at the same time. The certificate is re-imported from PFX because Schannel on
     .NET Framework cannot use an ephemeral key.
+
+    Without Response the server closes right after the handshake, as a TLS listener that does not
+    route requests yet. With Response it reads the request headers, writes Response, keeps the
+    connection open for HoldMilliseconds, and Complete-LoopbackTlsServer returns the request text it read.
 #>
-function Start-LoopbackTlsServer {
+function Start-LoopbackTlsServer([string] $Response, [int] $HoldMilliseconds = 0) {
     $s = @{ Rsa = [System.Security.Cryptography.RSA]::Create(2048) }
     $request = [System.Security.Cryptography.X509Certificates.CertificateRequest]::new('CN=pester', $s.Rsa,
         [System.Security.Cryptography.HashAlgorithmName]::SHA256, [System.Security.Cryptography.RSASignaturePadding]::Pkcs1)
@@ -78,24 +90,44 @@ function Start-LoopbackTlsServer {
     $s.Listener.Start()
     $s.Port = $s.Listener.LocalEndpoint.Port
     $s.Server = [powershell]::Create().AddScript({
-        param($listener, $cert)
+        param($listener, $cert, $response, $holdMilliseconds)
         $client = $listener.AcceptTcpClient()
         try {
+            $client.GetStream().ReadTimeout = 10000
             $ssl = [System.Net.Security.SslStream]::new($client.GetStream(), $false)
             $ssl.AuthenticateAsServer($cert)
+            if ($response) {
+                $buffer = New-Object byte[] 4096
+                $request = ''
+                while (-not $request.Contains("`r`n`r`n")) {
+                    $n = $ssl.Read($buffer, 0, $buffer.Length)
+                    if ($n -le 0) { break }
+                    $request += [System.Text.Encoding]::ASCII.GetString($buffer, 0, $n)
+                }
+                $bytes = [System.Text.Encoding]::ASCII.GetBytes($response)
+                $ssl.Write($bytes, 0, $bytes.Length)
+                $ssl.Flush()
+                if ($holdMilliseconds -gt 0) { Start-Sleep -Milliseconds $holdMilliseconds }
+                $request
+            }
             $ssl.Dispose()
         }
         finally { $client.Dispose() }
-    }).AddArgument($s.Listener).AddArgument($s.Cert)
+    }).AddArgument($s.Listener).AddArgument($s.Cert).AddArgument($Response).AddArgument($HoldMilliseconds)
     $s.Handle = $s.Server.BeginInvoke()
     return $s
 }
 
 <#
 .SYNOPSIS
-    Waits for the server's handshake to finish; rethrows a server-side handshake failure.
+    Waits for the server's connection to finish and returns the request it read; rethrows a server-side failure.
+.DESCRIPTION
+    Throws instead of waiting forever when nothing connected (a probe that never ran).
 #>
-function Complete-LoopbackTlsServer($Server) { $Server.Server.EndInvoke($Server.Handle) }
+function Complete-LoopbackTlsServer($Server) {
+    if (-not $Server.Handle.AsyncWaitHandle.WaitOne(20000)) { throw 'The loopback TLS server got no connection.' }
+    $Server.Server.EndInvoke($Server.Handle)
+}
 
 <#
 .SYNOPSIS
@@ -106,9 +138,9 @@ function Stop-LoopbackTlsServer($Server) {
 }
 
 Describe 'Deploy-AnnotationGrpc helper loading' {
-    It 'finds all fifteen helpers and all four settings in the script' {
+    It 'finds all fifteen helpers and all five settings in the script' {
         @($helperSource).Count | Should Be 15
-        @($settingSource).Count | Should Be 4
+        @($settingSource).Count | Should Be 5
     }
 }
 
@@ -316,34 +348,34 @@ Describe 'Deploy-AnnotationGrpc helpers' {
 
     Context 'Get-StatusLine' {
         It 'reports stopped, without probing, when no service container runs' {
-            Mock Test-TlsHandshake { $true }
+            Mock Test-HttpsRoot { $true }
             Get-StatusLine @() 2000 | Should BeExactly '  Endpoint: none  Health: stopped'
             Get-StatusLine $null 2000 | Should BeExactly '  Endpoint: none  Health: stopped'
-            Assert-MockCalled Test-TlsHandshake -Exactly 0 -Scope It
+            Assert-MockCalled Test-HttpsRoot -Exactly 0 -Scope It
         }
-        It 'reports the endpoint and ready when the HTTPS port completes a TLS handshake' {
-            Mock Test-TlsHandshake { $true }
+        It 'reports the endpoint and ready when GET / answers' {
+            Mock Test-HttpsRoot { $true }
             Get-StatusLine @('0.0.0.0:5011->443/tcp, [::]:5011->443/tcp') 2000 |
                 Should BeExactly '  Endpoint: https://localhost:5011/  Health: ready'
-            Assert-MockCalled Test-TlsHandshake -Exactly 1 -Scope It -ParameterFilter { $Port -eq 5011 -and $TimeoutMilliseconds -eq 2000 }
+            Assert-MockCalled Test-HttpsRoot -Exactly 1 -Scope It -ParameterFilter { $Port -eq 5011 -and $TimeoutMilliseconds -eq 2000 }
         }
-        It 'reports the endpoint and not answering when the handshake fails' {
-            Mock Test-TlsHandshake { $false }
+        It 'reports the endpoint and not answering when GET / does not answer' {
+            Mock Test-HttpsRoot { $false }
             Get-StatusLine @('0.0.0.0:6011->443/tcp') 750 |
                 Should BeExactly '  Endpoint: https://localhost:6011/  Health: not answering'
-            Assert-MockCalled Test-TlsHandshake -Exactly 1 -Scope It -ParameterFilter { $Port -eq 6011 -and $TimeoutMilliseconds -eq 750 }
+            Assert-MockCalled Test-HttpsRoot -Exactly 1 -Scope It -ParameterFilter { $Port -eq 6011 -and $TimeoutMilliseconds -eq 750 }
         }
         It 'reads the HTTPS port from any running container of the project' {
-            Mock Test-TlsHandshake { $true }
+            Mock Test-HttpsRoot { $true }
             Get-StatusLine @('', '0.0.0.0:6011->443/tcp') 2000 |
                 Should BeExactly '  Endpoint: https://localhost:6011/  Health: ready'
         }
         It 'reports no endpoint and not answering, without probing, when HTTPS is not published' {
-            Mock Test-TlsHandshake { $true }
+            Mock Test-HttpsRoot { $true }
             Get-StatusLine @('0.0.0.0:5010->80/tcp, [::]:5010->80/tcp') 2000 |
                 Should BeExactly '  Endpoint: none  Health: not answering'
             Get-StatusLine @('') 2000 | Should BeExactly '  Endpoint: none  Health: not answering'
-            Assert-MockCalled Test-TlsHandshake -Exactly 0 -Scope It
+            Assert-MockCalled Test-HttpsRoot -Exactly 0 -Scope It
         }
     }
 
@@ -351,28 +383,28 @@ Describe 'Deploy-AnnotationGrpc helpers' {
         Mock Start-Sleep {}
 
         It 'returns $true without sleeping when the first probe answers' {
-            Mock Test-TlsHandshake { $true }
+            Mock Test-HttpsRoot { $true }
             Wait-ServiceReady 5011 10 2 | Should Be $true
-            Assert-MockCalled Test-TlsHandshake -Exactly 1 -Scope It -ParameterFilter { $Port -eq 5011 -and $TimeoutMilliseconds -eq 3000 }
+            Assert-MockCalled Test-HttpsRoot -Exactly 1 -Scope It -ParameterFilter { $Port -eq 5011 -and $TimeoutMilliseconds -eq 3000 }
             Assert-MockCalled Start-Sleep -Exactly 0 -Scope It
         }
         It 'keeps probing until the port answers' {
             $state = @{ n = 0 }
-            Mock Test-TlsHandshake { $state.n++; $state.n -ge 3 }
+            Mock Test-HttpsRoot { $state.n++; $state.n -ge 3 }
             Wait-ServiceReady 5011 10 2 | Should Be $true
-            Assert-MockCalled Test-TlsHandshake -Exactly 3 -Scope It
+            Assert-MockCalled Test-HttpsRoot -Exactly 3 -Scope It
             Assert-MockCalled Start-Sleep -Exactly 2 -Scope It -ParameterFilter { $Seconds -eq 2 }
         }
         It 'gives up after ceiling(timeout / interval) probes' {
-            Mock Test-TlsHandshake { $false }
+            Mock Test-HttpsRoot { $false }
             Wait-ServiceReady 5011 10 3 | Should Be $false
-            Assert-MockCalled Test-TlsHandshake -Exactly 4 -Scope It
+            Assert-MockCalled Test-HttpsRoot -Exactly 4 -Scope It
             Assert-MockCalled Start-Sleep -Exactly 3 -Scope It
         }
         It 'probes at least once when the timeout is shorter than the interval' {
-            Mock Test-TlsHandshake { $false }
+            Mock Test-HttpsRoot { $false }
             Wait-ServiceReady 5011 0 2 | Should Be $false
-            Assert-MockCalled Test-TlsHandshake -Exactly 1 -Scope It
+            Assert-MockCalled Test-HttpsRoot -Exactly 1 -Scope It
         }
     }
 
@@ -382,9 +414,9 @@ Describe 'Deploy-AnnotationGrpc helpers' {
         Mock Start-Sleep {}
 
         It 'ends at the deadline when every probe runs to its own timeout' {
-            # A probe against a port that accepts TCP but never handshakes takes its whole timeout
+            # A probe against a port that accepts TCP but never answers takes its whole timeout
             # (3000 ms when none is passed). Counting attempts alone, this wait took 2 x 3 s = 6 s.
-            Mock Test-TlsHandshake {
+            Mock Test-HttpsRoot {
                 $ms = if ($TimeoutMilliseconds -gt 0) { $TimeoutMilliseconds } else { 3000 }
                 [System.Threading.Thread]::Sleep($ms)
                 $false
@@ -392,37 +424,37 @@ Describe 'Deploy-AnnotationGrpc helpers' {
             $clock = [System.Diagnostics.Stopwatch]::StartNew()
             Wait-ServiceReady 5011 2 1 | Should Be $false
             $clock.Elapsed.TotalSeconds | Should BeLessThan 2.5
-            Assert-MockCalled Test-TlsHandshake -Exactly 1 -Scope It -ParameterFilter { $TimeoutMilliseconds -le 2000 }
+            Assert-MockCalled Test-HttpsRoot -Exactly 1 -Scope It -ParameterFilter { $TimeoutMilliseconds -le 2000 }
             Assert-MockCalled Start-Sleep -Exactly 0 -Scope It
         }
         It 'does not sleep when the next probe would start after the deadline' {
-            Mock Test-TlsHandshake { [System.Threading.Thread]::Sleep(1500); $false }
+            Mock Test-HttpsRoot { [System.Threading.Thread]::Sleep(1500); $false }
             Wait-ServiceReady 5011 2 1 | Should Be $false
-            Assert-MockCalled Test-TlsHandshake -Exactly 1 -Scope It
+            Assert-MockCalled Test-HttpsRoot -Exactly 1 -Scope It
             Assert-MockCalled Start-Sleep -Exactly 0 -Scope It
         }
         It 'gives the last probe only the time left before the deadline' {
             Mock Start-Sleep { [System.Threading.Thread]::Sleep(1200) }
-            Mock Test-TlsHandshake { $false }
+            Mock Test-HttpsRoot { $false }
             Wait-ServiceReady 5011 2 1 | Should Be $false
-            Assert-MockCalled Test-TlsHandshake -Exactly 2 -Scope It
-            Assert-MockCalled Test-TlsHandshake -Exactly 1 -Scope It -ParameterFilter { $TimeoutMilliseconds -ge 1 -and $TimeoutMilliseconds -le 800 }
+            Assert-MockCalled Test-HttpsRoot -Exactly 2 -Scope It
+            Assert-MockCalled Test-HttpsRoot -Exactly 1 -Scope It -ParameterFilter { $TimeoutMilliseconds -ge 1 -and $TimeoutMilliseconds -le 800 }
         }
         It 'never passes a timeout below 1 ms when a sleep runs past the deadline' {
             # A negative timeout would make the connect wait forever (-1) or throw.
             Mock Start-Sleep { [System.Threading.Thread]::Sleep(2500) }
-            Mock Test-TlsHandshake { $false }
+            Mock Test-HttpsRoot { $false }
             Wait-ServiceReady 5011 2 1 | Should Be $false
-            Assert-MockCalled Test-TlsHandshake -Exactly 1 -Scope It -ParameterFilter { $TimeoutMilliseconds -eq 1 }
+            Assert-MockCalled Test-HttpsRoot -Exactly 1 -Scope It -ParameterFilter { $TimeoutMilliseconds -eq 1 }
         }
     }
 
-    Context 'Test-TlsHandshake' {
+    Context 'Test-HttpsRoot' {
         It 'returns $false for a port that accepts TCP but never answers TLS (as Docker does before the service listens)' {
             $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
             $listener.Start()
             try {
-                Test-TlsHandshake $listener.LocalEndpoint.Port 500 | Should Be $false
+                Test-HttpsRoot $listener.LocalEndpoint.Port 500 | Should Be $false
                 # The probe connected to this port (the connection waits in the backlog).
                 $listener.Pending() | Should Be $true
             }
@@ -433,15 +465,62 @@ Describe 'Deploy-AnnotationGrpc helpers' {
             $listener.Start()
             $port = $listener.LocalEndpoint.Port
             $listener.Stop()
-            Test-TlsHandshake $port 500 | Should Be $false
+            Test-HttpsRoot $port 500 | Should Be $false
         }
-        It 'returns $true once the port completes a TLS handshake, whatever name the certificate carries' {
+        It 'returns $true when GET / answers 200 with the service''s text, whatever name the certificate carries' {
+            $tls = Start-LoopbackTlsServer $rootReply
+            try {
+                Test-HttpsRoot $tls.Port 5000 | Should Be $true
+                $request = @(Complete-LoopbackTlsServer $tls) -join ''
+                $request | Should Match '^GET / HTTP/1\.1\r\n'
+                $request | Should Not Match '(?im)^Authorization:'
+            }
+            finally { Stop-LoopbackTlsServer $tls }
+        }
+        It 'returns $false when the TLS handshake completes but GET / gets no reply (the old handshake-only check said ready)' {
             $tls = Start-LoopbackTlsServer
             try {
-                Test-TlsHandshake $tls.Port 5000 | Should Be $true
+                Test-HttpsRoot $tls.Port 2000 | Should Be $false
                 Complete-LoopbackTlsServer $tls
             }
             finally { Stop-LoopbackTlsServer $tls }
+        }
+        It 'returns $false when GET / answers with a status other than 200' {
+            $tls = Start-LoopbackTlsServer ($rootReply -replace '^HTTP/1\.1 200 OK', 'HTTP/1.1 503 Service Unavailable')
+            try {
+                Test-HttpsRoot $tls.Port 5000 | Should Be $false
+                Complete-LoopbackTlsServer $tls | Out-Null
+            }
+            finally { Stop-LoopbackTlsServer $tls }
+        }
+        It 'returns $false when GET / answers 200 without the service''s text (another server on the port)' {
+            $tls = Start-LoopbackTlsServer "HTTP/1.1 200 OK`r`nContent-Type: text/html`r`nConnection: close`r`n`r`n<html>Welcome to nginx!</html>"
+            try {
+                Test-HttpsRoot $tls.Port 5000 | Should Be $false
+                Complete-LoopbackTlsServer $tls | Out-Null
+            }
+            finally { Stop-LoopbackTlsServer $tls }
+        }
+        It 'returns $false when the service''s text is in the reply but the status is not 200' {
+            $tls = Start-LoopbackTlsServer "HTTP/1.1 404 Not Found`r`nConnection: close`r`n`r`nHTTP/1.1 200 OK $startupRootText"
+            try {
+                Test-HttpsRoot $tls.Port 5000 | Should Be $false
+                Complete-LoopbackTlsServer $tls | Out-Null
+            }
+            finally { Stop-LoopbackTlsServer $tls }
+        }
+        It 'stops reading after 64 KiB without the service''s text instead of waiting out the timeout' {
+            $tls = Start-LoopbackTlsServer ("HTTP/1.1 200 OK`r`n`r`n" + ('x' * 70000)) 6000
+            try {
+                $clock = [System.Diagnostics.Stopwatch]::StartNew()
+                Test-HttpsRoot $tls.Port 5000 | Should Be $false
+                $clock.Elapsed.TotalSeconds | Should BeLessThan 3
+                Complete-LoopbackTlsServer $tls | Out-Null
+            }
+            finally { Stop-LoopbackTlsServer $tls }
+        }
+        It 'uses a marker the real service''s GET / text starts with' {
+            $startupRootText.StartsWith($rootReplyMarker) | Should Be $true
         }
     }
 
@@ -607,7 +686,7 @@ Describe 'Deploy-AnnotationGrpc start step (docker faked)' {
 Describe 'Deploy-AnnotationGrpc -Status (docker faked)' {
     $calls = New-Object System.Collections.ArrayList
     # A loopback port with no listener stands in for a running project whose service does not answer;
-    # the script's own Test-TlsHandshake probes it.
+    # the script's own Test-HttpsRoot probes it.
     $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
     $listener.Start()
     $closedPort = $listener.LocalEndpoint.Port
@@ -643,16 +722,16 @@ Describe 'Deploy-AnnotationGrpc -Status (docker faked)' {
         @([regex]::Matches($out, 'Health: ')).Count | Should Be 2
         $out | Should Not Match 'identityserver'
     }
-    It 'reports ready, with its endpoint, for a project whose HTTPS port completes a TLS handshake' {
-        $tls = Start-LoopbackTlsServer
+    It 'reports ready, with its endpoint, for a project whose GET / answers with the service''s text' {
+        $tls = Start-LoopbackTlsServer $rootReply
         $saved = $fake.ls
         try {
             $fake.ls = '[{"Name":"viking-annotation-live","Status":"running(1)"}]'
             $fake.ps['viking-annotation-live'] = "0.0.0.0:6010->80/tcp, 0.0.0.0:$($tls.Port)->443/tcp, [::]:$($tls.Port)->443/tcp"
             $out = & $scriptPath -Status 6>&1 | Out-String
-            # Asserted before Complete-LoopbackTlsServer, which would wait forever if nothing connected.
+            # Asserted before Complete-LoopbackTlsServer, which waits up to 20 s and then throws if nothing connected.
             $out | Should Match ([regex]::Escape("  Endpoint: https://localhost:$($tls.Port)/  Health: ready"))
-            Complete-LoopbackTlsServer $tls
+            Complete-LoopbackTlsServer $tls | Out-Null
         }
         finally { $fake.ls = $saved; Stop-LoopbackTlsServer $tls }
     }

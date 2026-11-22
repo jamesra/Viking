@@ -67,11 +67,12 @@ hostname and proxy upstream if it is reached through the proxy.
    ``IdentityServer__ClientSecret`` among the keys to fill in.
 3. Run the command again. It refuses to go on while a placeholder is left; otherwise it checks the
    configuration with ``docker compose config --quiet``, runs
-   ``docker compose up -d --build grpc-annotation-service``, waits up to 120 s for the HTTPS port to
+   ``docker compose up -d --build grpc-annotation-service``, waits up to 120 s for the service to
    answer and prints the endpoint (``https://localhost:<port>/``). Re-running is safe.
 4. ``-Status`` lists the deployed projects with their containers, then for each one a line such as
-   ``Endpoint: https://localhost:5011/  Health: ready``. Health is ``ready`` when the HTTPS port
-   completes a TLS handshake, ``not answering`` when the service runs but does not (still starting,
+   ``Endpoint: https://localhost:5011/  Health: ready``. Health is ``ready`` when an HTTPS ``GET /``
+   (no token needed) returns the service's "must be made through a gRPC client" text,
+   ``not answering`` when the service runs but does not (still starting,
    or failing: check ``docker compose --project-name <project> logs grpc-annotation-service``), and
    ``stopped`` when it is not running. It only reads. ``-Database <database> -Remove`` runs ``down``
    (volumes are kept).
