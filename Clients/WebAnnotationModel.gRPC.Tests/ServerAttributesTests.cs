@@ -162,23 +162,108 @@ namespace WebAnnotationModel.gRPC.Tests
             Assert.That(Read(new StructureTypeServerToClientConverter().Convert(type).Attributes), Is.EqualTo(expected));
         }
 
-        [Test]
-        public void Parse_TracesWhichObjectHadUnparsableAttributes()
+        private const string IgnoredTrace = "WebAnnotation: Ignoring unparsable attributes on ";
+
+        /// <summary>The "Ignoring unparsable attributes" lines traced while <paramref name="action"/> runs.</summary>
+        private static List<string> IgnoredAttributeTraces(Action action)
         {
             var listener = new RecordingListener();
             System.Diagnostics.Trace.Listeners.Add(listener);
             try
             {
-                ServerAttributes.Parse(Unparsable[0], "location", 4242);
+                action();
             }
             finally
             {
                 System.Diagnostics.Trace.Listeners.Remove(listener);
             }
 
-            Assert.That(listener.Lines, Has.One.Matches<string>(line =>
-                line.StartsWith("WebAnnotation: Ignoring unparsable attributes on location 4242: ", StringComparison.Ordinal) &&
+            return listener.Lines.Where(line => line.StartsWith(IgnoredTrace, StringComparison.Ordinal)).ToList();
+        }
+
+        [Test]
+        public void Parse_TracesWhichObjectHadUnparsableAttributes()
+        {
+            List<string> lines = IgnoredAttributeTraces(() => ServerAttributes.Parse(Unparsable[0], "location", 4242));
+
+            Assert.That(lines, Has.One.Matches<string>(line =>
+                line.StartsWith(IgnoredTrace + "location 4242: ", StringComparison.Ordinal) &&
                 line.Contains("multiple root elements")));
+        }
+
+        /// <summary>
+        /// Every converter and updater that reads a server attribute string, as (what its trace must call the object, a
+        /// read of an unparsable string). The trace is all that tells which row to repair, so each must name its own
+        /// kind and the object's ID; the IDs differ from each other and from the type and parent IDs.
+        /// </summary>
+        private static IEnumerable<TestCaseData> UnparsableReads()
+        {
+            string bad = Unparsable[0];
+            TestCaseData Case(string reader, string tracedAs, Action read) =>
+                new TestCaseData(tracedAs, read).SetArgDisplayNames(reader);
+
+            yield return Case("structure converter", "structure 30", () =>
+                new StructureServerToClientConverter().Convert(ServerStructure(bad, Loaded)));
+            yield return Case("structure interface converter", "structure 31", () =>
+                new StructureServerToClientConverter().Convert(Plain<IStructure>(new Dictionary<string, object>
+                    { [nameof(IStructure.ID)] = 31L, [nameof(IStructure.TypeID)] = 1L, [nameof(IStructure.Attributes)] = bad })));
+            yield return Case("structure updater", "structure 30", () =>
+                new StructureServerToClientUpdater()
+                    .Update(new StructureServerToClientConverter().Convert(ServerStructure(Valid, Loaded)), ServerStructure(bad, Refreshed))
+                    .GetAwaiter().GetResult());
+
+            yield return Case("structure type converter", "structure type 3", () =>
+                new StructureTypeServerToClientConverter().Convert(ServerType(bad)));
+            yield return Case("structure type interface converter", "structure type 4", () =>
+                new StructureTypeServerToClientConverter().Convert(Plain<IStructureType>(new Dictionary<string, object>
+                    { [nameof(IStructureType.ID)] = 4L, [nameof(IStructureType.Attributes)] = bad })));
+            yield return Case("structure type updater", "structure type 3", () =>
+                new StructureTypeServerToClientUpdater()
+                    .Update(new StructureTypeServerToClientConverter().Convert(ServerType(Valid)), ServerType(bad))
+                    .GetAwaiter().GetResult());
+
+            yield return Case("location converter", "location 5", () =>
+                new LocationServerToClientConverter().Convert(ServerLocation(bad, Loaded)));
+            yield return Case("location updater", "location 5", () =>
+                new LocationServerToClientUpdater()
+                    .Update(new LocationServerToClientConverter().Convert(ServerLocation(Valid, Loaded)), ServerLocation(bad, Refreshed))
+                    .GetAwaiter().GetResult());
+        }
+
+        [TestCaseSource(nameof(UnparsableReads))]
+        public void EveryReader_TracesItsOwnKindAndTheObjectsId(string tracedAs, Action read)
+        {
+            List<string> lines = IgnoredAttributeTraces(read);
+
+            Assert.That(lines, Has.Count.EqualTo(1));
+            Assert.That(lines[0], Does.StartWith(IgnoredTrace + tracedAs + ": "));
+        }
+
+        [Test]
+        public void Apply_WaitsForTheSetToFinish()
+        {
+            bool finished = false;
+            ServerAttributes.Apply(
+                async attributes =>
+                {
+                    await Task.Delay(50).ConfigureAwait(false);
+                    finished = true;
+                },
+                Valid, "structure", 1);
+
+            Assert.That(finished, Is.True);
+        }
+
+        /// <summary>A failed set reaches the converter's caller as itself, not wrapped in <see cref="AggregateException"/>.</summary>
+        [Test]
+        public void Apply_ThrowsTheSetFailureItself()
+        {
+            var failure = new InvalidOperationException("set failed");
+
+            InvalidOperationException thrown = Assert.Throws<InvalidOperationException>(() =>
+                ServerAttributes.Apply(attributes => Task.FromException(failure), Valid, "structure", 1));
+
+            Assert.That(thrown, Is.SameAs(failure));
         }
 
         [Test]
