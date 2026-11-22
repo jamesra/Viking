@@ -660,11 +660,19 @@ namespace WebAnnotation
         }
 
         /// <summary>
+        /// The preview pass a fired circle debounce runs on the thread pool, given the parentless opacity, the
+        /// with-parent opacity and the pass's token: <see cref="UpdateVisibleSectionCircleOpacity"/> in Viking.
+        /// Tests replace it to see which passes start, and put it back when they finish. Read under
+        /// <see cref="_circleOpacityUpdateLock"/> when the timer fires, so a pass keeps the one it started with.
+        /// </summary>
+        internal static Action<double, double, CancellationToken> CircleOpacityPreviewPass = UpdateVisibleSectionCircleOpacity;
+
+        /// <summary>
         /// Debounces a circle-opacity slider change: stores the pending values and (re)starts a 100 ms one-shot
         /// <see cref="System.Threading.Timer"/>. When the timer fires it cancels any running preview pass, reads
-        /// the latest pending values and updates visible-section circles on the thread pool. A newer call within
-        /// the debounce window replaces the timer, so only the last value is applied. All shared state is guarded
-        /// by <see cref="_circleOpacityUpdateLock"/>.
+        /// the latest pending values and runs <see cref="CircleOpacityPreviewPass"/> with them on the thread pool.
+        /// A newer call within the debounce window replaces the timer, so only the last value is applied. All
+        /// shared state is guarded by <see cref="_circleOpacityUpdateLock"/>.
         /// </summary>
         internal static void StartDebouncedCircleOpacityUpdate(double parentlessOpacity, double withParentOpacity)
         {
@@ -688,12 +696,13 @@ namespace WebAnnotation
 
                         double parentless = _pendingCircleOpacityParentless;
                         double withParent = _pendingCircleOpacityWithParent;
+                        Action<double, double, CancellationToken> pass = CircleOpacityPreviewPass;
 
                         _ = Task.Run(() =>
                         {
                             try
                             {
-                                UpdateVisibleSectionCircleOpacity(
+                                pass(
                                     parentless,
                                     withParent,
                                     token);
@@ -715,7 +724,8 @@ namespace WebAnnotation
 
         /// <summary>
         /// Resets the circle-opacity debounce state for test isolation. Disposes any pending timer and
-        /// cancellation source, and clears the pending values. Must be called outside production code.
+        /// cancellation source, and clears the pending values. For tests only: Viking stops a pending debounce
+        /// through <see cref="RestoreOpacityPreview"/>. Leaves <see cref="CircleOpacityPreviewPass"/> as it is.
         /// </summary>
         internal static void ResetCircleOpacityDebounceForTests()
         {
