@@ -1058,20 +1058,24 @@ namespace Geometry
 
         /// <summary>
         /// Returns the index and distance to the nearest line segment in a collection, brute force.
-        /// When the segments form a poly-line and <paramref name="p"/> is an endpoint, the segment whose
-        /// <see cref="LineSegment.A"/> equals <paramref name="p"/> is returned with distance 0.
+        /// A vertex shared by two poly-line segments is at distance 0 from both. When <paramref name="p"/> equals the
+        /// <see cref="LineSegment.A"/> of a segment, the first such segment is returned with distance 0, ahead of an
+        /// earlier segment that ends at <paramref name="p"/>. The last vertex of an open poly-line starts no segment,
+        /// so it is found by distance like any other point and resolves to the last segment.
         /// </summary>
         /// <param name="segments">The segments to search.</param>
         /// <param name="p">The query point.</param>
         /// <param name="MinDistance">Receives the distance from <paramref name="p"/> to the nearest segment.</param>
         /// <returns>
-        /// The first index that holds the minimum distance.
+        /// The index of the first segment that starts at <paramref name="p"/> when there is one; otherwise the first
+        /// index that holds the minimum distance.
         /// When <paramref name="segments"/> is empty, returns 0 with <paramref name="MinDistance"/> = 0.
         /// A NaN distance counts as the minimum: the first such index comes back with a NaN
         /// <paramref name="MinDistance"/>.
         /// </returns>
         public static int NearestSegment(this ICollection<LineSegment> segments, Vector2 p, out double MinDistance)
         {
+            // Without this pass a shared vertex would resolve to the segment that ends at it, which comes first.
             int iNearestSegment = segments.TakeWhile(s => s.A != p).Count();
             if (iNearestSegment < segments.Count || segments.Count == 0)
             {
