@@ -45,28 +45,15 @@ namespace WebAnnotationModel.gRPC.Converters
             return obj;
         }
 
+        /// <summary>The stores' entry point; the gRPC client only ever receives proto <see cref="Location"/>s.</summary>
+        /// <exception cref="ArgumentException"><paramref name="src"/> is not a proto <see cref="Location"/>.</exception>
         public LocationObj Convert(ILocation src)
         {
             if (src is Location concrete)
                 return Convert(concrete);
-
-            var obj = new LocationObj(src.ID, src.ParentID ?? 0)
-            {
-                Section = src.SectionNumber,
-                MosaicShape = LocationShapeConversion.ParseShape(src.MosaicGeometryWKT),
-                VolumeShape = LocationShapeConversion.ParseShape(src.VolumeGeometryWKT),
-                TypeCode = src.TypeCode,
-                Terminal = src.Terminal,
-                OffEdge = src.OffEdge,
-                Width = src.Width,
-                Username = src.Username,
-                LastModified = src.LastModified,
-                DBAction = DBACTION.NONE,
-            };
-
-            obj.SetAttributes(ObjAttributeParser.ParseAttributes(src.TagsXml ?? string.Empty)).ConfigureAwait(false).GetAwaiter().GetResult();
-            obj.SetLinksFromServerAsync(src.Links).ConfigureAwait(false).GetAwaiter().GetResult();
-            return obj;
+            throw new ArgumentException(
+                $"Expected {nameof(Location)}, got {src?.GetType().FullName ?? "null"}",
+                nameof(src));
         }
     }
 
