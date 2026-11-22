@@ -438,23 +438,7 @@ namespace GeometryTests
         {
             Vector2[] points = [P(0, 0), P(10, 0), P(10, 2), P(30, 2)];
 
-            Assert.AreEqual(2.0, points.MinDistanceBetweenSequentialPoints(out _), 1e-12);
-        }
-
-        /// <summary>
-        /// The doc says FirstIndex locates the closest pair, but the method assigns it for every distinct step, so it ends
-        /// as the last distinct step's index (2 here) rather than the smallest step's (1). The only call site is commented out,
-        /// so the out parameter is unused; recorded in the improvement ledger as a deferred candidate, not fixed here.
-        /// </summary>
-        [TestMethod]
-        [Ignore("Defect: FirstIndex is the last distinct step, not the smallest one (out parameter currently unused by any live caller).")]
-        public void MinDistanceBetweenSequentialPoints_FirstIndexIsTheSmallestStep()
-        {
-            Vector2[] points = [P(0, 0), P(10, 0), P(10, 2), P(30, 2)];
-
-            points.MinDistanceBetweenSequentialPoints(out int firstIndex);
-
-            Assert.AreEqual(1, firstIndex);
+            Assert.AreEqual(2.0, points.MinDistanceBetweenSequentialPoints(), 1e-12);
         }
 
         [TestMethod]
@@ -463,16 +447,14 @@ namespace GeometryTests
             //P(0,0) and P(1,0) are close but not adjacent; the repeated P(10,0) step has length zero and is skipped.
             Vector2[] points = [P(0, 0), P(10, 0), P(10, 0), P(1, 0)];
 
-            Assert.AreEqual(9.0, points.MinDistanceBetweenSequentialPoints(out _), 1e-12);
+            Assert.AreEqual(9.0, points.MinDistanceBetweenSequentialPoints(), 1e-12);
         }
 
         [TestMethod]
-        public void MinDistanceBetweenSequentialPoints_NoDistinctStepReturnsCountAndMaxValue()
+        public void MinDistanceBetweenSequentialPoints_NoDistinctStepReturnsMaxValue()
         {
-            Assert.AreEqual(double.MaxValue, new[] { P(1, 1), P(1, 1), P(1, 1) }.MinDistanceBetweenSequentialPoints(out int repeated));
-            Assert.AreEqual(3, repeated);
-            Assert.AreEqual(double.MaxValue, Array.Empty<Vector2>().MinDistanceBetweenSequentialPoints(out int empty));
-            Assert.AreEqual(0, empty);
+            Assert.AreEqual(double.MaxValue, new[] { P(1, 1), P(1, 1), P(1, 1) }.MinDistanceBetweenSequentialPoints());
+            Assert.AreEqual(double.MaxValue, Array.Empty<Vector2>().MinDistanceBetweenSequentialPoints());
         }
 
         [TestMethod]
@@ -481,7 +463,7 @@ namespace GeometryTests
                 ForAllPoints(points =>
                 {
                     double any = points.MinDistanceBetweenAnyPoints();
-                    double sequential = points.MinDistanceBetweenSequentialPoints(out _);
+                    double sequential = points.MinDistanceBetweenSequentialPoints();
                     double referenceAny = points.SelectMany((a, i) => points.Skip(i + 1).Where(b => a != b).Select(b => Vector2.Distance(a, b)))
                         .DefaultIfEmpty(double.MaxValue).Min();
                     double[] steps = [.. points.Zip(points.Skip(1), (a, b) => a != b ? Vector2.Distance(a, b) : double.MaxValue)];

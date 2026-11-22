@@ -793,21 +793,20 @@ namespace Geometry
         }
 
         /// <summary>
-        /// Given a set of points, return the closest distance between any two points
+        /// Given a set of points, return the closest distance between any two sequential points.
+        /// Identical adjacent points are skipped. Returns <see cref="double.MaxValue"/> when no
+        /// distinct adjacent pair exists or the list has fewer than two points.
         /// </summary>
         /// <param name="points"></param>
-        /// <param name="FirstIndex"></param>
         /// <returns></returns>
-        public static double MinDistanceBetweenSequentialPoints(this IReadOnlyList<Vector2> points, out int FirstIndex)
+        public static double MinDistanceBetweenSequentialPoints(this IReadOnlyList<Vector2> points)
         {
-            FirstIndex = points.Count;
             double minVal = double.MaxValue;
             for (int i = 0; i < points.Count - 1; i++)
             {
                 if (points[i] != points[i + 1])
                 {
                     minVal = Math.Min(minVal, Vector2.Distance(points[i], points[i + 1]));
-                    FirstIndex = i;
                 }
             }
 
