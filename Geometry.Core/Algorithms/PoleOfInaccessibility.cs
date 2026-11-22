@@ -40,6 +40,7 @@ namespace Geometry
         /// The largest circle inside <paramref name="polygon"/>, clear of its holes and of the extra obstacles that
         /// <paramref name="obstacleClearance"/> describes (for example a circle the result must stay outside of).
         /// </summary>
+        /// <param name="polygon">Outer ring and holes that bound the result. Must not be null.</param>
         /// <param name="obstacleClearance">
         /// Distance from a point to the nearest extra obstacle, negative inside one. It must change by no more than the
         /// distance moved (any true distance function does), or the search can miss the best point.

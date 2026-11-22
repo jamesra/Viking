@@ -28,6 +28,7 @@ namespace Geometry
         /// within <paramref name="kernelRadius"/>.</item>
         /// </list>
         /// </summary>
+        /// <param name="point">Where to sample, in the same coordinate space and units as the lattice nodes.</param>
         /// <param name="pitch">Lattice spacing, in the units of <paramref name="point"/>.</param>
         /// <param name="kernelRadius">Reach of the inverse-distance fallback.</param>
         /// <param name="tryGet">Node lookup. Return false for a node that is absent or not trusted.</param>
