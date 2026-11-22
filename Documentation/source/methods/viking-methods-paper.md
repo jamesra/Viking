@@ -257,8 +257,10 @@ section" using a spatial index rather than a full scan.
 ### 5.4 Schema versioning and change tracking
 
 The database is created and upgraded by a single idempotent script that applies
-numbered migrations and records each in a `DBVersion` table; the script currently
-reaches version 86. Change Data Capture is enabled on annotation tables, which
+numbered migrations and records each in a `DBVersion` table; the latest version is
+the last `DBVersionID` the script checks, found with the `rg` command in
+[`spatial-columns-factsheet.md`](spatial-columns-factsheet.md#what-changed-two-step-migration)
+rather than restated here. Change Data Capture is enabled on annotation tables, which
 supports auditing and downstream replication. Region queries are served by
 stored procedures such as `SelectSectionLocationsAndLinksInMosaicBounds`, which
 returns the locations and links within a bounding box on a section as of a given
