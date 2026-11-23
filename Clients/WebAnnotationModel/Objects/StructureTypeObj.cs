@@ -40,7 +40,7 @@ namespace WebAnnotationModel.Objects
                     _ParentID = value;
                     DropCachedParentIfStale();
 
-                    SetDBActionForChange();
+                    MarkLocalEdit(nameof(ParentID));
                     OnPropertyChanged(nameof(ParentID));
                 }
             }
@@ -69,7 +69,7 @@ namespace WebAnnotationModel.Objects
             {
                 OnPropertyChanging(nameof(Name));
                 _Name = value;
-                SetDBActionForChange();
+                MarkLocalEdit(nameof(Name));
                 OnPropertyChanged(nameof(Name));
             }
         }
@@ -82,7 +82,7 @@ namespace WebAnnotationModel.Objects
             {
                 OnPropertyChanging(nameof(Notes));
                 _Notes = value;
-                SetDBActionForChange();
+                MarkLocalEdit(nameof(Notes));
                 OnPropertyChanged(nameof(Notes));
             }
         }
@@ -103,7 +103,7 @@ namespace WebAnnotationModel.Objects
 
                 OnPropertyChanging(nameof(Color));
                 _Color = value;
-                SetDBActionForChange();
+                MarkLocalEdit(nameof(Color));
                 OnPropertyChanged(nameof(Color));
             }
         }
@@ -116,7 +116,7 @@ namespace WebAnnotationModel.Objects
             {
                 OnPropertyChanging(nameof(Code));
                 _Code = value;
-                SetDBActionForChange();
+                MarkLocalEdit(nameof(Code));
                 OnPropertyChanged(nameof(Code));
             }
         }
@@ -130,7 +130,7 @@ namespace WebAnnotationModel.Objects
             {
                 OnPropertyChanging(nameof(Abstract));
                 _Abstract = value;
-                SetDBActionForChange();
+                MarkLocalEdit(nameof(Abstract));
                 OnPropertyChanged(nameof(Abstract));
             }
         }
@@ -144,7 +144,7 @@ namespace WebAnnotationModel.Objects
             {
                 OnPropertyChanging(nameof(AllowedShapes));
                 _AllowedShapes = value;
-                SetDBActionForChange();
+                MarkLocalEdit(nameof(AllowedShapes));
                 OnPropertyChanged(nameof(AllowedShapes));
             }
         }

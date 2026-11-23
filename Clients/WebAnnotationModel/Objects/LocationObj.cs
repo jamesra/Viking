@@ -302,7 +302,7 @@ namespace WebAnnotationModel.Objects
                 _VolumeShape = value;
                 OnPropertyChanged(nameof(VolumeShape));
 
-                SetDBActionForChange();
+                MarkLocalEdit(nameof(VolumeShape));
             }
 
         }
@@ -342,7 +342,7 @@ namespace WebAnnotationModel.Objects
                 OnPropertyChanging(nameof(Radius));
                 OnPropertyChanged(nameof(Radius));
 
-                SetDBActionForChange();
+                MarkLocalEdit(nameof(MosaicShape));
             }
         }
 
@@ -424,7 +424,7 @@ namespace WebAnnotationModel.Objects
                 _Width = value;
                 OnPropertyChanged(nameof(Width));
 
-                SetDBActionForChange();
+                MarkLocalEdit(nameof(Width));
             }
         }
 
@@ -439,7 +439,7 @@ namespace WebAnnotationModel.Objects
 
                 OnPropertyChanging(nameof(TypeCode));
                 _TypeCode = value;
-                SetDBActionForChange();
+                MarkLocalEdit(nameof(TypeCode));
                 OnPropertyChanged(nameof(TypeCode));
             }
         }
@@ -560,7 +560,7 @@ namespace WebAnnotationModel.Objects
 
                 OnPropertyChanging(nameof(Terminal));
                 _Terminal = value;
-                SetDBActionForChange();
+                MarkLocalEdit(nameof(Terminal));
                 OnPropertyChanged(nameof(Terminal));
             }
         }
@@ -576,7 +576,7 @@ namespace WebAnnotationModel.Objects
 
                 OnPropertyChanging(nameof(OffEdge));
                 _OffEdge = value;
-                SetDBActionForChange();
+                MarkLocalEdit(nameof(OffEdge));
                 OnPropertyChanged(nameof(OffEdge));
             }
         }

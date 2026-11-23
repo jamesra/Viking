@@ -126,7 +126,7 @@ namespace WebAnnotationModel.gRPC.Converters
 
         /// <summary>
         /// Copies the server's values onto a cached structure, except fields the user edited and has not saved yet
-        /// (<see cref="StructureObj.IsLocallyEdited"/>), which keep the user's value. Applied values are not local
+        /// (<see cref="AnnotationModelObjBase{SERVER_INTERFACE}.IsLocallyEdited"/>), which keep the user's value. Applied values are not local
         /// edits, so DBAction is left as it was: an unedited structure stays <see cref="DBACTION.NONE"/> and mirrors
         /// the server, as after the WCF store's InternalUpdate, and a queued UPDATE or DELETE stays queued.
         /// LastModified, Created, and attributes always take the server's value.

@@ -133,9 +133,13 @@ namespace WebAnnotationModel.gRPC.Converters
     }
 
     /// <summary>
-    /// Copies a server refresh onto a cached location. Applied values are not local edits, so a location that mirrors the
-    /// server stays <see cref="DBACTION.NONE"/> and the next Save does not send it back under the current user's name.
-    /// A location with an unsaved local edit (DBAction not NONE) keeps the user's values until that edit is saved.
+    /// Copies a server refresh onto a cached location. Applied values are not local edits, so DBAction is left as it
+    /// was: a location that mirrors the server stays <see cref="DBACTION.NONE"/> and the next Save does not send it back
+    /// under the current user's name, and a queued UPDATE or DELETE stays queued. Fields the user edited and has not
+    /// saved yet (<see cref="AnnotationModelObjBase{SERVER_INTERFACE}.IsLocallyEdited"/>) keep the user's value, as for
+    /// structures (decision D-StructureRefreshPendingEdit). The shape fields (mosaic and volume shape, type, width)
+    /// describe one geometry, so an edit to any of them keeps all four. Section, Username, LastModified, attributes
+    /// and links always take the server's value.
     /// </summary>
     public class LocationServerToClientUpdater : IObjectUpdater<LocationObj, Location>,
         IObjectUpdater<LocationObj, ILocation>
@@ -153,9 +157,6 @@ namespace WebAnnotationModel.gRPC.Converters
 
         public async Task<bool> Update(LocationObj obj, Location update)
         {
-            if (obj.DBAction != DBACTION.NONE)
-                return false;
-
             // The row is unchanged since the cached copy was made: skip parsing its shapes again. Links are a separate
             // table and can change without touching the row, so they are still synced.
             DateTime serverModified = update.LastModified?.ToDateTime() ?? default;
@@ -174,12 +175,17 @@ namespace WebAnnotationModel.gRPC.Converters
                 obj.ApplyServerValues(() =>
                 {
                     obj.Section = update.Section;
-                    obj.MosaicShape = update.MosaicGeometry.ToShape2D();
-                    obj.VolumeShape = update.VolumeGeometry.ToShape2D();
-                    obj.TypeCode = LocationShapeConversion.TypeOf(update);
-                    obj.Terminal = update.Terminal;
-                    obj.OffEdge = update.OffEdge;
-                    obj.Width = update.MosaicGeometry.WidthOf();
+                    if (!IsShapeLocallyEdited(obj))
+                    {
+                        obj.MosaicShape = update.MosaicGeometry.ToShape2D();
+                        obj.VolumeShape = update.VolumeGeometry.ToShape2D();
+                        obj.TypeCode = LocationShapeConversion.TypeOf(update);
+                        obj.Width = update.MosaicGeometry.WidthOf();
+                    }
+                    if (!obj.IsLocallyEdited(nameof(LocationObj.Terminal)))
+                        obj.Terminal = update.Terminal;
+                    if (!obj.IsLocallyEdited(nameof(LocationObj.OffEdge)))
+                        obj.OffEdge = update.OffEdge;
                     obj.Username = update.Username;
                     obj.LastModified = update.LastModified.ToDateTime();
                 });
@@ -193,6 +199,16 @@ namespace WebAnnotationModel.gRPC.Converters
 
             return updated;
         }
+
+        /// <summary>
+        /// True if the user changed any of the fields that make up the location's geometry. Taking the server's volume
+        /// shape over the user's mosaic shape (or the reverse) would leave the volume cache describing another shape.
+        /// </summary>
+        private static bool IsShapeLocallyEdited(LocationObj obj) =>
+            obj.IsLocallyEdited(nameof(LocationObj.MosaicShape))
+            || obj.IsLocallyEdited(nameof(LocationObj.VolumeShape))
+            || obj.IsLocallyEdited(nameof(LocationObj.TypeCode))
+            || obj.IsLocallyEdited(nameof(LocationObj.Width));
     }
 
     /// <summary>

@@ -99,8 +99,10 @@ namespace WebAnnotationModel.gRPC.Converters
     }
 
     /// <summary>
-    /// Copies a server refresh onto a cached structure type without marking it for Save. A type with an unsaved local
-    /// edit (DBAction not NONE) keeps the user's values until that edit is saved.
+    /// Copies a server refresh onto a cached structure type without marking it for Save; a queued UPDATE or DELETE stays
+    /// queued. Fields the user edited and has not saved yet
+    /// (<see cref="AnnotationModelObjBase{SERVER_INTERFACE}.IsLocallyEdited"/>) keep the user's value, as for structures
+    /// (decision D-StructureRefreshPendingEdit). Attributes always take the server's value.
     /// </summary>
     public class StructureTypeServerToClientUpdater : IObjectUpdater<StructureTypeObj, StructureType>,
         IObjectUpdater<StructureTypeObj, IStructureType>
@@ -116,9 +118,6 @@ namespace WebAnnotationModel.gRPC.Converters
 
         public async Task<bool> Update(StructureTypeObj obj, StructureType update)
         {
-            if (obj.DBAction != DBACTION.NONE)
-                return false;
-
             bool updated = false;
             void OnPropertyChanged(object s, PropertyChangedEventArgs e) => updated = true;
             try
@@ -127,11 +126,16 @@ namespace WebAnnotationModel.gRPC.Converters
 
                 obj.ApplyServerValues(() =>
                 {
-                    obj.Code = update.Code;
-                    obj.Color = update.Color;
-                    obj.Name = update.Name;
-                    obj.Notes = update.Notes;
-                    obj.ParentID = update.HasParentId ? (long?)update.ParentId : (long?)null;
+                    if (!obj.IsLocallyEdited(nameof(StructureTypeObj.Code)))
+                        obj.Code = update.Code;
+                    if (!obj.IsLocallyEdited(nameof(StructureTypeObj.Color)))
+                        obj.Color = update.Color;
+                    if (!obj.IsLocallyEdited(nameof(StructureTypeObj.Name)))
+                        obj.Name = update.Name;
+                    if (!obj.IsLocallyEdited(nameof(StructureTypeObj.Notes)))
+                        obj.Notes = update.Notes;
+                    if (!obj.IsLocallyEdited(nameof(StructureTypeObj.ParentID)))
+                        obj.ParentID = update.HasParentId ? (long?)update.ParentId : (long?)null;
                 });
                 await obj.SetAttributes(ServerAttributes.Parse(update.Attributes, "structure type", update.Id));
             }

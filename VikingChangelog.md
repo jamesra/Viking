@@ -19,6 +19,8 @@ gained from about 2026-10-20 on. Earlier changes are not listed.
 
 ## 1.2.111 — not yet released
 
+* **Unsaved location edits keep others' changes.** When the server sends a newer copy of a location or structure type you have changed but not yet saved, the fields you changed keep your values and the other fields take the server's, as structures already did. Before, the whole server copy waited until you saved. A location's shape, type and line width are kept or replaced together.
+<!-- WebAnnotationModel: per-field IsLocallyEdited/MarkLocalEdit moved from StructureObj to AnnotationModelObjBase; Location and StructureType updaters merge per field. -->
 * **Fix: annotations with unreadable tags load.** A structure or location whose stored tags could not be read (for example, tags a script wrote as several separate entries) stopped every annotation that arrived with it from loading. It now loads without those tags, and the rest load normally. Saving a change to that structure or location stores it without those tags.
 <!-- WebAnnotationModel.gRPC Converters: Structures/Locations converters and all three updaters read Attributes through ServerAttributes.Parse (XmlException -> traced, empty), as StructureTypes already did. -->
 * **The status bar says why annotations did not load.** When a section's annotations cannot load (a server error, a timeout, or an unreachable server), the status bar shows the reason, with the server's message, instead of leaving the section empty without explanation.

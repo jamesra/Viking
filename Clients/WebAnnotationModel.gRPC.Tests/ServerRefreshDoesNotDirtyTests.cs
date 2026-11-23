@@ -16,8 +16,8 @@ namespace WebAnnotationModel.gRPC.Tests
     /// <summary>
     /// Pins that a server refresh of a cached location or structure type is not a local edit: the object keeps
     /// DBAction NONE, so the next Save does not send the server's values back under the current user's name (the WCF
-    /// store's InternalUpdate also left refreshed objects NONE). An object with an unsaved local edit keeps the user's
-    /// values until that edit is saved. Runs without a server: the updaters are called directly.
+    /// store's InternalUpdate also left refreshed objects NONE). An object with an unsaved local edit keeps the fields
+    /// the user edited until that edit is saved. Runs without a server: the updaters are called directly.
     /// </summary>
     [TestFixture]
     public class ServerRefreshDoesNotDirtyTests
@@ -114,9 +114,9 @@ namespace WebAnnotationModel.gRPC.Tests
 
             bool changed = await new LocationServerToClientUpdater().Update(obj, ServerLocation());
 
-            Assert.That(changed, Is.False);
+            Assert.That(changed, Is.True);
             Assert.That(obj.OffEdge, Is.True);
-            Assert.That(obj.Terminal, Is.False, "the server value waits until the user's edit is saved");
+            Assert.That(obj.Terminal, Is.True, "a field the user did not edit takes the server's value");
             Assert.That(obj.DBAction, Is.EqualTo(DBACTION.UPDATE));
         }
 

@@ -1,7 +1,9 @@
 ﻿using Viking.AnnotationServiceTypes.Interfaces;
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Threading;
 
 namespace WebAnnotationModel.Objects
 {
@@ -34,19 +36,47 @@ namespace WebAnnotationModel.Objects
 
                 _DBAction = value;
 
+                // A saved (or server-mirroring) object has no pending local edits. Dropping the set rather than
+                // clearing it keeps thousands of cached, unedited objects from each holding an empty one.
                 if (value == Viking.AnnotationServiceTypes.Interfaces.DBACTION.NONE)
-                    OnDBActionCleared();
+                    Interlocked.Exchange(ref _LocallyEdited, null);
 
                 OnPropertyChanged(nameof(DBAction));
             }
         }
 
         /// <summary>
-        /// Called when DBAction is set to NONE (after a save, or when the object is made to mirror the server), before
-        /// the DBAction change event. Overrides forget per-field edit tracking here.
+        /// Names of properties the user changed since DBAction was last NONE, or null when there are none. Guarded by
+        /// locking the set itself.
         /// </summary>
-        protected virtual void OnDBActionCleared()
+        private HashSet<string> _LocallyEdited;
+
+        /// <summary>
+        /// Called by the editable setters after the value changed. Records the property as a local edit and marks the
+        /// object for Save (DBAction UPDATE; an INSERT stays INSERT), unless the change is a server value applied by
+        /// <see cref="ApplyServerValues"/> on this thread.
+        /// </summary>
+        protected void MarkLocalEdit(string propertyName)
         {
+            if (IsApplyingServerValues)
+                return;
+
+            HashSet<string> edited = LazyInitializer.EnsureInitialized(ref _LocallyEdited);
+            lock (edited)
+                edited.Add(propertyName);
+
+            DBAction = Viking.AnnotationServiceTypes.Interfaces.DBACTION.UPDATE;
+        }
+
+        /// <summary>True if the user changed <paramref name="propertyName"/> and that change has not been saved yet.</summary>
+        internal bool IsLocallyEdited(string propertyName)
+        {
+            HashSet<string> edited = Volatile.Read(ref _LocallyEdited);
+            if (edited is null)
+                return false;
+
+            lock (edited)
+                return edited.Contains(propertyName);
         }
 
         /// <summary>The object whose server values this thread is applying in <see cref="ApplyServerValues"/>, if any.</summary>
@@ -54,19 +84,7 @@ namespace WebAnnotationModel.Objects
         private static object t_ApplyingServerValuesTo;
 
         /// <summary>True while <see cref="ApplyServerValues"/> runs for this object on the calling thread.</summary>
-        protected bool IsApplyingServerValues => ReferenceEquals(t_ApplyingServerValuesTo, this);
-
-        /// <summary>
-        /// Marks a local edit for the next save. No-op when DBAction is already INSERT, and for server values applied by
-        /// <see cref="ApplyServerValues"/> on this thread.
-        /// </summary>
-        protected void SetDBActionForChange()
-        {
-            if (IsApplyingServerValues)
-                return;
-
-            DBAction = Viking.AnnotationServiceTypes.Interfaces.DBACTION.UPDATE;
-        }
+        private bool IsApplyingServerValues => ReferenceEquals(t_ApplyingServerValuesTo, this);
 
         /// <summary>
         /// Runs <paramref name="apply"/>, which copies server values onto this object through its setters. Changes it

@@ -119,38 +119,6 @@ namespace WebAnnotationModel.Objects
             return (int)(ID % int.MaxValue);
         }
 
-        /// <summary>Names of properties the user changed since DBAction was last NONE. Guarded by locking itself.</summary>
-        private readonly HashSet<string> _LocallyEdited = new HashSet<string>();
-
-        /// <summary>
-        /// Called by the editable setters after the value changed. Records the property as a local edit and marks the
-        /// object for Save, unless the change is a server value applied by <see cref="ApplyServerValues"/> on this thread.
-        /// </summary>
-        private void MarkLocalEdit(string propertyName)
-        {
-            if (IsApplyingServerValues)
-                return;
-
-            lock (_LocallyEdited)
-                _LocallyEdited.Add(propertyName);
-
-            SetDBActionForChange();
-        }
-
-        /// <summary>True if the user changed <paramref name="propertyName"/> and that change has not been saved yet.</summary>
-        internal bool IsLocallyEdited(string propertyName)
-        {
-            lock (_LocallyEdited)
-                return _LocallyEdited.Contains(propertyName);
-        }
-
-        /// <summary>A saved (or server-mirroring) structure has no pending local edits.</summary>
-        protected override void OnDBActionCleared()
-        {
-            lock (_LocallyEdited)
-                _LocallyEdited.Clear();
-        }
-
         private string _Notes;
         public string Notes
         {
