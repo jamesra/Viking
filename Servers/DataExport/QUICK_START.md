@@ -213,7 +213,7 @@ Example:
 [HttpGet]
 public async Task<IActionResult> GetCustomFormat()
 {
-    ICollection<long> requestIDs = RequestVariables.GetIDsFromQueryData(Request.Query);
+    ICollection<long> requestIDs = RequestVariables.GetIDsFromQueryData(Request.Query, GetODataUrl());
     string outputFilename = GetOutputFilename(requestIDs, "custom");
 
     NeuronGraph neuronGraph = await GetGraphAsync(requestIDs);
