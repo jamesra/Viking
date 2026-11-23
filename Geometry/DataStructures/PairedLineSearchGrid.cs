@@ -454,12 +454,14 @@ namespace Geometry
                     if (y < minY || y > maxY)
                         continue;
 
-                    Coord intersect = GetCoord(x, y);
+                    //The columns either side of grid line iX, by index. GetCoord(x, y).iX can be iX - 1 instead: x was built
+                    //from iX, and (x - Bounds.Left) / GridWidth rounds to just under iX on some grid lines
+                    int row = GetCoord(x, y).iY;
 
-                    if (intersect.iX - 1 >= 0)
-                        listCoords.Add(new Coord(intersect.iX - 1, intersect.iY));
+                    if (iX - 1 >= 0)
+                        listCoords.Add(new Coord(iX - 1, row));
 
-                    listCoords.Add(new Coord(intersect.iX, intersect.iY));
+                    listCoords.Add(new Coord(iX, row));
                 }
 
                 m = line.YSlope;
@@ -478,12 +480,13 @@ namespace Geometry
                     if (x < minX || x > maxX)
                         continue;
 
-                    Coord intersect = GetCoord(x, y);
+                    //The rows either side of grid line iY, by index, for the same reason as the columns above
+                    int column = GetCoord(x, y).iX;
 
-                    if (intersect.iY - 1 >= 0)
-                        listCoords.Add(new Coord(intersect.iX, intersect.iY - 1));
+                    if (iY - 1 >= 0)
+                        listCoords.Add(new Coord(column, iY - 1));
 
-                    listCoords.Add(new Coord(intersect.iX, intersect.iY));
+                    listCoords.Add(new Coord(column, iY));
                 }
 
                 listCoords.Add(end);
