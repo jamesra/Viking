@@ -531,12 +531,6 @@ namespace WebAnnotationModel
             }
         }
 
-        protected static event EventHandler OnCreate;
-        protected void CallOnCreate() =>
-            //TODO, create notification
-            //Viking.UI.State.MainThreadDispatcher.BeginInvoke(OnCreate, new object[] { this, null });
-            OnCreate?.Invoke(this, null);
-
         public bool Equals(IStructureReadOnly other)
         {
             if (other is null)
@@ -544,13 +538,5 @@ namespace WebAnnotationModel
 
             return (long)other.ID == this.ID;
         }
-
-        public static event EventHandler Create
-        {
-            add => OnCreate += value;
-            remove => OnCreate -= value;
-        }
-
-
     }
 }

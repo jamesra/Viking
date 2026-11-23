@@ -779,8 +779,6 @@ namespace WebAnnotationModel
             {
                 this.Data.ParentID = parent.ID;
             }
-
-            //          CallOnCreate(); 
         }
 
         public LocationObj(StructureObj parent,
@@ -909,23 +907,12 @@ namespace WebAnnotationModel
         }
         */
 
-        protected static event EventHandler OnCreate;
-        protected void CallOnCreate() =>
-            //Viking.UI.State.MainThreadDispatcher.BeginInvoke(OnCreate, new object[] { this, null });
-            OnCreate?.Invoke(this, null);
-
         bool IEquatable<ILocationReadOnly>.Equals(ILocationReadOnly other)
         {
             if (other is null)
                 return false;
 
             return other.ID == (ulong)this.ID;
-        }
-
-        public static event EventHandler Create
-        {
-            add => OnCreate += value;
-            remove => OnCreate -= value;
         }
     }
 }
