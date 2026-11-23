@@ -1,5 +1,4 @@
-﻿using System;
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Linq;
 
 namespace Geometry
@@ -57,22 +56,6 @@ namespace Geometry
             }
 
             return new Vector2(X, Y);
-        }
-
-        /// <summary>
-        /// Return the points under the kernel.  Kernel must have an odd number of values
-        /// </summary>
-        /// <param name="points"></param>
-        /// <param name="kernelRadius">The number of items adjacent to the center that should be fetched. </param>
-        /// <param name="iCenter">Center item the kernel is applied to</param>
-        /// <returns></returns>
-        private static Vector2[] GetKernelInput(this Vector2[] points, int kernelRadius, int iCenter)
-        {
-            int KernelSize = (kernelRadius * 2) + 1;
-            Vector2[] output = new Vector2[KernelSize];
-
-            Array.Copy(points, iCenter - kernelRadius, output, 0, KernelSize);
-            return output;
         }
 
     }

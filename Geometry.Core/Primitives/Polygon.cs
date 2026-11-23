@@ -2238,18 +2238,6 @@ namespace Geometry
             return lines;
         }
 
-        private static BoundingBoxIndex<LineSegment> CreateSegmentBoundingBoxRTree(LineSegment[] segments)
-        {
-            BoundingBoxIndex<LineSegment> R = new();
-
-            foreach (LineSegment l in segments)
-            {
-                R.Add(Rectangle.Pad(l.BoundingBox, Tolerance.Epsilon), l);
-            }
-
-            return R;
-        }
-
         /// <summary>
         /// Returns an RTree containing each segment in the polygon, exterior and interior
         /// The PointIndex for each segment in the RTree is the origin of the segment with the 

@@ -35,8 +35,6 @@ namespace Geometry
 
         public bool TryUpdateCell(GridIndex key, T value, T comparisonValue) => Cells.TryUpdate(key, value, comparisonValue);
 
-        private static double TwoToTheLevel(int Level) => Math.Pow(2.0, (double)Level);
-
         public T[] ArrayForRegion(in Rectangle volumeBounds)
         {
             GridIndices iGrid = GridIndices.FromRectangle(volumeBounds, ScaledCellDimensions);
