@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Linq;
 
@@ -143,8 +144,17 @@ namespace Geometry
 
         readonly List<Polygon> _InteriorPolygons = [];
 
-        /// <summary>Holes. Mutate via Add/Remove/Replace interior-ring methods, not this list.</summary>
-        public IReadOnlyList<Polygon> InteriorPolygons => _InteriorPolygons.AsReadOnly();
+        /// <summary>
+        /// Read-only view over <see cref="_InteriorPolygons"/>, created on first read of <see cref="InteriorPolygons"/>
+        /// so <see cref="PolygonIndex"/> walks over hole vertices do not allocate a wrapper per vertex. The view is live,
+        /// so mutators need not reset it. Not serialized: the <c>BinaryFormatter</c> member list stays as it was, and a
+        /// deserialized polygon (which skips field initializers) rebuilds it over its own list.
+        /// </summary>
+        [NonSerialized]
+        ReadOnlyCollection<Polygon>? _InteriorPolygonsView;
+
+        /// <summary>Holes, as a live read-only view. Mutate via Add/Remove/Replace interior-ring methods, not this list.</summary>
+        public IReadOnlyList<Polygon> InteriorPolygons => _InteriorPolygonsView ??= _InteriorPolygons.AsReadOnly();
 
         /// <summary>Copies of each hole's exterior ring.</summary>
         public IReadOnlyList<Vector2[]> InteriorRings => [.. _InteriorPolygons.Select(p => p._ExteriorRing)];

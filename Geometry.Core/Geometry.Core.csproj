@@ -23,5 +23,6 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Geometry" />
     <InternalsVisibleTo Include="GeometryTests" />
+    <InternalsVisibleTo Include="VikingBenchmarks" />
   </ItemGroup>
 </Project>
