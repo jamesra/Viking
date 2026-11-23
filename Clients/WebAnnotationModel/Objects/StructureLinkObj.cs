@@ -1,6 +1,5 @@
 ﻿using Viking.AnnotationServiceTypes.Interfaces;
 using System;
-using System.Threading.Tasks;
 using Viking.AnnotationServiceTypes;
 using WebAnnotationModel.Objects;
 
@@ -44,24 +43,6 @@ namespace WebAnnotationModel.Objects
                 return $"{SourceID} <-> {TargetID}";
             else
                 return $"{SourceID} -> {TargetID}";
-        }
-
-        protected Task<StructureLinkObj> CreateFromServer(IStructureLink data)
-        {
-            return Task.FromResult(new StructureLinkObj
-            {
-                _SourceID = (long) data.SourceID,
-                _TargetID = (long) data.TargetID,
-                _Bidirectional = !data.Directional
-            });
-        }
-
-        internal override Task Update(IStructureLink data)
-        {
-            this._SourceID = (long)data.SourceID;
-            this._TargetID = (long)data.TargetID;
-            this._Bidirectional = !data.Directional;
-            return Task.CompletedTask;
         }
 
         public StructureLinkObj(long sourceID, long targetID,

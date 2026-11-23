@@ -1,7 +1,6 @@
 ﻿using Viking.AnnotationServiceTypes.Interfaces;
 using WebAnnotationModel.Objects;
 using System;
-using System.Threading.Tasks;
 using Viking.AnnotationServiceTypes;
 
 namespace WebAnnotationModel.Objects
@@ -120,24 +119,6 @@ namespace WebAnnotationModel.Objects
 
         public PermittedStructureLinkObj()
         {
-        }
-
-        internal static Task<PermittedStructureLinkObj> CreateFromServer(IPermittedStructureLink newdata)
-        {
-            return Task.FromResult(new PermittedStructureLinkObj
-            {
-                SourceTypeID = (long) newdata.SourceTypeID,
-                TargetTypeID = (long)newdata.TargetTypeID,
-                Bidirectional = !newdata.Directional
-            });
-        }
-
-        internal override Task Update(IPermittedStructureLink newdata)
-        {
-            SourceTypeID = (long)newdata.SourceTypeID;
-            TargetTypeID = (long)newdata.TargetTypeID;
-            Bidirectional = !newdata.Directional;
-            return Task.CompletedTask;
         }
 
         public int CompareTo(IPermittedStructureLinkKey other)

@@ -1,6 +1,5 @@
 ﻿using Viking.AnnotationServiceTypes.Interfaces;
 using System;
-using System.Threading.Tasks;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Diagnostics;
@@ -169,18 +168,6 @@ namespace WebAnnotationModel.Objects
             {
                 ((INotifyCollectionChanged)_Children).CollectionChanged -= value;
             }
-        }
-         
-
-        internal override Task Update(SERVER_INTERFACE newdata)
-        {
-            if (false == ParentID.Equals(newdata.ParentID))
-            {
-                this._Parent = null;
-            }
-            
-            this.ParentID = newdata.ParentID;
-            return Task.CompletedTask;
         }
 
         public bool Equals(AnnotationModelObjBaseWithParent<KEY, SERVER_INTERFACE, THISTYPE> other)

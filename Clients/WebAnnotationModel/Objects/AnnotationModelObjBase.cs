@@ -2,8 +2,6 @@
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Threading;
-using System.Threading.Tasks;
 
 namespace WebAnnotationModel.Objects
 {
@@ -15,31 +13,6 @@ namespace WebAnnotationModel.Objects
     public abstract class AnnotationModelObjBase<SERVER_INTERFACE> : INotifyPropertyChanged, INotifyPropertyChanging, IChangeAction
     {  
         //bool _SynchCalled = false;
-        
-        /// <summary>
-        /// Called by the store after the server is queried and the server results may have new values for this instance
-        /// 
-        /// The implementation is responsible for calling OnPropertyChanging("") if state was changed by the update
-        /// </summary>
-        /// <param name="newdata"></param>
-        internal abstract Task Update(SERVER_INTERFACE newdata);
-            /*
-        {
-            bool ChangeEvent = false;
-            if (false == this.Data.Equals(newdata))
-            {
-                ChangeEvent = true;
-            }
-
-            if (ChangeEvent)
-                OnPropertyChanging("");
-
-            //this.Data = newdata;
-
-            if (ChangeEvent)
-                OnPropertyChanged("");
-        }
-        */
 
         protected Viking.AnnotationServiceTypes.Interfaces.DBACTION _DBAction = Viking.AnnotationServiceTypes.Interfaces.DBACTION.NONE;
 

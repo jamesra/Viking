@@ -1,8 +1,6 @@
 ﻿using System;
 using Viking.AnnotationServiceTypes.Interfaces; 
 using System.Diagnostics;
-using System.Threading;
-using System.Threading.Tasks;
 using WebAnnotationModel.Objects;
 using Viking.AnnotationServiceTypes;
 
@@ -77,17 +75,6 @@ namespace WebAnnotationModel.Objects
 
             return !((A.ID == B.ID));
             */
-        }
-
-        internal Task<LocationLinkObj> CreateFromServer(ILocationLink newdata)
-        {
-            LocationLinkObj obj = new LocationLinkObj((long)newdata.A, (long)newdata.B);
-            return Task.FromResult(obj);
-        }
-
-        internal override Task Update(ILocationLink newdata)
-        {
-            throw new System.NotImplementedException();
         }
 
         private long _A { get; }

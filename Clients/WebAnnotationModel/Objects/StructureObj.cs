@@ -430,29 +430,6 @@ namespace WebAnnotationModel.Objects
         }
         */
 
-        internal static Task<StructureObj> Create(IStructure newdata)
-        {
-            return Task.FromResult(new StructureObj(newdata.ID, newdata.TypeID)
-            {
-                Notes = newdata.Notes,
-                Label = newdata.Label,
-                Confidence = newdata.Confidence,
-                ParentID = newdata.ParentID,
-                _Username = newdata.Username,
-                _Verified = newdata.Verified,
-                _Attributes = new ConcurrentObservableAttributeSet(ObjAttributeParser.ParseAttributes(newdata.Attributes))
-            });
-        }
-
-        internal override Task Update(IStructure newdata)
-        {
-            Notes = newdata.Notes;
-            Label = newdata.Label;
-            Confidence = newdata.Confidence;
-            Username = newdata.Username;
-            return Task.CompletedTask;
-        }
-
         private StructureTypeObj _Type = null;
 
         /// <summary>

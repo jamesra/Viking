@@ -717,69 +717,6 @@ namespace WebAnnotationModel.Objects
             this._VolumeShape = volumeShape;
         }
 
-        /// <summary>
-        /// Incomplete (Debug.Assert). Prefer Update(ILocation) or the gRPC converter.
-        /// </summary>
-        internal static async Task<LocationObj> CreateFromServerAsync(ILocation newData)
-        {
-            LocationObj obj = new LocationObj(newData.ID)
-            {
-                ParentID = newData.ParentID,
-                _Attributes = new ConcurrentObservableAttributeSet(ObjAttributeParser.ParseAttributes(newData.Attributes)),
-                _DBAction = DBACTION.NONE,
-                Width = newData.Width,
-                _Radius = newData.Radius,
-                _MosaicPosition = newData.MosaicPosition.XY(),
-                _VolumePosition = newData.VolumePosition.XY(),
-                Username = newData.Username,
-                OffEdge = newData.OffEdge,
-                Terminal = newData.Terminal,
-                Section = newData.SectionNumber,
-                _Links = new ConcurrentObservableSet<long>(newData.Links)
-            };
-
-            foreach (long link in newData.Links)
-            {
-                await obj._Links.AddAsync(link);
-            }
-
-            Debug.Assert(false, "Unfinished LocationObj creation");
-
-            return obj;
-        }
-
-        /// <summary>
-        /// Server merge: sets DBAction.NONE and replaces attributes/links/WKT. Do not call from UI edit paths.
-        /// </summary>
-        internal override async Task Update(ILocation newdata)
-        {
-            Debug.Assert(this.ID == newdata.ID);
-            this.DBAction = Viking.AnnotationServiceTypes.Interfaces.DBACTION.NONE;
-            this.TypeCode = newdata.TypeCode;
-            this._Radius = newdata.Radius;
-            this.Section = newdata.SectionNumber;
-            this.Terminal = newdata.Terminal;
-            this.OffEdge = newdata.OffEdge;
-            this.ParentID = newdata.ParentID;
-            this.Username = newdata.Username;
-            this.LastModified = newdata.LastModified;
-            await _Attributes.ClearAsync();
-            foreach (var a in ObjAttributeParser.ParseAttributes(newdata.Attributes))
-            {
-                await _Attributes.AddAsync(a);
-            }
-
-            this.VolumeShape = newdata.VolumeGeometryWKT.ToShape2D();
-            this.MosaicShape = newdata.MosaicGeometryWKT.ToShape2D();
-            await this._Links.ClearAsync();
-            foreach (long link in newdata.Links)
-            {
-                await AddLinkAsync(link);
-            }
-
-            return;
-        }
-         
         protected static event EventHandler OnCreate;
         protected void CallOnCreate()
         {
