@@ -48,9 +48,13 @@ INSERT dbo.StructureType (Name) VALUES (N'SelectNearestParentAttach test');
 DECLARE @Type bigint = SCOPE_IDENTITY();
 DECLARE @Pt geometry = geometry::Point(1, 1, 0);
 
--- Parent structure with locations on sections 100, 101 and 109.
+-- Parent structure with locations on sections 100, 101 and 109, which the child locations below pair with, and on 98
+-- and 200, which none may pair with. 98 is two sections from the child location on 100, just outside "within one
+-- section". 200 is above every child location by more than its nearest distance, so the nearest-section fallback
+-- must compare the absolute Z distance to leave it out.
 INSERT dbo.Structure (TypeID) VALUES (@Type);
 DECLARE @Parent bigint = SCOPE_IDENTITY();
+INSERT dbo.Location (ParentID, Z, MosaicShape, VolumeShape) VALUES (@Parent, 98, @Pt, @Pt), (@Parent, 200, @Pt, @Pt);
 INSERT dbo.Location (ParentID, Z, MosaicShape, VolumeShape) VALUES (@Parent, 100, @Pt, @Pt);
 DECLARE @P100 bigint = SCOPE_IDENTITY();
 INSERT dbo.Location (ParentID, Z, MosaicShape, VolumeShape) VALUES (@Parent, 101, @Pt, @Pt);
@@ -58,8 +62,8 @@ DECLARE @P101 bigint = SCOPE_IDENTITY();
 INSERT dbo.Location (ParentID, Z, MosaicShape, VolumeShape) VALUES (@Parent, 109, @Pt, @Pt);
 DECLARE @P109 bigint = SCOPE_IDENTITY();
 
--- Child structure: on section 100 (parents 100 and 101 are within one section), on 105 (none within one section;
--- 101 and 109 tie at 4) and on 120 (none within one section; 109 is nearest at 11).
+-- Child structure: on section 100 (parents 100 and 101 are within one section, 98 is not), on 105 (none within one
+-- section; 101 and 109 tie at 4) and on 120 (none within one section; 109 is nearest at 11).
 INSERT dbo.Structure (TypeID, ParentID) VALUES (@Type, @Parent);
 DECLARE @Child bigint = SCOPE_IDENTITY();
 INSERT dbo.Location (ParentID, Z, MosaicShape, VolumeShape) VALUES (@Child, 100, @Pt, @Pt);
