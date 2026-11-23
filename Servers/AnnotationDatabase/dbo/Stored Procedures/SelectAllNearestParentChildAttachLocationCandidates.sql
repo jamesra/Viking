@@ -1,9 +1,10 @@
-﻿-- =============================================
--- Author:		<Author,,Name>
--- Create date: <Create Date,,>
--- Description:	<Description,,>
--- =============================================
-CREATE PROCEDURE SelectAllNearestParentChildAttachLocationCandidates
+﻿-- SelectAllNearestParentChildAttachLocationCandidates: SelectNearestParentAttachCandidatesForLocations for
+-- every location in the database whose structure has a parent, in one result set.
+-- Parameters: none; reads every row of dbo.Location.
+-- Callers: none in the services; Servers/SQL/InDevelopment/GraphDatabasePopulateStructureAttachTable.sql.
+-- SET NOCOUNT ON: the table-variable inserts send no row-count messages; only the result set reaches the client.
+-- Created on deployed databases by DBVersion 104 of Servers/SQL/DatabaseCreateUpdate/CreateUpdateDatabase.sql.
+CREATE PROCEDURE [dbo].[SelectAllNearestParentChildAttachLocationCandidates]
 AS
 BEGIN
 	SET NOCOUNT ON;

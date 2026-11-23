@@ -108,21 +108,11 @@ namespace ConnectomeDataModelCoreTests
         /// <summary>Objects minimal-schema.sql creates that are not in dbo/ or the sqlproj, with the reason.</summary>
         private static readonly Dictionary<string, string> AllowedMissingObjects = new();
 
-        private const string NoDbVersionStep =
-            "In the SSDT project, but no DBVersion step in CreateUpdateDatabase.sql creates it, so a database built by " +
-            "the script lacks it. Creating it is a new DBVersion step (a SQL-object change); remove this entry then.";
-
         /// <summary>
         /// Differences between the procedures <c>CreateUpdateDatabase.sql</c> leaves behind and the files under
         /// <c>dbo/Stored Procedures</c>, keyed by the text <see cref="CompareProcedures"/> reports.
         /// </summary>
-        private static readonly Dictionary<string, string> AllowedProcedureDifferences = new()
-        {
-            [$"procedure SelectAllNearestParentChildAttachLocationCandidates only in {SqlProject}, not in {UpdateScript}"] = NoDbVersionStep,
-            [$"procedure SelectNearestChildAttachLocationCandidates only in {SqlProject}, not in {UpdateScript}"] = NoDbVersionStep,
-            [$"procedure SelectNearestParentAttachCandidatesForLocations only in {SqlProject}, not in {UpdateScript}"] = NoDbVersionStep,
-            [$"procedure SelectNearestParentAttachLocationCandidates only in {SqlProject}, not in {UpdateScript}"] = NoDbVersionStep,
-        };
+        private static readonly Dictionary<string, string> AllowedProcedureDifferences = new();
 
         private const string StaleMemoryOptimizedCopy =
             "A later DBVersion step (after the sqlproj copy under dbo/Stored Procedures was last updated) ALTERed this " +

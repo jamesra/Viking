@@ -1,10 +1,14 @@
-﻿-- =============================================
--- Author:		<Author,,Name>
--- Create date: <Create Date,,>
--- Description:	Given a set of child location IDs, returns possible candidates for the nearest location on 
--- the parent structure
--- =============================================
-CREATE PROCEDURE SelectNearestParentAttachCandidatesForLocations
+﻿-- SelectNearestParentAttachCandidatesForLocations: for each given child location, the locations of the
+-- parent structure of its structure on the nearest sections: every parent location within one section in Z, or,
+-- when there is none, every parent location at the smallest Z distance. One row per (child location, parent
+-- location) pair: ChildLocationID, ChildStructureID, ParentLocationID, ParentStructureID. A location whose structure
+-- has no parent, or whose parent structure has no locations, gets no row; so does an ID that is not a location.
+-- Parameters: @ChildLocIDs (integer_list), the child location IDs.
+-- Callers: SelectNearestChildAttachLocationCandidates, SelectNearestParentAttachLocationCandidates; mapped by the EF
+-- model (AnnotationContextProcedures), which no service calls.
+-- SET NOCOUNT ON: the table-variable inserts send no row-count messages; only the result set reaches the client.
+-- Created on deployed databases by DBVersion 104 of Servers/SQL/DatabaseCreateUpdate/CreateUpdateDatabase.sql.
+CREATE PROCEDURE [dbo].[SelectNearestParentAttachCandidatesForLocations]
 	@ChildLocIDs integer_list READONLY -- child location IDs we want to find the attachment candidates for
 AS
 BEGIN 
@@ -32,7 +36,7 @@ BEGIN
 	declare @MissingLocIDs integer_list
 	INSERT INTO @MissingLocIDs select distinct ChLoc.ID 
 			from @ChildLocIDs ChLoc
-			right join @ParentChildPairs Ca on Ca.ChildLocationID = ChLoc.ID
+			left join @ParentChildPairs Ca on Ca.ChildLocationID = ChLoc.ID
 			--inner join Structure S	on S.ID = L.ParentID
 			where Ca.ChildLocationID IS NULL --AND
 			      --S.ParentID is not NULL AND 

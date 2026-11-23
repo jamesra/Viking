@@ -634,6 +634,7 @@
     <Build Include="dbo\User Defined Types\integer_list.sql" />
     <Build Include="dbo\User Defined Types\udtLinks.sql" />
     <Build Include="dbo\User Defined Types\udtParentChildIDMap.sql" />
+    <Build Include="dbo\User Defined Types\udtParentChildLocationPairs.sql" />
     <Build Include="Storage\IntegerPartitionFunction.sql" />
     <Build Include="Security\graph.sql" />
     <Build Include="Security\Partitioning.sql" />

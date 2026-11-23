@@ -10174,5 +10174,267 @@ END
 		      N'Add SelectStructureCenter3D and SelectStructureCenters3D' ,getDate(),User_ID())
 	 COMMIT TRANSACTION onehundredthree
 	end
+
+	if(not(exists(select (1) from DBVersion where DBVersionID = 104)))
+	begin
+     print N'Add udtParentChildLocationPairs and the nearest parent attach candidate procedures'
+	 BEGIN TRANSACTION onehundredfour
+
+	 /*The type and the four procedures were defined only in the SSDT project (Servers/AnnotationDatabase), so a
+	   database built or upgraded by this script lacked them. The procedures declare a table variable of the type, which
+	   must exist before they compile, so it comes first; an earlier hand fix may have created it, hence the guard.
+	   The bodies are the SSDT project's except one join: SelectNearestParentAttachCandidatesForLocations picked the
+	   child locations with no parent location within one section through a RIGHT JOIN that kept only the pairs found,
+	   so its nearest-section fallback never ran; a LEFT JOIN keeps the child locations, as its description says.
+	   The SSDT project grants nothing on them, so neither does this step. CREATE OR ALTER keeps the step safe on a
+	   database that already has them from an SSDT deploy or a hand fix.*/
+	 IF TYPE_ID(N'dbo.udtParentChildLocationPairs') IS NULL
+		EXEC('CREATE TYPE [dbo].[udtParentChildLocationPairs] AS TABLE (
+    [ChildLocationID]   BIGINT NOT NULL,
+    [ChildStructureID]  BIGINT NOT NULL,
+    [ParentLocationID]  BIGINT NOT NULL,
+    [ParentStructureID] BIGINT NOT NULL,
+    PRIMARY KEY CLUSTERED ([ChildLocationID] ASC, [ParentLocationID] ASC),
+    INDEX [ChildLocationID_idx] ([ChildLocationID]),
+    INDEX [ChildStructureID_idx] ([ChildStructureID]),
+    INDEX [ParentLocationID_idx] ([ParentLocationID]),
+    INDEX [ParentStructureID_idx] ([ParentStructureID]))')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 EXEC('-- SelectNearestParentAttachCandidatesForLocations: for each given child location, the locations of the
+-- parent structure of its structure on the nearest sections: every parent location within one section in Z, or,
+-- when there is none, every parent location at the smallest Z distance. One row per (child location, parent
+-- location) pair: ChildLocationID, ChildStructureID, ParentLocationID, ParentStructureID. A location whose structure
+-- has no parent, or whose parent structure has no locations, gets no row; so does an ID that is not a location.
+-- Parameters: @ChildLocIDs (integer_list), the child location IDs.
+-- Callers: SelectNearestChildAttachLocationCandidates, SelectNearestParentAttachLocationCandidates; mapped by the EF
+-- model (AnnotationContextProcedures), which no service calls.
+-- SET NOCOUNT ON: the table-variable inserts send no row-count messages; only the result set reaches the client.
+CREATE OR ALTER PROCEDURE [dbo].[SelectNearestParentAttachCandidatesForLocations]
+	@ChildLocIDs integer_list READONLY -- child location IDs we want to find the attachment candidates for
+AS
+BEGIN 
+	SET NOCOUNT ON;
+
+    declare @ParentChildPairs [dbo].[udtParentChildLocationPairs]
+	declare @AllowedZRange float
+	
+	set @AllowedZRange = 1
+	 
+	--Start by finding shapes on the same Z level +/-  as the origin location
+	insert into @ParentChildPairs (ChildLocationID, ChildStructureID, ParentLocationID, ParentStructureID)
+		select L.ID as ChildLocationID, Child.ID as ChildStructureID, PL.ID as ParentLocationID, Child.ParentID as ParentStructureID
+			 --MIN( [dbo].[ufnShapeDistance3D](L.VolumeShape, L.Z, PL.VolumeShape, PL.Z) ) as Distance
+		 
+		from @ChildLocIDs Missing
+		inner join Location L      on L.ID        = Missing.ID
+		inner join Structure Child on Child.ID    = L.ParentID 
+		inner join Location PL     on PL.ParentID = Child.ParentID
+		where Child.ParentID is not NULL
+			  AND ABS(L.Z - PL.Z) <= @AllowedZRange
+
+	--select * from #ChildLocParentLocPairingCandidates
+
+	declare @MissingLocIDs integer_list
+	INSERT INTO @MissingLocIDs select distinct ChLoc.ID 
+			from @ChildLocIDs ChLoc
+			left join @ParentChildPairs Ca on Ca.ChildLocationID = ChLoc.ID
+			--inner join Structure S	on S.ID = L.ParentID
+			where Ca.ChildLocationID IS NULL --AND
+			      --S.ParentID is not NULL AND 
+				  --L.ID NOT IN (Select ChildLocationID from @ParentChildPairs) AND
+				  --EXISTS (SELECT ID from Location PL where PL.ParentID = S.ID) --Ensure parent structure has at least one location
+
+    --select ID from @MissingLocIDs
+	--select COUNT(ID) as NumRemaining from @MissingLocIDs 
+
+	DECLARE @NearestLocationZ TABLE
+	(
+		ID bigint , --Location ID,
+		ZDelta bigint  --Distance in Z
+
+		PRIMARY KEY(
+		ID
+		)
+	)
+	
+	insert into @NearestLocationZ
+		select Missing.ID as ID, MIN(ABS(L.Z - PL.Z)) as ZDelta 
+		from @MissingLocIDs Missing
+		  inner join Location L ON Missing.ID = L.ID
+		  inner join Structure Child on Child.ID = L.ParentID 
+		  inner join Location PL on PL.ParentID = Child.ParentID
+		group by Missing.ID
+  
+	insert into @ParentChildPairs (ChildLocationID, ChildStructureID, ParentLocationID, ParentStructureID)
+		SELECT L.ID as ChildLocationID, Child.ID as ChildStructureID, PL.ID as ParentLocationID, Child.ParentID as ParentStructureID
+			--MIN( [dbo].[ufnShapeDistance3D](L.VolumeShape, L.Z, PL.VolumeShape, PL.Z) ) as Distance
+			from @MissingLocIDs Missing
+			inner join Location L on L.ID = Missing.ID
+			inner join Structure Child on Child.ID = L.ParentID 
+			inner join Location PL on PL.ParentID = Child.ParentID
+			inner join @NearestLocationZ NearestL on NearestL.ID = Missing.ID
+			where	Child.ParentID is not NULL 
+					AND ABS(L.Z - PL.Z) <= NearestL.ZDelta
+		 
+	select * from @ParentChildPairs
+END
+	 ')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 EXEC('-- SelectNearestChildAttachLocationCandidates: SelectNearestParentAttachCandidatesForLocations for every
+-- location of the child structures of the given structures, skipping a given structure that has no locations.
+-- Parameters: @ParentStructureIDs (integer_list), the parent structure IDs.
+-- Callers: none in the services; mapped by the EF model (AnnotationContextProcedures).
+CREATE OR ALTER PROCEDURE [dbo].[SelectNearestChildAttachLocationCandidates]
+	@ParentStructureIDs integer_list READONLY -- Parent StructureIDs who we want to find children of
+AS
+BEGIN 
+	SET NOCOUNT ON;
+
+    declare @ParentChildPairs [dbo].[udtParentChildLocationPairs]
+	declare @AllowedZRange float
+	Declare @MissingLocIDs integer_list
+	set @AllowedZRange = 1
+
+	INSERT INTO @MissingLocIDs select L.ID 
+		from @ParentStructureIDs Parent
+		inner join Structure Child on Child.ParentID = Parent.ID
+		inner join Location L      on L.ParentID = Child.ID
+		where EXISTS (SELECT ID from Location PL where PL.ParentID = Parent.ID) --Ensure parent structure has at least one location
+		 
+	EXEC SelectNearestParentAttachCandidatesForLocations @MissingLocIDs
+END
+	 ')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 EXEC('-- SelectNearestParentAttachLocationCandidates: SelectNearestParentAttachCandidatesForLocations for every
+-- location of the given structures, skipping a structure with no parent or whose parent has no locations.
+-- Parameters: @ChildStructureIDs (integer_list), the child structure IDs.
+-- Callers: none in the services; mapped by the EF model (AnnotationContextProcedures).
+CREATE OR ALTER PROCEDURE [dbo].[SelectNearestParentAttachLocationCandidates]
+	@ChildStructureIDs integer_list READONLY -- Parent StructureIDs who we want to find children of
+AS
+BEGIN 
+	SET NOCOUNT ON;
+
+    declare @ParentChildPairs [dbo].[udtParentChildLocationPairs]
+	declare @AllowedZRange float
+	declare @MissingLocIDs integer_list
+	set @AllowedZRange = 1
+
+	INSERT INTO @MissingLocIDs select L.ID 
+		from @ChildStructureIDs ChildID
+		inner join Structure Child  on Child.ID = ChildID.ID
+		inner join Structure Parent on Child.ParentID = Parent.ID
+		inner join Location L      on L.ParentID = Child.ID
+		where EXISTS (SELECT ID from Location PL where PL.ParentID = Parent.ID) --Ensure parent structure has at least one location
+		 
+	EXEC SelectNearestParentAttachCandidatesForLocations @MissingLocIDs
+END
+	 ')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 EXEC('-- SelectAllNearestParentChildAttachLocationCandidates: SelectNearestParentAttachCandidatesForLocations for
+-- every location in the database whose structure has a parent, in one result set.
+-- Parameters: none; reads every row of dbo.Location.
+-- Callers: none in the services; Servers/SQL/InDevelopment/GraphDatabasePopulateStructureAttachTable.sql.
+-- SET NOCOUNT ON: the table-variable inserts send no row-count messages; only the result set reaches the client.
+CREATE OR ALTER PROCEDURE [dbo].[SelectAllNearestParentChildAttachLocationCandidates]
+AS
+BEGIN
+	SET NOCOUNT ON;
+
+	declare @ParentChildPairs udtParentChildLocationPairs
+	declare @AllowedZRange float
+	set @AllowedZRange = 1 --Include locations that are this distance away from parent annotations on the same section
+
+	--Start by finding shapes on the same Z level +/-  as the origin location
+	insert into @ParentChildPairs (ChildLocationID, ChildStructureID, ParentLocationID, ParentStructureID)
+		select L.ID as ChildLocationID, Child.ID as ChildStructureID, PL.ID as ParentLocationID, Child.ParentID as ParentStructureID
+			 --MIN( [dbo].[ufnShapeDistance3D](L.VolumeShape, L.Z, PL.VolumeShape, PL.Z) ) as Distance
+		 
+		from Location L
+		inner join Structure Child on Child.ID = L.ParentID 
+		inner join Location PL on PL.ParentID = Child.ParentID
+		where Child.ParentID is not NULL
+			  AND ABS(L.Z - PL.Z) <= @AllowedZRange  
+
+	--select * from #ChildLocParentLocPairingCandidates
+
+	Declare @MissingLocIDs integer_list
+	INSERT INTO @MissingLocIDs select L.ID 
+			from Location L
+			inner join Structure S on S.ID = L.ParentID
+			where S.ParentID is not NULL AND 
+				  L.ID NOT IN (Select ChildLocationID from @ParentChildPairs) AND
+				  EXISTS (SELECT ID from Location PL where PL.ParentID = S.ID) --Ensure parent structure has at least one location
+
+    --select ID from @MissingLocIDs
+	--select COUNT(ID) as NumRemaining from @MissingLocIDs 
+
+	DECLARE @NearestLocationZ TABLE
+	(
+		ID bigint , --Location ID,
+		ZDelta bigint  --Distance in Z
+
+		PRIMARY KEY(
+		ID
+		)
+	)
+
+	insert into @NearestLocationZ
+		select Missing.ID as ID, MIN(ABS(L.Z - PL.Z)) as ZDelta 
+		from @MissingLocIDs Missing
+		  inner join Location L ON Missing.ID = L.ID
+		  inner join Structure Child on Child.ID = L.ParentID 
+		  inner join Location PL on PL.ParentID = Child.ParentID
+		group by Missing.ID
+  
+	insert into @ParentChildPairs (ChildLocationID, ChildStructureID, ParentLocationID, ParentStructureID)
+		SELECT L.ID as ChildLocationID, Child.ID as ChildStructureID, PL.ID as ParentLocationID, Child.ParentID as ParentStructureID
+			--MIN( [dbo].[ufnShapeDistance3D](L.VolumeShape, L.Z, PL.VolumeShape, PL.Z) ) as Distance
+			from @MissingLocIDs Missing
+			inner join Location L on L.ID = Missing.ID
+			inner join Structure Child on Child.ID = L.ParentID 
+			inner join Location PL on PL.ParentID = Child.ParentID
+			inner join @NearestLocationZ NearestL on NearestL.ID = Missing.ID
+			where	Child.ParentID is not NULL 
+					AND ABS(L.Z - PL.Z) <= NearestL.ZDelta
+		 
+	select * from @ParentChildPairs
+END
+	 ')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	INSERT INTO DBVersion values (104,
+		      N'Add udtParentChildLocationPairs and the nearest parent attach candidate procedures' ,getDate(),User_ID())
+	 COMMIT TRANSACTION onehundredfour
+	end
 		   
 COMMIT TRANSACTION main

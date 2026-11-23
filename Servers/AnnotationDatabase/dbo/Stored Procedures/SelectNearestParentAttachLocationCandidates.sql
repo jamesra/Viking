@@ -1,8 +1,8 @@
-﻿-- =============================================
--- Author:		<Author,,Name>
--- Create date: <Create Date,,>
--- Description:	<Description,,>
--- =============================================
+﻿-- SelectNearestParentAttachLocationCandidates: SelectNearestParentAttachCandidatesForLocations for every
+-- location of the given structures, skipping a structure with no parent or whose parent has no locations.
+-- Parameters: @ChildStructureIDs (integer_list), the child structure IDs.
+-- Callers: none in the services; mapped by the EF model (AnnotationContextProcedures).
+-- Created on deployed databases by DBVersion 104 of Servers/SQL/DatabaseCreateUpdate/CreateUpdateDatabase.sql.
 CREATE PROCEDURE [dbo].[SelectNearestParentAttachLocationCandidates]
 	@ChildStructureIDs integer_list READONLY -- Parent StructureIDs who we want to find children of
 AS
