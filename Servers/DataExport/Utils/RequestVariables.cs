@@ -232,6 +232,10 @@ public static class RequestVariables
     /// <param name="queryData">The query collection from the HTTP request.</param>
     /// <param name="odataUrl">The OData service URL for query resolution.</param>
     /// <returns>A collection of unique IDs sorted in ascending order.</returns>
+    /// <exception cref="IdRequestException">
+    /// An ID is out of range (HTTP 400), or the request needs an OData query (<c>query</c>, <c>$query</c>, or a
+    /// non-numeric ID), which is not supported yet (HTTP 501).
+    /// </exception>
     public static ICollection<long> GetIDsFromQueryData(IQueryCollection? queryData, Uri odataUrl)
     {
         // A hack, but should only occur in unit testing
@@ -269,7 +273,10 @@ public static class RequestVariables
     /// <param name="odataUrl">The OData service URL for query resolution.</param>
     /// <param name="cancellationToken">A token to cancel the body read.</param>
     /// <returns>A collection of unique IDs sorted in ascending order.</returns>
-    /// <exception cref="IdRequestException">The body was rejected, or resolved to no IDs, or the list was too long.</exception>
+    /// <exception cref="IdRequestException">
+    /// The body was rejected, or resolved to no IDs, or the list was too long, or an entry needs an unsupported OData
+    /// query (HTTP 501).
+    /// </exception>
     public static async Task<ICollection<long>> GetIDsFromRequestAsync(HttpRequest request, Uri odataUrl,
         CancellationToken cancellationToken = default)
     {
@@ -302,12 +309,20 @@ public static class RequestVariables
     }
 
     /// <summary>
-    /// Parses a string containing one or more IDs separated by semicolons or newlines.
+    /// Parses a string containing one or more IDs separated by semicolons, commas or newlines.
     /// </summary>
+    /// <remarks>
+    /// Commas are accepted because the export help page documents <c>ids=180,476,514</c>, and ASP.NET joins a
+    /// repeated query parameter (<c>?id=1&amp;id=2</c>) with commas. Blank entries, such as the empty lines of a
+    /// CRLF text file, are skipped.
+    /// </remarks>
     /// <param name="idListStr">The string containing IDs to parse.</param>
     /// <param name="odataUrl">The OData service URL for query resolution.</param>
     /// <returns>A collection of parsed IDs.</returns>
-    /// <exception cref="IdRequestException">An entry is a negative number or larger than <see cref="long.MaxValue"/> (HTTP 400).</exception>
+    /// <exception cref="IdRequestException">
+    /// An entry is a negative number or larger than <see cref="long.MaxValue"/> (HTTP 400), or is not a number and so
+    /// would need an OData query, which <see cref="GetIDsFromQuery"/> does not support yet (HTTP 501).
+    /// </exception>
     public static ICollection<long> ParseIDString(string? idListStr, Uri odataUrl)
     {
         if (string.IsNullOrEmpty(idListStr))
@@ -315,7 +330,7 @@ public static class RequestVariables
             return Array.Empty<long>();
         }
 
-        string[] parts = idListStr.Split([';', '\n'], StringSplitOptions.RemoveEmptyEntries);
+        string[] parts = idListStr.Split([';', ',', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         List<long> ids = new(parts.Length);
 
         foreach (string idStr in parts)
@@ -334,7 +349,7 @@ public static class RequestVariables
             {
                 // A negative number, or one beyond Int64, is a malformed ID. Left uncaught it surfaced as a 500.
                 throw new IdRequestException(StatusCodes.Status400BadRequest,
-                    $"'{(idStr.Length > 32 ? idStr[..32] + "..." : idStr)}' is not a valid structure ID. IDs are non-negative whole numbers.");
+                    $"'{Excerpt(idStr)}' is not a valid structure ID. IDs are non-negative whole numbers.");
             }
         }
 
@@ -362,29 +377,36 @@ public static class RequestVariables
     /// <summary>
     /// Retrieves IDs from an OData query string.
     /// </summary>
+    /// <remarks>
+    /// Not implemented yet, so it refuses the request. Returning no IDs instead would make the caller export the
+    /// whole volume, because an empty ID set means "everything".
+    /// </remarks>
     /// <param name="odataUri">The OData service URI.</param>
     /// <param name="query">The OData query string.</param>
     /// <returns>A collection of IDs matching the query.</returns>
+    /// <exception cref="IdRequestException">Always, with HTTP 501, until OData queries are resolved.</exception>
     public static ICollection<long> GetIDsFromQuery(Uri odataUri, string query)
     {
         // TODO: Replace with AnnotationVizLibODataClient implementation
-        // For now, return empty collection
-        System.Diagnostics.Trace.WriteLine($"OData query not implemented: {query}");
-        return Array.Empty<long>();
+        throw QueryNotSupported(query);
     }
 
     /// <summary>
     /// Asynchronously retrieves IDs from an OData query string.
     /// </summary>
+    /// <remarks>Not implemented yet; see <see cref="GetIDsFromQuery"/>.</remarks>
     /// <param name="odataUri">The OData service URI.</param>
     /// <param name="query">The OData query string.</param>
-    /// <returns>A task representing the asynchronous operation with a collection of IDs.</returns>
-    public static async Task<ICollection<long>> GetIDsFromQueryAsync(Uri odataUri, string query)
+    /// <returns>A task that faults with <see cref="IdRequestException"/> (HTTP 501) until OData queries are resolved.</returns>
+    public static Task<ICollection<long>> GetIDsFromQueryAsync(Uri odataUri, string query)
     {
         // TODO: Replace with AnnotationVizLibODataClient implementation
-        // For now, return empty collection
-        await Task.CompletedTask;
-        System.Diagnostics.Trace.WriteLine($"OData query not implemented: {query}");
-        return Array.Empty<long>();
+        return Task.FromException<ICollection<long>>(QueryNotSupported(query));
     }
+
+    private static IdRequestException QueryNotSupported(string query) => new(StatusCodes.Status501NotImplemented,
+        $"'{Excerpt(query)}' is not a structure ID, and selecting structures with an OData query is not supported yet. " +
+        "Send numeric structure IDs separated by semicolons, commas or newlines.");
+
+    private static string Excerpt(string text) => text.Length > 32 ? text[..32] + "..." : text;
 }

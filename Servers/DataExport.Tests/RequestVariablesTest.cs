@@ -6,35 +6,107 @@ namespace DataExport.Tests;
 [TestClass]
 public class RequestVariablesTest
 {
+    /// <summary>
+    /// OData queries are not resolved yet. They must be refused with 501: returning no IDs made the caller export
+    /// the whole volume instead of the subset the query asked for.
+    /// </summary>
     [TestMethod]
     public async Task TestODataQueryParametersAsync()
     {
         Uri endpoint = new("http://webdev.connectomes.utah.edu/RC1Test/OData", UriKind.Absolute);
 
-        ICollection<long> ids = await RequestVariables.GetIDsFromQueryAsync(endpoint, "Structures?$filter=ID eq 180");
+        IdRequestException ex = await Assert.ThrowsExactlyAsync<IdRequestException>(
+            () => RequestVariables.GetIDsFromQueryAsync(endpoint, "Structures?$filter=ID eq 180"));
 
-        // Note: Current implementation returns empty collection as OData is not implemented
-        // When implemented, these assertions should pass:
-        // Assert.AreEqual(1, ids.Count);
-        // Assert.IsTrue(ids.Contains(180));
+        Assert.AreEqual(StatusCodes.Status501NotImplemented, ex.StatusCode);
     }
 
+    /// <inheritdoc cref="TestODataQueryParametersAsync"/>
     [TestMethod]
-    public void TestODataQueryParameters()
+    [DataRow("Network(IDs=[172]Hops=0)")]
+    [DataRow("Structures?$filter=ID eq 180")]
+    public void TestODataQueryParameters(string query)
     {
         Uri endpoint = new("http://webdev.connectomes.utah.edu/RC1Test/OData", UriKind.Absolute);
 
-        ICollection<long> networkIds = RequestVariables.GetIDsFromQuery(endpoint, "Network(IDs=[172]Hops=0)");
-        // Note: Current implementation returns empty collection as OData is not implemented
-        // When implemented, these assertions should pass:
-        // Assert.AreEqual(1, networkIds.Count);
-        // Assert.IsTrue(networkIds.Contains(172));
+        IdRequestException ex = Assert.ThrowsExactly<IdRequestException>(() => RequestVariables.GetIDsFromQuery(endpoint, query));
 
-        ICollection<long> ids = RequestVariables.GetIDsFromQuery(endpoint, "Structures?$filter=ID eq 180");
-        // Note: Current implementation returns empty collection as OData is not implemented
-        // When implemented, these assertions should pass:
-        // Assert.AreEqual(1, ids.Count);
-        // Assert.IsTrue(ids.Contains(180));
+        Assert.AreEqual(StatusCodes.Status501NotImplemented, ex.StatusCode);
+    }
+
+    /// <summary>The 501 names the rejected text, cut to 32 characters, and says how to send IDs instead.</summary>
+    [TestMethod]
+    [DataRow(31, false)]
+    [DataRow(32, false)]
+    [DataRow(33, true)]
+    public void QueryNotSupportedMessageNamesTheQuery(int length, bool truncated)
+    {
+        Uri endpoint = new("http://localhost/OData", UriKind.Absolute);
+        string query = "Structures?$filter=" + new string('x', length - "Structures?$filter=".Length);
+
+        IdRequestException ex = Assert.ThrowsExactly<IdRequestException>(() => RequestVariables.GetIDsFromQuery(endpoint, query));
+
+        StringAssert.Contains(ex.Message, truncated ? $"'{query[..32]}...'" : $"'{query}'");
+        StringAssert.Contains(ex.Message, "semicolons, commas or newlines");
+    }
+
+    [TestMethod]
+    public void OutOfRangeIdMessageNamesTheId()
+    {
+        Uri endpoint = new("http://localhost/OData", UriKind.Absolute);
+
+        IdRequestException ex = Assert.ThrowsExactly<IdRequestException>(() => RequestVariables.ParseIDString("180;-5", endpoint));
+
+        StringAssert.Contains(ex.Message, "'-5' is not a valid structure ID");
+    }
+
+    /// <summary>
+    /// A filter the server cannot apply is a 501, not a silent whole-volume export: <c>query</c>, <c>$query</c>,
+    /// and an ID entry that is not a number all need an OData query.
+    /// </summary>
+    [TestMethod]
+    [DataRow("query", "Structures?$filter=TypeID eq 1")]
+    [DataRow("$query", "Structures?$filter=TypeID eq 1")]
+    [DataRow("id", "180;Structures")]
+    [DataRow("ids", "abc")]
+    [DataRow("ids", "180 476")]
+    public void QueryDataThatNeedsODataIsRefusedWith501(string parameter, string value)
+    {
+        Uri endpoint = new("http://localhost/OData", UriKind.Absolute);
+        QueryCollection query = new(new Dictionary<string, StringValues> { { parameter, value } });
+
+        IdRequestException ex = Assert.ThrowsExactly<IdRequestException>(() => RequestVariables.GetIDsFromQueryData(query, endpoint));
+
+        Assert.AreEqual(StatusCodes.Status501NotImplemented, ex.StatusCode);
+    }
+
+    /// <summary>
+    /// The export help page documents comma-separated IDs, and a repeated parameter arrives comma-joined; blank
+    /// entries such as a CRLF file's empty lines are skipped rather than refused.
+    /// </summary>
+    [TestMethod]
+    [DataRow("180,476,514")]
+    [DataRow("180, 476 ;514")]
+    [DataRow("180\r\n476\r\n\r\n514\r\n")]
+    [DataRow(" ;180;\t;476,,514; ")]
+    public void ParseIDStringAcceptsCommasAndSkipsBlankEntries(string text)
+    {
+        Uri endpoint = new("http://localhost/OData", UriKind.Absolute);
+
+        ICollection<long> ids = RequestVariables.ParseIDString(text, endpoint);
+
+        CollectionAssert.AreEqual(new long[] { 180, 476, 514 }, ids.ToArray());
+    }
+
+    [TestMethod]
+    public void RepeatedIdParameterIsParsed()
+    {
+        Uri endpoint = new("http://localhost/OData", UriKind.Absolute);
+        QueryCollection query = new(new Dictionary<string, StringValues> { { "id", new StringValues(["476", "180"]) } });
+
+        ICollection<long> ids = RequestVariables.GetIDsFromQueryData(query, endpoint);
+
+        CollectionAssert.AreEqual(new long[] { 180, 476 }, ids.ToArray());
     }
 
     [TestMethod]
