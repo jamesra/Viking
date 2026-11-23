@@ -58,7 +58,7 @@
     Host HTTPS port of the service (the endpoint Viking uses). The service is HTTPS only: no plain
     HTTP or h2c port is published (.cursor/rules/https-only-servers.mdc).
     Default: the port the running project already publishes, else the first free port at or
-    above 5011, skipping 5020 (Identity DevTest).
+    above 5011, skipping 5019 (DevTest gRPC test stack) and 5020 (DevTest Identity).
 
 .PARAMETER Environment
     Test (default) or Production. Production also requires -ConfirmProduction. Picks the
