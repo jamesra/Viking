@@ -154,8 +154,8 @@ namespace Geometry.JSON
         /// point arrays, as written by <see cref="ToJObject(Polygon)"/>.
         /// </summary>
         /// <returns><c>null</c> when <paramref name="obj"/> is <c>null</c>.</returns>
-        /// <exception cref="ArgumentNullException"><c>InteriorRings</c> is missing.</exception>
-        /// <exception cref="ArgumentException">The exterior ring is not a valid closed ring.</exception>
+        /// <exception cref="ArgumentNullException"><c>ExteriorRing</c> or <c>InteriorRings</c> is missing.</exception>
+        /// <exception cref="ArgumentException">The exterior ring or a hole is not a valid closed ring.</exception>
         public static Polygon PolygonFromJSON(JObject obj)
         {
             if (obj is null)
