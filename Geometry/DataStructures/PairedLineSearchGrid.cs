@@ -385,6 +385,11 @@ namespace Geometry
         }
 
 
+        /// <summary>
+        /// The grid cells <paramref name="line"/> passes through, in either direction: its end cells plus the cells on
+        /// both sides of each grid line it crosses. Used both to file mesh edges and to pick the cells a query searches,
+        /// so a cell missing here hides an edge from <see cref="GetPotentialIntersections"/>.
+        /// </summary>
         private IEnumerable<Coord> GetCoordsForLine(in LineSegment line)
         {
             Coord start;
@@ -440,7 +445,8 @@ namespace Geometry
                 {
                     double x = ((iX) * this.GridWidth) + Bounds.Left;
 
-                    if (x < line.A.X || x > line.B.X)
+                    //LineSegment does not order its endpoints, so A may be right of B
+                    if (x < minX || x > maxX)
                         continue;
 
                     double y = m * x + b;
@@ -469,7 +475,7 @@ namespace Geometry
 
                     double x = m * y + b;
 
-                    if (x < line.A.X || x > line.B.X)
+                    if (x < minX || x > maxX)
                         continue;
 
                     Coord intersect = GetCoord(x, y);

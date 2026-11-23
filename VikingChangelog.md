@@ -32,6 +32,9 @@ Documentation/source/Client/versionhistory.rst.
 
 ## 1.2.154 — 2026-11-22 (Viking Test, unsigned)
 
+* **Fix: Missing image near a section's aligned edge.** On sections whose volume alignment is a triangle mesh, tiles that reach past the edge of the aligned area could lose part of their image along that edge. They are now trimmed exactly at the edge.
+<!-- PairedLineSearchGrid.GetCoordsForLine filed a sloped line only in its end cells when A.X > B.X (crossing loops compared against A.X/B.X instead of minX/maxX), so MeshTransform.ConvexHullIntersection could miss the hull edge when SectionToVolumeMapping composes tile transforms through UnmappedEdgeResolver. -->
+
 * **Fix: Export Tiles and scene-texture checks no longer crash on a section with a missing channel.** On a multi-channel volume, when a channel is absent at certain sections (for example the ABOVE channel on the first section), Viking previously crashed with an error when checking whether tiles were ready to draw. The check now skips channels with no tile mapping, matching the behaviour of Export Tiles, Capture Screen, and the texture loader.
 <!-- SectionViewerControl.SceneHasTextures: added null guard on GetTileMapping result, matching the sibling pattern already in QueueTextureLoadsForSectionAsync, CollectVisibleTilesForCaptureAsync, and DrawSection. -->
 
