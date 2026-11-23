@@ -596,63 +596,16 @@ namespace Geometry
         }
 
         /// <summary>
-        /// Return True if the vertices A and B are a line on the internal or external border of the polygon
+        /// Return True if the vertices A and B are the two ends of one edge on the exterior ring or one interior ring of
+        /// the polygon. Same answer as <see cref="AreAdjacent"/>: the ring size comes from
+        /// <see cref="NumUniqueInRing"/>, so indices into different polygons, different rings, or the same vertex give
+        /// false rather than an exception.
         /// </summary>
-        /// <param name="A"></param>
-        /// <param name="B"></param>
-        /// <param name="poly"></param>
-        /// <returns></returns>
-        public static bool IsBorderLine(PolygonIndex A, PolygonIndex B, Polygon poly) => A.AreAdjacent(B);/*
-            //TODO: Add unit test
-            System.Diagnostics.Debug.Assert(A.ShapeIndex == B.ShapeIndex, "LineIsOnBorder should only called for indicies into the same polygon");
-            if (A.ShapeIndex != B.ShapeIndex)
-                throw new ArgumentException("LineIsOnBorder should only called for indicies into the same polygon");
-
-            //Points must be both inside or outside border.
-            if (A.IsInner ^ B.IsInner)
-            {
-                return false;
-            }
-
-            if (A.IsInner)
-            {
-                //Check that the indicies are to the same interior polygon
-                if (A.InnerShapeIndex.Value != B.InnerShapeIndex.Value)
-                {
-                    return false;
-                }
-            }
-
-            //Simple case of adjacent vertex indicies
-            int diff = Math.Abs(A.VertexIndex - B.VertexIndex);
-            if (diff == 1)
-                return true;
-
-            //Handle case of the vertex index that wraps around the closed ring 
-            // Example: A box with four verticies
-            // 0 -- 1 -- 2 -- 3 -- 4 : 0 == 4
-            // 3 is adjacent to both 0, 1 and 3, but the diff value to 0 would be 3.
-
-            int RingLength;
-
-            //External Border case
-            if (!A.IsInner)
-            {
-                RingLength = poly.ExteriorRing.Length;
-            }
-            else
-            {
-                RingLength = poly.InteriorRings.ElementAt(A.InnerShapeIndex.Value).Length;
-            }
-
-            //Must have points at the wraparound point to be adjacent
-            if (A.VertexIndex > 0 && A.VertexIndex < RingLength - 2)
-                return false;
-            if (B.VertexIndex > 0 && B.VertexIndex < RingLength - 2)
-                return false;
-
-            return diff == RingLength - 2;
-            */
+        /// <param name="A">One end of the candidate edge.</param>
+        /// <param name="B">The other end; order does not matter.</param>
+        /// <param name="poly">Not read. The answer depends only on the indices.</param>
+        /// <returns>True when A and B are consecutive vertices of the same ring, including last-to-first.</returns>
+        public static bool IsBorderLine(PolygonIndex A, PolygonIndex B, Polygon poly) => A.AreAdjacent(B);
 
         public override string ToString()
         {
