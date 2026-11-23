@@ -170,6 +170,49 @@ public class RequestVariablesTest
         StringAssert.Contains(ex.Message, "semicolons, commas or newlines");
     }
 
+    /// <summary>Exactly <see cref="RequestBodyIds.MaxIdCount"/> distinct IDs, spread across the query string so the
+    /// list does not also have to fit inside <see cref="RequestBodyIds.MaxBodyBytes"/>, is accepted.</summary>
+    [TestMethod]
+    public async Task GetIDsFromRequestAsync_AcceptsExactlyMaxIdCount()
+    {
+        Uri endpoint = new("http://localhost/OData", UriKind.Absolute);
+        string queryString = "?ids=" + string.Join(",", Enumerable.Range(0, RequestBodyIds.MaxIdCount));
+
+        ICollection<long> ids = await RequestVariables.GetIDsFromRequestAsync(PostedIds("", queryString), endpoint);
+
+        Assert.AreEqual(RequestBodyIds.MaxIdCount, ids.Count);
+    }
+
+    /// <summary>One more than <see cref="RequestBodyIds.MaxIdCount"/> is refused with 400, naming both the
+    /// request's actual count and the limit.</summary>
+    [TestMethod]
+    public async Task GetIDsFromRequestAsync_RejectsMaxIdCountPlusOne()
+    {
+        Uri endpoint = new("http://localhost/OData", UriKind.Absolute);
+        string queryString = "?ids=" + string.Join(",", Enumerable.Range(0, RequestBodyIds.MaxIdCount + 1));
+
+        IdRequestException ex = await Assert.ThrowsExactlyAsync<IdRequestException>(
+            () => RequestVariables.GetIDsFromRequestAsync(PostedIds("", queryString), endpoint));
+
+        Assert.AreEqual(StatusCodes.Status400BadRequest, ex.StatusCode);
+        StringAssert.Contains(ex.Message, (RequestBodyIds.MaxIdCount + 1).ToString());
+        StringAssert.Contains(ex.Message, RequestBodyIds.MaxIdCount.ToString());
+    }
+
+    /// <summary>An ID named in both the query string and the body counts once toward the limit, because both
+    /// sources merge into one <see cref="SortedSet{T}"/>: a request whose raw term count exceeds
+    /// <see cref="RequestBodyIds.MaxIdCount"/> but whose distinct count does not is still accepted.</summary>
+    [TestMethod]
+    public async Task GetIDsFromRequestAsync_DedupesAcrossQueryAndBodyAtTheLimit()
+    {
+        Uri endpoint = new("http://localhost/OData", UriKind.Absolute);
+        string queryString = "?ids=" + string.Join(",", Enumerable.Range(0, RequestBodyIds.MaxIdCount));
+
+        ICollection<long> ids = await RequestVariables.GetIDsFromRequestAsync(PostedIds("0;1;2", queryString), endpoint);
+
+        Assert.AreEqual(RequestBodyIds.MaxIdCount, ids.Count);
+    }
+
     [TestMethod]
     public void TestRequestParametersForODataQueries()
     {
