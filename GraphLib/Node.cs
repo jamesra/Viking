@@ -32,16 +32,16 @@ namespace GraphLib
         private KEY ResolvePartnerKey(EDGETYPE Link) =>
             Link.IsLoop || Link.SourceNodeKey.CompareTo(this.Key) != 0 ? Link.SourceNodeKey : Link.TargetNodeKey;
 
+        /// <summary>
+        /// Files <paramref name="Link"/> under its partner key, creating the partner's set on first use.
+        /// Called by <see cref="Graph{KEY, NODETYPE, EDGETYPE}"/> for both endpoints, so a loop edge arrives twice
+        /// and the set ignores the second add.
+        /// </summary>
         internal void AddEdge(EDGETYPE Link)
         {
             KEY PartnerKey = ResolvePartnerKey(Link);
 
-            SortedSet<EDGETYPE> edgeList = null;
-            if (_Edges.ContainsKey(PartnerKey))
-            {
-                edgeList = _Edges[PartnerKey];
-            }
-            else
+            if (!_Edges.TryGetValue(PartnerKey, out SortedSet<EDGETYPE> edgeList))
             {
                 edgeList = [];
                 _Edges[PartnerKey] = edgeList;
@@ -50,22 +50,16 @@ namespace GraphLib
             edgeList.Add(Link);
         }
 
-        internal void RemoveEdge(KEY other)
-        {
-            if (_Edges.ContainsKey(other))
-            {
-                _Edges.Remove(other);
-            }
-        }
-
+        /// <summary>
+        /// Removes <paramref name="Link"/> from its partner's set and drops the partner key with its last edge,
+        /// so <see cref="Edges"/> never holds an empty set. An edge that is not filed here is ignored.
+        /// </summary>
         internal void RemoveEdge(EDGETYPE Link)
         {
             KEY PartnerKey = ResolvePartnerKey(Link);
 
-            SortedSet<EDGETYPE> edgeList = null;
-            if (_Edges.ContainsKey(PartnerKey))
+            if (_Edges.TryGetValue(PartnerKey, out SortedSet<EDGETYPE> edgeList))
             {
-                edgeList = _Edges[PartnerKey];
                 edgeList.Remove(Link);
 
                 if (edgeList.Count == 0)

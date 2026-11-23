@@ -6,4 +6,7 @@
 		<RootNamespace>GraphLib</RootNamespace>
 		<AssemblyName>GraphLib</AssemblyName>
 	</PropertyGroup>
+	<ItemGroup>
+		<InternalsVisibleTo Include="VikingBenchmarks" />
+	</ItemGroup>
 </Project>

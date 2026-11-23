@@ -9,5 +9,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Geometry.Core\Geometry.Core.csproj" />
+    <ProjectReference Include="..\..\GraphLib\GraphLib.csproj" />
   </ItemGroup>
 </Project>
