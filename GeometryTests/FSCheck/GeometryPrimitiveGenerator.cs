@@ -1029,7 +1029,7 @@ namespace GeometryTests.FSCheck
     public class Vector2Generators
     {
         public static int maxDimValue = 100;
-        public static IRange GeneratedArraySize = new Geometry.Range(0, 1000);
+        public static Geometry.Range GeneratedArraySize = new Geometry.Range(0, 1000);
 
         static readonly Gen<Vector2> GridPoints = ChooseFrom(PointsOnGrid1D((maxDimValue * 2) + 1,
                                                                        (maxDimValue * 2) + 1,

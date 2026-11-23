@@ -2,25 +2,14 @@ using System;
 
 namespace Geometry
 {
-    public interface IRange
-    {
-        double Min { get; }
-        double Max { get; }
-        double Span { get; }
-    }
-
     /// <summary>
     /// Closed numeric interval with normalize/interpolate/clip helpers.
     /// </summary>
-    public readonly struct Range : IRange, ICloneable
+    public readonly struct Range : ICloneable
     {
         public double Min { get; }
         public double Max { get; }
         public double Span => Max - Min;
-
-        double IRange.Min => Min;
-        double IRange.Max => Max;
-        double IRange.Span => Span;
 
         public Range(double min, double max)
         {
