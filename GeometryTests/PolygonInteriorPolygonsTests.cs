@@ -58,6 +58,23 @@ namespace GeometryTests
             Assert.AreEqual(1, poly.InteriorPolygons.Count);
         }
 
+        /// <summary>
+        /// Every read returns one view object, also after the holes change. A wrapper built per read passes every other
+        /// test here but allocates once per hole-vertex access in <see cref="PolygonIndex"/> walks, which is the cost the
+        /// cached view removed (<c>PolygonInteriorPolygonsBenchmarks</c> measures it).
+        /// </summary>
+        [TestMethod]
+        public void RepeatedReadsReturnTheSameView()
+        {
+            Polygon poly = new(Outer, [Hole(100, 100).ExteriorRing]);
+            IReadOnlyList<Polygon> view = poly.InteriorPolygons;
+            Assert.AreSame(view, poly.InteriorPolygons);
+
+            poly.AddInteriorRing(Hole(400, 400));
+            Assert.AreSame(view, poly.InteriorPolygons);
+            Assert.AreEqual(2, view.Count);
+        }
+
         [TestMethod]
         public void IndexedVertexOnHoleReadsThroughView()
         {
