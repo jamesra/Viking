@@ -422,31 +422,6 @@ namespace TriangleNet
             return mesh;
         }
 
-        /// <summary>
-        /// Return the indicies for the array of points in the mesh.  If the point is not in the mesh return -1
-        /// </summary>
-        /// <param name="mesh"></param>
-        /// <param name="points"></param>
-        /// <returns></returns>
-        public static int[] IndiciesForPointsXY(this IMesh mesh, Vector2[] points)
-        {
-            points = points.EnsureOpenRing();
-
-            Vector2[] mesh_points = [.. mesh.Vertices.Select(v => new Vector2(v.X, v.Y))];
-
-            ///Create a map of position to index
-            Dictionary<Vector2, int> lookup = mesh_points.Select((p, i) => i).ToDictionary(i => mesh_points[i]);
-
-            int[] output_map = new int[points.Length];
-
-            for (int i = 0; i < points.Length; i++)
-            {
-                output_map[i] = lookup.ContainsKey(points[i]) ? lookup[points[i]] : -1;
-            }
-
-            return output_map;
-        }
-
         public static IMesh Triangulate(this IPolygon2D input)
         {
             TriangleNet.Geometry.IPolygon polygon = input.CreatePolygon();
