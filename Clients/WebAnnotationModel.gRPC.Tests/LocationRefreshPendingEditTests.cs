@@ -54,8 +54,10 @@ namespace WebAnnotationModel.gRPC.Tests
                 Terminal = true,
                 OffEdge = true,
                 Username = "other user",
-                LastModified = Timestamp.FromDateTime(new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc)),
+                LastModified = Timestamp.FromDateTime(ServerModified),
             };
+
+        private static readonly DateTime ServerModified = new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc);
 
         private static double MosaicWidth(LocationObj obj) => obj.MosaicShape.BoundingBox.Width;
         private static double VolumeWidth(LocationObj obj) => obj.VolumeShape.BoundingBox.Width;
@@ -78,7 +80,7 @@ namespace WebAnnotationModel.gRPC.Tests
             Assert.That(VolumeWidth(obj), Is.EqualTo(20).Within(1e-9));
             Assert.That(obj.Links, Does.Contain(77L), "links always take the server's value");
             Assert.That(obj.Username, Is.EqualTo("other user"));
-            Assert.That(obj.LastModified, Is.EqualTo(new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc)));
+            Assert.That(obj.LastModified, Is.EqualTo(default(DateTime)), "a row merged in part is not stamped as current");
             Assert.That(obj.DBAction, Is.EqualTo(DBACTION.UPDATE), "the user's edit is still queued for Save");
         }
 
@@ -93,6 +95,7 @@ namespace WebAnnotationModel.gRPC.Tests
 
             Assert.That(obj.Terminal, Is.False);
             Assert.That(obj.OffEdge, Is.True);
+            Assert.That(obj.LastModified, Is.EqualTo(default(DateTime)), "a row merged in part is not stamped as current");
         }
 
         [TestCase(nameof(LocationObj.MosaicShape))]
@@ -117,6 +120,7 @@ namespace WebAnnotationModel.gRPC.Tests
             Assert.That(obj.TypeCode, Is.EqualTo(field == nameof(LocationObj.TypeCode) ? LocationType.CURVEPOLYGON : LocationType.POLYGON));
             Assert.That(obj.Width, Is.EqualTo(field == nameof(LocationObj.Width) ? 4 : 1));
             Assert.That(obj.Terminal, Is.True, "fields outside the geometry still take the server's value");
+            Assert.That(obj.LastModified, Is.EqualTo(default(DateTime)), "a row merged in part is not stamped as current");
             Assert.That(obj.DBAction, Is.EqualTo(DBACTION.UPDATE));
         }
 
@@ -132,7 +136,31 @@ namespace WebAnnotationModel.gRPC.Tests
 
             Assert.That(obj.OffEdge, Is.True);
             Assert.That(MosaicWidth(obj), Is.EqualTo(20).Within(1e-9));
+            Assert.That(obj.LastModified, Is.EqualTo(ServerModified), "a row taken whole is stamped as current");
             Assert.That(obj.DBAction, Is.EqualTo(DBACTION.NONE));
+        }
+
+        /// <summary>
+        /// A refresh that kept an edited field has not taken the whole row, so it must not stamp the cached copy as
+        /// current: the updater skips a row whose LastModified matches the cached copy's. Once the edit is abandoned
+        /// (Escape or a failed save puts the old shape back, <c>AnnotationToolActions.RestoreShape</c>), the same server
+        /// row has to replace the kept shape.
+        /// </summary>
+        [Test]
+        public async Task EditAbandonedAfterRefresh_SameServerRow_ReplacesTheKeptShape()
+        {
+            LocationObj obj = CachedLocation();
+            obj.MosaicShape = UserSquare.ParseWKT();
+            await _updater.Update(obj, ServerLocation());
+
+            obj.MosaicShape = CachedSquare.ParseWKT();
+            obj.DBAction = DBACTION.NONE;
+            bool changed = await _updater.Update(obj, ServerLocation());
+
+            Assert.That(changed, Is.True);
+            Assert.That(MosaicWidth(obj), Is.EqualTo(20).Within(1e-9));
+            Assert.That(VolumeWidth(obj), Is.EqualTo(20).Within(1e-9));
+            Assert.That(obj.LastModified, Is.EqualTo(ServerModified));
         }
 
         [Test]

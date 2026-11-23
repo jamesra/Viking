@@ -138,8 +138,9 @@ namespace WebAnnotationModel.gRPC.Converters
     /// under the current user's name, and a queued UPDATE or DELETE stays queued. Fields the user edited and has not
     /// saved yet (<see cref="AnnotationModelObjBase{SERVER_INTERFACE}.IsLocallyEdited"/>) keep the user's value, as for
     /// structures (decision D-StructureRefreshPendingEdit). The shape fields (mosaic and volume shape, type, width)
-    /// describe one geometry, so an edit to any of them keeps all four. Section, Username, LastModified, attributes
-    /// and links always take the server's value.
+    /// describe one geometry, so an edit to any of them keeps all four. Section, Username, attributes and links always
+    /// take the server's value. LastModified takes it only when no field was kept, so a row that was merged in part is
+    /// applied again by a later refresh instead of being skipped as unchanged.
     /// </summary>
     public class LocationServerToClientUpdater : IObjectUpdater<LocationObj, Location>,
         IObjectUpdater<LocationObj, ILocation>
@@ -174,20 +175,29 @@ namespace WebAnnotationModel.gRPC.Converters
 
                 obj.ApplyServerValues(() =>
                 {
+                    bool keepShape = IsShapeLocallyEdited(obj);
+                    bool keepTerminal = obj.IsLocallyEdited(nameof(LocationObj.Terminal));
+                    bool keepOffEdge = obj.IsLocallyEdited(nameof(LocationObj.OffEdge));
+
                     obj.Section = update.Section;
-                    if (!IsShapeLocallyEdited(obj))
+                    if (!keepShape)
                     {
                         obj.MosaicShape = update.MosaicGeometry.ToShape2D();
                         obj.VolumeShape = update.VolumeGeometry.ToShape2D();
                         obj.TypeCode = LocationShapeConversion.TypeOf(update);
                         obj.Width = update.MosaicGeometry.WidthOf();
                     }
-                    if (!obj.IsLocallyEdited(nameof(LocationObj.Terminal)))
+                    if (!keepTerminal)
                         obj.Terminal = update.Terminal;
-                    if (!obj.IsLocallyEdited(nameof(LocationObj.OffEdge)))
+                    if (!keepOffEdge)
                         obj.OffEdge = update.OffEdge;
                     obj.Username = update.Username;
-                    obj.LastModified = update.LastModified.ToDateTime();
+
+                    // LastModified is what the unchanged-row check above compares. A row with a kept field was not
+                    // taken whole: stamping it would make that check skip the row for good once the edit is abandoned
+                    // (Escape, a failed save), leaving the kept field stale. A saved edit gets the server's new stamp.
+                    if (!(keepShape || keepTerminal || keepOffEdge))
+                        obj.LastModified = update.LastModified.ToDateTime();
                 });
                 await obj.SetAttributes(ServerAttributes.Parse(update.Attributes, "location", update.Id));
                 await obj.SetLinksFromServerAsync(update.Links);
