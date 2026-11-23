@@ -5,7 +5,8 @@ using Viking.UI.WPF.ViewModels;
 namespace VikingCoreTests
 {
     /// <summary>
-    /// Pins the names the volume picker gives recent volumes that were saved by URL only. The view model is built with no
+    /// Pins the names the volume picker gives recent volumes that were saved by URL only, and the URL it opens for typed
+    /// text (the default volume file is added to a folder; text that is not a URL is kept). The view model is built with no
     /// bearer token and an identity URL that is not a URL, so it loads nothing, makes no network call and handles no
     /// credential.
     /// </summary>
@@ -54,6 +55,20 @@ namespace VikingCoreTests
             viewModel.AddRecentVolume("http://host/data/volume.vikingxml", "RPC1");
 
             Assert.AreEqual("RPC1", viewModel.RecentVolumes.Single().Name);
+        }
+
+        [TestMethod]
+        [DataRow("http://host/data/RC1", "http://host/data/RC1/volume.vikingxml", DisplayName = "a folder gains the default file")]
+        [DataRow("http://host/data/RC1/", "http://host/data/RC1/volume.vikingxml", DisplayName = "a folder with a slash gains no second slash")]
+        [DataRow("http://host/data/Mosaic.xml", "http://host/data/Mosaic.xml", DisplayName = "a file is kept")]
+        [DataRow("not a url", "not a url", DisplayName = "text that is not a URL is kept rather than throwing")]
+        [DataRow("data/RC1", "data/RC1", DisplayName = "a relative path is kept rather than throwing")]
+        public void ATypedVolumeUrlOpensTheDefaultFileOfAFolder(string typed, string expected)
+        {
+            VolumeSelectionViewModel viewModel = Offline();
+            viewModel.ManualVolumeUrl = typed;
+
+            Assert.AreEqual(expected, viewModel.SelectedVolumeUrl);
         }
 
         [TestMethod]

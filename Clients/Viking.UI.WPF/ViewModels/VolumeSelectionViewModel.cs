@@ -607,30 +607,24 @@ namespace Viking.UI.WPF.ViewModels
             }
         }
 
-        private string AppendDefaultVolumeFilenameIfMissing(string url)
+        /// <summary>
+        /// <see cref="VolumeUrls.AppendDefaultVolumeFilenameIfMissing"/> for text the user typed or a recent entry held:
+        /// blank text and text that is not an absolute URL come back unchanged instead of throwing.
+        /// </summary>
+        private static string AppendDefaultVolumeFilenameIfMissing(string url)
         {
             if (string.IsNullOrWhiteSpace(url))
                 return url;
 
             try
             {
-                Uri websiteUri = new(url);
-                string path = websiteUri.GetComponents(UriComponents.Path, UriFormat.SafeUnescaped);
-                if (!path.Contains('.'))
-                {
-                    if (!url.EndsWith("/"))
-                        url += "/";
-
-                    url += "volume.vikingxml";
-                }
+                return VolumeUrls.AppendDefaultVolumeFilenameIfMissing(url);
             }
             catch (UriFormatException)
             {
                 // If URL is invalid, return as-is
                 return url;
             }
-
-            return url;
         }
 
         protected virtual void OnPropertyChanged([CallerMemberName] string propertyName = null) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));

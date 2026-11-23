@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Diagnostics;
 using System.Globalization;
-using System.Linq;
 using System.Reflection;
 
 namespace Viking.Common
@@ -47,22 +46,13 @@ namespace Viking.Common
             return null;
         }
 
-        public static string AppendDefaultVolumeFilenameIfMissing(string url)
-        {
-            if (url is null)
-                return null;
-
-            Uri WebsiteURI = new(url);
-            string path = WebsiteURI.GetComponents(UriComponents.Path, UriFormat.SafeUnescaped);
-            if (!path.Contains('.'))
-            {
-                if (url.EndsWith("/") == false)
-                    url += "/";
-
-                url += "volume.vikingxml";
-            }
-
-            return url;
-        }
+        /// <summary>
+        /// Called by Program start-up and deep-link normalisation; see
+        /// <see cref="VolumeUrls.AppendDefaultVolumeFilenameIfMissing"/> for the rule.
+        /// </summary>
+        /// <returns>null for null input.</returns>
+        /// <exception cref="UriFormatException"><paramref name="url"/> is not an absolute URI.</exception>
+        public static string AppendDefaultVolumeFilenameIfMissing(string url) =>
+            VolumeUrls.AppendDefaultVolumeFilenameIfMissing(url);
     }
 }
