@@ -1,3 +1,4 @@
+using System.Text;
 using DataExport.Controllers;
 using Microsoft.Extensions.Primitives;
 
@@ -107,6 +108,66 @@ public class RequestVariablesTest
         ICollection<long> ids = RequestVariables.GetIDsFromQueryData(query, endpoint);
 
         CollectionAssert.AreEqual(new long[] { 180, 476 }, ids.ToArray());
+    }
+
+    private static HttpRequest PostedIds(string body, string queryString = "")
+    {
+        byte[] bytes = Encoding.UTF8.GetBytes(body);
+        DefaultHttpContext context = new();
+        context.Request.ContentType = "text/plain";
+        context.Request.Body = new MemoryStream(bytes);
+        context.Request.ContentLength = bytes.Length;
+        context.Request.QueryString = new QueryString(queryString);
+        return context.Request;
+    }
+
+    /// <summary>
+    /// A posted entry that is not a number is refused with 501, alone or beside valid IDs. Before, the mixed body
+    /// exported only its numeric IDs, and a body with no number at all was a 400.
+    /// </summary>
+    [TestMethod]
+    [DataRow("abc")]
+    [DataRow("180\nabc")]
+    [DataRow("180\r\nStructures?$filter=TypeID eq 1\r\n476\r\n")]
+    public async Task PostedEntryThatNeedsODataIsRefusedWith501(string body)
+    {
+        Uri endpoint = new("http://localhost/OData", UriKind.Absolute);
+
+        IdRequestException ex = await Assert.ThrowsExactlyAsync<IdRequestException>(
+            () => RequestVariables.GetIDsFromRequestAsync(PostedIds(body), endpoint));
+
+        Assert.AreEqual(StatusCodes.Status501NotImplemented, ex.StatusCode);
+    }
+
+    /// <summary>Body IDs take the same separators as the query string and are merged with the query's IDs.</summary>
+    [TestMethod]
+    public async Task PostedIdsAreMergedWithQueryIds()
+    {
+        Uri endpoint = new("http://localhost/OData", UriKind.Absolute);
+
+        ICollection<long> ids = await RequestVariables.GetIDsFromRequestAsync(
+            PostedIds("514\r\n\r\n180,476\r\n", "?id=7;180"), endpoint);
+
+        CollectionAssert.AreEqual(new long[] { 7, 180, 476, 514 }, ids.ToArray());
+    }
+
+    /// <summary>
+    /// A body of separators alone names no structure. It is a 400 that lists the separators, not a whole-volume
+    /// export, even when the query string names IDs.
+    /// </summary>
+    [TestMethod]
+    [DataRow("")]
+    [DataRow("?id=180")]
+    public async Task PostedBodyWithoutIdsIsRefusedWith400(string queryString)
+    {
+        Uri endpoint = new("http://localhost/OData", UriKind.Absolute);
+
+        IdRequestException ex = await Assert.ThrowsExactlyAsync<IdRequestException>(
+            () => RequestVariables.GetIDsFromRequestAsync(PostedIds(";,\r\n;", queryString), endpoint));
+
+        Assert.AreEqual(StatusCodes.Status400BadRequest, ex.StatusCode);
+        StringAssert.Contains(ex.Message, "No structure IDs could be read from the request body");
+        StringAssert.Contains(ex.Message, "semicolons, commas or newlines");
     }
 
     [TestMethod]

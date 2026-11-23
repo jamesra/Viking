@@ -293,7 +293,7 @@ public static class RequestVariables
             {
                 throw new IdRequestException(StatusCodes.Status400BadRequest,
                     "No structure IDs could be read from the request body. Send numeric IDs separated by " +
-                    "semicolons or newlines, or omit the body to export the whole volume.");
+                    "semicolons, commas or newlines, or omit the body to export the whole volume.");
             }
 
             ids.UnionWith(bodyIds);

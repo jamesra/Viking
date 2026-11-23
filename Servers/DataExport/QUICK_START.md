@@ -38,7 +38,7 @@ The short form of each route works too: `GET /Network/dot`, `/Network/tlp`, `/Ne
 request body. See [Posting long ID lists](#posting-long-id-lists).
 
 **Parameters:**
-- `id` or `ids` - Semicolon-separated list of structure IDs
+- `id` or `ids` - List of structure IDs separated by semicolons or commas
 - `hops` - Number of network hops to traverse (default: 1)
 
 ### Morphology Export
@@ -50,8 +50,12 @@ Export morphological structure data:
 - `POST /Morphology/json` - Export as JSON, taking the ID list from the request body
 
 **Parameters:**
-- `id` or `ids` - Semicolon-separated list of structure IDs
+- `id` or `ids` - List of structure IDs separated by semicolons or commas
 - `stick` or `Stick` - Set to 1 to generate stick figure representation
+
+An ID entry that is not a number, and the `query` and `$query` parameters, would select structures with an
+OData query. That is not supported yet, so such a request is refused with 501 and a ProblemDetails body naming
+the entry; nothing is exported. This applies to Network and Morphology exports, GET and POST.
 
 ### Motif Export
 Export motif pattern graphs:
@@ -82,7 +86,7 @@ Or a `multipart/form-data` upload of a single `.txt` file:
 curl -X POST -F "file=@ids.txt" -OJ "http://localhost:62418/Network/gml?hops=2"
 ```
 
-The body holds IDs only, separated by semicolons or newlines. Other parameters such as `hops`
+The body holds IDs only, separated by semicolons, commas or newlines. Other parameters such as `hops`
 and `stick` stay in the query string, and query IDs are merged with body IDs. The response is
 the file itself, the same as for GET.
 
@@ -90,7 +94,8 @@ Because these endpoints are anonymous the body is bounded: at most 200 KB, at mo
 valid UTF-8, and exactly one uploaded file ending in `.txt`. Violations return ProblemDetails
 with 400, 413, or 415. A body that yields no ID is also rejected, since an empty ID set means
 "export the whole volume" and would silently do the opposite of what was asked. To export a
-whole volume, send no body.
+whole volume, send no body. A body entry that is not a number is refused with 501, as it is in
+the query string.
 
 The legacy action names `PostTLP`, `PostJSON`, `PostDot` and `PostGML` still route, and now
 read the body as well.
