@@ -136,25 +136,26 @@ namespace Geometry.JSON
             return output;
         }
 
+        /// <summary>
+        /// Parses the <c>{ ExteriorRing, InteriorRings }</c> object written by <see cref="ToJSON(Polygon)"/>.
+        /// </summary>
+        /// <returns><c>null</c> when <paramref name="json"/> is <c>null</c>.</returns>
+        /// <exception cref="Newtonsoft.Json.JsonReaderException"><paramref name="json"/> is not a JSON object.</exception>
         public static Polygon PolygonFromJSON(string json)
         {
             if (json is null)
                 return null;
 
-            JObject obj = JObject.Parse(json);
-
-            var ExteriorRing = obj["ExteriorRing"];
-
-            Vector2[] ERing = ExteriorRing.PointsFromJSON();
-
-            var InteriorRings = obj["InteriorRings"];
-            List<Vector2[]> IRings = [.. InteriorRings.Select(ir => ir.PointsFromJSON())];
-
-            Polygon output = new(ERing, IRings);
-
-            return output;
+            return PolygonFromJSON(JObject.Parse(json));
         }
 
+        /// <summary>
+        /// Builds a polygon from an object with an <c>ExteriorRing</c> point array and an <c>InteriorRings</c> array of
+        /// point arrays, as written by <see cref="ToJObject(Polygon)"/>.
+        /// </summary>
+        /// <returns><c>null</c> when <paramref name="obj"/> is <c>null</c>.</returns>
+        /// <exception cref="ArgumentNullException"><c>InteriorRings</c> is missing.</exception>
+        /// <exception cref="ArgumentException">The exterior ring is not a valid closed ring.</exception>
         public static Polygon PolygonFromJSON(JObject obj)
         {
             if (obj is null)
