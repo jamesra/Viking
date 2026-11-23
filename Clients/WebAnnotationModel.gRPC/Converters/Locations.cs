@@ -138,9 +138,9 @@ namespace WebAnnotationModel.gRPC.Converters
     /// under the current user's name, and a queued UPDATE or DELETE stays queued. Fields the user edited and has not
     /// saved yet (<see cref="AnnotationModelObjBase{SERVER_INTERFACE}.IsLocallyEdited"/>) keep the user's value, as for
     /// structures (decision D-StructureRefreshPendingEdit). The shape fields (mosaic and volume shape, type, width)
-    /// describe one geometry, so an edit to any of them keeps all four. Section, Username, attributes and links always
-    /// take the server's value. LastModified takes it only when no field was kept, so a row that was merged in part is
-    /// applied again by a later refresh instead of being skipped as unchanged.
+    /// describe one geometry, so an edit to any of them keeps all four; a tag edit keeps every tag. Section, Username
+    /// and links always take the server's value. LastModified takes it only when no field was kept, so a row that was
+    /// merged in part is applied again by a later refresh instead of being skipped as unchanged.
     /// </summary>
     public class LocationServerToClientUpdater : IObjectUpdater<LocationObj, Location>,
         IObjectUpdater<LocationObj, ILocation>
@@ -173,6 +173,7 @@ namespace WebAnnotationModel.gRPC.Converters
             {
                 obj.PropertyChanged += OnPropertyChanged;
 
+                bool keepAttributes = obj.IsLocallyEdited(nameof(LocationObj.Attributes));
                 obj.ApplyServerValues(() =>
                 {
                     bool keepShape = IsShapeLocallyEdited(obj);
@@ -196,10 +197,11 @@ namespace WebAnnotationModel.gRPC.Converters
                     // LastModified is what the unchanged-row check above compares. A row with a kept field was not
                     // taken whole: stamping it would make that check skip the row for good once the edit is abandoned
                     // (Escape, a failed save), leaving the kept field stale. A saved edit gets the server's new stamp.
-                    if (!(keepShape || keepTerminal || keepOffEdge))
+                    if (!(keepShape || keepTerminal || keepOffEdge || keepAttributes))
                         obj.LastModified = update.LastModified.ToDateTime();
                 });
-                await obj.SetAttributes(ServerAttributes.Parse(update.Attributes, "location", update.Id));
+                if (!keepAttributes)
+                    await obj.SetAttributes(ServerAttributes.Parse(update.Attributes, "location", update.Id));
                 await obj.SetLinksFromServerAsync(update.Links);
             }
             finally

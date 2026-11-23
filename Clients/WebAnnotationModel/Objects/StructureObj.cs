@@ -173,36 +173,46 @@ namespace WebAnnotationModel.Objects
 
         public ReadOnlyObservableCollection<ObjAttribute> Attributes => _Attributes.ReadOnlyObservable;
 
+        /// <summary>
+        /// Replaces the tags with the server's. Not a local edit: it leaves DBAction alone. Used by the gRPC converters
+        /// and updater; user edits go through <see cref="EditAttributes"/>, <see cref="ToggleAttribute"/>,
+        /// <see cref="AddAttributeAsync"/> and <see cref="RemoveAttributeAsync"/>.
+        /// </summary>
         public Task SetAttributes(IEnumerable<ObjAttribute> attribs)
         {
             return _Attributes.SetAttributes(attribs);
         }
 
-        /// <summary>
-        /// Add the specified name to the attributes if it does not exists, removes it 
-        /// </summary>
-        /// <param name="tag"></param>
-        public Task<bool> ToggleAttribute(string tag, string value = null)
+        /// <summary>Replaces the tags with the user's (the structure property page) and queues the structure for Save.</summary>
+        public async Task EditAttributes(IEnumerable<ObjAttribute> attribs)
         {
-            return _Attributes.ToggleAttribute(tag, value);
+            await _Attributes.SetAttributes(attribs);
+            MarkLocalEdit(nameof(Attributes));
         }
 
         /// <summary>
-        /// Allows LocationLinkStore to adjust the client after a link is created
+        /// Adds the tag if the structure does not have it, otherwise removes it, and queues the structure for Save.
         /// </summary>
-        /// <param name="ID"></param>
-        public Task AddAttributeAsync(ObjAttribute attribute)
+        /// <returns>True if the structure has the tag afterwards.</returns>
+        public async Task<bool> ToggleAttribute(string tag, string value = null)
         {
-            return _Attributes.AddAsync(attribute);
+            bool present = await _Attributes.ToggleAttribute(tag, value);
+            MarkLocalEdit(nameof(Attributes));
+            return present;
         }
 
-        /// <summary>
-        /// Adjust the client after a link is removed
-        /// </summary>
-        /// <param name="ID"></param>
-        public Task RemoveAttributeAsync(ObjAttribute attribute)
+        /// <summary>Adds a tag and queues the structure for Save; nothing changes if it already has a tag of that name.</summary>
+        public async Task AddAttributeAsync(ObjAttribute attribute)
         {
-            return _Attributes.RemoveAsync(attribute);
+            if (await _Attributes.AddAsync(attribute))
+                MarkLocalEdit(nameof(Attributes));
+        }
+
+        /// <summary>Removes a tag and queues the structure for Save; nothing changes if it has no tag of that name.</summary>
+        public async Task RemoveAttributeAsync(ObjAttribute attribute)
+        {
+            if (await _Attributes.RemoveAsync(attribute))
+                MarkLocalEdit(nameof(Attributes));
         }
 
         private string _Label;

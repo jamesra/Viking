@@ -129,7 +129,7 @@ namespace WebAnnotationModel.gRPC.Converters
         /// (<see cref="AnnotationModelObjBase{SERVER_INTERFACE}.IsLocallyEdited"/>), which keep the user's value. Applied values are not local
         /// edits, so DBAction is left as it was: an unedited structure stays <see cref="DBACTION.NONE"/> and mirrors
         /// the server, as after the WCF store's InternalUpdate, and a queued UPDATE or DELETE stays queued.
-        /// LastModified, Created, and attributes always take the server's value.
+        /// LastModified and Created always take the server's value; a tag edit keeps every tag.
         /// </summary>
         /// <returns>True if any property changed.</returns>
         public async Task<bool> Update(StructureObj obj, Structure update)
@@ -155,7 +155,8 @@ namespace WebAnnotationModel.gRPC.Converters
                     obj.LastModified = update.LastModified.ToDateTime();
                     obj.Created = update.Created.ToDateTime();
                 });
-                await obj.SetAttributes(ServerAttributes.Parse(update.Attributes, "structure", update.Id));
+                if (!obj.IsLocallyEdited(nameof(StructureObj.Attributes)))
+                    await obj.SetAttributes(ServerAttributes.Parse(update.Attributes, "structure", update.Id));
             }
             finally
             {

@@ -635,36 +635,39 @@ namespace WebAnnotationModel.Objects
             return _Attributes.CreateCopyAsync();
         }
          
+        /// <summary>
+        /// Replaces the tags with the server's. Not a local edit: it leaves DBAction alone. Used by the gRPC converter
+        /// and updater; user edits go through <see cref="ToggleAttribute"/>, <see cref="AddAttributeAsync"/> and
+        /// <see cref="RemoveAttributeAsync"/>.
+        /// </summary>
         internal Task SetAttributes(IEnumerable<ObjAttribute> attribs)
         {
             return _Attributes.SetAttributes(attribs);
         }
 
         /// <summary>
-        /// Add the specified name to the attributes if it does not exists, removes it 
+        /// Adds the tag if the location does not have it, otherwise removes it, and queues the location for Save.
         /// </summary>
-        /// <param name="tag"></param>
-        public Task<bool> ToggleAttribute(string tag, string value = null)
+        /// <returns>True if the location has the tag afterwards.</returns>
+        public async Task<bool> ToggleAttribute(string tag, string value = null)
         {
-            return _Attributes.ToggleAttribute(tag, value);
+            bool present = await _Attributes.ToggleAttribute(tag, value);
+            MarkLocalEdit(nameof(Attributes));
+            return present;
         }
 
-        /// <summary>
-        /// Allows LocationLinkStore to adjust the client after a link is created
-        /// </summary>
-        /// <param name="ID"></param>
-        public Task AddAttributeAsync(ObjAttribute attribute)
+        /// <summary>Adds a tag and queues the location for Save; nothing changes if it already has a tag of that name.</summary>
+        public async Task AddAttributeAsync(ObjAttribute attribute)
         {
-            return _Attributes.AddAsync(attribute);
+            if (await _Attributes.AddAsync(attribute))
+                MarkLocalEdit(nameof(Attributes));
         }
 
-        /// <summary>
-        /// Adjust the client after a link is removed
-        /// </summary>
-        /// <param name="ID"></param>
-        public Task RemoveAttributeAsync(ObjAttribute attribute)
+        /// <summary>Removes a tag and queues the location for Save; nothing changes if it has no tag of that name.</summary>
+        public async Task RemoveAttributeAsync(ObjAttribute attribute)
         {
-            return _Attributes.RemoveAsync(attribute);
+            if (await _Attributes.RemoveAsync(attribute))
+                MarkLocalEdit(nameof(Attributes));
         }
 
         public LocationObj(long id)

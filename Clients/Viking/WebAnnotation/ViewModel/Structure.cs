@@ -87,7 +87,7 @@ namespace WebAnnotation.ViewModel
         public IEnumerable<ObjAttribute> Attributes
         {
             get => modelObj.Attributes;
-            set => _ = modelObj.SetAttributes(value);
+            set => _ = modelObj.EditAttributes(value);
         }
 
         [Column("Notes")]

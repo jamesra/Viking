@@ -19,6 +19,8 @@ gained from about 2026-10-20 on. Earlier changes are not listed.
 
 ## 1.2.111 — not yet released
 
+* **Fix: tag changes are saved.** Toggling a tag on a location or structure with a tag hotkey, or editing a structure's tags on its **General** property page, said the tag was changed but did not send it to the server, and the next refresh removed it. Tag changes are now saved like any other edit, and a refresh that arrives before the save keeps them.
+<!-- WebAnnotationModel: LocationObj/StructureObj ToggleAttribute/AddAttributeAsync/RemoveAttributeAsync and StructureObj.EditAttributes call MarkLocalEdit(Attributes); Location/Structure updaters keep Attributes while IsLocallyEdited. SetAttributes stays the server-values path. -->
 * **Unsaved location edits keep others' changes.** When the server sends a newer copy of a location or structure type you have changed but not yet saved, the fields you changed keep your values and the other fields take the server's, as structures already did. Before, the whole server copy waited until you saved. A location's shape, type and line width are kept or replaced together.
 <!-- WebAnnotationModel: per-field IsLocallyEdited/MarkLocalEdit moved from StructureObj to AnnotationModelObjBase; Location and StructureType updaters merge per field. -->
 * **Fix: annotations with unreadable tags load.** A structure or location whose stored tags could not be read (for example, tags a script wrote as several separate entries) stopped every annotation that arrived with it from loading. It now loads without those tags, and the rest load normally. Saving a change to that structure or location stores it without those tags.
