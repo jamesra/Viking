@@ -123,6 +123,7 @@
         <Compile Include="LabelOutlineTests.cs" />
         <Compile Include="HiddenStructureTypeSetTests.cs" />
         <Compile Include="StructureObjTagsXmlTests.cs" />
+        <Compile Include="StructureViewModelTagEditTests.cs" />
         <Compile Include="View\LocationCanvasViewCompareToTests.cs" />
     <Compile Include="Commands\StructureColorForIdTests.cs" />
     <Compile Include="Commands\SegmentationCommandTests.cs" />
