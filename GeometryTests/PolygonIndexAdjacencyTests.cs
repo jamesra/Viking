@@ -118,5 +118,38 @@ namespace GeometryTests
             Assert.IsFalse(PolygonIndex.IsBorderLine(o0, h0, poly));
             Assert.IsFalse(PolygonIndex.IsBorderLine(o3, h0, poly));
         }
+
+        /// <summary>
+        /// <see cref="PolygonIndex.IsBorderLine"/> documents false rather than an exception for indices that share no
+        /// ring. Its earlier body threw <see cref="System.ArgumentException"/> for indices into different polygons, so
+        /// each case here goes through <see cref="PolygonIndex.IsBorderLine"/> itself, with a real polygon, in both
+        /// argument orders.
+        /// </summary>
+        [TestMethod]
+        public void IsBorderLineIsFalseNotAnExceptionWhenIndicesShareNoRing()
+        {
+            Vector2[] outer = [new(0, 0), new(1000, 0), new(1000, 1000), new(0, 1000), new(0, 0)];
+            Vector2[] hole0 = [new(100, 100), new(200, 100), new(200, 200), new(100, 200), new(100, 100)];
+            Vector2[] hole1 = [new(600, 600), new(700, 600), new(700, 700), new(600, 700), new(600, 600)];
+            Polygon poly = new(outer, [hole0, hole1]);
+
+            (PolygonIndex A, PolygonIndex B, string Case)[] cases =
+            [
+                (new(0, 1, 4), new(1, 2, 4), "different polygons, exterior rings"),
+                (new(0, 0, 4), new(1, 3, 4), "different polygons, exterior rings, wrap"),
+                (new(0, 0, 1, 4), new(1, 0, 2, 4), "different polygons, holes"),
+                (new(0, 1, 4), new(1, 0, 2, 4), "different polygons, exterior ring and hole"),
+                (new(0, 0, 1, 4), new(0, 1, 2, 4), "different holes of one polygon"),
+                (new(0, 0, 0, 4), new(0, 1, 3, 4), "different holes of one polygon, wrap"),
+                (new(0, 2, 4), new(0, 2, 4), "same exterior vertex"),
+                (new(0, 1, 2, 4), new(0, 1, 2, 4), "same hole vertex"),
+            ];
+
+            foreach ((PolygonIndex a, PolygonIndex b, string name) in cases)
+            {
+                Assert.IsFalse(PolygonIndex.IsBorderLine(a, b, poly), name);
+                Assert.IsFalse(PolygonIndex.IsBorderLine(b, a, poly), name + ", reversed");
+            }
+        }
     }
 }
