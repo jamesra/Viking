@@ -380,6 +380,7 @@ namespace gRPCAnnotationService
                 {
                     response.Deleted.AddRange(await DeletedLocationLinksSince(request.Section, modifiedAfter, ct));
                 }
+                catch (OperationCanceledException) { throw; }
                 catch (Exception e)
                 {
                     // WCF always returned an empty deleted list; the table is optional on older DBs.
