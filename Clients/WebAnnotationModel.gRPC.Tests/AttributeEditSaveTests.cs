@@ -159,6 +159,27 @@ namespace WebAnnotationModel.gRPC.Tests
             Assert.That(TagNames(sent.Single().Attributes), Is.EqualTo(new[] { "Rod" }));
         }
 
+        /// <summary>
+        /// OK on the structure Properties dialog assigns the notes the Notes page shows; when the user did not change
+        /// them, Save sends nothing, so the viewer is not stamped as the structure's Last Editor.
+        /// </summary>
+        [Test]
+        public async Task UnchangedNotesAssignment_SaveSendsNothing()
+        {
+            var sent = new List<Structure>();
+            StructureStore store = StructureStoreRecording(sent);
+            StructureObj obj = await LoadedStructure(store, 14);
+            await new StructureServerToClientUpdater().Update(obj, ServerStructure(14, ServerTags));
+            Assert.That(obj.Notes, Is.Empty);
+            Assert.That(obj.DBAction, Is.EqualTo(DBACTION.NONE));
+
+            obj.Notes = string.Empty;
+            await store.Save(CancellationToken.None);
+
+            Assert.That(sent, Is.Empty);
+            Assert.That(obj.DBAction, Is.EqualTo(DBACTION.NONE));
+        }
+
         [Test]
         public async Task TagToggledOff_IsSentByTheNextSave()
         {

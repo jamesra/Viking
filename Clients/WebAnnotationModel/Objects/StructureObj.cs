@@ -125,10 +125,13 @@ namespace WebAnnotationModel.Objects
             get => _Notes;
             set
             {
-                OnPropertyChanging(nameof(Notes));
-                _Notes = value;
-                MarkLocalEdit(nameof(Notes));
-                OnPropertyChanged(nameof(Notes));
+                if (_Notes != value)
+                {
+                    OnPropertyChanging(nameof(Notes));
+                    _Notes = value;
+                    MarkLocalEdit(nameof(Notes));
+                    OnPropertyChanged(nameof(Notes));
+                }
             }
         }
 
