@@ -234,7 +234,8 @@ namespace WebAnnotation
                 Global.AnnotationSettings.AutoPolygonizeButtonMinPixels,
                 Global.AnnotationSettings.AutoPolygonizeButtonOpacity,
                 Global.AnnotationSettings.AutoPolygonizeButtonConfirmDelayMs,
-                Global.AnnotationSettings.AutoPolygonizeButtonConfirmTimeoutSeconds
+                Global.AnnotationSettings.AutoPolygonizeButtonConfirmTimeoutSeconds,
+                Global.AnnotationSettings.PenHideButtonsEnabled
             );
 
             VikingXNA.Scene? scene = AnnotationOverlay.CurrentOverlay?.Parent?.Scene;
@@ -372,6 +373,11 @@ namespace WebAnnotation
             // Read on every draw and click, so the buttons on screen change at once.
             if (Changed(nameof(viewModel.AutoPolygonizeButtonsEnabled)))
                 Global.AnnotationSettings.AutoPolygonizeButtonsEnabled = viewModel.AutoPolygonizeButtonsEnabled;
+            if (Changed(nameof(viewModel.PenHideButtonsEnabled)))
+            {
+                Global.AnnotationSettings.PenHideButtonsEnabled = viewModel.PenHideButtonsEnabled;
+                Viking.UI.State.ViewerControl?.Invalidate();
+            }
             if (Changed(nameof(viewModel.AutoPolygonizeButtonSizePixels)))
                 Global.AnnotationSettings.AutoPolygonizeButtonSizePixels = viewModel.AutoPolygonizeButtonSizePixels;
             if (Changed(nameof(viewModel.AutoPolygonizeButtonMinPixels)))
@@ -786,6 +792,7 @@ namespace WebAnnotation
             Global.AnnotationSettings.AutoPolygonizeShimmerDurationMs = viewModel.AutoPolygonizeShimmerDurationMs;
             Global.AnnotationSettings.AutoPolygonizeShimmerStyle = viewModel.AutoPolygonizeShimmerStyle;
             Global.AnnotationSettings.AutoPolygonizeButtonsEnabled = viewModel.AutoPolygonizeButtonsEnabled;
+            Global.AnnotationSettings.PenHideButtonsEnabled = viewModel.PenHideButtonsEnabled;
             Global.AnnotationSettings.AutoPolygonizeButtonSizePixels = viewModel.AutoPolygonizeButtonSizePixels;
             Global.AnnotationSettings.AutoPolygonizeButtonMinPixels = viewModel.AutoPolygonizeButtonMinPixels;
             Global.AnnotationSettings.AutoPolygonizeButtonOpacity = viewModel.AutoPolygonizeButtonOpacity;

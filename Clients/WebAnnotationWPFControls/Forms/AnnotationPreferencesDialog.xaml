@@ -469,6 +469,12 @@
                                   IsChecked="{Binding HidePolygonPointsInPenMode, Mode=TwoWay}"
                                   Margin="5,5,5,10"/>
 
+                        <!-- Pen Hide Buttons -->
+                        <CheckBox Content="Show hide (closed eye) buttons on annotations in pen mode"
+                                  IsChecked="{Binding PenHideButtonsEnabled, Mode=TwoWay}"
+                                  ToolTip="A tap on an annotation's closed eye hides it for a while, as Del does; Insert brings it back."
+                                  Margin="5,5,5,10"/>
+
                         <controls:CircleSizePreviewSlider
                             Header="Segmentation Point Radius:"
                             Description="Radius in pixels for segmentation prompt points on the image. The circle below is the on-screen size."

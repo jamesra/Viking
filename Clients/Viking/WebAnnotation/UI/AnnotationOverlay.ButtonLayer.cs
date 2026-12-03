@@ -7,20 +7,21 @@ namespace WebAnnotation
     internal partial class AnnotationOverlay
     {
         /// <summary>
-        /// The auto-segmentation accept and hide buttons, while the default command runs and annotations are shown. A left
+        /// The auto-segmentation accept and hide buttons, then the closed-eye hide buttons (AnnotationOverlay.PenHideButtons.cs), while the default command runs and annotations are shown. A left
         /// click or pen tap presses one (the button's own two-step confirm decides whether it acts); a right click cancels a
         /// waiting button and goes no further. The layer swallows the rest of the gesture, so nothing under the button
         /// starts a move, resize or context menu.
         /// </summary>
         public CanvasButton? ButtonAt(int x, int y)
         {
-            if (_Parent is null || !_Parent.ShowOverlays || !IsCommandDefault() || autoPolygonizeController is null)
+            if (_Parent is null || !_Parent.ShowOverlays || !IsCommandDefault())
                 return null;
 
+            // The proposal buttons are drawn over the closed eyes, so they are tested first.
             Geometry.Vector2 world = _Parent.ScreenToWorld(x, y);
-            AutoCirclePolygonizeController controller = autoPolygonizeController;
-            if (!controller.TryHitButton(world, out AutoPolygonizeProposal proposal, out _))
-                return null;
+            AutoCirclePolygonizeController? controller = autoPolygonizeController;
+            if (controller is null || !controller.TryHitButton(world, out AutoPolygonizeProposal proposal, out _))
+                return PenHideButtonAt(x, y);
 
             return new CanvasButton(
                 press =>

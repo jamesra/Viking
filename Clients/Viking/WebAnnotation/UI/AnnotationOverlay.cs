@@ -532,6 +532,9 @@ namespace WebAnnotation
                         help.AddRange(AutoPolygonizeProposal.ButtonHelp);
                 }
 
+                if (PenHideButtonsShown)
+                    help.AddRange(PenHideButtonHelp);
+
                 help.Add(HelpEntry.Text("Checkbox \"Auto polygonize circles in view\" turns idle segmentation off"));
                 help.AddRange(AnnotationStatusChips.Help);
 
@@ -1256,6 +1259,7 @@ namespace WebAnnotation
             Geometry.Vector2 WorldPosition = _Parent.ScreenToWorld(e.X, e.Y);
             LastMouseMoveVolumeCoords = WorldPosition;
             autoPolygonizeController?.UpdateHover(WorldPosition);
+            UpdateHoveredPenHideButton(e.X, e.Y);
 
             ICanvasView NextMouseOverObject = ObjectAtPosition(WorldPosition, out double distance) as ICanvasView;
             if (NextMouseOverObject != LastMouseOverObject)
@@ -1433,6 +1437,7 @@ namespace WebAnnotation
             }
             else
             {
+                UpdateHoveredPenHideButton(e.X, e.Y);
                 ICanvasView NextMouseOverObject = ObjectAtPosition(WorldPosition, out double distance) as ICanvasView;
                 if (NextMouseOverObject != LastMouseOverObject)
                 {
@@ -3473,6 +3478,7 @@ break;
                 _Parent.Section.ActiveSectionToVolumeTransform);
             cellOverlap.Draw(graphicsDevice, scene);
 
+            DrawPenHideButtons(graphicsDevice, scene, listLocationsToDraw);
             autoPolygonizeController?.Draw(graphicsDevice, scene);
 
             // Time-based like the shimmer: ask for the next frame until the animation ends.

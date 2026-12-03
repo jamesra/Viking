@@ -1106,6 +1106,20 @@ namespace WebAnnotation
             /// <summary>Starting <see cref="AutoPolygonizeButtonConfirmTimeoutSeconds"/>. Must match the DefaultSettingValue in Settings.Segmentation.cs.</summary>
             public const double DEFAULT_AUTOPOLYGONIZE_BUTTON_CONFIRM_TIMEOUT_SECONDS = 2;
 
+            /// <summary>Starting <see cref="PenHideButtonsEnabled"/>. Must match the DefaultSettingValue in Settings.Segmentation.cs.</summary>
+            public const bool DEFAULT_PEN_HIDE_BUTTONS_ENABLED = true;
+
+            /// <summary>Whether annotations show their closed-eye hide button in pen mode (see AnnotationOverlay.PenHideButtons.cs).</summary>
+            public static bool PenHideButtonsEnabled
+            {
+                get => Properties.Settings.Default.PenHideButtonsEnabled;
+                set
+                {
+                    Properties.Settings.Default.PenHideButtonsEnabled = value;
+                    Properties.Settings.Default.Save();
+                }
+            }
+
             /// <summary>Whether auto-segmentation proposals show their accept and hide buttons.</summary>
             public static bool AutoPolygonizeButtonsEnabled
             {
@@ -1376,6 +1390,7 @@ namespace WebAnnotation
                 Properties.Settings.Default.AutoPolygonizeShimmerDurationMs = DEFAULT_AUTOPOLYGONIZE_SHIMMER_DURATION_MS;
                 Properties.Settings.Default.AutoPolygonizeShimmerStyle = (int)DEFAULT_AUTOPOLYGONIZE_SHIMMER_STYLE;
                 Properties.Settings.Default.AutoPolygonizeButtonsEnabled = DEFAULT_AUTOPOLYGONIZE_BUTTONS_ENABLED;
+                Properties.Settings.Default.PenHideButtonsEnabled = DEFAULT_PEN_HIDE_BUTTONS_ENABLED;
                 Properties.Settings.Default.AutoPolygonizeButtonSizePixels = DEFAULT_AUTOPOLYGONIZE_BUTTON_SIZE_PIXELS;
                 Properties.Settings.Default.AutoPolygonizeButtonMinPixels = DEFAULT_AUTOPOLYGONIZE_BUTTON_MIN_PIXELS;
                 Properties.Settings.Default.AutoPolygonizeButtonOpacity = DEFAULT_AUTOPOLYGONIZE_BUTTON_OPACITY;

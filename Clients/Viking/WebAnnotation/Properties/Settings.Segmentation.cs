@@ -243,6 +243,19 @@ namespace WebAnnotation.Properties
         }
 
         /// <summary>
+        /// True shows the closed-eye hide button on each annotation in pen mode. Keep the default in step with
+        /// <see cref="WebAnnotation.Global.AnnotationSettings.DEFAULT_PEN_HIDE_BUTTONS_ENABLED"/>.
+        /// </summary>
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool PenHideButtonsEnabled
+        {
+            get => (bool)this[nameof(PenHideButtonsEnabled)];
+            set => this[nameof(PenHideButtonsEnabled)] = value;
+        }
+
+        /// <summary>
         /// Proposal button diameter in screen pixels at 1x; the buttons keep this size in the image. Keep the default in step with
         /// <see cref="WebAnnotation.Global.AnnotationSettings.DEFAULT_AUTOPOLYGONIZE_BUTTON_SIZE_PIXELS"/>.
         /// </summary>
