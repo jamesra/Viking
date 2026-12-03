@@ -103,6 +103,16 @@ for future papers: citations, formulas, algorithmic decisions and the reasoning 
 
 ## Algorithmic decisions
 
+- **2026-11-23 Continuous transform `.stos_bin` cache is JSON, not BinaryFormatter.** Decision (James, approved from
+  the client-improve proposal): Geometry's continuous fallback cache (RBF points wrapping a discrete section-to-volume
+  transform) is written as a versioned JSON object; a non-JSON (legacy BinaryFormatter) file is deleted and rebuilt.
+  Why: BinaryFormatter is removed at runtime on .NET 9+ (`PlatformNotSupportedException`), which blocked a `net10.0`
+  Geometry target and already broke cache save/load for net9 consumers of the netstandard2.0 build. Rejected: suppressing
+  SYSLIB0011 while keeping BinaryFormatter (compiles code that throws); gating BinaryFormatter to netstandard2.0 only and
+  skipping the cache on net10 (still broken for net9). Where: `Geometry/Transforms/TransformSerialization.cs`; tile
+  transform caches had already moved to JSON in `Clients/VolumeModel/JsonTransformSerializer.cs`. Geometry now targets
+  `netstandard2.0;net10.0`.
+
 - **2026-10-30 The stored volume cache always holds the volume's default transform.** Decision (James, approved design):
   mosaic is the truth and is what is saved; `VolumeShape` (and the `VolumeX`/`VolumeY` the server computes from it) is a
   cache, written by every save and by the refresh after a `.stos` change (Update Volume Positions, VikingAU) as the

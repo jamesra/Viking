@@ -1,25 +1,11 @@
 using MathNet.Numerics.LinearAlgebra;
 using System;
 using System.Diagnostics;
-using System.IO;
 using System.Linq;
 using System.Runtime.Serialization;
-using System.Runtime.Serialization.Formatters.Binary;
 
 namespace Geometry.Transforms
 {
-    /// <summary>
-    /// Solved RBF weights for both mapping directions, as written to a component cache.
-    /// </summary>
-    [Serializable]
-    public readonly struct RBFTransformComponents(TransformBasicInfo info, double[] CtoM, double[] MtoC)
-    {
-        public readonly TransformBasicInfo Info = info;
-        public readonly double[] ControlToMappedSpaceWeights = CtoM;
-        public readonly double[] MappedToControlSpaceWeights = MtoC;
-    }
-
-
     /// <summary>
     /// Thin-plate radial basis function transform with an affine term. Used as the continuous fallback for points
     /// outside a discrete (triangulated) transform.
@@ -540,76 +526,6 @@ namespace Geometry.Transforms
             }
 
             base.MinimizeMemory();
-        }
-
-
-        /// <summary>
-        /// Write transform components to disk when minimizing memory
-        /// </summary>
-        /// <returns></returns>
-        private bool SerializeTransformComponents()
-        {
-            if (Info is not ITransformCacheInfo cacheInfo)
-                return false;
-
-            using Stream binFile = System.IO.File.OpenWrite(cacheInfo.CacheFullPath);
-            BinaryFormatter binaryFormatter = new();
-            RBFTransformComponents components = new(this.Info,
-                                                                               ControlToMappedSpaceWeights,
-                                                                               MappedToControlSpaceWeights);
-
-            binaryFormatter.Serialize(binFile, components);
-
-            return true;
-        }
-
-        /// <summary>
-        /// Write transform components to disk when minimizing memory
-        /// </summary>
-        /// <returns></returns>
-        private bool TryLoadSerializedTransformComponents()
-        {
-            if (Info is ITransformCacheInfo cacheInfo)
-            {
-                if (!System.IO.File.Exists(cacheInfo.CacheFullPath))
-                    return false;
-
-                bool CacheInvalid = false;
-                try
-                {
-
-                    using Stream binFile = System.IO.File.OpenRead(cacheInfo.CacheFullPath);
-                    BinaryFormatter binaryFormatter = new();
-                    RBFTransformComponents components =
-                        (RBFTransformComponents)binaryFormatter.Deserialize(binFile);
-
-                    CacheInvalid = components.Info.LastModified < this.Info.LastModified;
-                    if (!CacheInvalid)
-                    {
-                        this._MappedToControlSpaceWeights = components.MappedToControlSpaceWeights;
-                        this._ControlToMappedSpaceWeights = components.ControlToMappedSpaceWeights;
-                    }
-                }
-                catch (System.Runtime.Serialization.SerializationException e)
-                {
-                    Trace.WriteLine(string.Format("Remove file with Serialization exception {0}\n{1}", e.Message,
-                        cacheInfo.CacheFullPath));
-
-                    System.IO.File.Delete(cacheInfo.CacheFullPath);
-
-                    return false;
-                }
-
-                if (CacheInvalid)
-                {
-                    System.IO.File.Delete(cacheInfo.CacheFullPath);
-                    return false;
-                }
-
-                return true;
-            }
-
-            return false;
         }
 
         void IContinuousTransform.Translate(in Vector2 vector) => throw new NotImplementedException();

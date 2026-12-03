@@ -92,10 +92,12 @@ namespace CommonTests
         public void Remove_DecreasesCachedSizeAndDisposesEntry()
         {
             var cache = new TestCache();
-            cache.Add("a", P(30));
+            var entry = new TestEntry("a", 30, Epoch);
+            cache.SeedEntry(entry);
             Assert.IsTrue(cache.Remove("a"));
             Assert.AreEqual(0L, cache.CachedSize);
             Assert.AreEqual(1, cache.RemovedKeys.Count);
+            Assert.IsTrue(entry.Disposed, "Remove must Dispose, matching RemoveEntry / eviction");
         }
 
         [TestMethod]

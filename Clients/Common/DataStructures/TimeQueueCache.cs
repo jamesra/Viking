@@ -223,10 +223,12 @@ namespace Viking.Common
         }
 
         /// <summary>
-        /// Remove the entry from the cache
+        /// Remove the entry from the cache and dispose it. Matches <see cref="RemoveEntry"/>: the entry leaves the
+        /// dictionary, then <see cref="OnRemoveEntry"/> runs, then <see cref="IDisposable.Dispose"/>. Callers must not
+        /// keep using the removed entry.
         /// </summary>
         /// <param name="key"></param>
-        /// <returns></returns>
+        /// <returns>False when the key was absent; otherwise the value of <see cref="OnRemoveEntry"/>.</returns>
         public bool Remove(KEY key)
         {
             bool removed = dictEntries.TryRemove(key, out var value);
@@ -235,7 +237,9 @@ namespace Viking.Common
                 long size = value.Size;
                 ChangeCacheSize(-size);
 
-                return OnRemoveEntry(value);
+                bool cleaned = OnRemoveEntry(value);
+                value.Dispose();
+                return cleaned;
             }
 
             return removed;

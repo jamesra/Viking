@@ -32,7 +32,8 @@ Documentation/source/Client/versionhistory.rst.
 
 ## 1.2.154 — 2026-11-22 (Viking Test, unsigned)
 
-<!-- The first three bullets below (missing image near an aligned edge, missing channel, adjacent section textures) were committed after 1.2.154 was packed (c861f525; the feed's package is dated 2026-11-22 01:21 PST) and are not in that build. When the next build is packed, move them under its heading. -->
+<!-- The first three bullets below (missing image near an aligned edge, missing channel, adjacent section textures) were committed after 1.2.154 was packed (c861f525; the feed's package is dated 2026-11-22 01:21 PST) and are not in that build. When the next build is packed, move them under its heading. Same for the continuous-transform cache note. -->
+<!-- Geometry continuous .stos_bin cache is now JSON (legacy BinaryFormatter files deleted and rebuilt on first open). TimeQueueCache.Remove now Disposes like eviction. -->
 * **Fix: Missing image near a section's aligned edge.** On sections whose volume alignment is a triangle mesh, tiles that reach past the edge of the aligned area could lose part of their image along that edge. They are now trimmed exactly at the edge.
 <!-- PairedLineSearchGrid.GetCoordsForLine filed a sloped line only in its end cells when A.X > B.X (crossing loops compared against A.X/B.X instead of minX/maxX), so MeshTransform.ConvexHullIntersection could miss the hull edge when SectionToVolumeMapping composes tile transforms through UnmappedEdgeResolver. Review follow-up: the cells either side of a grid-line crossing now come from the grid line's index. Looking them up from the crossing's coordinates named the cell before the line twice, and never the one past it, on grid lines whose own coordinate rounds to just under their index (mapped bounds that do not start at zero), so an edge or query cutting the corner of such a cell was still missed. -->
 
