@@ -566,16 +566,12 @@ namespace WebAnnotation.UI.Commands
 
             Geometry.Vector2 WorldPosition = Parent.ScreenToWorld(e.X, e.Y);
 
-            foreach (List<IHitTesting> actionInteractables in ActionInteractables.Values)
+            foreach (IClickable clickable in ClickTargetsAt(ActionInteractables.Values.SelectMany(list => list), WorldPosition))
             {
-                foreach (IHitTesting interactable in actionInteractables.Where(ai => ai is IClickable).Where(ai => ai.Contains(WorldPosition)))
+                if (clickable.OnClick(clickable, WorldPosition, InputDevice.Mouse, e.Button.ToVikingButton()))
                 {
-                    IClickable? clickable = interactable as IClickable;
-                    if (clickable.OnClick(clickable, WorldPosition, InputDevice.Mouse, e.Button.ToVikingButton()))
-                    {
-                        Deactivated = true;
-                        return;
-                    }
+                    Deactivated = true;
+                    return;
                 }
             }
 
@@ -587,6 +583,19 @@ namespace WebAnnotation.UI.Commands
                 this.Execute();
             }
             */
+        }
+
+        /// <summary>
+        /// The choices a click or pen tap at <paramref name="position"/> may pick, in the order to try them.
+        /// A point on a choice button belongs to the buttons alone: the shape preview, hole part or contour region of
+        /// another choice that lies under the right-hand button column cannot take the tap, even when its choice was
+        /// listed first. Elsewhere the shape previews are tried in the order the choices were listed.
+        /// </summary>
+        internal static List<IClickable> ClickTargetsAt(IEnumerable<IHitTesting> interactables, Geometry.Vector2 position)
+        {
+            List<IClickable> hit = [.. interactables.OfType<IClickable>().Where(c => c.Contains(position))];
+            List<IClickable> buttons = [.. hit.Where(c => c is CircularButton)];
+            return buttons.Count > 0 ? buttons : hit;
         }
 
         protected override void OnMouseEnter(object sender, EventArgs e) => base.OnMouseEnter(sender, e);
@@ -615,15 +624,12 @@ namespace WebAnnotation.UI.Commands
 
             Geometry.Vector2 WorldPosition = Parent.ScreenToWorld(e.X, e.Y);
 
-            foreach (List<IHitTesting> actionInteractables in ActionInteractables.Values)
+            foreach (IClickable clickable in ClickTargetsAt(ActionInteractables.Values.SelectMany(list => list), WorldPosition))
             {
-                foreach (IHitTesting interactable in actionInteractables)
+                if (clickable.OnClick(clickable, WorldPosition, InputDevice.Pen, e))
                 {
-                    if (interactable is IClickable clickable && clickable.Contains(WorldPosition) && clickable.OnClick(clickable, WorldPosition, InputDevice.Pen, e))
-                    {
-                        Deactivated = true;
-                        return;
-                    }
+                    Deactivated = true;
+                    return;
                 }
             }
 
