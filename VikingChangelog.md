@@ -11,7 +11,7 @@ Notes for whoever updates this file. Comments like this one are not shown in Vik
   changes, rename the unreleased heading to the new version; when a version ships, replace "not yet released" with the date
   and channel, for example "2026-10-26 (Viking Test, unsigned)".
 
-Committed application version: 1.2.154.0. Last Viking Test build: 1.2.154 (2026-11-22).
+Committed application version: 1.2.155.0. Last Viking Test build: 1.2.155 (2026-12-03).
 1.2.70, 1.2.75 and 1.2.143 were intermediate bumps and have no section of their own (1.2.143's change is listed under 1.2.144). Neither do the builds between 1.2.78 and 1.2.109;
 their changes are listed under 1.2.109. Builds 1.2.128 and 1.2.129 are listed under 1.2.129 (it went out as Viking Test
 and as a signed release on 2026-10-27). Viking Test builds 1.2.130 to 1.2.136 were folded into the 1.2.136 release on
@@ -30,11 +30,10 @@ version recorded in Clients/Viking/Viking/Viking.csproj when that work shipped. 
 Documentation/source/Client/versionhistory.rst.
 -->
 
-## 1.2.154 — 2026-11-22 (Viking Test, unsigned)
+## 1.2.155 — 2026-12-03 (Viking Test, unsigned)
 
-<!-- The first three bullets below (missing image near an aligned edge, missing channel, adjacent section textures) were committed after 1.2.154 was packed (c861f525; the feed's package is dated 2026-11-22 01:21 PST) and are not in that build. When the next build is packed, move them under its heading. Same for the continuous-transform cache note. -->
 * **Fix: Pen choice buttons over a polygon.** After a pen stroke, tapping or clicking a choice button in the right-hand column now always picks that button, even when the stroke's preview or a polygon's highlighted region lies under it. Before, a choice listed earlier (for example **Cut hole** or the first favorite structure type) could take the tap instead. Away from the buttons, tapping a preview picks it as before.
-<!-- ActionSelectionCanvasControl.ClickTargetsAt: a point on any CircularButton goes to the buttons only; ClickableGeometryWrapper regions were tried in action order first. Committed after 1.2.154 was packed; move under the next build's heading when it is packed. -->
+<!-- ActionSelectionCanvasControl.ClickTargetsAt: a point on any CircularButton goes to the buttons only; ClickableGeometryWrapper regions were tried in action order first. -->
 <!-- Geometry continuous .stos_bin cache is now JSON (legacy BinaryFormatter files deleted and rebuilt on first open). TimeQueueCache.Remove now Disposes like eviction. -->
 * **Fix: Missing image near a section's aligned edge.** On sections whose volume alignment is a triangle mesh, tiles that reach past the edge of the aligned area could lose part of their image along that edge. They are now trimmed exactly at the edge.
 <!-- PairedLineSearchGrid.GetCoordsForLine filed a sloped line only in its end cells when A.X > B.X (crossing loops compared against A.X/B.X instead of minX/maxX), so MeshTransform.ConvexHullIntersection could miss the hull edge when SectionToVolumeMapping composes tile transforms through UnmappedEdgeResolver. Review follow-up: the cells either side of a grid-line crossing now come from the grid line's index. Looking them up from the crossing's coordinates named the cell before the line twice, and never the one past it, on grid lines whose own coordinate rounds to just under their index (mapped bounds that do not start at zero), so an edge or query cutting the corner of such a cell was still missed. -->
@@ -44,6 +43,10 @@ Documentation/source/Client/versionhistory.rst.
 
 * **Fix: Adjacent section textures now load independently.** When preloading the sections just above and below the current one, an error loading one (such as a network failure or a missing section) no longer prevents the other from loading.
 <!-- SectionViewerControl Section setter: TaskChaining.TryAsync wraps each preload so a fault in one is traced and swallowed, leaving the other to proceed. -->
+<!-- CrushInfo per-level quanta (CrushLevelRule="1"): each Level's CrushStep/CrushOffset, mapped to full-resolution codes in TileTransform. No visible change until Nornir rebuilds a quantized section with the rule. -->
+
+## 1.2.154 — 2026-11-22 (Viking Test, unsigned)
+
 * **Fix: Structure Properties page crash.** When a structure had a Confidence value outside the 0–1 range (for example a stale server record), opening its Properties page caused an error. The page now clamps the value instead of crashing, and opening then closing without editing no longer rounds a high-precision server value through the two decimal places shown in the control.
 <!-- StructureExtendedPropertiesPage.OnShowObject: numConfidence.Value = DisplayValue(_originalConfidence, min, max) using Math.Max/Min clamp. OnSaveChanges: returns _originalConfidence when spinner has not moved (preserves double precision beyond 2 d.p.). -->
 
