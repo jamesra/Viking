@@ -513,9 +513,23 @@ namespace WebAnnotation.UI.Commands.Segmentation
         #endregion
 
         #region Mouse
-        private bool HitsButton(int x, int y) =>
-            paintCancelButton.HitTest(x, y) ||
-            (ShowPenButtons && PenButtonAt(x, y) is not null);
+        /// <summary>
+        /// This command's own red X, then the pen buttons with the paint actions. Pressed through the viewer's button layer,
+        /// so neither a stroke nor a double-click accept starts on them.
+        /// </summary>
+        public override CanvasButton? ButtonAt(int x, int y)
+        {
+            if (IsFinished)
+                return null;
+
+            if (paintCancelButton.HitTest(x, y))
+                return PrimaryButton(CancelCommand);
+
+            if (ShowPenButtons && PenButtonAt(x, y) is SegmentationPenButton button)
+                return PrimaryButton(() => HandlePenButton(button));
+
+            return null;
+        }
 
         private SegmentationPenButton? PenButtonAt(double x, double y) =>
             SegmentationPenButtons.HitTest(false, Parent.ClientSize.Width, x, y, Parent.DockedChromeInsets, includePaintActions: true);
@@ -523,7 +537,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
         /// <inheritdoc />
         protected override void OnMouseDown(object sender, MouseEventArgs e)
         {
-            if (e.Button == MouseButtons.Left && !IsFinished && !HitsButton(e.X, e.Y))
+            if (e.Button == MouseButtons.Left && !IsFinished)
             {
                 BeginStroke(Parent.ScreenToWorld(e.X, e.Y), (Control.ModifierKeys & Keys.Shift) != 0);
                 return;
@@ -603,7 +617,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
 
         #region Pen
         /// <summary>
-        /// A touch on a button acts on the button; a touch elsewhere starts a stroke, with the barrel button standing in for Shift.
+        /// Buttons take their touches through <see cref="ButtonAt"/>; a touch elsewhere starts a stroke, with the barrel button standing in for Shift.
         /// The pen's eraser end keeps its usual job of moving the view.
         /// </summary>
         protected override void OnPenContact(object sender, PenEventArgs e)
@@ -612,18 +626,6 @@ namespace WebAnnotation.UI.Commands.Segmentation
             if (IsFinished || e.Erase)
             {
                 base.OnPenContact(sender, e);
-                return;
-            }
-
-            if (paintCancelButton.HitTest(e.X, e.Y))
-            {
-                CancelCommand();
-                return;
-            }
-
-            if (PenButtonAt(e.X, e.Y) is SegmentationPenButton button)
-            {
-                HandlePenButton(button);
                 return;
             }
 

@@ -126,9 +126,6 @@ namespace WebAnnotation.UI.Commands
 
         protected override void OnMouseDown(object sender, MouseEventArgs e)
         {
-            if (TryCancelOnCancelButton(e.X, e.Y))
-                return;
-
             PenInput.Points.Clear();
             PenInput.Push(Parent.ScreenToWorld(e.X, e.Y));
             base.OnMouseDown(sender, e);
@@ -250,8 +247,6 @@ namespace WebAnnotation.UI.Commands
             PenInput.OnPathAbandoned += OnPenPathAbandoned;
             PenInput.OnProposedNextSegmentChanged += OnPenProposedNextSegmentChanged;
             PenInput.OnPathLoop += OnPathLoop;
-            // A touch on the red X must cancel, not extend the stroke.
-            PenInput.IsScreenPointBlocked = (x, y) => (cancelButton ??= new PenCancelButton(Parent)).HitTest(x, y);
             this.success_callback = success_callback;
 
             SetPathViewForDownsample(Parent.Camera.Downsample);
@@ -405,32 +400,19 @@ namespace WebAnnotation.UI.Commands
         }
 
         /// <summary>
-        /// Cancels the command like Escape when the screen point is on the red X. Returns true when it was, so the
-        /// caller can stop handling the input.
+        /// The red X. The viewer's button layer presses it before the stroke sees the input, and the stroke's
+        /// <see cref="Viking.UI.PenInputHelper.IsScreenPointBlocked"/> (the same layer) keeps it from adding points there.
         /// </summary>
-        protected bool TryCancelOnCancelButton(double screenX, double screenY)
+        public override CanvasButton? ButtonAt(int x, int y)
         {
-            if (!(cancelButton ??= new PenCancelButton(Parent)).HitTest(screenX, screenY))
-                return false;
+            if (!(cancelButton ??= new PenCancelButton(Parent)).HitTest(x, y))
+                return null;
 
-            CancelCommand();
-            return true;
-        }
-
-        protected override void OnMouseDown(object sender, MouseEventArgs e)
-        {
-            if (TryCancelOnCancelButton(e.X, e.Y))
-                return;
-
-            base.OnMouseDown(sender, e);
-        }
-
-        protected override void OnPenContact(object sender, PenEventArgs e)
-        {
-            if (TryCancelOnCancelButton(e.X, e.Y))
-                return;
-
-            base.OnPenContact(sender, e);
+            return new CanvasButton(press =>
+            {
+                if (press.IsPrimary)
+                    CancelCommand();
+            });
         }
 
         public override void OnDraw(Microsoft.Xna.Framework.Graphics.GraphicsDevice graphicsDevice, VikingXNA.Scene scene, Microsoft.Xna.Framework.Graphics.BasicEffect basicEffect)

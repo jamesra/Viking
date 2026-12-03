@@ -53,7 +53,7 @@ namespace WebAnnotation
     }
 
     [Viking.Common.SectionOverlay("Annotation")]
-    internal class AnnotationOverlay : Viking.Common.ISectionOverlayExtension, Viking.Common.IHelp, Viking.Common.IHandleOverlayMouseDoubleClick, ICanvasViewHitTesting
+    internal partial class AnnotationOverlay : Viking.Common.ISectionOverlayExtension, Viking.Common.IHelp, Viking.Common.IHandleOverlayMouseDoubleClick, ICanvasViewHitTesting, Viking.UI.ICanvasButtonProvider
     {
         public static float LocationTextScaleFactor => Global.AnnotationSettings.LocationTextScaleFactor;
         public static float ReferenceLocationTextScaleFactor => Global.AnnotationSettings.ReferenceLocationTextScaleFactor;
@@ -598,6 +598,10 @@ namespace WebAnnotation
         {
             distance = double.MaxValue;
 
+            // A canvas button is on top: the annotation under it is neither highlighted nor shown in the help bar.
+            if (IsUnderCanvasButton(position))
+                return null;
+
             SectionAnnotationsView locView = GetAnnotationsForSection(CurrentSectionNumber);
             if (locView == null)
             {
@@ -819,6 +823,7 @@ namespace WebAnnotation
             _Parent.OnPenContact += new Viking.UI.PenEventHandler(OnPenContact);
             _Parent.OnPenLeaveContact += new Viking.UI.PenEventHandler(OnPenLeaveContact);
             _Parent.OnPenLeaveRange += new Viking.UI.PenEventHandler(OnPenLeaveRange);
+            _Parent.ButtonLayer.Register(this);
 
 
             _Parent.Camera.PropertyChanged += new System.ComponentModel.PropertyChangedEventHandler(OnCameraPropertyChanged);
@@ -1293,12 +1298,9 @@ namespace WebAnnotation
             //after location actions (fill-bucket, etc.) have had a chance to start.
             // Proposal rings do not swallow this path; ObjectAtPosition prefers annotations
             // so translate/scale still start under a ring. Double-click accept/dismiss is separate.
-            // An auto-segmentation button takes a left click before the circle under it can start a move or resize.
-            // Any other click cancels a button waiting for its second click.
-            if (e.Button != MouseButtons.Left)
-                autoPolygonizeController?.CancelButtons();
-            else if (autoPolygonizeController?.PressButtonAt(WorldPosition) == true)
-                return;
+            // Auto-segmentation buttons are pressed through the viewer's button layer (ButtonAt), so a click that gets
+            // here missed them and cancels a button waiting for its second click.
+            autoPolygonizeController?.CancelButtons();
 
             if (e.Button == MouseButtons.Left)
             {
@@ -1365,9 +1367,10 @@ namespace WebAnnotation
 
             Geometry.Vector2 WorldPosition = _Parent.ScreenToWorld(e.X, e.Y);
 
-            // An auto-segmentation button takes the tap before the circle under it can start a move or a stroke can begin.
-            if (PenPath == null && autoPolygonizeController?.PressButtonAt(WorldPosition) == true)
-                return;
+            // Auto-segmentation buttons take their taps through the viewer's button layer (ButtonAt); a tap that gets here
+            // missed them and cancels a button waiting for its second tap.
+            if (PenPath == null)
+                autoPolygonizeController?.CancelButtons();
 
             if (PenPath == null)
             {
@@ -2067,6 +2070,15 @@ break;
             if (!IsCommandDefault())
                 return;
 
+            // The canvas button under the mouse is on top: Del over a closed-eye button hides its annotation, as the click
+            // would. Del over a proposal's accept or hide button falls through to TryHideProposalAt, which hides that proposal.
+            System.Drawing.Point client = _Parent.PointToClient(System.Windows.Forms.Control.MousePosition);
+            if (_Parent.ButtonLayer.ButtonAt(client.X, client.Y)?.Owner is LocationCanvasView eyeLocation)
+            {
+                HideLocation(eyeLocation);
+                return;
+            }
+
             // An auto-segmentation ring is drawn over the annotations, so a ring under the mouse goes first.
             TimeSpan hideFor = TimeSpan.FromSeconds(Global.AnnotationSettings.HideAnnotationSeconds);
             if (autoPolygonizeController?.TryHideProposalAt(GetMouseWorldPosition(), hideFor) == true)
@@ -2079,7 +2091,18 @@ break;
                 return;
 
             object target = hiddenAnnotations.PickToHide(hits, CurrentSectionNumber, mouse);
-            if (target is null || !hiddenAnnotations.Hide(target, hideFor))
+            if (target is not null)
+                HideLocation(target);
+        }
+
+        /// <summary>
+        /// Hides <paramref name="target"/> (a location view, link or key Del can hide) for
+        /// <see cref="Global.AnnotationSettings.HideAnnotationSeconds"/>, exactly as Del does; Insert brings it back.
+        /// </summary>
+        internal void HideLocation(object target)
+        {
+            TimeSpan hideFor = TimeSpan.FromSeconds(Global.AnnotationSettings.HideAnnotationSeconds);
+            if (!hiddenAnnotations.Hide(target, hideFor))
                 return;
 
             Trace.WriteLine($"Hid {TemporarilyHiddenAnnotations.KeyOf(target)} for {Global.AnnotationSettings.HideAnnotationSeconds} s");

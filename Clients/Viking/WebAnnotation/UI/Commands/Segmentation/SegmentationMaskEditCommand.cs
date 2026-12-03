@@ -216,35 +216,43 @@ namespace WebAnnotation.UI.Commands.Segmentation
         }
 
         /// <summary>
-        /// A left press on a button beside the mask or in the corner acts on it at once; anywhere else it starts moving the mask.
-        /// The buttons are tested first so a click on one never starts a drag.
+        /// The buttons beside the mask, then the red X and the corner accept button. A left press or pen tap on one acts at
+        /// once; the viewer's button layer takes it before <see cref="OnMouseDown"/>, so it never starts a drag, and swallows
+        /// the rest of a fast double-click so the second click cannot reach the annotation under the button.
         /// </summary>
+        public override CanvasButton? ButtonAt(int x, int y)
+        {
+            if (finished)
+                return null;
+
+            switch (Chrome()?.HitTest(x, y))
+            {
+                case ProposalButtonKind.Accept:
+                    return Primary(Accept);
+                case ProposalButtonKind.Hide:
+                    return Primary(CancelCommand);
+            }
+
+            if (cancelButton.HitTest(x, y))
+                return Primary(CancelCommand);
+
+            if (SegmentationPenButtons.HitTest(includeSkip: false, Parent.ClientSize.Width, x, y, Parent.DockedChromeInsets) is SegmentationPenButton.Accept)
+                return Primary(Accept);
+
+            return null;
+
+            static CanvasButton Primary(Action action) => new(press =>
+            {
+                if (press.IsPrimary)
+                    action();
+            });
+        }
+
+        /// <summary>A left press away from the buttons (<see cref="ButtonAt"/>) starts moving the mask.</summary>
         protected override void OnMouseDown(object sender, MouseEventArgs e)
         {
             if (e.Button == MouseButtons.Left)
             {
-                switch (Chrome()?.HitTest(e.X, e.Y))
-                {
-                    case ProposalButtonKind.Accept:
-                        Accept();
-                        return;
-                    case ProposalButtonKind.Hide:
-                        CancelCommand();
-                        return;
-                }
-
-                if (cancelButton.HitTest(e.X, e.Y))
-                {
-                    CancelCommand();
-                    return;
-                }
-
-                if (SegmentationPenButtons.HitTest(includeSkip: false, Parent.ClientSize.Width, e.X, e.Y, Parent.DockedChromeInsets) is SegmentationPenButton.Accept)
-                {
-                    Accept();
-                    return;
-                }
-
                 dragging = true;
                 dragStartWorld = Parent.ScreenToWorld(e.X, e.Y);
                 dragStartColumns = offsetColumns;

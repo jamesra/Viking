@@ -90,11 +90,14 @@ namespace Viking.UI.Commands
 
         /// <summary>
         /// Rebuilds the idle catalog when the annotation under the cursor changes.
-        /// Mouse and pen both call this so a pen over a shape updates the F1 bar.
+        /// Mouse and pen both call this so a pen over a shape updates the F1 bar. Over a canvas button
+        /// (<see cref="CanvasButtonLayer"/>) nothing is under the cursor: the button is on top.
         /// </summary>
-        private void RefreshHelpForWorldPosition(Vector2 worldPosition)
+        private void RefreshHelpForWorldPosition(Vector2 worldPosition, int screenX, int screenY)
         {
-            object nearest = NearestObjectAtPositionAcrossAllExtensions(worldPosition);
+            object? nearest = Parent.ButtonLayer.ButtonAt(screenX, screenY) is null
+                ? NearestObjectAtPositionAcrossAllExtensions(worldPosition)
+                : null;
             if (object.Equals(nearest, LastNearestObject))
                 return;
 
@@ -108,13 +111,13 @@ namespace Viking.UI.Commands
 
         protected override void OnMouseMove(object sender, MouseEventArgs e)
         {
-            RefreshHelpForWorldPosition(Parent.ScreenToWorld(e.X, e.Y));
+            RefreshHelpForWorldPosition(Parent.ScreenToWorld(e.X, e.Y), e.X, e.Y);
             base.OnMouseMove(sender, e);
         }
 
         protected override void OnPenMove(object sender, PenEventArgs e)
         {
-            RefreshHelpForWorldPosition(Parent.ScreenToWorld(e.X, e.Y));
+            RefreshHelpForWorldPosition(Parent.ScreenToWorld(e.X, e.Y), e.X, e.Y);
             base.OnPenMove(sender, e);
         }
 

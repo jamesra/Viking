@@ -30,6 +30,11 @@ version recorded in Clients/Viking/Viking/Viking.csproj when that work shipped. 
 Documentation/source/Client/versionhistory.rst.
 -->
 
+## 1.2.156 — not yet released
+
+* **Fix: Clicks on buttons drawn in the viewer.** A click or pen tap on a button drawn over the image (the red **Cancel** X, the pen choice buttons, the segmentation **Accept**/**Skip** buttons, the buttons beside a mask, and the auto-segmentation accept and hide buttons) now goes only to that button. A fast double-click on a button that closes its tool no longer moves, resizes or opens a menu for the annotation under it, a double-click on a button over a segmentation result no longer also accepts the result, a right-click on an auto-segmentation button no longer reaches the circle under it, and the annotation under a button is no longer highlighted or described in the help bar. The mouse wheel still zooms over buttons.
+<!-- Shared CanvasButtonLayer on SectionViewerControl (SectionViewerControl.ButtonLayer.cs): commands override Command.ButtonAt, AnnotationOverlay registers its proposal buttons; the control withholds the rest of the gesture until release + double-click time. -->
+
 ## 1.2.155 — 2026-12-03 (Viking Test, unsigned)
 
 * **Fix: Pen choice buttons over a polygon.** After a pen stroke, tapping or clicking a choice button in the right-hand column now always picks that button, even when the stroke's preview or a polygon's highlighted region lies under it. Before, a choice listed earlier (for example **Cut hole** or the first favorite structure type) could take the tap instead. Away from the buttons, tapping a preview picks it as before.

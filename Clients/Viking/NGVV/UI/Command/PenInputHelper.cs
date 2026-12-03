@@ -130,7 +130,8 @@ namespace Viking.UI
 
         /// <summary>
         /// Optional test of a screen point (viewer pixels). Input on a point it blocks is not part of the stroke, so
-        /// on-screen buttons over the viewer can be pressed without extending the path.
+        /// on-screen buttons over the viewer can be pressed without extending the path. A helper built on a viewer starts
+        /// with the viewer's <see cref="CanvasButtonLayer.IsScreenPointBlocked"/>, so every canvas button blocks it.
         /// </summary>
         public Func<int, int, bool> IsScreenPointBlocked { get; set; }
 
@@ -339,6 +340,7 @@ namespace Viking.UI
         public PenInputHelper(Viking.UI.Controls.SectionViewerControl Parent, double simplifiedPathToleranceInPixels = 4.0) : this()
         {
             this.Parent = Parent;
+            IsScreenPointBlocked = Parent.ButtonLayer.IsScreenPointBlocked;
 
             Parent.MouseMove += this.OnMouseMove;
             Parent.MouseUp += this.OnMouseUp;

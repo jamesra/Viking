@@ -1,0 +1,199 @@
+using System;
+using System.Collections.Generic;
+using System.Windows.Forms;
+
+namespace Viking.UI
+{
+    /// <summary>
+    /// One press on a canvas button: where it landed (client pixels) and what pressed it.
+    /// A pen tap is <see cref="MouseButtons.Left"/> with <see cref="Pen"/> set.
+    /// </summary>
+    public sealed class CanvasButtonPress(int x, int y, MouseButtons button, PenEventArgs? pen = null)
+    {
+        /// <summary>Client X of the press.</summary>
+        public int X { get; } = x;
+        /// <summary>Client Y of the press.</summary>
+        public int Y { get; } = y;
+        /// <summary>The mouse button, or <see cref="MouseButtons.Left"/> for a pen tap.</summary>
+        public MouseButtons Button { get; } = button;
+        /// <summary>The pen event for a pen tap, null for the mouse.</summary>
+        public PenEventArgs? Pen { get; } = pen;
+        /// <summary>True for a left click or a pen tap, the press most buttons act on.</summary>
+        public bool IsPrimary => Button == MouseButtons.Left;
+    }
+
+    /// <summary>
+    /// A user-clickable button drawn on the viewer canvas, as returned by <see cref="ICanvasButtonProvider.ButtonAt"/>.
+    /// The layer calls <see cref="Press"/> on the press (mouse down or pen contact) and <see cref="Release"/> when that
+    /// gesture lifts. The press never reaches the command or the overlays, whatever <see cref="Press"/> does with it.
+    /// </summary>
+    public sealed class CanvasButton(Action<CanvasButtonPress> press, Action? release = null, object? owner = null)
+    {
+        private readonly Action<CanvasButtonPress> press = press ?? throw new ArgumentNullException(nameof(press));
+
+        /// <summary>
+        /// What the button belongs to (a proposal, an annotation), so key handlers such as Del can act on the thing a
+        /// hovered button stands for. Null when it stands for nothing but itself.
+        /// </summary>
+        public object? Owner { get; } = owner;
+
+        /// <summary>
+        /// True when a second press inside the double-click window should reach this button again instead of being
+        /// swallowed. Only for buttons whose own state machine ignores a too-early second press (the proposal accept and
+        /// hide buttons wait for a confirm delay and then need a second click).
+        /// </summary>
+        public bool AcceptsRepeatPress { get; init; }
+
+        /// <summary>Runs the button's action for <paramref name="e"/>.</summary>
+        public void Press(CanvasButtonPress e) => press(e);
+
+        /// <summary>The gesture that pressed the button lifted.</summary>
+        public void Release() => release?.Invoke();
+    }
+
+    /// <summary>
+    /// Something that draws buttons on the canvas: a command (registered while it is current) or an overlay. It returns
+    /// the topmost of its own buttons under a client point, drawn-on-top first.
+    /// </summary>
+    public interface ICanvasButtonProvider
+    {
+        /// <summary>The topmost button of this provider at client point (<paramref name="x"/>, <paramref name="y"/>), or null.</summary>
+        CanvasButton? ButtonAt(int x, int y);
+    }
+
+    /// <summary>
+    /// The shared button layer of a <see cref="Controls.SectionViewerControl"/>: a canvas button is on top for deciding
+    /// what a click or tap hits. The control asks it before it raises a mouse or pen event to the command and the overlays;
+    /// a press on a button goes only to that button, and the rest of the gesture (moves while held, the release, and any
+    /// second click or double-click until <see cref="DoubleClickTimeMs"/> after release) is swallowed so a fast double
+    /// click cannot reach the annotation under a button that ended a command. Hover, ObjectAtPosition, the help bar,
+    /// <see cref="PenInputHelper.IsScreenPointBlocked"/> and the Del/Insert target use <see cref="ButtonAt"/> too.
+    /// UI thread only.
+    /// </summary>
+    public sealed class CanvasButtonLayer
+    {
+        private readonly List<ICanvasButtonProvider> providers = [];
+        private readonly Func<long> clockMs;
+
+        private CanvasButton? captured;
+        private bool gestureHeld;
+        private long swallowUntilMs = long.MinValue;
+
+        /// <param name="clockMs">Milliseconds clock; <see cref="Environment.TickCount"/> by default. Tests pass their own.</param>
+        /// <param name="doubleClickTimeMs">The swallow window after a release; the system double-click time by default.</param>
+        public CanvasButtonLayer(Func<long>? clockMs = null, int? doubleClickTimeMs = null)
+        {
+            this.clockMs = clockMs ?? (() => Environment.TickCount);
+            DoubleClickTimeMs = doubleClickTimeMs ?? SystemInformation.DoubleClickTime;
+        }
+
+        /// <summary>How long after a button gesture lifts further presses and double-clicks are still swallowed.</summary>
+        public int DoubleClickTimeMs { get; }
+
+        /// <summary>True from a button press until its release.</summary>
+        public bool IsCapturing => gestureHeld;
+
+        /// <summary>
+        /// Adds <paramref name="provider"/> on top of those already registered: later providers win a shared point. The
+        /// current command registers after the overlays, and it is drawn after them. Dispose the result to remove it.
+        /// </summary>
+        public IDisposable Register(ICanvasButtonProvider provider)
+        {
+            if (provider is null)
+                throw new ArgumentNullException(nameof(provider));
+
+            providers.Add(provider);
+            return new Registration(this, provider);
+        }
+
+        /// <summary>The topmost button at client point (<paramref name="x"/>, <paramref name="y"/>), or null.</summary>
+        public CanvasButton? ButtonAt(int x, int y)
+        {
+            for (int i = providers.Count - 1; i >= 0; i--)
+            {
+                if (providers[i].ButtonAt(x, y) is CanvasButton button)
+                    return button;
+            }
+
+            return null;
+        }
+
+        /// <summary>True where a pen stroke must not put a point: on a button, or while a button gesture is held.</summary>
+        public bool IsScreenPointBlocked(int x, int y) => gestureHeld || ButtonAt(x, y) is not null;
+
+        /// <summary>
+        /// A mouse down or pen contact. Presses the button under it, or swallows it inside a button gesture's window.
+        /// </summary>
+        /// <returns>True when the event must not reach the command or the overlays.</returns>
+        public bool OnPress(CanvasButtonPress press)
+        {
+            bool inWindow = gestureHeld || clockMs() < swallowUntilMs;
+            CanvasButton? button = ButtonAt(press.X, press.Y);
+
+            if (inWindow)
+            {
+                gestureHeld = true;
+                if (button is not null && button.AcceptsRepeatPress)
+                {
+                    captured = button;
+                    button.Press(press);
+                }
+
+                return true;
+            }
+
+            if (button is null)
+                return false;
+
+            gestureHeld = true;
+            captured = button;
+            button.Press(press);
+            return true;
+        }
+
+        /// <summary>A mouse up or pen lift.</summary>
+        /// <returns>True when the event must not reach the command or the overlays.</returns>
+        public bool OnRelease()
+        {
+            if (gestureHeld)
+            {
+                gestureHeld = false;
+                swallowUntilMs = clockMs() + DoubleClickTimeMs;
+                CanvasButton? button = captured;
+                captured = null;
+                button?.Release();
+                return true;
+            }
+
+            return clockMs() < swallowUntilMs;
+        }
+
+        /// <summary>A mouse move or pen move: swallowed while a button gesture is held.</summary>
+        public bool ShouldSwallowMove() => gestureHeld;
+
+        /// <summary>A double-click (or the click WinForms raises before mouse up): swallowed inside a button gesture.</summary>
+        public bool ShouldSwallowClick() => gestureHeld || clockMs() < swallowUntilMs;
+
+        /// <summary>Ends any gesture, e.g. when the viewer loses the mouse capture.</summary>
+        public void Reset()
+        {
+            gestureHeld = false;
+            captured = null;
+            swallowUntilMs = long.MinValue;
+        }
+
+        private sealed class Registration(CanvasButtonLayer layer, ICanvasButtonProvider provider) : IDisposable
+        {
+            private bool disposed;
+
+            public void Dispose()
+            {
+                if (disposed)
+                    return;
+
+                disposed = true;
+                layer.providers.Remove(provider);
+            }
+        }
+    }
+}

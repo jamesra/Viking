@@ -551,23 +551,40 @@ namespace WebAnnotation.UI.Commands.Segmentation
         #endregion
 
         #region Mouse Input Handling
-        protected override void OnMouseDown(object sender, MouseEventArgs e)
+        /// <summary>
+        /// The red X, then the pen buttons (accept, skip, resubmit, clear) while placing. The viewer's button layer presses
+        /// them before <see cref="OnMouseDown"/>, and swallows the rest of a fast double-click, so a button that ends the
+        /// command never lets the second click reach the annotation under it, and a double-click on a button over a result
+        /// does not also accept that result.
+        /// </summary>
+        public override CanvasButton? ButtonAt(int x, int y)
         {
-            if (!placementFinished && e.Button.Left() && (cancelButton ??= new PenCancelButton(Parent)).HitTest(e.X, e.Y))
-            {
-                CancelCommand();
-                return;
-            }
+            if (placementFinished)
+                return null;
 
-            if (ShowPenButtons && !placementFinished && e.Button.Left() &&
+            if ((cancelButton ??= new PenCancelButton(Parent)).HitTest(x, y))
+                return PrimaryButton(CancelCommand);
+
+            if (ShowPenButtons &&
                 SegmentationPenButtons.HitTest(
-                    PenButtonsIncludeSkip, Parent.ClientSize.Width, e.X, e.Y, Parent.DockedChromeInsets, PenButtonsIncludePaintActions)
+                    PenButtonsIncludeSkip, Parent.ClientSize.Width, x, y, Parent.DockedChromeInsets, PenButtonsIncludePaintActions)
                     is SegmentationPenButton pressed)
             {
-                HandlePenButton(pressed);
-                return;
+                return PrimaryButton(() => HandlePenButton(pressed));
             }
 
+            return null;
+        }
+
+        /// <summary>A canvas button that runs <paramref name="action"/> on a left click or pen tap and ignores other presses.</summary>
+        protected static CanvasButton PrimaryButton(Action action) => new(press =>
+        {
+            if (press.IsPrimary)
+                action();
+        });
+
+        protected override void OnMouseDown(object sender, MouseEventArgs e)
+        {
             if (!PlacesPoints)
             {
                 base.OnMouseDown(sender, e);
@@ -609,7 +626,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
         /// Runs the action behind a pen button. Accept saves the segmented polygon, skip places the dragged polygon
         /// without segmentation (see <see cref="AcceptPlacementFallback"/>); resubmit and clear go to
         /// <see cref="OnResubmitButton"/> and <see cref="OnClearMaskButton"/>. Cancel is the shared
-        /// <see cref="PenCancelButton"/>, handled in <see cref="OnMouseDown"/>.
+        /// <see cref="PenCancelButton"/>, handled in <see cref="ButtonAt"/>.
         /// </summary>
         protected void HandlePenButton(SegmentationPenButton button)
         {

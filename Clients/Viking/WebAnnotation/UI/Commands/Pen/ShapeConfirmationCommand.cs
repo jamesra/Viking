@@ -198,21 +198,31 @@ namespace WebAnnotation.UI.Commands
 
         protected override void OnMouseDoubleClick(object sender, MouseEventArgs e) => base.OnMouseDoubleClick(sender, e);
 
-        protected override void OnMouseDown(object sender, MouseEventArgs e)
+        /// <summary>
+        /// The buttons, the last laid out (drawn on top) first; the viewer's button layer presses them before any handler
+        /// here runs, so the rest of a fast double-click never reaches what lies under them.
+        /// </summary>
+        public override CanvasButton? ButtonAt(int x, int y)
         {
-            base.OnMouseDown(sender, e);
+            Geometry.Vector2 WorldPosition = Parent.ScreenToWorld(x, y);
+            List<IClickable> hit = CanvasButtonClicks.ButtonsAt(Buttons, WorldPosition);
+            if (hit.Count == 0)
+                return null;
 
-            Geometry.Vector2 WorldPosition = Parent.ScreenToWorld(e.X, e.Y);
-
-            foreach (CircularButton button in Buttons)
+            return new CanvasButton(press =>
             {
-                if (button.Contains(WorldPosition) && button.OnClick(button, WorldPosition, InputDevice.Mouse, e.Button.ToVikingButton()))
+                foreach (IClickable button in hit)
                 {
-                    Deactivated = true;
-                    return;
+                    if (CanvasButtonClicks.Click(button, WorldPosition, press))
+                    {
+                        Deactivated = true;
+                        return;
+                    }
                 }
-            }
+            });
         }
+
+        protected override void OnMouseDown(object sender, MouseEventArgs e) => base.OnMouseDown(sender, e);
 
         protected override void OnMouseEnter(object sender, EventArgs e) => base.OnMouseEnter(sender, e);
 
@@ -226,21 +236,7 @@ namespace WebAnnotation.UI.Commands
 
         protected override void OnMouseWheel(object sender, MouseEventArgs e) => base.OnMouseWheel(sender, e);
 
-        protected override void OnPenContact(object sender, PenEventArgs e)
-        {
-            Geometry.Vector2 WorldPosition = Parent.ScreenToWorld(e.X, e.Y);
-
-            foreach (CircularButton button in Buttons)
-            {
-                if (button.Contains(WorldPosition) && button.OnClick(button, WorldPosition, InputDevice.Pen, e))
-                {
-                    Deactivated = true;
-                    return;
-                }
-            }
-
-            base.OnPenContact(sender, e);
-        }
+        protected override void OnPenContact(object sender, PenEventArgs e) => base.OnPenContact(sender, e);
 
         protected override void OnPenEnterRange(object sender, PenEventArgs e) => base.OnPenEnterRange(sender, e);
 

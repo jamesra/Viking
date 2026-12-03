@@ -554,16 +554,43 @@ namespace WebAnnotation.UI.Commands
 
         protected override void OnMouseDoubleClick(object sender, MouseEventArgs e) => base.OnMouseDoubleClick(sender, e);
 
-        protected override void OnMouseDown(object sender, MouseEventArgs e)
+        /// <summary>
+        /// The cancel X, then the choice buttons (the last drawn first). The viewer's button layer presses them before
+        /// any handler here runs, so a fast second click of a choice that ended the command never reaches the annotation
+        /// under it.
+        /// </summary>
+        public override CanvasButton? ButtonAt(int x, int y)
         {
-            base.OnMouseDown(sender, e);
-
-            if (e.Button == MouseButtons.Left && (cancelButton ??= new PenCancelButton(Parent)).HitTest(e.X, e.Y))
+            if ((cancelButton ??= new PenCancelButton(Parent)).HitTest(x, y))
             {
-                CancelCommand();
-                return;
+                return new CanvasButton(press =>
+                {
+                    if (press.IsPrimary)
+                        CancelCommand();
+                });
             }
 
+            Geometry.Vector2 WorldPosition = Parent.ScreenToWorld(x, y);
+            List<IClickable> buttons = CanvasButtonClicks.ButtonsAt(ActionInteractables.Values.SelectMany(list => list), WorldPosition);
+            if (buttons.Count == 0)
+                return null;
+
+            return new CanvasButton(press =>
+            {
+                foreach (IClickable clickable in buttons)
+                {
+                    if (CanvasButtonClicks.Click(clickable, WorldPosition, press))
+                    {
+                        Deactivated = true;
+                        return;
+                    }
+                }
+            });
+        }
+
+        /// <summary>A click on a shape preview picks its choice. Buttons never get here: see <see cref="ButtonAt"/>.</summary>
+        protected override void OnMouseDown(object sender, MouseEventArgs e)
+        {
             Geometry.Vector2 WorldPosition = Parent.ScreenToWorld(e.X, e.Y);
 
             foreach (IClickable clickable in ClickTargetsAt(ActionInteractables.Values.SelectMany(list => list), WorldPosition))
@@ -575,14 +602,7 @@ namespace WebAnnotation.UI.Commands
                 }
             }
 
-
-
-            /*
-            if (VolumeShape.Covers(WorldPosition))
-            {
-                this.Execute();
-            }
-            */
+            base.OnMouseDown(sender, e);
         }
 
         /// <summary>
@@ -614,14 +634,9 @@ namespace WebAnnotation.UI.Commands
 
         protected override void OnMouseWheel(object sender, MouseEventArgs e) => base.OnMouseWheel(sender, e);
 
+        /// <summary>A tap on a shape preview picks its choice. Buttons never get here: see <see cref="ButtonAt"/>.</summary>
         protected override void OnPenContact(object sender, PenEventArgs e)
         {
-            if ((cancelButton ??= new PenCancelButton(Parent)).HitTest(e.X, e.Y))
-            {
-                CancelCommand();
-                return;
-            }
-
             Geometry.Vector2 WorldPosition = Parent.ScreenToWorld(e.X, e.Y);
 
             foreach (IClickable clickable in ClickTargetsAt(ActionInteractables.Values.SelectMany(list => list), WorldPosition))

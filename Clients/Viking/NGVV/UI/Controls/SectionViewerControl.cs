@@ -957,6 +957,7 @@ namespace Viking.UI.Controls
                 EnsureViewerChromeZOrder();
 
                 penEventManager = new PenEventManager(this);
+                HookPenEventsThroughButtonLayer(penEventManager);
                 gestureEventManager = new GestureEventManager(this);
 
                 OnCommandCompleteHandler = new Viking.Common.CommandCompleteEventHandler(this.OnCommandCompleted);
@@ -1107,20 +1108,23 @@ namespace Viking.UI.Controls
             add => penEventManager.OnPenLeaveRange += value;
             remove => penEventManager.OnPenLeaveRange -= value;
         }
+        /// <summary>Pen contact, raised after <see cref="ButtonLayer"/> had its chance to take it (see SectionViewerControl.ButtonLayer.cs).</summary>
         public event PenEventHandler OnPenContact
         {
-            add => penEventManager.OnPenContact += value;
-            remove => penEventManager.OnPenContact -= value;
+            add => _penContact += value;
+            remove => _penContact -= value;
         }
+        /// <summary>Pen lift, swallowed when it ends a canvas button gesture.</summary>
         public event PenEventHandler OnPenLeaveContact
         {
-            add => penEventManager.OnPenLeaveContact += value;
-            remove => penEventManager.OnPenLeaveContact -= value;
+            add => _penLeaveContact += value;
+            remove => _penLeaveContact -= value;
         }
+        /// <summary>Pen move, swallowed while a canvas button gesture is held.</summary>
         public event PenEventHandler OnPenMove
         {
-            add => penEventManager.OnPenMove += value;
-            remove => penEventManager.OnPenMove -= value;
+            add => _penMove += value;
+            remove => _penMove -= value;
         }
         #endregion
 

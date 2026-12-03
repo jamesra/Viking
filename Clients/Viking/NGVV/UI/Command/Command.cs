@@ -205,9 +205,20 @@ namespace Viking.UI.Commands
         */
     }
 
-    public abstract class Command : DependencyObject
+    public abstract class Command : DependencyObject, ICanvasButtonProvider
     {
         protected Viking.UI.Controls.SectionViewerControl Parent; //Control the command is listening to
+
+        /// <summary>This command's registration in <see cref="Controls.SectionViewerControl.ButtonLayer"/> while it is subscribed.</summary>
+        private IDisposable? buttonLayerRegistration;
+
+        /// <summary>
+        /// The topmost button this command draws on the canvas at client point (<paramref name="x"/>, <paramref name="y"/>),
+        /// or null. The viewer's <see cref="CanvasButtonLayer"/> asks this before any mouse or pen handler runs, so a command
+        /// that draws buttons returns them here instead of testing them in its own OnMouseDown or OnPenContact. Overrides
+        /// list their buttons drawn-on-top first.
+        /// </summary>
+        public virtual CanvasButton? ButtonAt(int x, int y) => null;
 
         protected MouseEventArgs? oldMouse = null;
 
@@ -394,6 +405,9 @@ namespace Viking.UI.Commands
             Parent.OnGesturePan += OnGesturePan;
 
             Parent.Camera.PropertyChanged += MyCameraChanged;
+
+            buttonLayerRegistration?.Dispose();
+            buttonLayerRegistration = Parent.ButtonLayer.Register(this);
         }
 
         protected virtual void OnPenButtonUp(object sender, PenEventArgs e)
@@ -437,6 +451,9 @@ namespace Viking.UI.Commands
             Parent.OnGesturePan -= OnGesturePan;
 
             Parent.Camera.PropertyChanged -= MyCameraChanged;
+
+            buttonLayerRegistration?.Dispose();
+            buttonLayerRegistration = null;
         }
 
         /// <summary>
