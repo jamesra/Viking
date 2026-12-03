@@ -145,12 +145,12 @@ namespace VolumeModelTests
         }
 
         [TestMethod]
-        public void GainTransformFollowsNornirsRule_CountsAreCodeTimesStepPlusHalfStepPlusOffsetOverGain()
+        public void TileTransformGainFollowsNornirsRule_CountsAreCodeTimesStepPlusHalfStepPlusOffsetOverGain()
         {
             CrushInfo crush = new(step: 120, offset: 30, bits: 8, displayRange: null, codeHistogram: null);
             const double gain = 2.0;
 
-            (float scale, float bias) = crush.GainTransform(gain)!.Value;
+            (float scale, float bias) = crush.TileTransform(1, gain)!.Value;
 
             // Gain corrected counts of code c are (c*step + step/2 + offset)/gain; as a code of the section quanta that is
             // (counts - step/2 - offset)/step, and as a PNG sample it is divided by 255.
@@ -163,16 +163,56 @@ namespace VolumeModelTests
         }
 
         [TestMethod]
-        public void GainTransformIsNullForUnitOrUnusableGain()
+        public void TileTransformIsNullForUnitOrUnusableGainWithoutLevelQuanta()
         {
             CrushInfo crush = new(120, 0, 8, null, null);
 
-            Assert.IsNull(crush.GainTransform(1.0));
-            Assert.IsNull(crush.GainTransform(0));
-            Assert.IsNull(crush.GainTransform(-2));
-            Assert.IsNull(crush.GainTransform(double.NaN));
-            Assert.IsNull(crush.GainTransform(double.PositiveInfinity));
-            Assert.AreEqual(1f / 0.8f, crush.GainTransform(0.8)!.Value.Scale, 1e-6);
+            Assert.IsNull(crush.TileTransform(1, null));
+            Assert.IsNull(crush.TileTransform(1, 1.0));
+            Assert.IsNull(crush.TileTransform(1, 0));
+            Assert.IsNull(crush.TileTransform(1, -2));
+            Assert.IsNull(crush.TileTransform(1, double.NaN));
+            Assert.IsNull(crush.TileTransform(1, double.PositiveInfinity));
+            Assert.IsNull(crush.TileTransform(16, null), "without CrushLevelRule every level shares the section quanta");
+            Assert.AreEqual(1f / 0.8f, crush.TileTransform(1, 0.8)!.Value.Scale, 1e-6);
+        }
+
+        private const string LevelRule =
+            "<Pyramid CrushVersion=\"1\" CrushStep=\"120\" CrushOffset=\"30\" CrushBits=\"8\" CrushLevelRule=\"1\">" +
+            "<Level Downsample=\"1\" Path=\"001\" />" +
+            "<Level Downsample=\"16\" Path=\"016\" CrushStep=\"7.5\" CrushOffset=\"1012.25\" />" +
+            "<Level Downsample=\"32\" Path=\"032\" />" +
+            "</Pyramid>";
+
+        [TestMethod]
+        public void LevelRuleReadsEachLevelsQuantaAndFallsBackToTheSections()
+        {
+            CrushInfo crush = CrushInfo.FromElement(XElement.Parse(LevelRule))!;
+
+            Assert.IsTrue(crush.HasLevelQuanta);
+            Assert.AreEqual((120.0, 30.0), crush.QuantaFor(1));
+            Assert.AreEqual((7.5, 1012.25), crush.QuantaFor(16));
+            Assert.AreEqual((120.0, 30.0), crush.QuantaFor(32), "a level without values keeps the full-resolution quanta");
+            Assert.AreEqual((120.0, 30.0), crush.QuantaFor(64), "a level the element does not list");
+            Assert.IsFalse(CrushInfo.FromElement(XElement.Parse(LevelRule.Replace(" CrushLevelRule=\"1\"", "")))!.HasLevelQuanta);
+        }
+
+        [TestMethod]
+        public void TileTransformMapsALevelsCodesToFullResolutionCodesThroughCounts()
+        {
+            CrushInfo crush = CrushInfo.FromElement(XElement.Parse(LevelRule))!;
+
+            foreach (double gain in new[] { 1.0, 0.8, 2.0 })
+            {
+                (float scale, float bias) = crush.TileTransform(16, gain)!.Value;
+                foreach (int code in new[] { 0, 3, 128, 255 })
+                {
+                    // Level 16 code -> counts with that level's quanta and the tile's gain -> code of the full-resolution quanta.
+                    double counts = (((code + 0.5) * 7.5) + 1012.25) / gain;
+                    double expectedCode = ((counts - 30.0) / 120.0) - 0.5;
+                    Assert.AreEqual(expectedCode / 255.0, (code / 255.0 * scale) + bias, 1e-6, $"gain {gain} code {code}");
+                }
+            }
         }
 
         [TestMethod]

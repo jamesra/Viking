@@ -11,8 +11,9 @@ namespace Viking.VolumeModel
 {
     /// <summary>
     /// The noise-crush parameters Nornir writes on a crushed filter's <c>Pyramid</c> and <c>Tileset</c> elements in VikingXML.
-    /// A crushed tile stores a code per pixel instead of a contrast-stretched intensity. Every tile and level of a section shares
-    /// the same quanta, so this is read once per channel. The PNG is normalized, so a code is the sample times the storage maximum
+    /// A crushed tile stores a code per pixel instead of a contrast-stretched intensity. Every tile of a level shares its quanta;
+    /// levels share the section's quanta unless the export gives each level its own (<see cref="HasLevelQuanta"/>), and windows
+    /// are always in full-resolution codes (<see cref="TileTransform"/> maps each level onto them). The PNG is normalized, so a code is the sample times the storage maximum
     /// (255 for 8-bit PNGs), not times <c>2^Bits - 1</c>.
     /// </summary>
     public sealed class CrushInfo
@@ -38,8 +39,10 @@ namespace Viking.VolumeModel
         /// <summary>The largest code a PNG sample can hold: 255 for the 8-bit PNGs Viking decodes.</summary>
         public const double StorageMaximum = 255.0;
 
-        public CrushInfo(int step, int offset, int bits, (double Min, double Max)? displayRange, IReadOnlyList<long>? codeHistogram)
+        public CrushInfo(int step, int offset, int bits, (double Min, double Max)? displayRange, IReadOnlyList<long>? codeHistogram,
+                         IReadOnlyDictionary<int, (double Step, double Offset)>? levelQuanta = null)
         {
+            _levelQuanta = levelQuanta;
             Step = step;
             Offset = offset;
             Bits = bits;
@@ -86,7 +89,40 @@ namespace Viking.VolumeModel
                     histogram = counts;
             }
 
-            return new CrushInfo(step, offset, bits, range, histogram);
+            return new CrushInfo(step, offset, bits, range, histogram, LevelQuantaFrom(element, step, offset));
+        }
+
+        /// <summary>
+        /// The per-level step and offset of an element marked <c>CrushLevelRule="1"</c>, keyed by downsample; null without the
+        /// rule. A level above 1 without usable values keeps the full-resolution quanta, which is how those tiles were built
+        /// before the rule.
+        /// </summary>
+        private static Dictionary<int, (double Step, double Offset)>? LevelQuantaFrom(XElement element, int step, int offset)
+        {
+            if (!TryInt(element, "CrushLevelRule", out int rule) || rule != 1)
+                return null;
+
+            Dictionary<int, (double Step, double Offset)> levels = [];
+            foreach (XElement level in element.Elements().Where(e => string.Equals(e.Name.LocalName, "Level", StringComparison.OrdinalIgnoreCase)))
+            {
+                if (!TryInt(level, "Downsample", out int downsample) || downsample <= 1)
+                    continue;
+
+                if (TryDouble(level, "CrushStep", out double levelStep) && levelStep > 0 && !double.IsInfinity(levelStep) &&
+                    TryDouble(level, "CrushOffset", out double levelOffset) && !double.IsNaN(levelOffset) && !double.IsInfinity(levelOffset))
+                {
+                    levels[downsample] = (levelStep, levelOffset);
+                }
+                else
+                {
+                    System.Diagnostics.Trace.WriteLine(
+                        $"Crushed level {downsample} of {element.Name.LocalName} has CrushLevelRule=\"1\" but no usable CrushStep/CrushOffset; drawing it with the full-resolution quanta.",
+                        "Crush");
+                    levels[downsample] = (step, offset);
+                }
+            }
+
+            return levels;
         }
 
         /// <summary>
@@ -109,20 +145,43 @@ namespace Viking.VolumeModel
         private readonly Lazy<double> _defaultGamma;
 
         /// <summary>
-        /// The scale and bias that gain-correct a tile's samples (PNG value 0 to 1) into this section's quanta, or null when the gain
-        /// leaves them unchanged or is unusable. This is Nornir's own rule: gain-corrected counts are
-        /// <c>(code * step + step / 2 + offset) / gain</c>, which as codes of the section quanta divided by the largest code is
-        /// <c>sample * (1 / gain) + (0.5 + offset / step) * (1 / gain - 1) / maxCode</c>.
+        /// The step and offset of the codes stored at <paramref name="downsample"/>: the level's own when the export gives each
+        /// level its quanta (<see cref="HasLevelQuanta"/>), otherwise the section's (<see cref="Step"/>, <see cref="Offset"/>).
         /// </summary>
-        /// <param name="gain">The tile's <c>gain</c> from its <c>nornir_crush</c> PNG chunk.</param>
-        public (float Scale, float Bias)? GainTransform(double gain)
+        public (double Step, double Offset) QuantaFor(int downsample) =>
+            _levelQuanta is not null && downsample > 1 && _levelQuanta.TryGetValue(downsample, out (double Step, double Offset) level)
+                ? level
+                : (Step, Offset);
+
+        /// <summary>
+        /// True when the export marks the element <c>CrushLevelRule="1"</c>: each level above full resolution stores codes of its
+        /// own step and offset (its <c>Level</c> element's <c>CrushStep</c> and <c>CrushOffset</c>), so averaging does not round
+        /// the coarse levels back to a few grey levels. The windows, histogram and display range stay in full-resolution codes.
+        /// </summary>
+        public bool HasLevelQuanta => _levelQuanta is not null;
+
+        private readonly IReadOnlyDictionary<int, (double Step, double Offset)>? _levelQuanta;
+
+        /// <summary>
+        /// The scale and bias (<c>corrected = sample * Scale + Bias</c>, PNG samples 0 to 1) that turn a tile's samples into
+        /// full-resolution codes, so one display window in those codes shows every level alike; null when the samples need no
+        /// change. It gain-corrects with Nornir's rule, in the drawn level's quanta: counts are
+        /// <c>((code + 0.5) * stepL + offsetL) / gain</c>, and the full-resolution code of those counts is
+        /// <c>(counts - offset) / step - 0.5</c>.
+        /// </summary>
+        /// <param name="downsample">The drawn level.</param>
+        /// <param name="gain">The tile's <c>gain</c> from its <c>nornir_crush</c> PNG chunk; null, 1 or an unusable value is no gain.</param>
+        public (float Scale, float Bias)? TileTransform(int downsample, double? gain)
         {
-            if (!(gain > 0) || double.IsInfinity(gain) || gain == 1.0)
+            double g = gain is { } value && value > 0 && !double.IsInfinity(value) ? value : 1.0;
+            (double stepL, double offsetL) = QuantaFor(downsample);
+
+            double scale = stepL / (g * Step);
+            double biasCodes = (((0.5 * stepL) + offsetL) / (g * Step)) - (Offset / (double)Step) - 0.5;
+            if (scale == 1.0 && Math.Abs(biasCodes) < 1e-12)
                 return null;
 
-            double inverse = 1.0 / gain;
-            double bias = (0.5 + (Offset / (double)Step)) * (inverse - 1.0) / StorageMaximum;
-            return ((float)inverse, (float)bias);
+            return ((float)scale, (float)(biasCodes / StorageMaximum));
         }
 
         /// <summary>

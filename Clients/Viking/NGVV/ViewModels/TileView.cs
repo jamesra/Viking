@@ -470,8 +470,9 @@ namespace Viking.ViewModels
 
             effect.Texture = currentTexture;
 
-            // A crushed Pyramid tile that carries a gain is corrected into the section quanta in the shader; every other tile is left alone.
-            effect.TileGain = crush is not null && _crushGain is { } gain && crush.GainTransform(gain) is { } transform
+            // A crushed tile is turned into full-resolution codes in the shader: gain-corrected when it carries a gain, and mapped
+            // from its level's own quanta when the export gives levels their own. Every other tile is left alone.
+            effect.TileGain = crush is not null && crush.TileTransform(Downsample, _crushGain) is { } transform
                 ? transform
                 : (1f, 0f);
 
