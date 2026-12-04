@@ -157,7 +157,7 @@ namespace WebAnnotation
             double lineWidth = Math.Max(1.5, radius * 0.12) * downsample;
             PolyLineView[] lids = [.. RevealHiddenButtonLayout.Glyph().Select(stroke => new PolyLineView(
                 stroke.Select(o => _Parent.ScreenToWorld(center.X + o.X * radius, center.Y + o.Y * radius)),
-                EyeColor, null, lineWidth)
+                EyeColor, null, lineWidth, LineStyle.NoBlur)
             { Alpha = (hover ? 1.0f : 0.6f) * opacity })];
             PolyLineView.Draw(graphicsDevice, scene, OverlayStyle.Alpha, lids);
 

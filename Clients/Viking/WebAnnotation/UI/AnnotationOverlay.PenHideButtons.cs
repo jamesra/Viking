@@ -432,7 +432,7 @@ namespace WebAnnotation
                 {
                     glyphs.Add(new PolyLineView(
                         stroke.Select(o => _Parent.ScreenToWorld(center.X + o.X * radius, center.Y + o.Y * radius)),
-                        EyeColor, null, lineWidth)
+                        EyeColor, null, lineWidth, LineStyle.NoBlur)
                     { Alpha = glyphAlpha });
                 }
             }
