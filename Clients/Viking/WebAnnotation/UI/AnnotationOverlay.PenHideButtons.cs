@@ -23,8 +23,9 @@ namespace WebAnnotation
     /// - a polygon with a laid-out label: on its own label row just above the ID (user, 2026-12-04;
     ///   <see cref="WebAnnotation.View.StructureLabelsBase.EyeRowSpot"/>), sized to the row;
     /// otherwise inside the shape it marks:
-    /// - a circle: at its centre, half the size of the overlapped-link markers ("link icons",
-    ///   <see cref="LabelLayout.CircleMarkerRadius"/> of the radius);
+    /// - a circle: just outside its rim at the screen's top right, clear of neighbours (<see cref="OnRim"/>; user,
+    ///   2026-12-04: annotators drag circles from the centre), half the size of the overlapped-link markers ("link
+    ///   icons", <see cref="LabelLayout.CircleMarkerRadius"/> of the radius);
     /// - a polygon or closed curve: at the centre of its largest inscribed circle, sized as for that circle;
     /// - a polyline or open curve: at the midpoint of its longest segment, the size of a vertex point, and only when that
     ///   segment has room for it between its two end vertices.
@@ -43,6 +44,43 @@ namespace WebAnnotation
         /// <summary>The eye of a circle (or a polygon's inscribed circle) in world units: its centre, half a link marker.</summary>
         internal static (GeometryVector2 Center, double Radius) InsideCircle(Circle circle) =>
             (circle.Center, LabelLayout.CircleMarkerRadius * circle.Radius * FractionOfLinkMarker);
+
+        /// <summary>Gap between a circle's rim and its eye, as a fraction of the eye's radius.</summary>
+        internal const double RimGap = 0.15;
+
+        /// <summary>Step between the rim spots tried when the preferred one is taken, in degrees.</summary>
+        internal const double RimStepDegrees = 15;
+
+        /// <summary>
+        /// The eye of a circle in world units: just outside its rim toward <paramref name="topRight"/> (the screen's top
+        /// right, where a window's close button is; user, 2026-12-04), so its centre stays free for dragging and nothing
+        /// inside it (labels, link markers) is covered. When <paramref name="isClear"/> rejects that spot (a neighbouring
+        /// annotation or another eye is there), the nearest clear spot around the rim, alternating sides in
+        /// <see cref="RimStepDegrees"/> steps; when none is clear, the top right anyway. Same size as before, half a link marker.
+        /// </summary>
+        internal static (GeometryVector2 Center, double Radius) OnRim(Circle circle, GeometryVector2 topRight, Func<GeometryVector2, double, bool> isClear)
+        {
+            double eyeRadius = LabelLayout.CircleMarkerRadius * circle.Radius * FractionOfLinkMarker;
+            double distance = circle.Radius + eyeRadius * (1 + RimGap);
+            double length = Math.Sqrt(topRight.X * topRight.X + topRight.Y * topRight.Y);
+            double preferred = length > 0 ? Math.Atan2(topRight.Y, topRight.X) : Math.PI / 4;
+
+            GeometryVector2 At(double angle) =>
+                new(circle.Center.X + distance * Math.Cos(angle), circle.Center.Y + distance * Math.Sin(angle));
+
+            int steps = (int)Math.Round(180 / RimStepDegrees);
+            for (int i = 0; i <= steps; i++)
+            {
+                foreach (int side in i == 0 || i == steps ? new[] { 1 } : new[] { -1, 1 })
+                {
+                    GeometryVector2 spot = At(preferred + side * i * RimStepDegrees * Math.PI / 180);
+                    if (isClear is null || isClear(spot, eyeRadius))
+                        return (spot, eyeRadius);
+                }
+            }
+
+            return (At(preferred), eyeRadius);
+        }
 
         /// <summary>The eye of a polygon in world units: inside it, at its largest inscribed circle.</summary>
         internal static (GeometryVector2 Center, double Radius) InsidePolygon(Polygon polygon) =>
@@ -425,15 +463,39 @@ namespace WebAnnotation
         }
 
         /// <summary>
-        /// The pupil of <paramref name="locationId"/>'s eye: the same for a location every time; every kind equally likely
-        /// for now (user, 2026-12-04: "I want to see them all"). The ID is mixed first so neighbouring IDs differ.
+        /// The pupil of <paramref name="locationId"/>'s eye: the same for a location every time, drawn from
+        /// <see cref="PupilRarity"/>. The ID is mixed first so neighbouring IDs differ.
         /// </summary>
         internal static PupilKind PupilOf(long locationId)
         {
             ulong mixed = unchecked((ulong)locationId * 0x9E3779B97F4A7C15UL);
             mixed ^= mixed >> 29;
-            return (PupilKind)(int)(mixed % (ulong)PupilKinds.Length);
+            int roll = (int)(mixed % 100UL);
+            foreach ((PupilKind kind, int percent) in PupilRarity)
+            {
+                if (roll < percent)
+                    return kind;
+                roll -= percent;
+            }
+
+            return PupilKind.Round;
         }
+
+        /// <summary>
+        /// How often each pupil appears, in percent, summing to 100 (user, 2026-12-04): people most often, the cuttlefish
+        /// rarest.
+        /// </summary>
+        internal static readonly (PupilKind Kind, int Percent)[] PupilRarity =
+        [
+            (PupilKind.Round, 40),
+            (PupilKind.CatSlit, 15),
+            (PupilKind.GoatBar, 12),
+            (PupilKind.CatMidLight, 10),
+            (PupilKind.GeckoPinholes, 8),
+            (PupilKind.FrogHeart, 7),
+            (PupilKind.SkateCrescent, 5),
+            (PupilKind.CuttlefishW, 3),
+        ];
 
         /// <summary>Every pupil kind.</summary>
         internal static readonly PupilKind[] PupilKinds = [.. Enum.GetValues(typeof(PupilKind)).Cast<PupilKind>()];
@@ -765,8 +827,14 @@ namespace WebAnnotation
         /// </summary>
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<LocationCanvasView, Tuple<GeometryVector2, double>> penHideSpots = new();
 
+        /// <summary>
+        /// Each circle's eye as placed by the last <see cref="DrawPenHideButtons"/>, so the click test finds it where it was
+        /// drawn: its spot depends on the neighbours drawn that frame.
+        /// </summary>
+        private Dictionary<LocationCanvasView, (GeometryVector2 Center, double Radius)> penHideRimSpots = [];
+
         /// <summary>The eye's world centre and radius for a view (<see cref="PenHideButtonLayout"/>), or null when it gets none.</summary>
-        private static (GeometryVector2 Center, double Radius)? PenHideButtonSpot(LocationCanvasView view)
+        private (GeometryVector2 Center, double Radius)? PenHideButtonSpot(LocationCanvasView view)
         {
             // Polygons: on their own label row just above the ID, the one place the user learns to look; their interior
             // only until the label has been laid out. Circles and lines keep their own places.
@@ -776,7 +844,9 @@ namespace WebAnnotation
             switch (view)
             {
                 case LocationCircleViewBase circle:
-                    return PenHideButtonLayout.InsideCircle(circle.VolumeCircle);
+                    // Not placed this frame yet: the top right (world y up), clear of nothing.
+                    return penHideRimSpots.TryGetValue(view, out var rim) ? rim
+                        : PenHideButtonLayout.OnRim(circle.VolumeCircle, new GeometryVector2(1, 1), null);
                 case LocationPolygonView:
                 case LocationClosedCurveView:
                     Tuple<GeometryVector2, double> cached = penHideSpots.GetValue(view, v =>
@@ -865,17 +935,20 @@ namespace WebAnnotation
         /// Draws an eye on each location of this section drawn this frame, under the auto-segmentation buttons. Faint so it does
         /// not compete with the tissue: dark strokes over transparency, at 30% with a barely visible ring, solid under the cursor.
         /// </summary>
-        private void DrawPenHideButtons(GraphicsDevice graphicsDevice, VikingXNA.Scene scene, IEnumerable<LocationCanvasView> drawn)
+        private void DrawPenHideButtons(GraphicsDevice graphicsDevice, VikingXNA.Scene scene, IEnumerable<LocationCanvasView> drawn,
+                                        IEnumerable<LocationCanvasView> adjacent)
         {
             if (!PenHideButtonsShown)
             {
                 penHideButtonLocations = [];
+                penHideRimSpots = [];
                 _Parent.ButtonLayer.Reserve(penHideButtonReservation, []);
                 return;
             }
 
             int section = CurrentSectionNumber;
             penHideButtonLocations = [.. drawn.Where(view => (int)view.Z == section)];
+            penHideRimSpots = PlaceRimEyes(penHideButtonLocations, [.. drawn.Where(view => (int)view.Z != section), .. adjacent]);
 
             double downsample = _Parent.Downsample;
             List<Circle> reserved = [];
@@ -913,6 +986,53 @@ namespace WebAnnotation
                 CircleView.Draw(graphicsDevice, scene, OverlayStyle.Alpha, [.. discs]);
 
             DrawEyes(graphicsDevice, scene, eyes, downsample);
+        }
+
+        /// <summary>
+        /// Places the eye of each circle in <paramref name="views"/> on its rim (<see cref="PenHideButtonLayout.OnRim"/>),
+        /// clear of the other circles drawn on this section, of the circles shown from the adjacent sections
+        /// (<paramref name="others"/>), and of the eyes placed before it.
+        /// </summary>
+        /// <remarks>
+        /// Only discs block, tested with <see cref="Geometry"/> alone. Polygons, curves and lines do not: a circle usually
+        /// sits inside a cell outline (its own, often), and an eye over an outline's interior covers nothing. Testing them
+        /// with the views' SqlGeometry distance also threw on an invalid outline, and no eye was drawn (user, 2026-12-04).
+        /// A circle's labels and link markers stay inside its disc, so an eye outside the rim never covers them.
+        /// </remarks>
+        private Dictionary<LocationCanvasView, (GeometryVector2 Center, double Radius)> PlaceRimEyes(
+            IReadOnlyList<LocationCanvasView> views, IReadOnlyList<LocationCanvasView> others)
+        {
+            Dictionary<LocationCanvasView, (GeometryVector2 Center, double Radius)> spots = [];
+            LocationCircleViewBase[] circles = [.. views.OfType<LocationCircleViewBase>()];
+            if (circles.Length == 0)
+                return spots;
+
+            LocationCircleViewBase[] obstacles = [.. views.Concat(others).OfType<LocationCircleViewBase>().Where(v => !hiddenAnnotations.IsHidden(v))];
+            List<Circle> eyes = [];
+            foreach (LocationCircleViewBase circle in circles)
+            {
+                if (hiddenAnnotations.IsHidden(circle))
+                    continue;
+
+                // The screen's top right as a world direction, so a rotated or flipped view still puts it there.
+                Circle volumeCircle = circle.VolumeCircle;
+                GeometryVector2 screen = _Parent.WorldToScreen(volumeCircle.Center.X, volumeCircle.Center.Y);
+                GeometryVector2 corner = _Parent.ScreenToWorld(screen.X + 1, screen.Y - 1);
+                GeometryVector2 topRight = new(corner.X - volumeCircle.Center.X, corner.Y - volumeCircle.Center.Y);
+
+                bool Overlaps(Circle other, GeometryVector2 spot, double radius) =>
+                    GeometryVector2.Distance(other.Center, spot) < other.Radius + radius;
+
+                bool IsClear(GeometryVector2 spot, double radius) =>
+                    !eyes.Any(other => Overlaps(other, spot, radius)) &&
+                    !obstacles.Any(other => !ReferenceEquals(other, circle) && Overlaps(other.VolumeCircle, spot, radius));
+
+                var spot = PenHideButtonLayout.OnRim(volumeCircle, topRight, IsClear);
+                spots[circle] = spot;
+                eyes.Add(new Circle(spot.Center, spot.Radius));
+            }
+
+            return spots;
         }
 
         /// <summary>The parts of the eyes drawn in one frame, batched by kind so each kind is one draw call.</summary>

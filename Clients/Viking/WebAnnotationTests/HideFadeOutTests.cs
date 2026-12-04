@@ -150,11 +150,15 @@ namespace WebAnnotationTests
         }
 
         [TestMethod]
-        public void EveryPupilKindIsEquallyLikelyAndALocationKeepsItsEye()
+        public void PupilKindsFollowTheRarityTableAndALocationKeepsItsEye()
         {
-            var counts = Enumerable.Range(1, 14000).GroupBy(id => PenHideButtonLayout.PupilOf(id)).ToDictionary(g => g.Key, g => g.Count());
-            foreach (var kind in PenHideButtonLayout.PupilKinds)
-                Assert.AreEqual(14000.0 / PenHideButtonLayout.PupilKinds.Length, counts[kind], 250, $"{kind} as likely as the others");
+            Assert.AreEqual(100, PenHideButtonLayout.PupilRarity.Sum(r => r.Percent), "the rarities sum to 100%");
+            CollectionAssert.AreEquivalent(PenHideButtonLayout.PupilKinds, PenHideButtonLayout.PupilRarity.Select(r => r.Kind).ToArray(), "every kind once");
+
+            const int n = 20000;
+            var counts = Enumerable.Range(1, n).GroupBy(id => PenHideButtonLayout.PupilOf(id)).ToDictionary(g => g.Key, g => g.Count());
+            foreach ((var kind, int percent) in PenHideButtonLayout.PupilRarity)
+                Assert.AreEqual(n * percent / 100.0, counts[kind], n * 0.01, $"{kind} appears about {percent}% of the time");
 
             Assert.AreEqual(PenHideButtonLayout.PupilOf(12345), PenHideButtonLayout.PupilOf(12345), "a location keeps its eye");
         }
