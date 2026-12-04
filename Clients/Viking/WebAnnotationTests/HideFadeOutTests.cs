@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using Geometry;
@@ -146,33 +147,78 @@ namespace WebAnnotationTests
         }
 
         [TestMethod]
-        public void SomeEyesAreCatsAndGoatsAndStaySo()
+        public void EveryPupilKindIsEquallyLikelyAndALocationKeepsItsEye()
         {
-            var counts = Enumerable.Range(1, 10000).GroupBy(id => PenHideButtonLayout.PupilOf(id)).ToDictionary(g => g.Key, g => g.Count());
-            foreach (var kind in new[] { PenHideButtonLayout.PupilKind.CatSlit, PenHideButtonLayout.PupilKind.GoatBar })
-                Assert.AreEqual(10000.0 / PenHideButtonLayout.AnimalEyeOneIn, counts[kind], 300, $"{kind} about 1 in {PenHideButtonLayout.AnimalEyeOneIn}");
+            var counts = Enumerable.Range(1, 14000).GroupBy(id => PenHideButtonLayout.PupilOf(id)).ToDictionary(g => g.Key, g => g.Count());
+            foreach (var kind in PenHideButtonLayout.PupilKinds)
+                Assert.AreEqual(14000.0 / PenHideButtonLayout.PupilKinds.Length, counts[kind], 250, $"{kind} as likely as the others");
 
             Assert.AreEqual(PenHideButtonLayout.PupilOf(12345), PenHideButtonLayout.PupilOf(12345), "a location keeps its eye");
         }
 
         [TestMethod]
-        public void CatSlitIsTallAndGoatBarIsWide()
+        public void PupilShapesHaveTheirAnimalsProportions()
         {
-            var cat = PenHideButtonLayout.Cat;
-            var goat = PenHideButtonLayout.Goat;
-            Assert.IsTrue(cat.PupilHalfHeight > 5 * cat.PupilHalfWidth);
-            Assert.IsTrue(goat.PupilHalfWidth > 2.5 * goat.PupilHalfHeight);
-            Assert.IsTrue(cat.IrisRadius > PenHideButtonLayout.IrisRadius, "cats and goats show little white");
+            var cat = PenHideButtonLayout.Cat.InPupil;
+            var goat = PenHideButtonLayout.Goat.InPupil;
+            Assert.IsTrue(cat(0, 0.7) && !cat(0.2, 0), "cat: tall and narrow");
+            Assert.IsTrue(goat(0.6, 0) && !goat(0, 0.35), "goat: wide and low");
+            var skate = PenHideButtonLayout.Skate.InPupil;
+            Assert.IsTrue(skate(0, 0.45) && !skate(0, 0), "skate: the operculum covers the middle, the crescent is below");
+            var gecko = PenHideButtonLayout.Gecko.InPupil;
+            Assert.IsTrue(gecko(0, 0.5) && !gecko(0, 0.33), "gecko: pinholes with iris between");
+            var w = PenHideButtonLayout.Cuttlefish.InPupil;
+            Assert.IsTrue(w(0, -0.2) && w(0.4, 0.3) && !w(0.4, -0.2), "cuttlefish: up in the middle, down on each side");
+            var heart = PenHideButtonLayout.Frog.InPupil;
+            Assert.IsTrue(heart(0.25, -0.3) && !heart(0, -0.52) && heart(0, 0.4), "heart: two lobes on top, point at the bottom");
+            Assert.IsTrue(PenHideButtonLayout.Cat.IrisRadius > PenHideButtonLayout.IrisRadius, "animals show little white");
+        }
 
-            foreach (var eye in new[] { cat, goat })
+        private static bool InTriangle(Vector2 p, Vector2[] t)
+        {
+            double Cross(Vector2 a, Vector2 b, Vector2 c) => (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
+            double d1 = Cross(t[0], t[1], p), d2 = Cross(t[1], t[2], p), d3 = Cross(t[2], t[0], p);
+            bool negative = d1 < 0 || d2 < 0 || d3 < 0, positive = d1 > 0 || d2 > 0 || d3 > 0;
+            return !(negative && positive);
+        }
+
+        [TestMethod]
+        public void EveryOpenEyeShowsIrisAroundAClearPupil()
+        {
+            foreach (var kind in PenHideButtonLayout.PupilKinds)
             {
-                // The pupil is clear: no iris triangle has its centre inside it.
-                foreach (Vector2[] t in PenHideButtonLayout.IrisTriangles(1, eye, 200))
+                var eye = PenHideButtonLayout.AnatomyOf(kind);
+                List<Vector2[]> triangles = PenHideButtonLayout.IrisTriangles(1, eye, 160);
+                int pupilSeen = 0, irisSeen = 0;
+                const double margin = 0.012;
+                for (double x = -0.6; x <= 0.6; x += 0.025)
                 {
-                    double x = (t[0].X + t[1].X + t[2].X) / 3 - eye.IrisCenter.X;
-                    double y = (t[0].Y + t[1].Y + t[2].Y) / 3 - eye.IrisCenter.Y;
-                    Assert.IsFalse(Math.Abs(y) < eye.PupilHalfHeightAt(x) - 0.02, "the pupil is clear (within the straight chords between columns)");
+                    for (double y = -0.5; y <= 0.3; y += 0.025)
+                    {
+                        Vector2 p = new(x, y);
+                        double r = Vector2.Distance(p, eye.IrisCenter);
+                        if (r > eye.IrisRadius - margin)
+                            continue;
+
+                        // Skip points near a pupil edge, and those the lids may cover (judged by the mesh's own extent).
+                        bool pupil = eye.IsPupil(x, y);
+                        if (new[] { (margin, 0.0), (-margin, 0.0), (0.0, margin), (0.0, -margin) }.Any(d => eye.IsPupil(x + d.Item1, y + d.Item2) != pupil))
+                            continue;
+
+                        bool covered = triangles.Any(t => InTriangle(p, t));
+                        if (pupil)
+                        {
+                            Assert.IsFalse(covered, $"{kind}: the pupil is clear at ({x:F3}, {y:F3})");
+                            pupilSeen++;
+                        }
+                        else if (covered)
+                        {
+                            irisSeen++;
+                        }
+                    }
                 }
+
+                Assert.IsTrue(pupilSeen > 0 && irisSeen > 0, $"{kind}: both pupil and iris show");
             }
         }
 

@@ -33,8 +33,8 @@ namespace WebAnnotationTests
             Assert.IsTrue(PenHideButtonLayout.TryPlace(world, worldRadius, ToScreen, out Vector2 center, out double radius));
 
             Assert.AreEqual(ToScreen(circle.Center), center);
-            Assert.AreEqual(LabelLayout.CircleMarkerRadius * 60 * 2 * 0.75, radius, 1e-9, "half the marker, then 50% larger");
-            Assert.AreEqual(15.0, radius, 1e-9);
+            Assert.AreEqual(LabelLayout.CircleMarkerRadius * 60 * 2 * 0.5 * PenHideButtonLayout.SizeScale, radius, 1e-9, "half the marker, then scaled up");
+            Assert.AreEqual(18.75, radius, 1e-9);
         }
 
         [TestMethod]
@@ -76,16 +76,16 @@ namespace WebAnnotationTests
 
             Assert.IsNotNull(spot);
             Assert.AreEqual(new Vector2(10, 50), spot.Value.Center);
-            Assert.AreEqual(7.5, spot.Value.Radius);
+            Assert.AreEqual(5 * PenHideButtonLayout.SizeScale, spot.Value.Radius, 1e-9);
         }
 
         [TestMethod]
         public void PolylineWithNoRoomForTheEyeGetsNone()
         {
-            // Room needed: the eye's diameter (15) plus a vertex radius (5) at each end.
-            Vector2[] line = [new(0, 0), new(24, 0), new(24, 24)];
-            Assert.IsNull(PenHideButtonLayout.OnLongestSegment(line, 5), "24 < 25");
-            Assert.IsNotNull(PenHideButtonLayout.OnLongestSegment([new(0, 0), new(25, 0)], 5));
+            // Room needed: the eye's diameter (18.75) plus a vertex radius (5) at each end.
+            Vector2[] line = [new(0, 0), new(28, 0), new(28, 28)];
+            Assert.IsNull(PenHideButtonLayout.OnLongestSegment(line, 5), "28 < 28.75");
+            Assert.IsNotNull(PenHideButtonLayout.OnLongestSegment([new(0, 0), new(29, 0)], 5));
         }
 
         [TestMethod]
