@@ -999,6 +999,21 @@ namespace WebAnnotation.UI.AutoPolygonize
             return proposal is not null;
         }
 
+        /// <summary>Nothing is under the pointer any more (the mouse left the viewer, the pen left range): unhighlight.</summary>
+        public void ClearHover()
+        {
+            if (hoveredButtonProposal is null && hoveredButton is null && hoveredProposal is null)
+                return;
+
+            hoveredButtonProposal = null;
+            hoveredButton = null;
+            if (hoveredProposal is not null)
+                hoveredProposal.IsHighlighted = false;
+
+            hoveredProposal = null;
+            parent.Invalidate();
+        }
+
         /// <summary>Highlights the proposal under the cursor and invalidates when the hit changes.
         /// Also dims the source circle annotation(s) via <see cref="IsHoveredSourceLocation"/>.
         /// </summary>

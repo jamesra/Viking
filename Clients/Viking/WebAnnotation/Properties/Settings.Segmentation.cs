@@ -243,7 +243,7 @@ namespace WebAnnotation.Properties
         }
 
         /// <summary>
-        /// True shows the closed-eye hide button on each annotation in pen mode. Keep the default in step with
+        /// True shows the closed-eye hide button on each annotation. Keep the default in step with
         /// <see cref="WebAnnotation.Global.AnnotationSettings.DEFAULT_PEN_HIDE_BUTTONS_ENABLED"/>.
         /// </summary>
         [global::System.Configuration.UserScopedSettingAttribute()]

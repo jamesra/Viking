@@ -1132,7 +1132,7 @@ namespace WebAnnotation
             /// <summary>Starting <see cref="PenHideButtonsEnabled"/>. Must match the DefaultSettingValue in Settings.Segmentation.cs.</summary>
             public const bool DEFAULT_PEN_HIDE_BUTTONS_ENABLED = true;
 
-            /// <summary>Whether annotations show their closed-eye hide button in pen mode (see AnnotationOverlay.PenHideButtons.cs).</summary>
+            /// <summary>Whether annotations show their closed-eye hide button (see AnnotationOverlay.PenHideButtons.cs).</summary>
             public static bool PenHideButtonsEnabled
             {
                 get => Properties.Settings.Default.PenHideButtonsEnabled;

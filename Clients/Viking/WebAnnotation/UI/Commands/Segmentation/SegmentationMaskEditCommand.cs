@@ -284,15 +284,36 @@ namespace WebAnnotation.UI.Commands.Segmentation
             }
             else if (!finished)
             {
-                ProposalButtonKind? hovered = Chrome()?.HitTest(e.X, e.Y);
-                if (hovered != hoveredButton)
-                {
-                    hoveredButton = hovered;
-                    Parent.Invalidate();
-                }
+                UpdateHoveredButton(e.X, e.Y);
             }
 
             base.OnMouseMove(sender, e);
+        }
+
+        /// <summary>A hovering pen highlights the button under it, as the mouse does.</summary>
+        protected override void OnPenMove(object sender, PenEventArgs e)
+        {
+            if (!dragging && !finished && !e.InContact)
+                UpdateHoveredButton(e.X, e.Y);
+
+            base.OnPenMove(sender, e);
+        }
+
+        /// <summary>The pen left range: nothing is under it.</summary>
+        protected override void OnPenLeaveRange(object sender, PenEventArgs e)
+        {
+            UpdateHoveredButton(int.MinValue / 2, int.MinValue / 2);
+            base.OnPenLeaveRange(sender, e);
+        }
+
+        private void UpdateHoveredButton(int x, int y)
+        {
+            ProposalButtonKind? hovered = Chrome()?.HitTest(x, y);
+            if (hovered != hoveredButton)
+            {
+                hoveredButton = hovered;
+                Parent.Invalidate();
+            }
         }
 
         /// <inheritdoc />

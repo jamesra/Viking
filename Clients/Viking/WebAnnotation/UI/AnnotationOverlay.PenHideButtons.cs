@@ -560,7 +560,7 @@ namespace WebAnnotation
         internal static TimeSpan CloseTime(TimeSpan fadeOut) => fadeOut > CloseLead ? fadeOut - CloseLead : TimeSpan.Zero;
     }
 
-    /// <summary>The closed-eye hide buttons drawn on annotations in pen mode.</summary>
+    /// <summary>The closed-eye hide buttons drawn on annotations.</summary>
     internal partial class AnnotationOverlay
     {
         /// <summary>Help for the eye, listed beside its press handler (<see cref="PenHideButtonAt"/>).</summary>
@@ -618,9 +618,12 @@ namespace WebAnnotation
             { Alpha = HaloAlpha * s.Alpha, ShowControlPoints = false })];
 
 
-        /// <summary>True while the eyes are shown: pen mode, the preference on, annotations shown, and no other command running.</summary>
+        /// <summary>
+        /// True while the eyes are shown: the preference on, annotations shown, and no other command running; with or without
+        /// pen mode (user, 2026-12-04).
+        /// </summary>
         private bool PenHideButtonsShown =>
-            Global.PenMode && Global.AnnotationSettings.PenHideButtonsEnabled &&
+            Global.AnnotationSettings.PenHideButtonsEnabled &&
             _Parent is not null && _Parent.ShowOverlays && IsCommandDefault();
 
         /// <summary>The eye of <paramref name="view"/> on screen now, or false when it is too small to show.</summary>

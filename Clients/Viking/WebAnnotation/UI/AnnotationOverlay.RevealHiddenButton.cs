@@ -16,7 +16,7 @@ using GeometryVector2 = Geometry.Vector2;
 namespace WebAnnotation
 {
     /// <summary>
-    /// The open-eye button in the viewer's top left corner, the counterpart of the closed eyes: shown in pen mode while the
+    /// The open-eye button in the viewer's top left corner, the counterpart of the closed eyes: shown while the
     /// default command runs and a location in view is hidden (Del or a closed eye). Clicking it brings back everything hidden
     /// on the section. It fades out as the last hidden location in view fades back in, at the same rate, and takes no click
     /// once it has started to fade.
@@ -78,9 +78,9 @@ namespace WebAnnotation
 
         private bool revealHiddenButtonHovered;
 
-        /// <summary>True while the open eye can show at all: pen mode, annotations shown, and the default command.</summary>
+        /// <summary>True while the open eye can show at all: annotations shown and the default command, in or out of pen mode.</summary>
         private bool RevealHiddenButtonAllowed =>
-            Global.PenMode && _Parent is not null && _Parent.ShowOverlays && IsCommandDefault();
+            _Parent is not null && _Parent.ShowOverlays && IsCommandDefault();
 
         /// <summary>Works out the open eye's opacity from the section's locations in view, before hidden ones are dropped.</summary>
         private void UpdateRevealHiddenButton(IEnumerable<LocationCanvasView> locationsInView)

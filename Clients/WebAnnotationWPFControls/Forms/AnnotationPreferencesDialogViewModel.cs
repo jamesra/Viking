@@ -814,7 +814,7 @@ namespace WebAnnotation.WPF.Forms
 
         private bool _penHideButtonsEnabled = true;
 
-        /// <summary>Draws the closed-eye hide button on each annotation in pen mode; one tap hides the annotation as Del does.</summary>
+        /// <summary>Draws the closed-eye hide button on each annotation; one tap hides the annotation as Del does.</summary>
         public bool PenHideButtonsEnabled
         {
             get => _penHideButtonsEnabled;

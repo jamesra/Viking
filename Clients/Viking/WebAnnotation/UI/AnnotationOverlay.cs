@@ -820,6 +820,8 @@ namespace WebAnnotation
 
             _Parent.MouseDown += new MouseEventHandler(OnMouseDown);
             _Parent.MouseMove += new MouseEventHandler(OnMouseMove);
+            _Parent.MouseLeave -= OnMouseLeaveViewer;
+            _Parent.MouseLeave += OnMouseLeaveViewer;
             _Parent.MouseUp += new MouseEventHandler(OnMouseUp);
             _Parent.KeyDown += new KeyEventHandler(OnKeyDown);
             _Parent.KeyUp += new KeyEventHandler(OnKeyUp);
@@ -1345,8 +1347,28 @@ namespace WebAnnotation
         {
         }
 
-        protected void OnPenLeaveRange(object sender, Viking.UI.PenEventArgs e)
+        /// <summary>
+        /// The pen lifted out of range: nothing is under it any more, so hover effects end as they do when the mouse moves
+        /// off (the eye plays its opening backwards, the highlighted annotation is released).
+        /// </summary>
+        protected void OnPenLeaveRange(object sender, Viking.UI.PenEventArgs e) => ClearPointerHover();
+
+        /// <summary>The mouse left the viewer: end hover effects, as for a pen leaving range.</summary>
+        protected void OnMouseLeaveViewer(object? sender, EventArgs e) => ClearPointerHover();
+
+        /// <summary>Ends every hover effect: the eye buttons close and the hovered annotation's highlight goes.</summary>
+        private void ClearPointerHover()
         {
+            autoPolygonizeController?.ClearHover();
+            // A point no button can be at.
+            UpdateHoveredPenHideButton(int.MinValue / 2, int.MinValue / 2);
+            UpdateHoveredRevealHiddenButton(int.MinValue / 2, int.MinValue / 2);
+            if (LastMouseOverObject is not null || mouseOverEffect.viewObj is not null)
+            {
+                mouseOverEffect.viewObj = null;
+                LastMouseOverObject = null;
+                InvalidateParent();
+            }
         }
 
         protected void OnPenContact(object sender, Viking.UI.PenEventArgs e)
@@ -1441,6 +1463,8 @@ namespace WebAnnotation
             }
             else
             {
+                // A hovering pen gets every hover effect the mouse does: the proposal and its buttons highlight too.
+                autoPolygonizeController?.UpdateHover(WorldPosition);
                 UpdateHoveredPenHideButton(e.X, e.Y);
                 UpdateHoveredRevealHiddenButton(e.X, e.Y);
                 ICanvasView NextMouseOverObject = ObjectAtPosition(WorldPosition, out double distance) as ICanvasView;

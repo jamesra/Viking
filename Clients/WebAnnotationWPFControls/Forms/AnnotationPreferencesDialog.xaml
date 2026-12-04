@@ -470,7 +470,7 @@
                                   Margin="5,5,5,10"/>
 
                         <!-- Pen Hide Buttons -->
-                        <CheckBox Content="Show hide (closed eye) buttons on annotations in pen mode"
+                        <CheckBox Content="Show hide (closed eye) buttons on annotations"
                                   IsChecked="{Binding PenHideButtonsEnabled, Mode=TwoWay}"
                                   ToolTip="A tap on an annotation's closed eye hides it for a while, as Del does; Insert brings it back."
                                   Margin="5,5,5,10"/>
