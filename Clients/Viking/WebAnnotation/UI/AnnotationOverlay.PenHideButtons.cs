@@ -748,9 +748,10 @@ namespace WebAnnotation
 
         /// <summary>
         /// The whole eye's opacity when fully open, times each part's own below: strokes and parts (user, 2026-12-04: slightly
-        /// more transparent, 0.75; back to 1 for now: separate strokes that cross, a lid and a pupil, still blend twice there).
+        /// more transparent, 0.75). The open eye is composited whole from <see cref="eyeLayer"/>, so where a lid crosses a
+        /// pupil the pixel blends once; drawn stroke by stroke, those crossings came out darker.
         /// </summary>
-        internal const float OpenEyeOpacity = 1f;
+        internal const float OpenEyeOpacity = 0.75f;
 
         /// <summary>Opacity of the coloured iris.</summary>
         private const float IrisAlpha = 0.9f;
@@ -1041,7 +1042,18 @@ namespace WebAnnotation
             public readonly List<PositionColorMeshModel> Meshes = [];
             public readonly List<VertexPositionColorTexture> ClosedEyes = [];
             public readonly List<PolyLineView> Glyphs = [];
+
+            /// <summary>Open, translucent eyes: their parts go to <see cref="LayerParts"/>, each composited once at its opacity.</summary>
+            public readonly List<(GeometryVector2 Center, double Radius, float Alpha)> Layered = [];
+
+            private EyeBatch? layerParts;
+
+            /// <summary>The parts of the <see cref="Layered"/> eyes, drawn at full strength into the offscreen layer.</summary>
+            public EyeBatch LayerParts => layerParts ??= new EyeBatch();
         }
+
+        /// <summary>The image open translucent eyes are drawn into before they are composited (<see cref="DrawEyes"/>).</summary>
+        private readonly OffscreenImageRenderer eyeLayer = new();
 
         /// <summary>
         /// Adds one eye at screen <paramref name="center"/> and <paramref name="radius"/> (pixels) to <paramref name="batch"/>,
@@ -1053,6 +1065,17 @@ namespace WebAnnotation
             float pop = (float)openness;
             float glyphAlpha = alpha * (restAlpha + (OpenEyeOpacity - restAlpha) * pop);
             float partAlpha = alpha * pop * OpenEyeOpacity;
+
+            // An open, translucent eye is drawn whole at the strokes' full strength into the offscreen layer, then
+            // composited once at the strokes' opacity, so where its lid crosses its pupil a pixel blends once. The parts
+            // keep their strength relative to the strokes (partAlpha <= glyphAlpha). A closed eye is one texture: direct.
+            if (openness > 0 && glyphAlpha > 0 && glyphAlpha < 1)
+            {
+                batch.Layered.Add((center, radius, glyphAlpha));
+                batch = batch.LayerParts;
+                partAlpha /= glyphAlpha;
+                glyphAlpha = 1;
+            }
 
             // Back to front, all cropped by the lids each frame: the sclera (white in people; in animals, whose iris
             // fills the opening, a darker shade of the iris for the corners), the iris in the species' colour, the
@@ -1087,8 +1110,50 @@ namespace WebAnnotation
             }
         }
 
-        /// <summary>Draws a batch of eyes: the coloured parts, then the closed eyes' quads, then the strokes over their halo.</summary>
+        /// <summary>
+        /// Draws a batch of eyes: those drawn directly, then the open translucent ones, rendered whole into
+        /// <see cref="eyeLayer"/> and composited one quad per eye at its opacity (eyes never overlap: they reserve their spots).
+        /// </summary>
         private void DrawEyes(GraphicsDevice graphicsDevice, VikingXNA.Scene scene, EyeBatch batch, double downsample)
+        {
+            DrawEyeParts(graphicsDevice, scene, batch, downsample);
+            if (batch.Layered.Count == 0 || basicEffect is null)
+                return;
+
+            Viewport viewport = scene.Viewport;
+            Texture2D image = eyeLayer.Render(graphicsDevice, viewport.Width, viewport.Height,
+                device => DrawEyeParts(device, scene, batch.LayerParts, downsample));
+
+            List<VertexPositionColorTexture> quads = new(batch.Layered.Count * 6);
+            foreach ((GeometryVector2 center, double radius, float alpha) in batch.Layered)
+                AddLayerQuad(quads, center, radius * EyeLayerPadding + HaloPixels + 2, alpha, viewport);
+
+            OffscreenImageRenderer.DrawTexturedQuads(graphicsDevice, scene, basicEffect, image, quads);
+        }
+
+        /// <summary>How far an eye's image reaches past its radius: the lid corners' stroke ends and lashes.</summary>
+        private const double EyeLayerPadding = 1.2;
+
+        /// <summary>
+        /// Adds the two triangles of the screen square of half-size <paramref name="halfSize"/> around <paramref name="center"/>,
+        /// mapped to world, textured with the same pixels of the viewport-sized layer image and tinted by <paramref name="alpha"/>.
+        /// </summary>
+        private void AddLayerQuad(List<VertexPositionColorTexture> vertices, GeometryVector2 center, double halfSize, float alpha, Viewport viewport)
+        {
+            VertexPositionColorTexture Corner(double dx, double dy)
+            {
+                double x = center.X + dx * halfSize, y = center.Y + dy * halfSize;
+                GeometryVector2 world = _Parent.ScreenToWorld(x, y);
+                return new VertexPositionColorTexture(new Microsoft.Xna.Framework.Vector3((float)world.X, (float)world.Y, 0), Color.White * alpha,
+                    new Microsoft.Xna.Framework.Vector2((float)(x / viewport.Width), (float)(y / viewport.Height)));
+            }
+
+            VertexPositionColorTexture topLeft = Corner(-1, -1), topRight = Corner(1, -1), bottomLeft = Corner(-1, 1), bottomRight = Corner(1, 1);
+            vertices.AddRange([topLeft, topRight, bottomLeft, topRight, bottomRight, bottomLeft]);
+        }
+
+        /// <summary>Draws eye parts: the coloured parts, then the closed eyes' quads, then the strokes over their halo.</summary>
+        private void DrawEyeParts(GraphicsDevice graphicsDevice, VikingXNA.Scene scene, EyeBatch batch, double downsample)
         {
             if (batch.Meshes.Count > 0 && basicEffect is not null)
             {
@@ -1217,50 +1282,8 @@ namespace WebAnnotation
         /// <summary>Draws every closed eye in one call: textured quads, trilinear filtered, over what is drawn.</summary>
         private static void DrawClosedEyes(GraphicsDevice device, VikingXNA.Scene scene, List<VertexPositionColorTexture> vertices)
         {
-            if (basicEffect is null)
-                return;
-
-            BlendState blend = device.BlendState;
-            DepthStencilState depth = device.DepthStencilState;
-            RasterizerState raster = device.RasterizerState;
-            SamplerState sampler = device.SamplerStates[0];
-            bool textureEnabled = basicEffect.TextureEnabled;
-            bool vertexColorEnabled = basicEffect.VertexColorEnabled;
-            bool lightingEnabled = basicEffect.LightingEnabled;
-            Texture2D? previousTexture = basicEffect.Texture;
-            try
-            {
-                device.BlendState = BlendState.AlphaBlend;
-                device.DepthStencilState = DepthStencilState.None;
-                device.RasterizerState = RasterizerState.CullNone;
-
-                basicEffect.SetScene(scene);
-                basicEffect.LightingEnabled = false;
-                basicEffect.TextureEnabled = true;
-                basicEffect.VertexColorEnabled = true;
-                basicEffect.Alpha = 1f;
-                basicEffect.DiffuseColor = Microsoft.Xna.Framework.Vector3.One;
-                basicEffect.Texture = ClosedEyeTexture(device);
-
-                VertexPositionColorTexture[] array = [.. vertices];
-                foreach (EffectPass pass in basicEffect.CurrentTechnique.Passes)
-                {
-                    pass.Apply();
-                    device.SamplerStates[0] = SamplerState.LinearClamp;
-                    device.DrawUserPrimitives(PrimitiveType.TriangleList, array, 0, array.Length / 3);
-                }
-            }
-            finally
-            {
-                basicEffect.Texture = previousTexture;
-                basicEffect.TextureEnabled = textureEnabled;
-                basicEffect.VertexColorEnabled = vertexColorEnabled;
-                basicEffect.LightingEnabled = lightingEnabled;
-                device.BlendState = blend;
-                device.DepthStencilState = depth;
-                device.RasterizerState = raster;
-                device.SamplerStates[0] = sampler;
-            }
+            if (basicEffect is not null)
+                OffscreenImageRenderer.DrawTexturedQuads(device, scene, basicEffect, ClosedEyeTexture(device), vertices);
         }
 
         /// <summary>A world-space mesh of eye-unit triangles (x right, y down) around a screen centre, in one premultiplied colour.</summary>

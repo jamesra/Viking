@@ -59,6 +59,14 @@ namespace VikingXNAWinForms
         /// Constructor is private, because this is a singleton class:
         /// client controls should use the public AddRef method instead.
         /// </summary>
+        /// <summary>
+        /// The back buffer keeps its contents when another target is bound and it is bound again, so an overlay can render
+        /// an image offscreen in the middle of a frame (<c>OffscreenImageRenderer</c>). With DiscardContents MonoGame clears
+        /// the back buffer to its discard colour on every rebind, wiping what the frame had drawn. Every frame clears the
+        /// back buffer itself before drawing (SectionViewerControl), so nothing relied on that clear.
+        /// </summary>
+        private const RenderTargetUsage BackBufferUsage = RenderTargetUsage.PreserveContents;
+
         GraphicsDeviceService(IntPtr windowHandle, int width, int height)
         {
             parameters = new PresentationParameters
@@ -69,7 +77,7 @@ namespace VikingXNAWinForms
                 DepthStencilFormat = DepthFormat.Depth24Stencil8,
 
                 DeviceWindowHandle = windowHandle,
-                RenderTargetUsage = RenderTargetUsage.DiscardContents,
+                RenderTargetUsage = BackBufferUsage,
                 IsFullScreen = false
             };
 
@@ -189,7 +197,7 @@ namespace VikingXNAWinForms
             parameters.BackBufferHeight = Math.Max(1, height);
             parameters.DepthStencilFormat = DepthFormat.Depth24Stencil8;
             parameters.IsFullScreen = false;
-            parameters.RenderTargetUsage = RenderTargetUsage.DiscardContents;
+            parameters.RenderTargetUsage = BackBufferUsage;
 
             try
             {
