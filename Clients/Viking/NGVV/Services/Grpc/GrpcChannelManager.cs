@@ -41,7 +41,7 @@ namespace Viking.Services.Grpc
 
                         // The segmentation server no longer has a cleartext listener, so every
                         // channel is TLS whatever scheme the saved endpoint was written with.
-                        _channel = new Channel(target.Target, new SslCredentials(), CreateChannelOptions());
+                        _channel = new Channel(target.Target, Viking.UI.WPF.Services.GrpcTrust.Credentials, CreateChannelOptions());
                         _currentServiceUrl = target.ChannelKey;
 
                         Trace.WriteLine(target.UpgradedFromPlaintext

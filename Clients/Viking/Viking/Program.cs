@@ -507,7 +507,7 @@ namespace Viking
                 Grpc.Core.Channel channel = channels.GetOrAdd(uri.Authority, _ => new Grpc.Core.Channel(
                     uri.Host,
                     uri.Port,
-                    uri.Scheme == Uri.UriSchemeHttps ? new Grpc.Core.SslCredentials() : Grpc.Core.ChannelCredentials.Insecure));
+                    uri.Scheme == Uri.UriSchemeHttps ? Viking.UI.WPF.Services.GrpcTrust.Credentials : Grpc.Core.ChannelCredentials.Insecure));
                 return Grpc.Core.Interceptors.CallInvokerExtensions.Intercept(
                     new Grpc.Core.DefaultCallInvoker(channel),
                     Viking.Services.Grpc.ShutdownCancellationInterceptor.Instance);
