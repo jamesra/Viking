@@ -14,16 +14,16 @@ using GeometryVector2 = Geometry.Vector2;
 namespace WebAnnotation
 {
     /// <summary>
-    /// Where the closed-eye hide button of an annotation goes on screen, and how big it is. Pure screen arithmetic so tests
-    /// can pin it without a viewer.
+    /// Where the closed-eye hide button of an annotation goes, and how big it is. Pure arithmetic so tests can pin it
+    /// without a viewer.
     /// </summary>
     /// <remarks>
-    /// Size: half the on-screen radius of the overlapped-link markers ("link icons", <see cref="OverlappedLinkCircleView"/>),
-    /// which on a circle annotation are <see cref="LabelLayout.CircleMarkerRadius"/> of its radius. Shapes other than
-    /// circles use half the shorter side of their bounding box as that radius.
-    /// Place: just outside the annotation's upper-right edge on screen. On a circle the eye touches the outline from outside
-    /// at 45°, so it never covers the link markers (all inside the circle, within 0.92 of its radius) or the auto-segmentation
-    /// buttons (inside the proposal ring); other shapes put it on the upper-right corner of their bounding box.
+    /// The eye sits inside the shape it marks (user, 2026-12-03):
+    /// - a circle: at its centre, half the size of the overlapped-link markers ("link icons",
+    ///   <see cref="LabelLayout.CircleMarkerRadius"/> of the radius);
+    /// - a polygon or closed curve: at the centre of its largest inscribed circle, sized as for that circle;
+    /// - a polyline or open curve: at the midpoint of its longest segment, the size of a vertex point, and only when that
+    ///   segment has room for it between its two end vertices.
     /// </remarks>
     internal static class PenHideButtonLayout
     {
@@ -33,36 +33,52 @@ namespace WebAnnotation
         /// <summary>Below this radius in screen pixels the eye is neither drawn nor clickable: too small to aim at.</summary>
         internal const double MinimumRadiusPixels = 4;
 
-        /// <summary>The link markers' radius in world units for an annotation with this bounding box and, if a circle, this circle.</summary>
-        internal static double LinkMarkerWorldRadius(Geometry.Rectangle worldBounds, Circle? circle) =>
-            LabelLayout.CircleMarkerRadius * (circle?.Radius ?? Math.Min(worldBounds.Width, worldBounds.Height) / 2.0);
+        /// <summary>The eye of a circle (or a polygon's inscribed circle) in world units: its centre, half a link marker.</summary>
+        internal static (GeometryVector2 Center, double Radius) InsideCircle(Circle circle) =>
+            (circle.Center, LabelLayout.CircleMarkerRadius * circle.Radius * FractionOfLinkMarker);
+
+        /// <summary>The eye of a polygon in world units: inside it, at its largest inscribed circle.</summary>
+        internal static (GeometryVector2 Center, double Radius) InsidePolygon(Polygon polygon) =>
+            InsideCircle(polygon.MaximumInscribedCircle());
 
         /// <summary>
-        /// The eye's screen centre and radius for an annotation, through <paramref name="worldToScreen"/>.
+        /// The eye of a polyline in world units: the midpoint of its longest segment, the size of a vertex point; null when
+        /// that segment is too short to fit the eye between the vertex points at its ends (four vertex radii).
+        /// </summary>
+        internal static (GeometryVector2 Center, double Radius)? OnLongestSegment(IReadOnlyList<GeometryVector2> points, double vertexRadius)
+        {
+            if (points is null || points.Count < 2 || !(vertexRadius > 0))
+                return null;
+
+            int longest = 0;
+            double length = -1;
+            for (int i = 0; i + 1 < points.Count; i++)
+            {
+                double d = GeometryVector2.Distance(points[i], points[i + 1]);
+                if (d > length)
+                {
+                    length = d;
+                    longest = i;
+                }
+            }
+
+            if (length < 4 * vertexRadius)
+                return null;
+
+            GeometryVector2 a = points[longest], b = points[longest + 1];
+            return (new GeometryVector2((a.X + b.X) / 2, (a.Y + b.Y) / 2), vertexRadius);
+        }
+
+        /// <summary>
+        /// The eye's screen centre and radius for a world spot, through <paramref name="worldToScreen"/>.
         /// False when it would be smaller than <see cref="MinimumRadiusPixels"/>.
         /// </summary>
-        internal static bool TryPlace(Geometry.Rectangle worldBounds, Circle? circle, Func<GeometryVector2, GeometryVector2> worldToScreen,
+        internal static bool TryPlace(GeometryVector2 worldCenter, double worldRadius, Func<GeometryVector2, GeometryVector2> worldToScreen,
                                       out GeometryVector2 screenCenter, out double screenRadius)
         {
-            double worldRadius = LinkMarkerWorldRadius(worldBounds, circle) * FractionOfLinkMarker;
-            GeometryVector2 anchor = circle?.Center ?? worldBounds.Center;
-            GeometryVector2 anchorScreen = worldToScreen(anchor);
-            double pixelsPerWorld = GeometryVector2.Distance(anchorScreen, worldToScreen(anchor + new GeometryVector2(1, 0)));
+            screenCenter = worldToScreen(worldCenter);
+            double pixelsPerWorld = GeometryVector2.Distance(screenCenter, worldToScreen(worldCenter + new GeometryVector2(1, 0)));
             screenRadius = worldRadius * pixelsPerWorld;
-
-            if (circle is Circle c)
-            {
-                // Screen x right, y down: the up-right diagonal, outside the outline by the eye's own radius.
-                double reach = c.Radius * pixelsPerWorld + screenRadius;
-                double diagonal = reach / Math.Sqrt(2);
-                screenCenter = new GeometryVector2(anchorScreen.X + diagonal, anchorScreen.Y - diagonal);
-            }
-            else
-            {
-                GeometryVector2[] corners = [.. new[] { worldBounds.LowerLeft, worldBounds.LowerRight, worldBounds.UpperLeft, worldBounds.UpperRight }.Select(worldToScreen)];
-                screenCenter = new GeometryVector2(corners.Max(p => p.X), corners.Min(p => p.Y));
-            }
-
             return screenRadius >= MinimumRadiusPixels;
         }
 
@@ -115,9 +131,67 @@ namespace WebAnnotation
             _Parent is not null && _Parent.ShowOverlays && IsCommandDefault();
 
         /// <summary>The eye of <paramref name="view"/> on screen now, or false when it is too small to show.</summary>
-        private bool TryPlacePenHideButton(LocationCanvasView view, out GeometryVector2 center, out double radius) =>
-            PenHideButtonLayout.TryPlace(view.BoundingBox, (view as LocationCircleViewBase)?.VolumeCircle,
+        private bool TryPlacePenHideButton(LocationCanvasView view, out GeometryVector2 center, out double radius)
+        {
+            center = default;
+            radius = 0;
+            if (PenHideButtonSpot(view) is not { } spot)
+                return false;
+
+            return PenHideButtonLayout.TryPlace(spot.Center, spot.Radius,
                 world => _Parent.WorldToScreen(world.X, world.Y), out center, out radius);
+        }
+
+        /// <summary>
+        /// The eye's world spot per view. A view is rebuilt when its shape changes, so the view instance is the key; the
+        /// inscribed-circle search is too slow to repeat every frame.
+        /// </summary>
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<LocationCanvasView, Tuple<GeometryVector2, double>> penHideSpots = new();
+
+        /// <summary>The eye's world centre and radius for a view (<see cref="PenHideButtonLayout"/>), or null when it gets none.</summary>
+        private static (GeometryVector2 Center, double Radius)? PenHideButtonSpot(LocationCanvasView view)
+        {
+            switch (view)
+            {
+                case LocationCircleViewBase circle:
+                    return PenHideButtonLayout.InsideCircle(circle.VolumeCircle);
+                case LocationPolygonView:
+                case LocationClosedCurveView:
+                    Tuple<GeometryVector2, double> cached = penHideSpots.GetValue(view, v =>
+                    {
+                        Polygon? polygon = InteriorOf(v);
+                        if (polygon is null)
+                            return Tuple.Create(default(GeometryVector2), 0.0);
+                        (GeometryVector2 c, double r) = PenHideButtonLayout.InsidePolygon(polygon);
+                        return Tuple.Create(c, r);
+                    });
+                    return cached.Item2 > 0 ? (cached.Item1, cached.Item2) : null;
+                case LocationLineViewBase line:
+                    return PenHideButtonLayout.OnLongestSegment(line.VolumeControlPoints, line.ControlPointRadius);
+                default:
+                    return null;
+            }
+        }
+
+        /// <summary>The area a polygon or closed curve encloses, or null when its ring is not a valid polygon.</summary>
+        private static Polygon? InteriorOf(LocationCanvasView view)
+        {
+            if (view is LocationPolygonView polygonView)
+                return polygonView.VolumePolygon;
+
+            GeometryVector2[] points = ((LocationClosedCurveView)view).VolumeCurveControlPoints;
+            if (points.Length < 3)
+                return null;
+
+            try
+            {
+                return new Polygon([.. points, points[0]]);
+            }
+            catch (ArgumentException)
+            {
+                return null;
+            }
+        }
 
         /// <summary>
         /// The eye button at a screen point, topmost (last drawn) first, or null. A left click or pen tap hides its annotation

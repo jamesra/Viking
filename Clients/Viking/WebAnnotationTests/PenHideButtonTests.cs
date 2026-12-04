@@ -15,8 +15,8 @@ using AnnotationSettings = WebAnnotation.Global.AnnotationSettings;
 namespace WebAnnotationTests
 {
     /// <summary>
-    /// The closed-eye hide button drawn on annotations in pen mode: half the size of the overlapped-link markers, placed just
-    /// outside the annotation's upper-right edge clear of the markers, hiding its annotation exactly as Del does, and its
+    /// The closed-eye hide button drawn on annotations in pen mode: half the size of the overlapped-link markers, placed inside
+    /// the shape it marks (polylines: on the longest segment), hiding its annotation exactly as Del does, and its
     /// "never show" preference.
     /// </summary>
     [TestClass]
@@ -26,48 +26,53 @@ namespace WebAnnotationTests
         private static Vector2 ToScreen(Vector2 world) => new(world.X * 2, 1000 - world.Y * 2);
 
         [TestMethod]
-        public void EyeIsHalfTheLinkMarkerSize()
+        public void EyeOnACircleIsAtItsCentreHalfTheLinkMarkerSize()
         {
             Circle circle = new(new Vector2(100, 100), 60);
-            Assert.IsTrue(PenHideButtonLayout.TryPlace(circle.BoundingBox, circle, ToScreen, out _, out double radius));
+            (Vector2 world, double worldRadius) = PenHideButtonLayout.InsideCircle(circle);
+            Assert.IsTrue(PenHideButtonLayout.TryPlace(world, worldRadius, ToScreen, out Vector2 center, out double radius));
 
-            double markerPixels = LabelLayout.CircleMarkerRadius * 60 * 2;
-            Assert.AreEqual(markerPixels / 2, radius, 1e-9);
+            Assert.AreEqual(ToScreen(circle.Center), center);
+            Assert.AreEqual(LabelLayout.CircleMarkerRadius * 60 * 2 / 2, radius, 1e-9);
             Assert.AreEqual(10.0, radius, 1e-9);
         }
 
         [TestMethod]
-        public void EyeOnACircleSitsOutsideItsUpperRightEdgeClearOfTheMarkers()
+        public void EyeOnAPolygonIsInsideIt()
         {
-            Circle circle = new(new Vector2(100, 100), 60);
-            PenHideButtonLayout.TryPlace(circle.BoundingBox, circle, ToScreen, out Vector2 center, out double radius);
+            // An L: the bounding-box centre (60, 60) is outside it.
+            Polygon l = new([new(0, 0), new(120, 0), new(120, 40), new(40, 40), new(40, 120), new(0, 120), new(0, 0)]);
+            (Vector2 center, double radius) = PenHideButtonLayout.InsidePolygon(l);
 
-            Vector2 circleCenter = ToScreen(circle.Center);
-            double circleRadius = 120;
-            Assert.IsTrue(center.X > circleCenter.X && center.Y < circleCenter.Y, "up and right on screen");
-            Assert.AreEqual(circleRadius + radius, Vector2.Distance(center, circleCenter), 1e-9, "touches the outline from outside");
-
-            // Link markers lie on an arc at 0.75 of the radius with radius 1/6, so all are inside 0.92 of the circle.
-            double outermostMarker = (0.75 + LabelLayout.CircleMarkerRadius) * circleRadius;
-            Assert.IsTrue(Vector2.Distance(center, circleCenter) - radius >= outermostMarker);
+            Assert.IsTrue(l.Contains(new Circle(center, radius)), "the whole eye is inside");
+            Assert.IsTrue(radius > 0);
         }
 
         [TestMethod]
-        public void EyeOnOtherShapesSitsOnTheBoundingBoxUpperRightCorner()
+        public void EyeOnAPolylineIsAtTheLongestSegmentsMidpointVertexSized()
         {
-            Rectangle box = new(new Vector2(0, 0), new Vector2(120, 60));
-            Assert.IsTrue(PenHideButtonLayout.TryPlace(box, null, ToScreen, out Vector2 center, out double radius));
+            Vector2[] line = [new(0, 0), new(10, 0), new(10, 100), new(20, 100)];
+            (Vector2 Center, double Radius)? spot = PenHideButtonLayout.OnLongestSegment(line, 5);
 
-            Assert.AreEqual(240, center.X, 1e-9);
-            Assert.AreEqual(1000 - 120, center.Y, 1e-9);
-            Assert.AreEqual(LabelLayout.CircleMarkerRadius * 30 * 2 / 2, radius, 1e-9);
+            Assert.IsNotNull(spot);
+            Assert.AreEqual(new Vector2(10, 50), spot.Value.Center);
+            Assert.AreEqual(5, spot.Value.Radius);
+        }
+
+        [TestMethod]
+        public void PolylineWithNoRoomForTheEyeGetsNone()
+        {
+            Vector2[] line = [new(0, 0), new(19, 0), new(19, 19)];
+            Assert.IsNull(PenHideButtonLayout.OnLongestSegment(line, 5), "19 < four vertex radii");
+            Assert.IsNotNull(PenHideButtonLayout.OnLongestSegment([new(0, 0), new(20, 0)], 5));
         }
 
         [TestMethod]
         public void TooSmallToAimAtIsNotShown()
         {
             Circle circle = new(new Vector2(0, 0), 6);
-            Assert.IsFalse(PenHideButtonLayout.TryPlace(circle.BoundingBox, circle, ToScreen, out _, out _));
+            (Vector2 world, double worldRadius) = PenHideButtonLayout.InsideCircle(circle);
+            Assert.IsFalse(PenHideButtonLayout.TryPlace(world, worldRadius, ToScreen, out _, out _));
         }
 
         [TestMethod]

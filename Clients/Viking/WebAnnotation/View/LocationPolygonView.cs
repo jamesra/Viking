@@ -48,7 +48,7 @@ namespace WebAnnotation.View
         private ICollection<long> overlappedLinks = [];
         private LocationInteriorHoleView[]? InteriorHoleViews;
         private SolidPolygonView polygonMesh;
-        private readonly Polygon VolumePolygon;
+        internal readonly Polygon VolumePolygon;
         private Polygon SmoothedVolumePolygon;
         private readonly PointSetView ControlPointView;
 
