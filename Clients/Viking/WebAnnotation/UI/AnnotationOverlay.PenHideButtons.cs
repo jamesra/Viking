@@ -481,6 +481,54 @@ namespace WebAnnotation
             return PupilKind.Round;
         }
 
+        /// <summary>How far an open eye glances from the centre, in eye units: the pupil stays inside the opening.</summary>
+        internal const double GazeReachX = 0.15, GazeReachY = 0.06;
+
+        /// <summary>How long a glance takes from one fixation to the next, in seconds (saccades last tens of milliseconds).</summary>
+        internal const double SaccadeSeconds = 0.04;
+
+        /// <summary>
+        /// Where <paramref name="key"/>'s eye looks at <paramref name="seconds"/>, as an offset of its iris in eye units
+        /// (user, 2026-12-04: saccades). Fixation k starts at k + 0.5 h(k) seconds, h a hash of the key and k in [0, 1), so
+        /// fixations last 0.5 to 1.5 s; each looks at a point inside the ellipse of <see cref="GazeReachX"/> by
+        /// <see cref="GazeReachY"/>, a third of them straight ahead, and the move to it takes <see cref="SaccadeSeconds"/>,
+        /// eased. The same key and time give the same gaze.
+        /// </summary>
+        internal static GeometryVector2 GazeOffset(long key, double seconds)
+        {
+            ulong Hash(long k, long n, ulong salt)
+            {
+                ulong h = unchecked((ulong)k * 0x9E3779B97F4A7C15UL ^ (ulong)n * 0xC2B2AE3D27D4EB4FUL ^ salt);
+                h ^= h >> 31;
+                h = unchecked(h * 0xBF58476D1CE4E5B9UL);
+                h ^= h >> 29;
+                return h;
+            }
+
+            double Unit(long n, ulong salt) => (Hash(key, n, salt) >> 11) * (1.0 / (1UL << 53));
+            double Start(long n) => n + 0.5 * Unit(n, 1);
+            GeometryVector2 Target(long n)
+            {
+                if (Unit(n, 2) < 1.0 / 3)
+                    return new GeometryVector2(0, 0);
+
+                double angle = 2 * Math.PI * Unit(n, 3), reach = Math.Sqrt(Unit(n, 4));
+                return new GeometryVector2(GazeReachX * reach * Math.Cos(angle), GazeReachY * reach * Math.Sin(angle));
+            }
+
+            long slot = (long)Math.Floor(seconds);
+            if (seconds < Start(slot))
+                return Target(slot - 1);
+
+            double t = (seconds - Start(slot)) / SaccadeSeconds;
+            if (t >= 1)
+                return Target(slot);
+
+            double s = t * t * (3 - 2 * t);
+            GeometryVector2 from = Target(slot - 1), to = Target(slot);
+            return new GeometryVector2(from.X + (to.X - from.X) * s, from.Y + (to.Y - from.Y) * s);
+        }
+
         /// <summary>
         /// How often each pupil appears, in percent, summing to 100 (user, 2026-12-04): people most often, the cuttlefish
         /// rarest.
@@ -1052,6 +1100,9 @@ namespace WebAnnotation
             public EyeBatch LayerParts => layerParts ??= new EyeBatch();
         }
 
+        /// <summary>The time open eyes glance by (<see cref="PenHideButtonLayout.GazeOffset"/>).</summary>
+        private static readonly System.Diagnostics.Stopwatch GazeClock = System.Diagnostics.Stopwatch.StartNew();
+
         /// <summary>The image open translucent eyes are drawn into before they are composited (<see cref="DrawEyes"/>).</summary>
         private readonly OffscreenImageRenderer eyeLayer = new();
 
@@ -1081,6 +1132,14 @@ namespace WebAnnotation
             // fills the opening, a darker shade of the iris for the corners), the iris in the species' colour, the
             // dark pupil, then the third eyelid, a milky sheet, for animals that have one.
             PenHideButtonLayout.EyeAnatomy anatomy = PenHideButtonLayout.AnatomyOf(PenHideButtonLayout.PupilOf(key));
+            if (openness > 0)
+            {
+                // An open eye glances around; the lids crop the moved iris. Times openness, so a closing eye looks ahead.
+                GeometryVector2 gaze = PenHideButtonLayout.GazeOffset(key, GazeClock.Elapsed.TotalSeconds);
+                anatomy = anatomy with { IrisCenter = new GeometryVector2(anatomy.IrisCenter.X + gaze.X * openness, anatomy.IrisCenter.Y + gaze.Y * openness) };
+                VikingXNAGraphics.FrameRequests.Request("eye gaze");
+            }
+
             Color irisColor = PenHideButtonLayout.IrisColorOf(key, anatomy);
             Color scleraColor = anatomy.WhiteSclera ? ScleraColor : new Color(irisColor.ToVector3() * AnimalScleraShade);
             AddEyeMesh(batch.Meshes, PenHideButtonLayout.ScleraTriangles(openness), center, radius, scleraColor * (ScleraAlpha * partAlpha));

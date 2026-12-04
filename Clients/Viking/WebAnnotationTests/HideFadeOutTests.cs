@@ -150,6 +150,36 @@ namespace WebAnnotationTests
         }
 
         [TestMethod]
+        public void GazeStaysInReachIsRepeatableAndHoldsBetweenGlances()
+        {
+            Random random = new(7);
+            for (int i = 0; i < 10000; i++)
+            {
+                long key = random.Next();
+                double seconds = random.NextDouble() * 1000;
+                Vector2 gaze = PenHideButtonLayout.GazeOffset(key, seconds);
+                double e = (gaze.X / PenHideButtonLayout.GazeReachX) * (gaze.X / PenHideButtonLayout.GazeReachX) +
+                           (gaze.Y / PenHideButtonLayout.GazeReachY) * (gaze.Y / PenHideButtonLayout.GazeReachY);
+                Assert.IsTrue(e <= 1 + 1e-9, $"key {key} at {seconds} s looks out of reach: {gaze}");
+                Assert.AreEqual(gaze, PenHideButtonLayout.GazeOffset(key, seconds), "the same key and time give the same gaze");
+            }
+
+            // Mostly still: over 20 s, the gaze moves in only a few short glances.
+            int moving = 0;
+            Vector2 previous = PenHideButtonLayout.GazeOffset(42, 0);
+            for (int ms = 1; ms <= 20000; ms++)
+            {
+                Vector2 now = PenHideButtonLayout.GazeOffset(42, ms / 1000.0);
+                if (now != previous)
+                    moving++;
+                previous = now;
+            }
+
+            Assert.IsTrue(moving <= 20 * PenHideButtonLayout.SaccadeSeconds * 1000 + 20, $"moved during {moving} ms of 20 s");
+            Assert.IsTrue(moving > 0, "it glances");
+        }
+
+        [TestMethod]
         public void PupilKindsFollowTheRarityTableAndALocationKeepsItsEye()
         {
             Assert.AreEqual(100, PenHideButtonLayout.PupilRarity.Sum(r => r.Percent), "the rarities sum to 100%");
