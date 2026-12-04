@@ -249,8 +249,8 @@ namespace WebAnnotationTests
                 Assert.IsTrue(together <= sclera + 1e-6, $"{kind}: iris and pupil fit inside the opening");
             }
 
-            Assert.IsTrue(PenHideButtonLayout.Human.WhiteSclera);
-            Assert.IsFalse(PenHideButtonLayout.Cat.WhiteSclera || PenHideButtonLayout.Frog.WhiteSclera);
+            Assert.IsTrue(PenHideButtonLayout.Human.WhiteSclera && PenHideButtonLayout.Cat.WhiteSclera && PenHideButtonLayout.CatMidLight.WhiteSclera && PenHideButtonLayout.Goat.WhiteSclera, "mammals: white");
+            Assert.IsFalse(PenHideButtonLayout.Cuttlefish.WhiteSclera || PenHideButtonLayout.Skate.WhiteSclera || PenHideButtonLayout.Gecko.WhiteSclera || PenHideButtonLayout.Frog.WhiteSclera, "no white outside mammals");
             Assert.AreEqual(0, PenHideButtonLayout.ScleraTriangles(0).Count, "closed: no sclera");
         }
 

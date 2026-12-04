@@ -277,7 +277,7 @@ namespace WebAnnotation
         internal static readonly EyeAnatomy Cat = new(AnimalIrisCenter, AnimalIrisRadius, (u, v) => InEllipse(u, v, 0.1, 0.85),
             [new(214, 162, 40) /* gold */, new(184, 180, 64) /* yellow-green */, new(112, 162, 72) /* green */,
              new(192, 112, 40) /* copper */, new(104, 156, 210) /* blue, as in Siamese */],
-            ThirdEyelid: true, Lashes: true, WhiteSclera: false);
+            ThirdEyelid: true, Lashes: true, WhiteSclera: true); // mammals: white, seen only at the corners (user, 2026-12-04)
 
         /// <summary>
         /// A cat's pupil in mid light: a vertical lens (the overlap of two circles), <see cref="CatMidLightHalfWidth"/> wide and
@@ -303,7 +303,7 @@ namespace WebAnnotation
             (u, v) => Math.Pow(Math.Abs(u / 0.72), 4) + Math.Pow(Math.Abs(v / 0.24), 4) < 1,
             [new(198, 148, 58) /* amber */, new(206, 186, 112) /* pale gold */, new(138, 94, 50) /* brown */,
              new(132, 172, 204) /* blue */],
-            ThirdEyelid: true, Lashes: true, WhiteSclera: false);
+            ThirdEyelid: true, Lashes: true, WhiteSclera: true); // mammals: white, seen only at the corners
 
         /// <summary>
         /// A cuttlefish's W: a band along the curve v = 0.05 - 0.25 cos(2 pi u / 0.8), up at the middle and the ends, down
@@ -989,8 +989,15 @@ namespace WebAnnotation
 
             if (batch.Glyphs.Count > 0)
             {
-                PolyLineView.Draw(graphicsDevice, scene, OverlayStyle.Alpha, HaloFor(batch.Glyphs, downsample));
-                PolyLineView.Draw(graphicsDevice, scene, OverlayStyle.Alpha, [.. batch.Glyphs]);
+                // Each pass at a fresh stencil value with a Greater test, so a pixel is blended once: the round-capped
+                // segments overlap at every vertex, and a translucent eye showed those overlaps as dots (user, 2026-12-04).
+                // The strokes then go over the halo, which is one value lower. The value stays raised so what is drawn
+                // later still passes over the eyes.
+                int stencil = DeviceStateManager.GetDepthStencilValue(graphicsDevice);
+                DeviceStateManager.SetDepthStencilValue(graphicsDevice, stencil + 1);
+                PolyLineView.Draw(graphicsDevice, scene, OverlayStyle.Alpha, HaloFor(batch.Glyphs, downsample), CompareFunction.Greater);
+                DeviceStateManager.SetDepthStencilValue(graphicsDevice, stencil + 2);
+                PolyLineView.Draw(graphicsDevice, scene, OverlayStyle.Alpha, [.. batch.Glyphs], CompareFunction.Greater);
             }
         }
 
