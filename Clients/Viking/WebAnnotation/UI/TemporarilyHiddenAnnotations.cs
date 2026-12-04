@@ -33,7 +33,14 @@ namespace WebAnnotation.UI
         /// <summary>The key an auto-segmentation ring is hidden under: its lowest source location, which survives the ring being rebuilt.</summary>
         public readonly record struct RingKey(long LocationId);
 
-        private readonly record struct Entry(DateTime FadeStart, DateTime Expiry, TimeSpan FadeLength);
+        /// <summary>
+        /// One hidden key: it fades out from <paramref name="HideStart"/> over <paramref name="FadeOutLength"/>, stays
+        /// invisible, then fades back in from <paramref name="FadeStart"/> until <paramref name="Expiry"/>.
+        /// </summary>
+        private readonly record struct Entry(DateTime FadeStart, DateTime Expiry, TimeSpan FadeLength, DateTime HideStart, TimeSpan FadeOutLength)
+        {
+            public DateTime FadeOutEnd => HideStart + FadeOutLength;
+        }
 
         private readonly object gate = new();
         private readonly Dictionary<object, Entry> entryByKey = [];
@@ -80,27 +87,36 @@ namespace WebAnnotation.UI
 
         /// <summary>
         /// Hides <paramref name="view"/> for <paramref name="duration"/>, restarting the time if it is already hidden. It is
-        /// invisible until the last <see cref="FadeFraction"/> of that time, then fades back in.
+        /// invisible until the last <see cref="FadeFraction"/> of that time, then fades back in. With a
+        /// <paramref name="fadeOut"/> it first fades out over that time (the last quarter of a sine wave); it cannot be
+        /// picked from the moment it is hidden.
         /// </summary>
         /// <returns>False when Del cannot hide this kind of view.</returns>
-        public bool Hide(object view, TimeSpan duration)
+        public bool Hide(object view, TimeSpan duration, TimeSpan fadeOut = default)
         {
             object? key = KeyOf(view);
             if (key is null)
                 return false;
 
             TimeSpan fadeLength = TimeSpan.FromTicks((long)(duration.Ticks * FadeFraction));
-            DateTime expiry = utcNow() + duration;
+            DateTime now = utcNow();
+            DateTime expiry = now + duration;
+            if (fadeOut < TimeSpan.Zero)
+                fadeOut = TimeSpan.Zero;
             lock (gate)
             {
-                entryByKey[key] = new Entry(expiry - fadeLength, expiry, fadeLength);
+                // Hidden again while already out of sight: no second fade-out.
+                if (entryByKey.TryGetValue(key, out Entry old) && FadeOf(old, now) == 0f)
+                    fadeOut = TimeSpan.Zero;
+
+                entryByKey[key] = new Entry(expiry - fadeLength, expiry, fadeLength, now, fadeOut);
             }
 
             return true;
         }
 
         /// <summary>Hides the location <paramref name="locationId"/>; see <see cref="Hide(object, TimeSpan)"/>.</summary>
-        public void Hide(long locationId, TimeSpan duration) => Hide((object)locationId, duration);
+        public void Hide(long locationId, TimeSpan duration, TimeSpan fadeOut = default) => Hide((object)locationId, duration, fadeOut);
 
         /// <summary>
         /// Starts bringing <paramref name="view"/> back now: it fades in over the usual fade length and is clickable when
@@ -219,6 +235,12 @@ namespace WebAnnotation.UI
             if (entry.Expiry <= now)
                 return 1f;
 
+            if (now < entry.FadeOutEnd && now < entry.FadeStart)
+            {
+                double outProgress = (now - entry.HideStart).TotalMilliseconds / entry.FadeOutLength.TotalMilliseconds;
+                return (float)Math.Cos(Math.Max(0.0, Math.Min(outProgress, 1.0)) * Math.PI / 2.0);
+            }
+
             if (now <= entry.FadeStart)
                 return 0f;
 
@@ -242,7 +264,9 @@ namespace WebAnnotation.UI
                 TimeSpan wait = TimeSpan.MaxValue;
                 foreach (Entry entry in entryByKey.Values)
                 {
-                    TimeSpan next = now < entry.FadeStart
+                    TimeSpan next = now < entry.FadeOutEnd
+                        ? FadeFrameInterval
+                        : now < entry.FadeStart
                         ? entry.FadeStart - now
                         : TimeSpan.FromTicks(Math.Min(FadeFrameInterval.Ticks, (entry.Expiry - now).Ticks + TimeSpan.TicksPerMillisecond * 10));
                     if (next < wait)

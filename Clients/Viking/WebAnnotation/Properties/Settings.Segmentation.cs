@@ -256,6 +256,19 @@ namespace WebAnnotation.Properties
         }
 
         /// <summary>
+        /// Milliseconds an annotation takes to fade out when Del or its closed eye hides it, 0 (instant) to 1000. Keep the
+        /// default in step with <see cref="WebAnnotation.Global.AnnotationSettings.DEFAULT_HIDE_FADE_OUT_MS"/>.
+        /// </summary>
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("500")]
+        public int HideFadeOutMs
+        {
+            get => (int)this[nameof(HideFadeOutMs)];
+            set => this[nameof(HideFadeOutMs)] = value;
+        }
+
+        /// <summary>
         /// Proposal button diameter in screen pixels at 1x; the buttons keep this size in the image. Keep the default in step with
         /// <see cref="WebAnnotation.Global.AnnotationSettings.DEFAULT_AUTOPOLYGONIZE_BUTTON_SIZE_PIXELS"/>.
         /// </summary>

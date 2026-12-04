@@ -2112,8 +2112,11 @@ break;
         internal void HideLocation(object target)
         {
             TimeSpan hideFor = TimeSpan.FromSeconds(Global.AnnotationSettings.HideAnnotationSeconds);
-            if (!hiddenAnnotations.Hide(target, hideFor))
+            TimeSpan fadeOut = TimeSpan.FromMilliseconds(Global.AnnotationSettings.HideFadeOutMs);
+            if (!hiddenAnnotations.Hide(target, hideFor, fadeOut))
                 return;
+
+            CloseEyeOf(target, fadeOut);
 
             Trace.WriteLine($"Hid {TemporarilyHiddenAnnotations.KeyOf(target)} for {Global.AnnotationSettings.HideAnnotationSeconds} s");
             ScheduleHiddenAnnotationRedraw();

@@ -1106,6 +1106,29 @@ namespace WebAnnotation
             /// <summary>Starting <see cref="AutoPolygonizeButtonConfirmTimeoutSeconds"/>. Must match the DefaultSettingValue in Settings.Segmentation.cs.</summary>
             public const double DEFAULT_AUTOPOLYGONIZE_BUTTON_CONFIRM_TIMEOUT_SECONDS = 2;
 
+            /// <summary>Shortest, longest and step of <see cref="HideFadeOutMs"/>.</summary>
+            public const int MIN_HIDE_FADE_OUT_MS = 0, MAX_HIDE_FADE_OUT_MS = 1000, HIDE_FADE_OUT_STEP_MS = 100;
+
+            /// <summary>Starting <see cref="HideFadeOutMs"/>. Must match the DefaultSettingValue in Settings.Segmentation.cs.</summary>
+            public const int DEFAULT_HIDE_FADE_OUT_MS = 500;
+
+            /// <summary>
+            /// Milliseconds an annotation fades out over when Del or its closed eye hides it, clamped to 0 to 1000 and rounded
+            /// to 100 ms steps. 0 hides it at once.
+            /// </summary>
+            public static int HideFadeOutMs
+            {
+                get => RoundHideFadeOut(Properties.Settings.Default.HideFadeOutMs);
+                set
+                {
+                    Properties.Settings.Default.HideFadeOutMs = RoundHideFadeOut(value);
+                    Properties.Settings.Default.Save();
+                }
+            }
+
+            private static int RoundHideFadeOut(int ms) =>
+                MathUtils.Clamp((int)Math.Round(ms / (double)HIDE_FADE_OUT_STEP_MS) * HIDE_FADE_OUT_STEP_MS, MIN_HIDE_FADE_OUT_MS, MAX_HIDE_FADE_OUT_MS);
+
             /// <summary>Starting <see cref="PenHideButtonsEnabled"/>. Must match the DefaultSettingValue in Settings.Segmentation.cs.</summary>
             public const bool DEFAULT_PEN_HIDE_BUTTONS_ENABLED = true;
 
@@ -1391,6 +1414,7 @@ namespace WebAnnotation
                 Properties.Settings.Default.AutoPolygonizeShimmerStyle = (int)DEFAULT_AUTOPOLYGONIZE_SHIMMER_STYLE;
                 Properties.Settings.Default.AutoPolygonizeButtonsEnabled = DEFAULT_AUTOPOLYGONIZE_BUTTONS_ENABLED;
                 Properties.Settings.Default.PenHideButtonsEnabled = DEFAULT_PEN_HIDE_BUTTONS_ENABLED;
+                Properties.Settings.Default.HideFadeOutMs = DEFAULT_HIDE_FADE_OUT_MS;
                 Properties.Settings.Default.AutoPolygonizeButtonSizePixels = DEFAULT_AUTOPOLYGONIZE_BUTTON_SIZE_PIXELS;
                 Properties.Settings.Default.AutoPolygonizeButtonMinPixels = DEFAULT_AUTOPOLYGONIZE_BUTTON_MIN_PIXELS;
                 Properties.Settings.Default.AutoPolygonizeButtonOpacity = DEFAULT_AUTOPOLYGONIZE_BUTTON_OPACITY;

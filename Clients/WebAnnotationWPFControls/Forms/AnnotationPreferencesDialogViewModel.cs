@@ -55,6 +55,7 @@ namespace WebAnnotation.WPF.Forms
         private AutoPolygonizeShimmerStyle _originalAutoPolygonizeShimmerStyle;
         private bool _originalAutoPolygonizeButtonsEnabled;
         private bool _originalPenHideButtonsEnabled = true;
+        private int _originalHideFadeOutMs = DefaultHideFadeOutMs;
         private int _originalAutoPolygonizeButtonSizePixels;
         private int _originalAutoPolygonizeButtonMinPixels;
         private double _originalAutoPolygonizeButtonOpacity;
@@ -788,6 +789,29 @@ namespace WebAnnotation.WPF.Forms
             }
         }
 
+        /// <summary>Starting <see cref="HideFadeOutMs"/>; matches WebAnnotation's stored default.</summary>
+        public const int DefaultHideFadeOutMs = 500;
+
+        /// <summary>Shortest and longest <see cref="HideFadeOutMs"/>, and its step.</summary>
+        public const int MinHideFadeOutMs = 0, MaxHideFadeOutMs = 1000, HideFadeOutStepMs = 100;
+
+        private int _hideFadeOutMs = DefaultHideFadeOutMs;
+
+        /// <summary>How long an annotation fades out when Del or its closed eye hides it, 0 (instant) to 1000 ms in 100 ms steps.</summary>
+        public int HideFadeOutMs
+        {
+            get => _hideFadeOutMs;
+            set
+            {
+                int rounded = MathUtils.Clamp((int)Math.Round(value / (double)HideFadeOutStepMs) * HideFadeOutStepMs, MinHideFadeOutMs, MaxHideFadeOutMs);
+                if (_hideFadeOutMs != rounded)
+                {
+                    _hideFadeOutMs = rounded;
+                    OnPropertyChanged();
+                }
+            }
+        }
+
         private bool _penHideButtonsEnabled = true;
 
         /// <summary>Draws the closed-eye hide button on each annotation in pen mode; one tap hides the annotation as Del does.</summary>
@@ -1302,7 +1326,8 @@ namespace WebAnnotation.WPF.Forms
             double autoPolygonizeButtonOpacity = DefaultAutoPolygonizeButtonOpacity,
             int autoPolygonizeButtonConfirmDelayMs = DefaultAutoPolygonizeButtonConfirmDelayMs,
             double autoPolygonizeButtonConfirmTimeoutSeconds = DefaultAutoPolygonizeButtonConfirmTimeoutSeconds,
-            bool penHideButtonsEnabled = true)
+            bool penHideButtonsEnabled = true,
+            int hideFadeOutMs = DefaultHideFadeOutMs)
         {
             _barrelButton = _originalBarrelButton = string.IsNullOrEmpty(barrelButton) ? DefaultBarrelButton : barrelButton;
             _polygonPointOpacity = _originalPolygonPointOpacity = polygonPointOpacity;
@@ -1425,6 +1450,8 @@ namespace WebAnnotation.WPF.Forms
             AutoPolygonizeButtonsEnabled = autoPolygonizeButtonsEnabled;
             PenHideButtonsEnabled = penHideButtonsEnabled;
             _originalPenHideButtonsEnabled = _penHideButtonsEnabled;
+            HideFadeOutMs = hideFadeOutMs;
+            _originalHideFadeOutMs = _hideFadeOutMs;
             AutoPolygonizeButtonSizePixels = autoPolygonizeButtonSizePixels;
             AutoPolygonizeButtonMinPixels = autoPolygonizeButtonMinPixels;
             AutoPolygonizeButtonOpacity = autoPolygonizeButtonOpacity;
@@ -1502,6 +1529,7 @@ namespace WebAnnotation.WPF.Forms
             _originalAutoPolygonizeShimmerStyle = _autoPolygonizeShimmerStyle;
             _originalAutoPolygonizeButtonsEnabled = _autoPolygonizeButtonsEnabled;
             _originalPenHideButtonsEnabled = _penHideButtonsEnabled;
+            _originalHideFadeOutMs = _hideFadeOutMs;
             _originalAutoPolygonizeButtonSizePixels = _autoPolygonizeButtonSizePixels;
             _originalAutoPolygonizeButtonMinPixels = _autoPolygonizeButtonMinPixels;
             _originalAutoPolygonizeButtonOpacity = _autoPolygonizeButtonOpacity;
@@ -1563,6 +1591,7 @@ namespace WebAnnotation.WPF.Forms
             _autoPolygonizeShimmerStyle = _originalAutoPolygonizeShimmerStyle;
             _autoPolygonizeButtonsEnabled = _originalAutoPolygonizeButtonsEnabled;
             _penHideButtonsEnabled = _originalPenHideButtonsEnabled;
+            _hideFadeOutMs = _originalHideFadeOutMs;
             _autoPolygonizeButtonSizePixels = _originalAutoPolygonizeButtonSizePixels;
             _autoPolygonizeButtonMinPixels = _originalAutoPolygonizeButtonMinPixels;
             _autoPolygonizeButtonOpacity = _originalAutoPolygonizeButtonOpacity;
@@ -1631,6 +1660,7 @@ namespace WebAnnotation.WPF.Forms
             _autoPolygonizeShimmerStyle = DefaultAutoPolygonizeShimmerStyle;
             _autoPolygonizeButtonsEnabled = true;
             _penHideButtonsEnabled = true;
+            _hideFadeOutMs = DefaultHideFadeOutMs;
             _autoPolygonizeButtonSizePixels = DefaultAutoPolygonizeButtonSizePixels;
             _autoPolygonizeButtonMinPixels = DefaultAutoPolygonizeButtonMinPixels;
             _autoPolygonizeButtonOpacity = DefaultAutoPolygonizeButtonOpacity;

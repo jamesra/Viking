@@ -706,6 +706,7 @@
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
 
                             <Label Grid.Row="0" Grid.Column="0" Content="Hide annotation time (seconds):"/>
@@ -719,6 +720,16 @@
                                      Foreground="Gray"
                                      TextWrapping="Wrap"
                                      Text="Del hides the annotation or link under the mouse for this long, so one beneath it can be reached. Insert brings it back early."/>
+                            <Label Grid.Row="2" Grid.Column="0" Content="Fade out when hiding (ms, 0 = instant):"/>
+                            <vc:SliderWithValueBox
+                                Grid.Row="2"
+                                Grid.Column="1"
+                                Minimum="0"
+                                Maximum="1000"
+                                TickFrequency="100"
+                                IsSnapToTickEnabled="True"
+                                ValueFormat="F0"
+                                Value="{Binding HideFadeOutMs, Mode=TwoWay}"/>
                         </Grid>
 
                         <!-- Pen Simplify Threshold -->

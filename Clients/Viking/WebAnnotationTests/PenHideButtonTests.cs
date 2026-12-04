@@ -131,7 +131,8 @@ namespace WebAnnotationTests
 
             string hide = Regex.Match(overlay, @"internal void HideLocation\(object target\)[\s\S]*?\n        }\n").Value;
             StringAssert.Contains(hide, "Global.AnnotationSettings.HideAnnotationSeconds");
-            StringAssert.Contains(hide, "hiddenAnnotations.Hide(target, hideFor)");
+            StringAssert.Contains(hide, "hiddenAnnotations.Hide(target, hideFor, fadeOut)");
+            StringAssert.Contains(hide, "Global.AnnotationSettings.HideFadeOutMs");
         }
 
         [TestMethod]

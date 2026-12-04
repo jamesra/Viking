@@ -7,6 +7,7 @@ using Microsoft.Xna.Framework.Graphics;
 using Viking.Common;
 using Viking.UI;
 using VikingXNAGraphics;
+using WebAnnotation.UI;
 using WebAnnotation.UI.Commands;
 using WebAnnotation.View;
 using GeometryVector2 = Geometry.Vector2;
@@ -109,21 +110,51 @@ namespace WebAnnotation
         /// The strokes of a closed eye, as offsets from the centre in units of the eye's radius (x right, y down): the closed
         /// lid, an arc sagging downward, and four lashes hanging from it.
         /// </summary>
-        internal static GeometryVector2[][] Glyph()
+        internal static GeometryVector2[][] Glyph() => Glyph(0);
+
+        /// <summary>
+        /// The eye's strokes at <paramref name="openness"/> (0 closed, 1 open), in units of the eye's radius (x right, y
+        /// down). The closed lid splits into an upper and a lower lid as the eye opens; the lashes hang from the lower lid
+        /// and shrink away as it opens. The pupil is drawn as a disc of <see cref="PupilRadius"/>.
+        /// </summary>
+        internal static GeometryVector2[][] Glyph(double openness)
         {
-            List<GeometryVector2[]> strokes = [];
-            const int arcPoints = 9;
-            GeometryVector2 Lid(double t) => new(0.62 * t, -0.12 + 0.3 * (1 - t * t));
-            strokes.Add([.. Enumerable.Range(0, arcPoints).Select(i => Lid(-1 + 2.0 * i / (arcPoints - 1)))]);
-            foreach (double t in new[] { -0.75, -0.25, 0.25, 0.75 })
+            double o = Math.Max(0.0, Math.Min(1.0, openness));
+            const int arcPoints = 11;
+            GeometryVector2 Closed(double t) => new(0.62 * t, -0.12 + 0.3 * (1 - t * t));
+            GeometryVector2 Lerp(GeometryVector2 a, GeometryVector2 b) => new(a.X + (b.X - a.X) * o, a.Y + (b.Y - a.Y) * o);
+            GeometryVector2 Upper(double t) => Lerp(Closed(t), new GeometryVector2(0.65 * t, -0.38 * (1 - t * t)));
+            GeometryVector2 Lower(double t) => Lerp(Closed(t), new GeometryVector2(0.65 * t, 0.38 * (1 - t * t)));
+            GeometryVector2[] Arc(Func<double, GeometryVector2> lid) => [.. Enumerable.Range(0, arcPoints).Select(i => lid(-1 + 2.0 * i / (arcPoints - 1)))];
+
+            List<GeometryVector2[]> strokes = [Arc(Lower)];
+            if (o > 0.02)
+                strokes.Add(Arc(Upper));
+
+            double lash = 1 - o;
+            if (lash > 0.05)
             {
-                GeometryVector2 root = Lid(t);
-                GeometryVector2 tip = root + new GeometryVector2(0.18 * t, 0.26);
-                strokes.Add([root, tip]);
+                foreach (double t in new[] { -0.75, -0.25, 0.25, 0.75 })
+                {
+                    GeometryVector2 root = Lower(t);
+                    strokes.Add([root, root + new GeometryVector2(0.18 * t * lash, 0.26 * lash)]);
+                }
             }
 
             return [.. strokes];
         }
+
+        /// <summary>The pupil's radius at <paramref name="openness"/>, in units of the eye's radius; 0 when too closed to show.</summary>
+        internal static double PupilRadius(double openness) => openness > 0.15 ? 0.2 * Math.Min(1.0, openness) : 0;
+
+        /// <summary>How long a hovered eye takes to open, or to close again when the cursor leaves.</summary>
+        internal static readonly TimeSpan HoverOpenTime = TimeSpan.FromMilliseconds(150);
+
+        /// <summary>A clicked eye finishes closing this long before its annotation's fade-out ends.</summary>
+        internal static readonly TimeSpan CloseLead = TimeSpan.FromMilliseconds(100);
+
+        /// <summary>How long a clicked eye takes to close for an annotation fading out over <paramref name="fadeOut"/>.</summary>
+        internal static TimeSpan CloseTime(TimeSpan fadeOut) => fadeOut > CloseLead ? fadeOut - CloseLead : TimeSpan.Zero;
     }
 
     /// <summary>The closed-eye hide buttons drawn on annotations in pen mode.</summary>
@@ -141,6 +172,16 @@ namespace WebAnnotation
 
         /// <summary>The location whose eye the mouse or pen is over, drawn brighter.</summary>
         private long? hoveredPenHideLocation;
+
+        /// <summary>How open each location's eye is (0 closed, the resting look; 1 open, under the cursor).</summary>
+        private readonly IconAnimations<long> penHideEyeOpenness = new(rest: 0);
+
+        /// <summary>Closes <paramref name="target"/>'s eye so it is shut <see cref="PenHideButtonLayout.CloseLead"/> before its fade-out ends.</summary>
+        private void CloseEyeOf(object target, TimeSpan fadeOut)
+        {
+            if (TemporarilyHiddenAnnotations.KeyOf(target) is long id)
+                penHideEyeOpenness.AnimateTo(id, 0, PenHideButtonLayout.CloseTime(fadeOut));
+        }
 
         /// <summary>The eyes' glyph and ring: dark, so they read as part of the label rather than as a button.</summary>
         private static readonly Color EyeColor = new(25, 25, 25);
@@ -264,6 +305,11 @@ namespace WebAnnotation
             if (hovered == hoveredPenHideLocation)
                 return;
 
+            if (hoveredPenHideLocation is long left && !hiddenAnnotations.IsHidden(left))
+                penHideEyeOpenness.AnimateTo(left, 0, PenHideButtonLayout.HoverOpenTime);
+            if (hovered is long entered)
+                penHideEyeOpenness.AnimateTo(entered, 1, PenHideButtonLayout.HoverOpenTime);
+
             hoveredPenHideLocation = hovered;
             InvalidateParent();
         }
@@ -291,23 +337,33 @@ namespace WebAnnotation
                 if (!TryPlacePenHideButton(view, out GeometryVector2 center, out double radius))
                     continue;
 
-                bool hover = hoveredPenHideLocation == view.ID;
+                // The eye opens under the cursor and pops with it; a clicked eye closes and fades back as it shuts.
+                double openness = penHideEyeOpenness.Value(view.ID);
+                float pop = (float)openness;
                 Circle disc = new(_Parent.ScreenToWorld(center.X, center.Y), radius * downsample);
-                if (hover)
-                    discs.Add(new CircleView(disc, EyeHoverBackground) { Alpha = 0.75f });
+                if (pop > 0f)
+                    discs.Add(new CircleView(disc, EyeHoverBackground) { Alpha = 0.75f * pop });
                 CircleView ring = PenButtonStyle.RingFor(disc, EyeColor);
-                ring.Alpha = hover ? 0.9f : 0.12f;
+                ring.Alpha = 0.12f + (0.9f - 0.12f) * pop;
                 discs.Add(ring);
 
+                float glyphAlpha = 0.3f + 0.7f * pop;
+                double pupil = PenHideButtonLayout.PupilRadius(openness);
+                if (pupil > 0)
+                    discs.Add(new CircleView(new Circle(disc.Center, radius * pupil * downsample), EyeColor) { Alpha = glyphAlpha });
+
                 double lineWidth = Math.Max(1.5, radius * 0.14) * downsample;
-                foreach (GeometryVector2[] stroke in PenHideButtonLayout.Glyph())
+                foreach (GeometryVector2[] stroke in PenHideButtonLayout.Glyph(openness))
                 {
                     glyphs.Add(new PolyLineView(
                         stroke.Select(o => _Parent.ScreenToWorld(center.X + o.X * radius, center.Y + o.Y * radius)),
                         EyeColor, null, lineWidth)
-                    { Alpha = hover ? 1.0f : 0.3f });
+                    { Alpha = glyphAlpha });
                 }
             }
+
+            if (penHideEyeOpenness.AnyRunning())
+                VikingXNAGraphics.FrameRequests.Request("eye animation");
 
             if (discs.Count == 0)
                 return;
