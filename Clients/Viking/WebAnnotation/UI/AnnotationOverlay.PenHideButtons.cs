@@ -164,8 +164,11 @@ namespace WebAnnotation
         /// <summary>The pupil's radius at <paramref name="openness"/>, in units of the eye's radius; 0 when too closed to show.</summary>
         internal static double PupilRadius(double openness) => Iris(openness)?.PupilRadius ?? 0;
 
-        /// <summary>How long a hovered eye takes to open, or to close again when the cursor leaves.</summary>
-        internal static readonly TimeSpan HoverOpenTime = TimeSpan.FromMilliseconds(150);
+        /// <summary>How long a hovered eye takes to open: slow enough to see the lid sweep up.</summary>
+        internal static readonly TimeSpan HoverOpenTime = TimeSpan.FromMilliseconds(800);
+
+        /// <summary>How long an eye takes to close again when the cursor leaves it without a click.</summary>
+        internal static readonly TimeSpan HoverCloseTime = TimeSpan.FromMilliseconds(300);
 
         /// <summary>A clicked eye finishes closing this long before its annotation's fade-out ends.</summary>
         internal static readonly TimeSpan CloseLead = TimeSpan.FromMilliseconds(100);
@@ -315,7 +318,7 @@ namespace WebAnnotation
                 return;
 
             if (hoveredPenHideLocation is long left && !hiddenAnnotations.IsHidden(left))
-                penHideEyeOpenness.AnimateTo(left, 0, PenHideButtonLayout.HoverOpenTime);
+                penHideEyeOpenness.AnimateTo(left, 0, PenHideButtonLayout.HoverCloseTime);
             if (hovered is long entered)
                 penHideEyeOpenness.AnimateTo(entered, 1, PenHideButtonLayout.HoverOpenTime);
 
@@ -348,8 +351,8 @@ namespace WebAnnotation
 
                 // The eye opens under the cursor and pops with it; a clicked eye closes and fades back as it shuts.
                 double openness = penHideEyeOpenness.Value(view.ID);
-                // Foreground strokes over transparency, nothing behind them: faint when closed, solid by a quarter open.
-                float pop = (float)Math.Min(1.0, openness * 4);
+                // Foreground strokes over transparency, nothing behind them: faint when closed, darkening as the lid opens.
+                float pop = (float)openness;
                 Circle disc = new(_Parent.ScreenToWorld(center.X, center.Y), radius * downsample);
                 CircleView ring = PenButtonStyle.RingFor(disc, EyeColor);
                 ring.Alpha = 0.12f + (0.9f - 0.12f) * pop;
