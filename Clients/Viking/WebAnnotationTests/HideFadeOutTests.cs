@@ -165,6 +165,9 @@ namespace WebAnnotationTests
             var cat = PenHideButtonLayout.Cat.InPupil;
             var goat = PenHideButtonLayout.Goat.InPupil;
             Assert.IsTrue(cat(0, 0.7) && !cat(0.2, 0), "cat: tall and narrow");
+            var midLight = PenHideButtonLayout.CatMidLight.InPupil;
+            Assert.IsTrue(midLight(0.25, 0) && !midLight(0, 0.7) && midLight(0, 0.55), "mid-light cat: wider and shorter than the slit");
+            Assert.IsFalse(midLight(0.12, 0.55), "pointed ends, not rounded");
             Assert.IsTrue(goat(0.6, 0) && !goat(0, 0.35), "goat: wide and low");
             var skate = PenHideButtonLayout.Skate.InPupil;
             Assert.IsTrue(skate(0, 0.45) && !skate(0, 0), "skate: the operculum covers the middle, the crescent is below");

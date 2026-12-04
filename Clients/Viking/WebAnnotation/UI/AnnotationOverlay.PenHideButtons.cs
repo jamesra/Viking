@@ -230,8 +230,13 @@ namespace WebAnnotation
             /// <summary>Round, as in people: a modest iris with white around it.</summary>
             Round,
 
-            /// <summary>A vertical slit, as in cats (small ambush hunters).</summary>
+            /// <summary>A vertical slit, as in cats in daylight (small ambush hunters), and in many snakes and crocodiles.</summary>
             CatSlit,
+
+            /// <summary>
+            /// A cat's slit in mid light: shorter and opened wider, a vertical football with pointed ends (user, 2026-12-04).
+            /// </summary>
+            CatMidLight,
 
             /// <summary>A horizontal bar with rounded ends, as in goats and sheep (grazing prey watching the horizon).</summary>
             GoatBar,
@@ -273,6 +278,25 @@ namespace WebAnnotation
             [new(214, 162, 40) /* gold */, new(184, 180, 64) /* yellow-green */, new(112, 162, 72) /* green */,
              new(192, 112, 40) /* copper */, new(104, 156, 210) /* blue, as in Siamese */],
             ThirdEyelid: true, Lashes: true, WhiteSclera: false);
+
+        /// <summary>
+        /// A cat's pupil in mid light: a vertical lens (the overlap of two circles), <see cref="CatMidLightHalfWidth"/> wide and
+        /// <see cref="CatMidLightHalfHeight"/> tall in iris radii, so its ends stay pointed as the slit's do. Same cat otherwise.
+        /// </summary>
+        internal static readonly EyeAnatomy CatMidLight = Cat with { InPupil = (u, v) => InLens(u, v, CatMidLightHalfWidth, CatMidLightHalfHeight) };
+
+        internal const double CatMidLightHalfWidth = 0.3, CatMidLightHalfHeight = 0.62;
+
+        /// <summary>
+        /// Inside the symmetric lens of half width <paramref name="halfWidth"/> and half height <paramref name="halfHeight"/>:
+        /// inside both circles of radius R = (h² + w²) / 2w centred at (±(R - w), 0).
+        /// </summary>
+        private static bool InLens(double u, double v, double halfWidth, double halfHeight)
+        {
+            double r = (halfHeight * halfHeight + halfWidth * halfWidth) / (2 * halfWidth);
+            double d = r - halfWidth;
+            return (u - d) * (u - d) + v * v < r * r && (u + d) * (u + d) + v * v < r * r;
+        }
 
         /// <summary>A goat's bar: wide and low, with rounded-square ends (a superellipse, exponent 4).</summary>
         internal static readonly EyeAnatomy Goat = new(AnimalIrisCenter, AnimalIrisRadius,
@@ -400,6 +424,7 @@ namespace WebAnnotation
         internal static EyeAnatomy AnatomyOf(PupilKind kind) => kind switch
         {
             PupilKind.CatSlit => Cat,
+            PupilKind.CatMidLight => CatMidLight,
             PupilKind.GoatBar => Goat,
             PupilKind.CuttlefishW => Cuttlefish,
             PupilKind.SkateCrescent => Skate,
@@ -926,11 +951,37 @@ namespace WebAnnotation
                 // Premultiplied vertex colours over whatever is drawn, ignoring the annotations' depth and stencil.
                 BlendState blend = graphicsDevice.BlendState;
                 DepthStencilState depth = graphicsDevice.DepthStencilState;
+                RasterizerState raster = graphicsDevice.RasterizerState;
                 graphicsDevice.BlendState = BlendState.AlphaBlend;
                 graphicsDevice.DepthStencilState = DepthStencilState.None;
-                MeshView<VertexPositionColor>.Draw(graphicsDevice, scene, basicEffect, CullMode.None, FillMode.Solid, batch.Meshes);
+                graphicsDevice.RasterizerState = RasterizerState.CullNone;
+                // Drawn here rather than with MeshView.Draw, which tints vertex colours by DiffuseColor = Wheat: a person's
+                // white sclera came out yellow (user, 2026-12-04). White diffuse leaves the colours as they are.
+                basicEffect.SetScene(scene);
+                basicEffect.LightingEnabled = false;
+                basicEffect.TextureEnabled = false;
+                basicEffect.VertexColorEnabled = true;
+                basicEffect.DiffuseColor = Microsoft.Xna.Framework.Vector3.One;
+                basicEffect.Alpha = 1f;
+                Microsoft.Xna.Framework.Matrix sceneWorld = scene.World;
+                foreach (PositionColorMeshModel model in batch.Meshes)
+                {
+                    if (!model.EnsureBuffers(graphicsDevice))
+                        continue;
+
+                    basicEffect.World = model.ModelMatrix * sceneWorld;
+                    foreach (EffectPass pass in basicEffect.CurrentTechnique.Passes)
+                    {
+                        pass.Apply();
+                        graphicsDevice.SetVertexBuffer(model.VertexBuffer);
+                        graphicsDevice.Indices = model.IndexBuffer;
+                        graphicsDevice.DrawIndexedPrimitives(model.Primitive, 0, 0, model.PrimitiveCount);
+                    }
+                }
+
                 graphicsDevice.BlendState = blend;
                 graphicsDevice.DepthStencilState = depth;
+                graphicsDevice.RasterizerState = raster;
             }
 
             if (batch.ClosedEyes.Count > 0)
