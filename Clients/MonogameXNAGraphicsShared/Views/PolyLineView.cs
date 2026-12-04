@@ -4,7 +4,7 @@ using Microsoft.Xna.Framework.Graphics;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using VikingXNA;
+using VikingXNA;
 using Vector2 = Microsoft.Xna.Framework.Vector2;
 using Vector3 = Microsoft.Xna.Framework.Vector3;
 
@@ -307,22 +307,16 @@ namespace VikingXNAGraphics
         private static Microsoft.Xna.Framework.Color ControlPointColor(Microsoft.Xna.Framework.Color color) => new Microsoft.Xna.Framework.Color(255 - (int)color.R, 255 - (int)color.G, 255 - (int)color.B, (int)color.A / 2f);//return color;
 
 
-        /// <param name="stencilFunction">
-        /// The stencil test against the device's current reference value. The default, GreaterEqual, lets overlapping
-        /// segments (each is a round-capped line) blend again, which shows as darker dots at the vertices of a translucent
-        /// line; Greater, with a reference above what is under the lines, draws each pixel once.
-        /// </param>
         public static void Draw(Microsoft.Xna.Framework.Graphics.GraphicsDevice device,
                           VikingXNA.IScene scene,
                            OverlayStyle Overlay,
-                           PolyLineView[] listToDraw,
-                           CompareFunction stencilFunction = CompareFunction.GreaterEqual)
+                           PolyLineView[] listToDraw)
         {
             DrawControlPoints(device, scene, Overlay, listToDraw);
 
             int OriginalStencilValue = DeviceStateManager.GetDepthStencilValue(device);
             CompareFunction originalStencilFunction = device.DepthStencilState.StencilFunction;
-            DeviceStateManager.SetDepthStencilValue(device, OriginalStencilValue, stencilFunction);
+            DeviceStateManager.SetDepthStencilValue(device, OriginalStencilValue, CompareFunction.GreaterEqual);
 
             RoundLineCode.RoundLineManager lineManager = Overlay.GetLineManager(device);
             bool UseHSLColor = lineManager.UseHSLColor;

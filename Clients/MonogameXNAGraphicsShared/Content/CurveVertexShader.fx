@@ -22,6 +22,7 @@ struct CURVE_VS_OUTPUT
 	float3 polar : TEXCOORD0;
 	float2 posModelSpace : TEXCOORD1;
 	float2 tex   : TEXCOORD2;
+	float2 joinCut : TEXCOORD3; // always 0: a curve is one strip with no overlapping joints (see LineVertexShader.fx)
 };
 
 

@@ -23,6 +23,7 @@ uniform const sampler BackgroundTextureSampler : register(s0) = sampler_state
 
 Color_Depth_Output MyPSStandardHSV(LINE_PS_INPUT input)
 {
+	ClipJoins(input);
 	Color_Depth_Output output;
 	float4 finalColor;
 	finalColor.rgb = lineColor.rgb;
@@ -41,6 +42,7 @@ Color_Depth_Output MyPSStandardHSV(LINE_PS_INPUT input)
 
 Color_Depth_Output MyPSAlphaGradientHSV(LINE_PS_INPUT input)
 {
+	ClipJoins(input);
 	Color_Depth_Output output;
 	float4 finalColor;
 	float3 polar = input.polar;
@@ -58,6 +60,7 @@ Color_Depth_Output MyPSAlphaGradientHSV(LINE_PS_INPUT input)
 
 Color_Depth_Output MyPSAlphaDepthGradientHSV(LINE_PS_INPUT input)
 {
+	ClipJoins(input);
 	Color_Depth_Output output;
 	float3 polar = input.polar;
 
@@ -78,6 +81,7 @@ Color_Depth_Output MyPSAlphaDepthGradientHSV(LINE_PS_INPUT input)
 
 Color_Depth_Output MyPSNoBlurHSV(LINE_PS_INPUT input)
 {
+	ClipJoins(input);
 	Color_Depth_Output output;
 	float4 RGBBackgroundColor = tex2D(BackgroundTextureSampler, ((input.ScreenTexCoord.xy) / (RenderTargetSize.xy - 1)));
 	output.Color = BlendHCLColorOverBackground(lineColor, RGBBackgroundColor, 1.0f - lineColor.a);
@@ -87,6 +91,7 @@ Color_Depth_Output MyPSNoBlurHSV(LINE_PS_INPUT input)
 
 Color_Depth_Output MyPSAnimatedBidirectionalHSV(LINE_PS_INPUT input)
 {
+	ClipJoins(input);
 	Color_Depth_Output output;
 	float4 finalColor;
 	float bandWidth = 100;
@@ -124,6 +129,7 @@ Color_Depth_Output MyPSAnimatedBidirectionalHSV(LINE_PS_INPUT input)
 
 Color_Depth_Output MyPSAnimatedLinearHSV(LINE_PS_INPUT input)
 {
+	ClipJoins(input);
 	Color_Depth_Output output;
 	float4 lineColorHSV;
 	float bandWidth = 100;
@@ -156,6 +162,7 @@ Color_Depth_Output MyPSAnimatedLinearHSV(LINE_PS_INPUT input)
 
 Color_Depth_Output MyPSAnimatedRadialHSV(LINE_PS_INPUT input)
 {
+	ClipJoins(input);
 	Color_Depth_Output output;
 	float4 finalColor;
 	float3 polar = input.polar;
@@ -173,6 +180,7 @@ Color_Depth_Output MyPSAnimatedRadialHSV(LINE_PS_INPUT input)
 
 Color_Depth_Output MyPSModernHSV(LINE_PS_INPUT input)
 {
+	ClipJoins(input);
 	Color_Depth_Output output;
 	float3 polar = input.polar;
 	float4 finalColor;
@@ -203,6 +211,7 @@ Color_Depth_Output MyPSModernHSV(LINE_PS_INPUT input)
 
 Color_Depth_Output MyPSLadderHSV(LINE_PS_INPUT input)
 {
+	ClipJoins(input);
 	Color_Depth_Output output;
 	float3 polar = input.polar;
 
@@ -225,6 +234,7 @@ Color_Depth_Output MyPSLadderHSV(LINE_PS_INPUT input)
 /*Essentially ladder, but without blurring the rungs*/
 Color_Depth_Output MyPSDashedHSV(LINE_PS_INPUT input)
 {
+	ClipJoins(input);
 	Color_Depth_Output output;
 	float3 polar = input.polar;
 
@@ -245,6 +255,7 @@ Color_Depth_Output MyPSDashedHSV(LINE_PS_INPUT input)
 
 Color_Depth_Output MyPSTubularHSV(LINE_PS_INPUT input)
 {
+	ClipJoins(input);
 	Color_Depth_Output output;
 	float4 finalColor = lineColor;
 	float3 polar = input.polar;
@@ -261,6 +272,7 @@ Color_Depth_Output MyPSTubularHSV(LINE_PS_INPUT input)
 
 Color_Depth_Output MyPSHalfTubularHSV(LINE_PS_INPUT input)
 {
+	ClipJoins(input);
 	Color_Depth_Output output;
 	float4 finalColor = lineColor;
 	float3 polar = input.polar;
@@ -305,6 +317,7 @@ Color_Depth_Output MyPSHalfTubularHSV(LINE_PS_INPUT input)
 
 Color_Depth_Output MyPSGlowHSV(LINE_PS_INPUT input)
 {
+	ClipJoins(input);
 	Color_Depth_Output output; 
 	float4 finalColor = lineColor;
 	float3 polar = input.polar;
@@ -318,6 +331,7 @@ Color_Depth_Output MyPSGlowHSV(LINE_PS_INPUT input)
 
 Color_Depth_Output MyPSTexturedHSV(LINE_PS_INPUT input)
 { 
+	ClipJoins(input);
 	Color_Depth_Output output;
 	float4 foregroundColor = tex2D(ForegroundTextureSampler, input.tex);
 	clip(foregroundColor.a <= 0 ? -1 : 1);

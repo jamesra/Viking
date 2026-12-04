@@ -618,8 +618,8 @@ namespace WebAnnotation
             return triangles;
         }
 
-        /// <summary>How long a hovered eye takes to open: slow enough to see the lid sweep up.</summary>
-        internal static readonly TimeSpan HoverOpenTime = TimeSpan.FromMilliseconds(500);
+        /// <summary>How long a hovered eye takes to open: slow enough to see the lid sweep up (user, 2026-12-04: 500 ms was slow).</summary>
+        internal static readonly TimeSpan HoverOpenTime = TimeSpan.FromMilliseconds(300);
 
         /// <summary>
         /// How long an eye that is <paramref name="openness"/> open takes to close when the cursor leaves it without a
@@ -683,6 +683,12 @@ namespace WebAnnotation
         private static readonly Color EyeColor = new(25, 25, 25);
 
         // Opacities of the open eye's parts, fully open (user, 2026-12-04: more opaque, for contrast).
+
+        /// <summary>
+        /// The whole eye's opacity when fully open, times each part's own below: strokes and parts (user, 2026-12-04: slightly
+        /// more transparent).
+        /// </summary>
+        internal const float OpenEyeOpacity = 0.75f;
 
         /// <summary>Opacity of the coloured iris.</summary>
         private const float IrisAlpha = 0.9f;
@@ -920,13 +926,13 @@ namespace WebAnnotation
         /// <summary>
         /// Adds one eye at screen <paramref name="center"/> and <paramref name="radius"/> (pixels) to <paramref name="batch"/>,
         /// <paramref name="openness"/> open, its animal picked by <paramref name="key"/>. The strokes are at
-        /// <paramref name="restAlpha"/> when closed, solid when open; everything is times <paramref name="alpha"/>.
+        /// <paramref name="restAlpha"/> when closed, <see cref="OpenEyeOpacity"/> when open; everything is times <paramref name="alpha"/>.
         /// </summary>
         private void AddEye(EyeBatch batch, GeometryVector2 center, double radius, double openness, long key, float restAlpha, float alpha, double downsample)
         {
             float pop = (float)openness;
-            float glyphAlpha = alpha * (restAlpha + (1 - restAlpha) * pop);
-            float partAlpha = alpha * pop;
+            float glyphAlpha = alpha * (restAlpha + (OpenEyeOpacity - restAlpha) * pop);
+            float partAlpha = alpha * pop * OpenEyeOpacity;
 
             // Back to front, all cropped by the lids each frame: the sclera (white in people; in animals, whose iris
             // fills the opening, a darker shade of the iris for the corners), the iris in the species' colour, the
@@ -1007,15 +1013,8 @@ namespace WebAnnotation
 
             if (batch.Glyphs.Count > 0)
             {
-                // Each pass at a fresh stencil value with a Greater test, so a pixel is blended once: the round-capped
-                // segments overlap at every vertex, and a translucent eye showed those overlaps as dots (user, 2026-12-04).
-                // The strokes then go over the halo, which is one value lower. The value stays raised so what is drawn
-                // later still passes over the eyes.
-                int stencil = DeviceStateManager.GetDepthStencilValue(graphicsDevice);
-                DeviceStateManager.SetDepthStencilValue(graphicsDevice, stencil + 1);
-                PolyLineView.Draw(graphicsDevice, scene, OverlayStyle.Alpha, HaloFor(batch.Glyphs, downsample), CompareFunction.Greater);
-                DeviceStateManager.SetDepthStencilValue(graphicsDevice, stencil + 2);
-                PolyLineView.Draw(graphicsDevice, scene, OverlayStyle.Alpha, [.. batch.Glyphs], CompareFunction.Greater);
+                PolyLineView.Draw(graphicsDevice, scene, OverlayStyle.Alpha, HaloFor(batch.Glyphs, downsample));
+                PolyLineView.Draw(graphicsDevice, scene, OverlayStyle.Alpha, [.. batch.Glyphs]);
             }
         }
 

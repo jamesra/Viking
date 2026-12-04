@@ -122,6 +122,7 @@ namespace RoundLineCode
         protected Effect effect;
         protected EffectParameter viewProjMatrixParameter;
         protected EffectParameter instanceDataParameter;
+        protected EffectParameter instanceJoinsParameter; //Per-line joint bisector normals (start x, y, end x, y), see JoinOf
         protected EffectParameter timeParameter;
         protected EffectParameter lineRadiusParameter;
         protected EffectParameter lineColorParameter;
@@ -148,6 +149,7 @@ namespace RoundLineCode
         protected int numPrimitives;
         protected int bytesPerVertex;
         protected Vector4[] translationData;
+        protected Vector4[] joinData;
         protected Vector4[] shapeData;
 
         //public int NumLinesDrawn;
@@ -189,6 +191,7 @@ namespace RoundLineCode
         {
             viewProjMatrixParameter = e.Parameters["viewProj"];
             instanceDataParameter = e.Parameters["instanceData"];
+            instanceJoinsParameter = e.Parameters["instanceJoins"];
             timeParameter = e.Parameters["time"];
             lineRadiusParameter = e.Parameters["lineRadius"];
             lineColorParameter = e.Parameters["lineColor"];
@@ -254,6 +257,7 @@ namespace RoundLineCode
             bytesPerVertex = RoundLineVertex.SizeInBytes;
             RoundLineVertex[] tri = new RoundLineVertex[numVertices];
             translationData = new Vector4[MaxInstancesPerBatch]; // Used in Draw()
+            joinData = new Vector4[MaxInstancesPerBatch]; // Used in Draw(); zero (no joints) until a batch fills it
             shapeData = new Vector4[MaxInstancesPerBatch]; // Used in DrawPinched()
 
             int iv = 0;
@@ -435,11 +439,13 @@ namespace RoundLineCode
             blurThresholdParameter.SetValue(DefaultBlurThreshold);
 
             int iData = 0;
+            joinData[iData] = Vector4.Zero; // a lone line has no joints
             translationData[iData++] = new Vector4(roundLine.P0.X,
                                                  roundLine.P0.Y,
                                                  roundLine.Rho,
                                                  roundLine.Theta);
             instanceDataParameter.SetValue(translationData);
+            instanceJoinsParameter?.SetValue(joinData);
 
             foreach (EffectPass pass in effect.CurrentTechnique.Passes)
             {
@@ -483,8 +489,11 @@ namespace RoundLineCode
 
             int iData = 0;
             int numInstancesThisDraw = 0;
-            foreach (RoundLine roundLine in roundLines)
+            RoundLine[] lines = roundLines as RoundLine[] ?? roundLines.ToArray();
+            for (int i = 0; i < lines.Length; i++)
             {
+                RoundLine roundLine = lines[i];
+                joinData[iData] = JoinOf(i > 0 ? lines[i - 1] : null, roundLine, i + 1 < lines.Length ? lines[i + 1] : null, lineRadius);
                 translationData[iData++] = new Vector4(roundLine.P0.X,
                                                  roundLine.P0.Y,
                                                  roundLine.Rho,
@@ -494,6 +503,7 @@ namespace RoundLineCode
                 if (numInstancesThisDraw == MaxInstancesPerBatch)
                 {
                     instanceDataParameter.SetValue(translationData);
+                    instanceJoinsParameter?.SetValue(joinData);
                     foreach (EffectPass pass in effect.CurrentTechnique.Passes)
                     {
                         pass.Apply();
@@ -510,6 +520,7 @@ namespace RoundLineCode
             if (numInstancesThisDraw > 0)
             {
                 instanceDataParameter.SetValue(translationData);
+                instanceJoinsParameter?.SetValue(joinData);
                 foreach (EffectPass pass in effect.CurrentTechnique.Passes)
                 {
                     pass.Apply();
@@ -521,6 +532,52 @@ namespace RoundLineCode
                 //NumLinesDrawn += numInstancesThisDraw;
             }
 
+        }
+
+        /// <summary>
+        /// The joints of <paramref name="line"/> with the lines drawn just before and after it, for the shader's
+        /// <c>instanceJoins</c>: (start normal x, y, end normal x, y) in the line's model space (x along it from P0). Each is
+        /// the unit normal of the bisector between the two lines' directions, or zero where there is no joint (no
+        /// neighbour, the ends do not meet, a zero-length line, or a turn too sharp to cut safely). The line keeps the pixels on its own side
+        /// of each bisector and its neighbour the rest, so a translucent polyline blends each pixel once; the two round ends
+        /// still make one round join.
+        /// </summary>
+        public static Vector4 JoinOf(RoundLine previous, RoundLine line, RoundLine next, float lineRadius)
+        {
+            if (line.Rho <= 0)
+                return Vector4.Zero;
+
+            float tolerance = Math.Max(lineRadius * 1e-3f, 1e-6f);
+            float cos = (float)Math.Cos(line.Theta), sin = (float)Math.Sin(line.Theta);
+
+            // The bisector normal for the direction of the other line, in this line's frame: (1, 0) + that direction, unit.
+            // The cut reaches lineRadius * tan(turn / 2) along each line from the joint; where a turn is sharper than 90
+            // degrees or either line is shorter than that, the neighbour may not cover what is cut and a gap would open,
+            // so that joint keeps the overlap instead. Both lines must decide alike, so they clip together or not at all:
+            // the test uses the world-space dot and cross of the two directions, which round the same from either side.
+            Vector2 lineDirection = (line.P1 - line.P0) / line.Rho;
+            Vector2 BisectorNormal(RoundLine other)
+            {
+                if (other.Rho <= 0)
+                    return Vector2.Zero;
+
+                Vector2 direction = (other.P1 - other.P0) / other.Rho;
+                float dot = Vector2.Dot(lineDirection, direction);
+                float cross = Math.Abs(lineDirection.X * direction.Y - lineDirection.Y * direction.X);
+                if (dot < 0 || Math.Min(line.Rho, other.Rho) < lineRadius * cross / (1 + dot))
+                    return Vector2.Zero;
+
+                Vector2 local = new(direction.X * cos + direction.Y * sin, -direction.X * sin + direction.Y * cos);
+
+                Vector2 sum = new(1 + local.X, local.Y);
+                return sum / sum.Length();
+            }
+
+            Vector2 start = previous is not null && Vector2.DistanceSquared(previous.P1, line.P0) <= tolerance * tolerance
+                ? BisectorNormal(previous) : Vector2.Zero;
+            Vector2 end = next is not null && Vector2.DistanceSquared(line.P1, next.P0) <= tolerance * tolerance
+                ? BisectorNormal(next) : Vector2.Zero;
+            return new Vector4(start.X, start.Y, end.X, end.Y);
         }
 
         /// <summary>

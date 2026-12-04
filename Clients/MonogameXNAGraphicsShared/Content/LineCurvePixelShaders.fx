@@ -9,6 +9,7 @@ float dashLength = 1.5;
 
 Color_Depth_Output MyPSStandard(LINE_PS_INPUT input)
 {
+	ClipJoins(input);
 	Color_Depth_Output output;
 	float4 finalColor;
 	finalColor.rgb = lineColor.rgb;
@@ -21,6 +22,7 @@ Color_Depth_Output MyPSStandard(LINE_PS_INPUT input)
 
 Color_Depth_Output MyPSAlphaGradient(LINE_PS_INPUT input)
 {
+	ClipJoins(input);
 	Color_Depth_Output output;
 	float4 finalColor;
 	finalColor.rgb = lineColor.rgb;
@@ -34,6 +36,7 @@ Color_Depth_Output MyPSAlphaGradient(LINE_PS_INPUT input)
 
 Color_Depth_Output MyPSAlphaDepthGradient(LINE_PS_INPUT input)
 {
+	ClipJoins(input);
 	Color_Depth_Output output;
 
 	float4 finalColor;
@@ -53,6 +56,7 @@ Color_Depth_Output MyPSAlphaDepthGradient(LINE_PS_INPUT input)
 
 Color_Depth_Output MyPSNoBlur(LINE_PS_INPUT input)
 {
+	ClipJoins(input);
 	Color_Depth_Output output;
 	output.Color = lineColor;
 	output.Depth = 0;
@@ -62,6 +66,7 @@ Color_Depth_Output MyPSNoBlur(LINE_PS_INPUT input)
 
 Color_Depth_Output MyPSAnimatedBidirectional(LINE_PS_INPUT input)
 {
+	ClipJoins(input);
 	Color_Depth_Output output;
 	float4 finalColor;
 	float bandWidth = 100;
@@ -87,6 +92,7 @@ Color_Depth_Output MyPSAnimatedBidirectional(LINE_PS_INPUT input)
 
 Color_Depth_Output MyPSAnimatedLinear(LINE_PS_INPUT input)
 {
+	ClipJoins(input);
 	Color_Depth_Output output;
 	float4 finalColor;
 	float bandWidth = 100;
@@ -114,6 +120,7 @@ Color_Depth_Output MyPSAnimatedLinear(LINE_PS_INPUT input)
 
 Color_Depth_Output MyPSAnimatedRadial(LINE_PS_INPUT input)
 {
+	ClipJoins(input);
 	Color_Depth_Output output;
 	float4 finalColor;
 	float modulation = sin((-input.polar.x * 0.1 + time * 0.05) * 20 * 3.14159) * 0.5 + 0.5;
@@ -127,6 +134,7 @@ Color_Depth_Output MyPSAnimatedRadial(LINE_PS_INPUT input)
 
 Color_Depth_Output MyPSLadder(LINE_PS_INPUT input)
 {
+	ClipJoins(input);
 	Color_Depth_Output output;
 	float4 finalColor;
 
@@ -146,6 +154,7 @@ Color_Depth_Output MyPSLadder(LINE_PS_INPUT input)
 /*Dashed doesn't work as expected because each line is independent.  We have no way of measuring length along a polyline*/
 Color_Depth_Output MyPSDashed(LINE_PS_INPUT input)
 {
+	ClipJoins(input);
 	Color_Depth_Output output; 
 	float4 finalColor; 
 
@@ -163,6 +172,7 @@ Color_Depth_Output MyPSDashed(LINE_PS_INPUT input)
 
 Color_Depth_Output MyPSModern(LINE_PS_INPUT input)
 {
+	ClipJoins(input);
 	Color_Depth_Output output;
 	float4 finalColor;
 	finalColor.rgb = lineColor.rgb;
@@ -192,6 +202,7 @@ Color_Depth_Output MyPSModern(LINE_PS_INPUT input)
  
 Color_Depth_Output MyPSTubular(LINE_PS_INPUT input)
 {
+	ClipJoins(input);
 	Color_Depth_Output output;
 	float4 finalColor = lineColor;
 	finalColor.a *= input.polar.x;
@@ -204,6 +215,7 @@ Color_Depth_Output MyPSTubular(LINE_PS_INPUT input)
 
 Color_Depth_Output MyPSHalfTubular(LINE_PS_INPUT input)
 {
+	ClipJoins(input);
 	Color_Depth_Output output;
 	float4 finalColor = lineColor;
 	//finalColor.a *= polar.x;
@@ -245,6 +257,7 @@ Color_Depth_Output MyPSHalfTubular(LINE_PS_INPUT input)
 
 Color_Depth_Output MyPSGlow(LINE_PS_INPUT input)
 {
+	ClipJoins(input);
 	Color_Depth_Output output;
 	output.Color = lineColor;
 	output.Color.a *= 1 - input.polar.x;
@@ -255,6 +268,7 @@ Color_Depth_Output MyPSGlow(LINE_PS_INPUT input)
 
 Color_Depth_Output MyPSTextured(LINE_PS_INPUT input)
 {
+	ClipJoins(input);
 	Color_Depth_Output output;
 	output.Color = tex2D(ForegroundTextureSampler, input.tex);
 	clip(output.Color.a <= 0 ? -1 : 1); 

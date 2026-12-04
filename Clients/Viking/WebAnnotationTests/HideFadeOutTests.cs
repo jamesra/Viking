@@ -341,8 +341,8 @@ namespace WebAnnotationTests
         [TestMethod]
         public void LeavingPlaysTheOpeningBackwardsFromWhereItIs()
         {
-            Assert.AreEqual(TimeSpan.FromMilliseconds(500), PenHideButtonLayout.ReverseCloseTime(1));
-            Assert.AreEqual(TimeSpan.FromMilliseconds(125), PenHideButtonLayout.ReverseCloseTime(0.25));
+            Assert.AreEqual(TimeSpan.FromMilliseconds(300), PenHideButtonLayout.ReverseCloseTime(1));
+            Assert.AreEqual(TimeSpan.FromMilliseconds(75), PenHideButtonLayout.ReverseCloseTime(0.25));
             Assert.AreEqual(TimeSpan.Zero, PenHideButtonLayout.ReverseCloseTime(0));
         }
 
