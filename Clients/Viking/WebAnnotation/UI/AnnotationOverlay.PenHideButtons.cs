@@ -114,29 +114,25 @@ namespace WebAnnotation
 
         /// <summary>
         /// The eye's strokes at <paramref name="openness"/> (0 closed, 1 open), in units of the eye's radius (x right, y
-        /// down). The closed lid splits into an upper and a lower lid as the eye opens; the lashes hang from the lower lid
-        /// and shrink away as it opens. The pupil is drawn as a disc of <see cref="PupilRadius"/>.
+        /// down). The lower lid never moves; the upper lid lies on it when closed and swings up as the eye opens. The lashes
+        /// hang from the closed lid and shrink away as it opens. The iris and pupil are discs (<see cref="Iris"/>).
         /// </summary>
         internal static GeometryVector2[][] Glyph(double openness)
         {
             double o = Math.Max(0.0, Math.Min(1.0, openness));
             const int arcPoints = 11;
-            GeometryVector2 Closed(double t) => new(0.62 * t, -0.12 + 0.3 * (1 - t * t));
-            GeometryVector2 Lerp(GeometryVector2 a, GeometryVector2 b) => new(a.X + (b.X - a.X) * o, a.Y + (b.Y - a.Y) * o);
-            GeometryVector2 Upper(double t) => Lerp(Closed(t), new GeometryVector2(0.65 * t, -0.38 * (1 - t * t)));
-            GeometryVector2 Lower(double t) => Lerp(Closed(t), new GeometryVector2(0.65 * t, 0.38 * (1 - t * t)));
             GeometryVector2[] Arc(Func<double, GeometryVector2> lid) => [.. Enumerable.Range(0, arcPoints).Select(i => lid(-1 + 2.0 * i / (arcPoints - 1)))];
 
-            List<GeometryVector2[]> strokes = [Arc(Lower)];
+            List<GeometryVector2[]> strokes = [Arc(LowerLid)];
             if (o > 0.02)
-                strokes.Add(Arc(Upper));
+                strokes.Add(Arc(t => UpperLid(t, o)));
 
             double lash = 1 - o;
             if (lash > 0.05)
             {
                 foreach (double t in new[] { -0.75, -0.25, 0.25, 0.75 })
                 {
-                    GeometryVector2 root = Lower(t);
+                    GeometryVector2 root = UpperLid(t, o);
                     strokes.Add([root, root + new GeometryVector2(0.18 * t * lash, 0.26 * lash)]);
                 }
             }
@@ -144,8 +140,29 @@ namespace WebAnnotation
             return [.. strokes];
         }
 
+        /// <summary>The fixed lower lid at <paramref name="t"/> (-1 to 1, corner to corner).</summary>
+        private static GeometryVector2 LowerLid(double t) => new(0.65 * t, -0.05 + 0.3 * (1 - t * t));
+
+        /// <summary>The upper lid: on the lower lid when closed, arched up when open.</summary>
+        private static GeometryVector2 UpperLid(double t, double o) => new(0.65 * t, -0.05 + (0.3 - 0.7 * o) * (1 - t * t));
+
+        /// <summary>
+        /// The iris's centre and radius, and the pupil's radius, at <paramref name="openness"/> in units of the eye's
+        /// radius: centred in the opening between the lids and no taller than it; null when too closed to show.
+        /// </summary>
+        internal static (GeometryVector2 Center, double IrisRadius, double PupilRadius)? Iris(double openness)
+        {
+            double o = Math.Max(0.0, Math.Min(1.0, openness));
+            if (o <= 0.15)
+                return null;
+
+            double halfGap = 0.35 * o;
+            double iris = Math.Min(0.24, halfGap);
+            return (new GeometryVector2(0, LowerLid(0).Y - halfGap), iris, iris * 0.45);
+        }
+
         /// <summary>The pupil's radius at <paramref name="openness"/>, in units of the eye's radius; 0 when too closed to show.</summary>
-        internal static double PupilRadius(double openness) => openness > 0.15 ? 0.2 * Math.Min(1.0, openness) : 0;
+        internal static double PupilRadius(double openness) => Iris(openness)?.PupilRadius ?? 0;
 
         /// <summary>How long a hovered eye takes to open, or to close again when the cursor leaves.</summary>
         internal static readonly TimeSpan HoverOpenTime = TimeSpan.FromMilliseconds(150);
@@ -188,6 +205,9 @@ namespace WebAnnotation
 
         /// <summary>The disc behind an eye under the cursor, so it pops.</summary>
         private static readonly Color EyeHoverBackground = Color.White;
+
+        /// <summary>The iris of an opening or open eye.</summary>
+        private static readonly Color IrisColor = new(60, 110, 170);
 
         /// <summary>True while the eyes are shown: pen mode, the preference on, annotations shown, and no other command running.</summary>
         private bool PenHideButtonsShown =>
@@ -339,18 +359,23 @@ namespace WebAnnotation
 
                 // The eye opens under the cursor and pops with it; a clicked eye closes and fades back as it shuts.
                 double openness = penHideEyeOpenness.Value(view.ID);
-                float pop = (float)openness;
+                // Closed: translucent. Opening and open: popped on a white disc (white by a quarter open).
+                float pop = (float)Math.Min(1.0, openness * 4);
                 Circle disc = new(_Parent.ScreenToWorld(center.X, center.Y), radius * downsample);
                 if (pop > 0f)
-                    discs.Add(new CircleView(disc, EyeHoverBackground) { Alpha = 0.75f * pop });
+                    discs.Add(new CircleView(disc, EyeHoverBackground) { Alpha = 0.9f * pop });
                 CircleView ring = PenButtonStyle.RingFor(disc, EyeColor);
                 ring.Alpha = 0.12f + (0.9f - 0.12f) * pop;
                 discs.Add(ring);
 
                 float glyphAlpha = 0.3f + 0.7f * pop;
-                double pupil = PenHideButtonLayout.PupilRadius(openness);
-                if (pupil > 0)
-                    discs.Add(new CircleView(new Circle(disc.Center, radius * pupil * downsample), EyeColor) { Alpha = glyphAlpha });
+                if (PenHideButtonLayout.Iris(openness) is { } iris)
+                {
+                    GeometryVector2 irisCenter = new(center.X + iris.Center.X * radius, center.Y + iris.Center.Y * radius);
+                    GeometryVector2 irisWorld = _Parent.ScreenToWorld(irisCenter.X, irisCenter.Y);
+                    discs.Add(new CircleView(new Circle(irisWorld, radius * iris.IrisRadius * downsample), IrisColor) { Alpha = glyphAlpha });
+                    discs.Add(new CircleView(new Circle(irisWorld, radius * iris.PupilRadius * downsample), EyeColor) { Alpha = glyphAlpha });
+                }
 
                 double lineWidth = Math.Max(1.5, radius * 0.14) * downsample;
                 foreach (GeometryVector2[] stroke in PenHideButtonLayout.Glyph(openness))

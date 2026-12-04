@@ -107,6 +107,21 @@ namespace WebAnnotationTests
         }
 
         [TestMethod]
+        public void LowerLidStaysFixedAndTheIrisSitsInTheOpening()
+        {
+            Vector2[] lowerClosed = PenHideButtonLayout.Glyph(0)[0];
+            foreach (double o in new[] { 0.3, 0.6, 1 })
+                CollectionAssert.AreEqual(lowerClosed, PenHideButtonLayout.Glyph(o)[0], $"lower lid at {o}");
+
+            Assert.IsNull(PenHideButtonLayout.Iris(0));
+            var iris = PenHideButtonLayout.Iris(1)!.Value;
+            Vector2 upperMiddle = PenHideButtonLayout.Glyph(1)[1][5];
+            Vector2 lowerMiddle = lowerClosed[5];
+            Assert.IsTrue(iris.Center.Y - iris.IrisRadius >= upperMiddle.Y - 1e-9 && iris.Center.Y + iris.IrisRadius <= lowerMiddle.Y + 1e-9, "between the lids");
+            Assert.IsTrue(iris.PupilRadius < iris.IrisRadius);
+        }
+
+        [TestMethod]
         public void SettingDefaultsTo500AndRoundsTo100MsSteps()
         {
             Assert.AreEqual(500, AnnotationSettings.DEFAULT_HIDE_FADE_OUT_MS);
