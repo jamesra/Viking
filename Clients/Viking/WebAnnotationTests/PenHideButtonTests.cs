@@ -26,15 +26,15 @@ namespace WebAnnotationTests
         private static Vector2 ToScreen(Vector2 world) => new(world.X * 2, 1000 - world.Y * 2);
 
         [TestMethod]
-        public void EyeOnACircleIsAtItsCentreHalfTheLinkMarkerSize()
+        public void EyeOnACircleIsAtItsCentreThreeQuartersOfTheLinkMarkerSize()
         {
             Circle circle = new(new Vector2(100, 100), 60);
             (Vector2 world, double worldRadius) = PenHideButtonLayout.InsideCircle(circle);
             Assert.IsTrue(PenHideButtonLayout.TryPlace(world, worldRadius, ToScreen, out Vector2 center, out double radius));
 
             Assert.AreEqual(ToScreen(circle.Center), center);
-            Assert.AreEqual(LabelLayout.CircleMarkerRadius * 60 * 2 / 2, radius, 1e-9);
-            Assert.AreEqual(10.0, radius, 1e-9);
+            Assert.AreEqual(LabelLayout.CircleMarkerRadius * 60 * 2 * 0.75, radius, 1e-9, "half the marker, then 50% larger");
+            Assert.AreEqual(15.0, radius, 1e-9);
         }
 
         [TestMethod]
@@ -69,22 +69,23 @@ namespace WebAnnotationTests
         }
 
         [TestMethod]
-        public void EyeOnAPolylineIsAtTheLongestSegmentsMidpointVertexSized()
+        public void EyeOnAPolylineIsAtTheLongestSegmentsMidpointOneAndAHalfVertices()
         {
             Vector2[] line = [new(0, 0), new(10, 0), new(10, 100), new(20, 100)];
             (Vector2 Center, double Radius)? spot = PenHideButtonLayout.OnLongestSegment(line, 5);
 
             Assert.IsNotNull(spot);
             Assert.AreEqual(new Vector2(10, 50), spot.Value.Center);
-            Assert.AreEqual(5, spot.Value.Radius);
+            Assert.AreEqual(7.5, spot.Value.Radius);
         }
 
         [TestMethod]
         public void PolylineWithNoRoomForTheEyeGetsNone()
         {
-            Vector2[] line = [new(0, 0), new(19, 0), new(19, 19)];
-            Assert.IsNull(PenHideButtonLayout.OnLongestSegment(line, 5), "19 < four vertex radii");
-            Assert.IsNotNull(PenHideButtonLayout.OnLongestSegment([new(0, 0), new(20, 0)], 5));
+            // Room needed: the eye's diameter (15) plus a vertex radius (5) at each end.
+            Vector2[] line = [new(0, 0), new(24, 0), new(24, 24)];
+            Assert.IsNull(PenHideButtonLayout.OnLongestSegment(line, 5), "24 < 25");
+            Assert.IsNotNull(PenHideButtonLayout.OnLongestSegment([new(0, 0), new(25, 0)], 5));
         }
 
         [TestMethod]

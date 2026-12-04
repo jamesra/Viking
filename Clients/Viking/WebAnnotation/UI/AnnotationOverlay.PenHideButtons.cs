@@ -30,8 +30,11 @@ namespace WebAnnotation
     /// </remarks>
     internal static class PenHideButtonLayout
     {
+        /// <summary>How much larger than its base size the eye is drawn (user, 2026-12-03: 50% larger radius).</summary>
+        internal const double SizeScale = 1.5;
+
         /// <summary>The eye's radius as a fraction of the link markers' radius.</summary>
-        internal const double FractionOfLinkMarker = 0.5;
+        internal const double FractionOfLinkMarker = 0.5 * SizeScale;
 
         /// <summary>Below this radius in screen pixels the eye is neither drawn nor clickable: too small to aim at.</summary>
         internal const double MinimumRadiusPixels = 4;
@@ -41,7 +44,7 @@ namespace WebAnnotation
             (circle.Center, LabelLayout.CircleMarkerRadius * circle.Radius * FractionOfLinkMarker);
 
         /// <summary>The eye's radius as a fraction of the ID text's line height.</summary>
-        internal const double FractionOfLineHeight = 0.3;
+        internal const double FractionOfLineHeight = 0.3 * SizeScale;
 
         /// <summary>Gap between the end of the ID text and the eye, in eye radii.</summary>
         internal const double GapAfterLabel = 0.6;
@@ -62,8 +65,8 @@ namespace WebAnnotation
             InsideCircle(polygon.MaximumInscribedCircle());
 
         /// <summary>
-        /// The eye of a polyline in world units: the midpoint of its longest segment, the size of a vertex point; null when
-        /// that segment is too short to fit the eye between the vertex points at its ends (four vertex radii).
+        /// The eye of a polyline in world units: the midpoint of its longest segment, <see cref="SizeScale"/> times a vertex
+        /// point; null when that segment is too short to fit the eye between the vertex points at its ends.
         /// </summary>
         internal static (GeometryVector2 Center, double Radius)? OnLongestSegment(IReadOnlyList<GeometryVector2> points, double vertexRadius)
         {
@@ -82,11 +85,13 @@ namespace WebAnnotation
                 }
             }
 
-            if (length < 4 * vertexRadius)
+            // Room for the eye's diameter plus a vertex point's radius at each end.
+            double eyeRadius = vertexRadius * SizeScale;
+            if (length < 2 * eyeRadius + 2 * vertexRadius)
                 return null;
 
             GeometryVector2 a = points[longest], b = points[longest + 1];
-            return (new GeometryVector2((a.X + b.X) / 2, (a.Y + b.Y) / 2), vertexRadius);
+            return (new GeometryVector2((a.X + b.X) / 2, (a.Y + b.Y) / 2), eyeRadius);
         }
 
         /// <summary>
@@ -157,7 +162,7 @@ namespace WebAnnotation
                 return null;
 
             double halfGap = 0.35 * o;
-            double iris = Math.Min(0.24, halfGap);
+            double iris = Math.Min(0.3, halfGap);
             return (new GeometryVector2(0, LowerLid(0).Y - halfGap), iris, iris * 0.45);
         }
 
@@ -165,7 +170,7 @@ namespace WebAnnotation
         internal static double PupilRadius(double openness) => Iris(openness)?.PupilRadius ?? 0;
 
         /// <summary>How long a hovered eye takes to open: slow enough to see the lid sweep up.</summary>
-        internal static readonly TimeSpan HoverOpenTime = TimeSpan.FromMilliseconds(800);
+        internal static readonly TimeSpan HoverOpenTime = TimeSpan.FromMilliseconds(500);
 
         /// <summary>
         /// How long an eye that is <paramref name="openness"/> open takes to close when the cursor leaves it without a
@@ -209,6 +214,9 @@ namespace WebAnnotation
 
         /// <summary>The eyes' glyph and ring: dark, so they read as part of the label rather than as a button.</summary>
         private static readonly Color EyeColor = new(25, 25, 25);
+
+        /// <summary>The iris, drawn at half opacity around a clear pupil.</summary>
+        private static readonly Color IrisColor = Color.White;
 
 
         /// <summary>True while the eyes are shown: pen mode, the preference on, annotations shown, and no other command running.</summary>
@@ -358,19 +366,23 @@ namespace WebAnnotation
                 // Foreground strokes over transparency, nothing behind them: faint when closed, darkening as the lid opens.
                 float pop = (float)openness;
                 Circle disc = new(_Parent.ScreenToWorld(center.X, center.Y), radius * downsample);
-                CircleView ring = PenButtonStyle.RingFor(disc, EyeColor);
-                ring.Alpha = 0.12f + (0.9f - 0.12f) * pop;
-                discs.Add(ring);
+                // A border only on lines, where the eye stands in for a vertex point; over a shape it would be clutter.
+                if (view is LocationLineViewBase and not LocationClosedCurveView)
+                {
+                    CircleView ring = PenButtonStyle.RingFor(disc, EyeColor);
+                    ring.Alpha = 0.12f + (0.9f - 0.12f) * pop;
+                    discs.Add(ring);
+                }
 
                 float glyphAlpha = 0.3f + 0.7f * pop;
                 if (PenHideButtonLayout.Iris(openness) is { } iris)
                 {
                     GeometryVector2 irisCenter = new(center.X + iris.Center.X * radius, center.Y + iris.Center.Y * radius);
                     GeometryVector2 irisWorld = _Parent.ScreenToWorld(irisCenter.X, irisCenter.Y);
-                    // A black ring whose middle (the pupil) is left clear.
-                    discs.Add(new RingCircleView(new Circle(irisWorld, radius * iris.IrisRadius * downsample), EyeColor)
+                    // A white iris at half opacity whose middle (the pupil) is left clear.
+                    discs.Add(new RingCircleView(new Circle(irisWorld, radius * iris.IrisRadius * downsample), IrisColor)
                     {
-                        Alpha = glyphAlpha,
+                        Alpha = 0.5f * pop,
                         SolidStart = (float)(iris.PupilRadius / iris.IrisRadius),
                         FadeStart = (float)(iris.PupilRadius / iris.IrisRadius * 0.85),
                     });
