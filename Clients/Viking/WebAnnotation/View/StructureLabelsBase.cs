@@ -29,6 +29,18 @@ namespace WebAnnotation.View
         /// <summary>Font size of the parent ID row relative to the ID row.</summary>
         public const double ParentScale = 0.5;
 
+        /// <summary>Height of a polygon's eye row (the hide button) relative to the ID row.</summary>
+        public const double EyeRowScale = 0.7;
+
+        /// <summary>The eye's radius as a fraction of its row's font size: a little under half, so it fits with a gap.</summary>
+        public const double EyeRowRadiusFraction = 0.45;
+
+        /// <summary>
+        /// Where a polygon's hide eye sits, in world units, as last laid out: its own row just above the ID (user,
+        /// 2026-12-04). Null for labels without one (circles, lines, and polygons while the eyes are turned off).
+        /// </summary>
+        internal virtual (Geometry.Vector2 Center, double Radius)? EyeRowSpot => null;
+
         public LabelView StructureIDLabelView;
         public LabelView StructureLabelView;
         public LabelView StructureAttributeView;
@@ -90,12 +102,18 @@ namespace WebAnnotation.View
         {
             StructureLabel,
             Tags,
+            /// <summary>No text: room for the hide eye, between the tags (or label) and the ID.</summary>
+            Eye,
             ID,
             Parent
         }
 
-        /// <summary>The rows a location's label shows, top to bottom, with their font size relative to the ID row.</summary>
-        protected static IReadOnlyList<(LabelRowKind Kind, string Text, double Scale)> Rows(LocationObj obj, bool showAttributeLabels)
+        /// <summary>
+        /// The rows a location's label shows, top to bottom, with their font size relative to the ID row. With
+        /// <paramref name="eyeRow"/>, an empty <see cref="LabelRowKind.Eye"/> row goes just above the ID, so the eye has the
+        /// same place on every polygon whether or not it has a label or tags.
+        /// </summary>
+        protected static IReadOnlyList<(LabelRowKind Kind, string Text, double Scale)> Rows(LocationObj obj, bool showAttributeLabels, bool eyeRow = false)
         {
             List<(LabelRowKind, string, double)> rows = new(4);
             if (showAttributeLabels)
@@ -108,6 +126,9 @@ namespace WebAnnotation.View
                 if (!string.IsNullOrEmpty(tags))
                     rows.Add((LabelRowKind.Tags, tags, TagScale));
             }
+
+            if (eyeRow)
+                rows.Add((LabelRowKind.Eye, string.Empty, EyeRowScale));
 
             rows.Add((LabelRowKind.ID, StructureIDLabelWithTypeCode(obj.Parent), 1.0));
 
@@ -291,27 +312,6 @@ namespace WebAnnotation.View
         protected Color IDColor => locationObj.IsUnverifiedTerminal ? Color.Orange : Color.Black;
 
         public bool IsLabelVisible(VikingXNA.Scene scene) => StructureIDLabelView.IsVisible(scene);
-
-        /// <summary>
-        /// The ID row's centre, its reading direction (pointing right on screen) and its half width and line height, all in
-        /// world units, as last drawn; null before the row has been measured with a font. Used to place the pen-mode eye just
-        /// after the ID text, where the user learns to look for it.
-        /// </summary>
-        internal (Geometry.Vector2 Center, Geometry.Vector2 Direction, double HalfWidth, double LineHeight)? IdRowExtent()
-        {
-            LabelView? view = StructureIDLabelView;
-            if (view is null || view.font is null || string.IsNullOrEmpty(view.Text))
-                return null;
-
-            Geometry.Rectangle rect = view.BoundingRect;
-            Geometry.Vector2 direction = new(Math.Cos(view.Rotation), Math.Sin(view.Rotation));
-            if (direction.X < 0 || (direction.X == 0 && direction.Y < 0))
-                direction = new Geometry.Vector2(-direction.X, -direction.Y);
-
-            Geometry.Vector2 center = view.Rotation == 0f ? rect.Center : view.Position;
-            return (center, direction, rect.Width / 2.0, view.FontSize);
-        }
-
 
         /// <summary>
         /// Draw the text for the location at the specified screen coordinates

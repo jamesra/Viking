@@ -379,6 +379,8 @@ namespace WebAnnotation
             if (Changed(nameof(viewModel.PenHideButtonsEnabled)))
             {
                 Global.AnnotationSettings.PenHideButtonsEnabled = viewModel.PenHideButtonsEnabled;
+                // Polygon labels make room for the eye with a row of their own, so they are laid out again.
+                RequestLabelRelayout();
                 Viking.UI.State.ViewerControl?.Invalidate();
             }
             if (Changed(nameof(viewModel.AutoPolygonizeButtonSizePixels)))

@@ -20,7 +20,8 @@ namespace WebAnnotation
     /// </summary>
     /// <remarks>
     /// The eye is placed consistently so the user finds it without it standing out (user, 2026-12-03):
-    /// - a polygon with a drawn label: just after its ID text, on the same line (<see cref="AfterLabel"/>);
+    /// - a polygon with a laid-out label: on its own label row just above the ID (user, 2026-12-04;
+    ///   <see cref="WebAnnotation.View.StructureLabelsBase.EyeRowSpot"/>), sized to the row;
     /// otherwise inside the shape it marks:
     /// - a circle: at its centre, half the size of the overlapped-link markers ("link icons",
     ///   <see cref="LabelLayout.CircleMarkerRadius"/> of the radius);
@@ -42,23 +43,6 @@ namespace WebAnnotation
         /// <summary>The eye of a circle (or a polygon's inscribed circle) in world units: its centre, half a link marker.</summary>
         internal static (GeometryVector2 Center, double Radius) InsideCircle(Circle circle) =>
             (circle.Center, LabelLayout.CircleMarkerRadius * circle.Radius * FractionOfLinkMarker);
-
-        /// <summary>The eye's radius as a fraction of the ID text's line height.</summary>
-        internal const double FractionOfLineHeight = 0.3 * SizeScale;
-
-        /// <summary>Gap between the end of the ID text and the eye, in eye radii.</summary>
-        internal const double GapAfterLabel = 0.6;
-
-        /// <summary>
-        /// The eye just after a label row in world units: on the row's centre line, past its right end (on screen) by
-        /// <see cref="GapAfterLabel"/> eye radii, <see cref="FractionOfLineHeight"/> of the line height in radius.
-        /// </summary>
-        internal static (GeometryVector2 Center, double Radius) AfterLabel(GeometryVector2 rowCenter, GeometryVector2 direction, double halfWidth, double lineHeight)
-        {
-            double radius = lineHeight * FractionOfLineHeight;
-            double reach = halfWidth + radius * (1 + GapAfterLabel);
-            return (new GeometryVector2(rowCenter.X + direction.X * reach, rowCenter.Y + direction.Y * reach), radius);
-        }
 
         /// <summary>The eye of a polygon in world units: inside it, at its largest inscribed circle.</summary>
         internal static (GeometryVector2 Center, double Radius) InsidePolygon(Polygon polygon) =>
@@ -735,10 +719,10 @@ namespace WebAnnotation
         /// <summary>The eye's world centre and radius for a view (<see cref="PenHideButtonLayout"/>), or null when it gets none.</summary>
         private static (GeometryVector2 Center, double Radius)? PenHideButtonSpot(LocationCanvasView view)
         {
-            // Polygons: just after the ID text, the one place the user learns to look; their interior only until the label
-            // has been drawn once. Circles and lines keep their own places.
-            if (view is LocationPolygonView polygonView && polygonView.Labels?.IdRowExtent() is { } row)
-                return PenHideButtonLayout.AfterLabel(row.Center, row.Direction, row.HalfWidth, row.LineHeight);
+            // Polygons: on their own label row just above the ID, the one place the user learns to look; their interior
+            // only until the label has been laid out. Circles and lines keep their own places.
+            if (view is LocationPolygonView polygonView && polygonView.Labels?.EyeRowSpot is { } eyeRow)
+                return eyeRow;
 
             switch (view)
             {
