@@ -229,6 +229,29 @@ namespace WebAnnotationTests
         }
 
         [TestMethod]
+        public void PupilIsFilledWhereTheIrisLeavesAGapAndTheScleraFillsTheOpening()
+        {
+            foreach (var kind in PenHideButtonLayout.PupilKinds)
+            {
+                var eye = PenHideButtonLayout.AnatomyOf(kind);
+                List<Vector2[]> pupil = PenHideButtonLayout.PupilTriangles(1, eye, 160);
+                Assert.IsTrue(pupil.Sum(TriangleArea) > 0, $"{kind}: a pupil is drawn");
+                int outside = pupil.Count(t => TriangleArea(t) > 1e-6 &&
+                    !eye.IsPupil((t[0].X + t[1].X + t[2].X) / 3, (t[0].Y + t[1].Y + t[2].Y) / 3));
+                Assert.IsTrue(outside <= pupil.Count / 20, $"{kind}: the pupil fill stays in the pupil ({outside} of {pupil.Count} off its edge)");
+
+                // Iris and pupil together cover the visible disc with no overlap.
+                double together = PenHideButtonLayout.IrisTriangles(1, eye, 160).Sum(TriangleArea) + pupil.Sum(TriangleArea);
+                double sclera = PenHideButtonLayout.ScleraTriangles(1, 160).Sum(TriangleArea);
+                Assert.IsTrue(together <= sclera + 1e-6, $"{kind}: iris and pupil fit inside the opening");
+            }
+
+            Assert.IsTrue(PenHideButtonLayout.Human.WhiteSclera);
+            Assert.IsFalse(PenHideButtonLayout.Cat.WhiteSclera || PenHideButtonLayout.Frog.WhiteSclera);
+            Assert.AreEqual(0, PenHideButtonLayout.ScleraTriangles(0).Count, "closed: no sclera");
+        }
+
+        [TestMethod]
         public void EveryOpenEyeShowsIrisAroundAClearPupil()
         {
             foreach (var kind in PenHideButtonLayout.PupilKinds)

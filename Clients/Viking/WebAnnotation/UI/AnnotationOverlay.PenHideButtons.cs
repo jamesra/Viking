@@ -227,9 +227,11 @@ namespace WebAnnotation
         /// <paramref name="IrisColors"/> are the species' usual iris colours, one picked per location
         /// (<see cref="IrisColorOf"/>); <paramref name="ThirdEyelid"/> is true for animals with a nictitating membrane
         /// (<see cref="MembraneTriangles"/>); <paramref name="Lashes"/> is true for species with eyelashes (mammals).
+        /// <paramref name="WhiteSclera"/> is true where the white of the eye shows around the iris (people); in the other
+        /// species the iris fills the opening, and its corners get a darker shade of the iris colour.
         /// </summary>
         internal readonly record struct EyeAnatomy(GeometryVector2 IrisCenter, double IrisRadius, Func<double, double, bool> InPupil,
-                                                   Color[] IrisColors, bool ThirdEyelid, bool Lashes)
+                                                   Color[] IrisColors, bool ThirdEyelid, bool Lashes, bool WhiteSclera)
         {
             /// <summary>True when the eye-unit point (<paramref name="x"/>, <paramref name="y"/>) is in the pupil.</summary>
             public bool IsPupil(double x, double y) => InPupil((x - IrisCenter.X) / IrisRadius, (y - IrisCenter.Y) / IrisRadius);
@@ -271,7 +273,7 @@ namespace WebAnnotation
         internal static readonly EyeAnatomy Human = new(IrisCenter, IrisRadius, (u, v) => InEllipse(u, v, PupilRadius / IrisRadius, PupilRadius / IrisRadius),
             [new(99, 57, 29), new(99, 57, 29), new(142, 112, 58) /* hazel */, new(96, 130, 74) /* green */,
              new(88, 128, 176) /* blue */, new(124, 136, 148) /* grey */, new(176, 122, 44) /* amber */],
-            ThirdEyelid: false, Lashes: true);
+            ThirdEyelid: false, Lashes: true, WhiteSclera: true);
 
         /// <summary>
         /// Animals show little or no white: the iris fills most of the opening, so it is larger, and the lids crop it. It is
@@ -286,14 +288,14 @@ namespace WebAnnotation
         internal static readonly EyeAnatomy Cat = new(AnimalIrisCenter, AnimalIrisRadius, (u, v) => InEllipse(u, v, 0.1, 0.85),
             [new(214, 162, 40) /* gold */, new(184, 180, 64) /* yellow-green */, new(112, 162, 72) /* green */,
              new(192, 112, 40) /* copper */, new(104, 156, 210) /* blue, as in Siamese */],
-            ThirdEyelid: true, Lashes: true);
+            ThirdEyelid: true, Lashes: true, WhiteSclera: false);
 
         /// <summary>A goat's bar: wide and low, with rounded-square ends (a superellipse, exponent 4).</summary>
         internal static readonly EyeAnatomy Goat = new(AnimalIrisCenter, AnimalIrisRadius,
             (u, v) => Math.Pow(Math.Abs(u / 0.72), 4) + Math.Pow(Math.Abs(v / 0.24), 4) < 1,
             [new(198, 148, 58) /* amber */, new(206, 186, 112) /* pale gold */, new(138, 94, 50) /* brown */,
              new(132, 172, 204) /* blue */],
-            ThirdEyelid: true, Lashes: true);
+            ThirdEyelid: true, Lashes: true, WhiteSclera: false);
 
         /// <summary>
         /// A cuttlefish's W: a band along the curve v = 0.05 - 0.25 cos(2 pi u / 0.8), up at the middle and the ends, down
@@ -309,20 +311,20 @@ namespace WebAnnotation
             double halfThickness = 0.04 + 0.16 * Math.Sqrt(1 - (u / halfWidth) * (u / halfWidth));
             return Math.Abs(v - centre) < halfThickness;
         }, [new(176, 166, 128) /* silvery gold */, new(150, 150, 146) /* silver */, new(160, 130, 80) /* bronze */],
-           ThirdEyelid: false, Lashes: false);
+           ThirdEyelid: false, Lashes: false, WhiteSclera: false);
 
         /// <summary>A skate's crescent: a round pupil with the operculum, a lobe of iris, hanging into it from the top.</summary>
         internal static readonly EyeAnatomy Skate = new(AnimalIrisCenter, AnimalIrisRadius,
             (u, v) => u * u + v * v < 0.6 * 0.6 && u * u + (v + 0.3) * (v + 0.3) > 0.5 * 0.5,
             [new(150, 142, 92) /* olive gold */, new(112, 112, 92) /* grey-green */, new(132, 104, 70) /* brown */],
-            ThirdEyelid: false, Lashes: false);
+            ThirdEyelid: false, Lashes: false, WhiteSclera: false);
 
         /// <summary>A gecko's closed slit: four pinholes in a vertical row. Geckos have no movable lids to blink with.</summary>
         internal static readonly EyeAnatomy Gecko = new(AnimalIrisCenter, AnimalIrisRadius,
             (u, v) => GeckoPinholeRows.Any(c => u * u + (v - c) * (v - c) < 0.13 * 0.13),
             [new(140, 140, 130) /* grey */, new(190, 160, 90) /* gold */, new(172, 92, 52) /* copper */,
              new(150, 44, 40) /* ruby */],
-            ThirdEyelid: false, Lashes: false);
+            ThirdEyelid: false, Lashes: false, WhiteSclera: false);
 
         private static readonly double[] GeckoPinholeRows = [-0.5, -0.17, 0.17, 0.5];
 
@@ -333,7 +335,7 @@ namespace WebAnnotation
             double r = x * x + y * y - 1;
             return r * r * r - x * x * y * y * y < 0;
         }, [new(192, 152, 62) /* gold */, new(162, 150, 72) /* green-gold */, new(150, 98, 54) /* bronze */],
-           ThirdEyelid: true, Lashes: false);
+           ThirdEyelid: true, Lashes: false, WhiteSclera: false);
 
         /// <summary>
         /// The iris colour of <paramref name="locationId"/>'s eye, from its species' colours: the same for a location every
@@ -493,7 +495,54 @@ namespace WebAnnotation
         /// Neighbouring columns with the same spans are joined by trapezoids; where the pupil's shape changes the count
         /// (the ends of a pinhole), the strip is filled with the spans of its middle. Empty when closed.
         /// </summary>
-        internal static List<GeometryVector2[]> IrisTriangles(double openness, EyeAnatomy eye, int columns = 96)
+        internal static List<GeometryVector2[]> IrisTriangles(double openness, EyeAnatomy eye, int columns = 96) =>
+            LidClippedStrips(openness, eye.IrisCenter.X - eye.IrisRadius, eye.IrisCenter.X + eye.IrisRadius, columns, x => IrisSpans(eye, x));
+
+        /// <summary>
+        /// The pupil, filled (dark) rather than left as a hole (user, 2026-12-04: for contrast): the gaps
+        /// <see cref="IrisSpans"/> leaves in the iris disc's chord, cropped by the lids as the iris is.
+        /// </summary>
+        internal static List<GeometryVector2[]> PupilTriangles(double openness, EyeAnatomy eye, int columns = 96) =>
+            LidClippedStrips(openness, eye.IrisCenter.X - eye.IrisRadius, eye.IrisCenter.X + eye.IrisRadius, columns, x => PupilSpans(eye, x));
+
+        /// <summary>The whole opening between the lids: the sclera, drawn under the iris for species that show white.</summary>
+        internal static List<GeometryVector2[]> ScleraTriangles(double openness, int columns = 48) =>
+            LidClippedStrips(openness, -0.65, 0.65, columns, x => [(double.MinValue / 4, double.MaxValue / 4)]);
+
+        /// <summary>The pupil's spans in the column <paramref name="x"/>: the iris chord's gaps between <see cref="IrisSpans"/>.</summary>
+        internal static List<(double Top, double Bottom)> PupilSpans(EyeAnatomy eye, double x)
+        {
+            double dx = x - eye.IrisCenter.X;
+            double outer = Math.Sqrt(Math.Max(0.0, eye.IrisRadius * eye.IrisRadius - dx * dx));
+            List<(double Top, double Bottom)> gaps = [];
+            if (outer <= 0)
+                return gaps;
+
+            double from = eye.IrisCenter.Y - outer;
+            foreach ((double top, double bottom) in IrisSpans(eye, x))
+            {
+                if (top > from)
+                    gaps.Add((from, top));
+
+                from = bottom;
+            }
+
+            double end = eye.IrisCenter.Y + outer;
+            if (end > from)
+                gaps.Add((from, end));
+
+            return gaps;
+        }
+
+        /// <summary>
+        /// Triangles for the spans <paramref name="spansAt"/> gives in each column from <paramref name="left"/> to
+        /// <paramref name="right"/>, each span clipped to the lids at <paramref name="openness"/> (a clipped-away span
+        /// collapses to zero height, so the mesh stays continuous as the lid sweeps). Neighbouring columns with as many
+        /// spans are joined by trapezoids; where the count changes (the ends of a pinhole) the strip takes its middle's
+        /// spans. Empty when closed.
+        /// </summary>
+        private static List<GeometryVector2[]> LidClippedStrips(double openness, double left, double right, int columns,
+                                                                 Func<double, List<(double Top, double Bottom)>> spansAt)
         {
             double o = Math.Max(0.0, Math.Min(1.0, openness));
             List<GeometryVector2[]> triangles = [];
@@ -502,11 +551,11 @@ namespace WebAnnotation
 
             List<(double Top, double Bottom)> Clipped(double x)
             {
-                double t = x / 0.65;
+                double t = Math.Max(-1.0, Math.Min(1.0, x / 0.65));
                 double lidTop = UpperLid(t, o).Y;
                 double lidBottom = LowerLid(t).Y;
                 double Clip(double y) => Math.Max(lidTop, Math.Min(lidBottom, y));
-                return [.. IrisSpans(eye, x).Select(s => (Clip(s.Top), Clip(s.Bottom)))];
+                return [.. spansAt(x).Select(s => (Clip(s.Top), Clip(s.Bottom)))];
             }
 
             void Quad(double xl, (double Top, double Bottom) l, double xr, (double Top, double Bottom) r)
@@ -519,8 +568,7 @@ namespace WebAnnotation
                 triangles.Add([b, d, c]);
             }
 
-            double left = eye.IrisCenter.X - eye.IrisRadius;
-            double step = 2 * eye.IrisRadius / columns;
+            double step = (right - left) / columns;
             List<(double Top, double Bottom)> previous = Clipped(left);
             for (int i = 1; i <= columns; i++)
             {
@@ -589,13 +637,35 @@ namespace WebAnnotation
         /// <summary>The eyes' glyph and ring: dark, so they read as part of the label rather than as a button.</summary>
         private static readonly Color EyeColor = new(25, 25, 25);
 
-        /// <summary>Opacity of the coloured iris, fully open.</summary>
-        private const float IrisAlpha = 0.75f;
+        // Opacities of the open eye's parts, fully open (user, 2026-12-04: more opaque, for contrast).
+
+        /// <summary>Opacity of the coloured iris.</summary>
+        private const float IrisAlpha = 0.9f;
+
+        /// <summary>The white of a person's eye.</summary>
+        private static readonly Color ScleraColor = new(248, 246, 240);
+
+        private const float ScleraAlpha = 0.85f;
+
+        /// <summary>An animal's sclera corners: its iris colour times this.</summary>
+        private const float AnimalScleraShade = 0.55f;
+
+        /// <summary>The pupil: filled near-black, not a clear hole.</summary>
+        private static readonly Color PupilColor = new(12, 12, 12);
+
+        private const float PupilAlpha = 0.9f;
+
+        /// <summary>Adds a mesh of eye-unit <paramref name="triangles"/> to <paramref name="meshes"/>, unless there are none.</summary>
+        private void AddEyeMesh(List<PositionColorMeshModel> meshes, List<GeometryVector2[]> triangles, GeometryVector2 center, double radius, Color color)
+        {
+            if (triangles.Count > 0)
+                meshes.Add(MeshFromEyeTriangles(triangles, center, radius, color));
+        }
 
         /// <summary>The third eyelid: a milky, translucent sheet.</summary>
         private static readonly Color MembraneColor = new(236, 232, 226);
 
-        private const float MembraneAlpha = 0.45f;
+        private const float MembraneAlpha = 0.55f;
 
         /// <summary>
         /// The light halo around the dark strokes, so the eye reads over dark and light tissue alike (user, 2026-12-04:
@@ -779,18 +849,19 @@ namespace WebAnnotation
                 }
 
                 float glyphAlpha = 0.3f + 0.7f * pop;
-                // One fixed iris in the species' colour with a clear pupil, cropped by the lids each frame; then the third
-                // eyelid, a milky sheet over it, for animals that have one.
+                // Back to front, all cropped by the lids each frame: the sclera (white in people; in animals, whose iris
+                // fills the opening, a darker shade of the iris for the corners), the iris in the species' colour, the
+                // dark pupil, then the third eyelid, a milky sheet, for animals that have one.
                 PenHideButtonLayout.EyeAnatomy anatomy = PenHideButtonLayout.AnatomyOf(PenHideButtonLayout.PupilOf(view.ID));
-                List<GeometryVector2[]> irisTriangles = PenHideButtonLayout.IrisTriangles(openness, anatomy);
-                if (irisTriangles.Count > 0)
-                    irises.Add(MeshFromEyeTriangles(irisTriangles, center, radius, PenHideButtonLayout.IrisColorOf(view.ID, anatomy) * (IrisAlpha * pop)));
+                Color irisColor = PenHideButtonLayout.IrisColorOf(view.ID, anatomy);
+                Color scleraColor = anatomy.WhiteSclera ? ScleraColor : new Color(irisColor.ToVector3() * AnimalScleraShade);
+                AddEyeMesh(irises, PenHideButtonLayout.ScleraTriangles(openness), center, radius, scleraColor * (ScleraAlpha * pop));
+                AddEyeMesh(irises, PenHideButtonLayout.IrisTriangles(openness, anatomy), center, radius, irisColor * (IrisAlpha * pop));
+                AddEyeMesh(irises, PenHideButtonLayout.PupilTriangles(openness, anatomy), center, radius, PupilColor * (PupilAlpha * pop));
 
                 if (anatomy.ThirdEyelid)
                 {
-                    List<GeometryVector2[]> membrane = PenHideButtonLayout.MembraneTriangles(openness);
-                    if (membrane.Count > 0)
-                        irises.Add(MeshFromEyeTriangles(membrane, center, radius, MembraneColor * (MembraneAlpha * pop)));
+                    AddEyeMesh(irises, PenHideButtonLayout.MembraneTriangles(openness), center, radius, MembraneColor * (MembraneAlpha * pop));
                 }
 
                 if (openness <= 0)
