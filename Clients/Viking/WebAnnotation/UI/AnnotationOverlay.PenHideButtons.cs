@@ -1007,8 +1007,12 @@ namespace WebAnnotation
             EyeBatch batch = new();
             foreach (WebAnnotation.UI.AutoPolygonize.ProposalEye eye in proposalEyes)
             {
-                GeometryVector2 center = _Parent.WorldToScreen(eye.Center.X, eye.Center.Y);
-                AddEye(batch, center, eye.Radius / downsample, eye.Openness, eye.Key, restAlpha: 1f, eye.Alpha, downsample);
+                // The open eye's middle is IrisCenter (0.1 above the eye's origin, y down), so the origin goes that far
+                // below the oval's centre to centre the open eye in it (user, 2026-12-04: it sat high).
+                double radius = eye.Radius / downsample;
+                GeometryVector2 oval = _Parent.WorldToScreen(eye.Center.X, eye.Center.Y);
+                GeometryVector2 center = new(oval.X, oval.Y - PenHideButtonLayout.IrisCenter.Y * radius);
+                AddEye(batch, center, radius, eye.Openness, eye.Key, restAlpha: 1f, eye.Alpha, downsample);
             }
 
             DrawEyes(graphicsDevice, scene, batch, downsample);

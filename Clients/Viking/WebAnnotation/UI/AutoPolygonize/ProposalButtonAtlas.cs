@@ -65,8 +65,10 @@ namespace WebAnnotation.UI.AutoPolygonize
         /// <summary>
         /// Radius of the eye drawn in the eye button, in button radii. The atlas holds only the oval; the eye itself is the
         /// annotations' animated hide eye, drawn over it each frame so it opens on hover (<c>AutoCirclePolygonizeController.DrawEyes</c>).
+        /// The eye is ±0.65 of its radius wide, so it fills about 62% of the oval's width; the closed eye's lashes, the
+        /// lowest part once the eye is centred, stay just inside the border (user, 2026-12-04: it looked small).
         /// </summary>
-        internal const double EyeGlyphRadius = 0.62 * EyeOvalHalfWidth;
+        internal const double EyeGlyphRadius = 0.95 * EyeOvalHalfWidth;
 
         /// <summary>Half the side of the quad that shows a button of world <paramref name="radius"/>: the cell plus its margin.</summary>
         internal static double QuadHalfSize(double radius) => radius * (CellPixels / 2.0) / ButtonRadiusPixels;
