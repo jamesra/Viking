@@ -100,8 +100,6 @@ namespace WebAnnotationTests
             Vector2[][] open = PenHideButtonLayout.Glyph(1);
             Assert.AreEqual(5, closed.Length, "lid and four lashes");
             Assert.AreEqual(2, open.Length, "upper and lower lids, no lashes");
-            Assert.AreEqual(0, PenHideButtonLayout.PupilRadius(0));
-            Assert.IsTrue(PenHideButtonLayout.PupilRadius(1) > 0);
             foreach (double o in new[] { 0, 0.3, 0.7, 1 })
                 Assert.IsTrue(PenHideButtonLayout.Glyph(o).SelectMany(s => s).All(p => p.X * p.X + p.Y * p.Y < 1), $"inside the ring at {o}");
         }
@@ -113,12 +111,40 @@ namespace WebAnnotationTests
             foreach (double o in new[] { 0.3, 0.6, 1 })
                 CollectionAssert.AreEqual(lowerClosed, PenHideButtonLayout.Glyph(o)[0], $"lower lid at {o}");
 
-            Assert.IsNull(PenHideButtonLayout.Iris(0));
-            var iris = PenHideButtonLayout.Iris(1)!.Value;
             Vector2 upperMiddle = PenHideButtonLayout.Glyph(1)[1][5];
             Vector2 lowerMiddle = lowerClosed[5];
-            Assert.IsTrue(iris.Center.Y - iris.IrisRadius >= upperMiddle.Y - 1e-9 && iris.Center.Y + iris.IrisRadius <= lowerMiddle.Y + 1e-9, "between the lids");
-            Assert.IsTrue(iris.PupilRadius < iris.IrisRadius);
+            double top = PenHideButtonLayout.IrisCenter.Y - PenHideButtonLayout.IrisRadius;
+            double bottom = PenHideButtonLayout.IrisCenter.Y + PenHideButtonLayout.IrisRadius;
+            Assert.IsTrue(top >= upperMiddle.Y - 1e-9 && bottom <= lowerMiddle.Y + 1e-9, "the whole iris fits the open eye");
+            Assert.IsTrue(PenHideButtonLayout.PupilRadius < PenHideButtonLayout.IrisRadius);
+        }
+
+        private static double TriangleArea(Vector2[] t) =>
+            Math.Abs((t[1].X - t[0].X) * (t[2].Y - t[0].Y) - (t[2].X - t[0].X) * (t[1].Y - t[0].Y)) / 2;
+
+        [TestMethod]
+        public void IrisIsCroppedByTheLidsNotRedrawn()
+        {
+            Assert.AreEqual(0, PenHideButtonLayout.IrisTriangles(0).Count, "closed: no iris");
+
+            double ring = Math.PI * (PenHideButtonLayout.IrisRadius * PenHideButtonLayout.IrisRadius - PenHideButtonLayout.PupilRadius * PenHideButtonLayout.PupilRadius);
+            double open = PenHideButtonLayout.IrisTriangles(1, 400).Sum(TriangleArea);
+            Assert.AreEqual(ring, open, ring * 0.02, "open: the whole ring");
+
+            // The visible area only grows as the lid rises: the same circle, uncovered, never a new one.
+            double previous = 0;
+            foreach (double o in new[] { 0.1, 0.3, 0.5, 0.7, 0.9, 1.0 })
+            {
+                double area = PenHideButtonLayout.IrisTriangles(o, 400).Sum(TriangleArea);
+                Assert.IsTrue(area >= previous - 1e-9, $"area at {o}");
+                previous = area;
+            }
+
+            foreach (Vector2[] t in PenHideButtonLayout.IrisTriangles(1, 400))
+            {
+                Vector2 c = new((t[0].X + t[1].X + t[2].X) / 3, (t[0].Y + t[1].Y + t[2].Y) / 3);
+                Assert.IsFalse(Vector2.Distance(c, PenHideButtonLayout.IrisCenter) < PenHideButtonLayout.PupilRadius - 1e-6, "the pupil is clear");
+            }
         }
 
         [TestMethod]

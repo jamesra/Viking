@@ -152,22 +152,68 @@ namespace WebAnnotation
         private static GeometryVector2 UpperLid(double t, double o) => new(0.65 * t, -0.05 + (0.3 - 0.7 * o) * (1 - t * t));
 
         /// <summary>
-        /// The iris's centre and radius, and the pupil's radius, at <paramref name="openness"/> in units of the eye's
-        /// radius: centred in the opening between the lids and no taller than it; null when too closed to show.
+        /// The iris, one fixed circle in units of the eye's radius (centred in the fully open eye), with the pupil a clear
+        /// hole in it. It never moves or resizes; the lids crop it (<see cref="IrisTriangles"/>).
         /// </summary>
-        internal static (GeometryVector2 Center, double IrisRadius, double PupilRadius)? Iris(double openness)
+        internal static readonly GeometryVector2 IrisCenter = new(0, -0.1);
+
+        /// <summary>The iris's radius, in units of the eye's radius.</summary>
+        internal const double IrisRadius = 0.3;
+
+        /// <summary>The pupil's radius, in units of the eye's radius.</summary>
+        internal const double PupilRadius = 0.135;
+
+        /// <summary>
+        /// Triangles (x right, y down, units of the eye's radius) covering the part of the iris ring that shows between the
+        /// lids at <paramref name="openness"/>: the fixed ring (<see cref="IrisCenter"/>, <see cref="IrisRadius"/>, minus
+        /// the pupil) cropped to lie below the upper lid and above the lower lid. Built in columns: each column of the ring
+        /// is two spans (above and below the pupil), each clipped to the lids; a clipped-away span collapses to zero height,
+        /// so the mesh stays continuous as the lid sweeps. Empty when closed.
+        /// </summary>
+        internal static List<GeometryVector2[]> IrisTriangles(double openness, int columns = 24)
         {
             double o = Math.Max(0.0, Math.Min(1.0, openness));
-            if (o <= 0.15)
-                return null;
+            List<GeometryVector2[]> triangles = [];
+            if (o <= 0)
+                return triangles;
 
-            double halfGap = 0.35 * o;
-            double iris = Math.Min(0.3, halfGap);
-            return (new GeometryVector2(0, LowerLid(0).Y - halfGap), iris, iris * 0.45);
+            double cy = IrisCenter.Y;
+            (double X, double ATop, double ABottom, double BTop, double BBottom) Column(double x)
+            {
+                double outer = Math.Sqrt(Math.Max(0.0, IrisRadius * IrisRadius - x * x));
+                double inner = Math.Sqrt(Math.Max(0.0, PupilRadius * PupilRadius - x * x));
+                double t = x / 0.65;
+                double top = UpperLid(t, o).Y;
+                double bottom = LowerLid(t).Y;
+                double Clip(double y) => Math.Max(top, Math.Min(bottom, y));
+                return (x, Clip(cy - outer), Clip(cy - inner), Clip(cy + inner), Clip(cy + outer));
+            }
+
+            List<double> xs = [.. Enumerable.Range(0, columns + 1).Select(i => IrisRadius * (-1 + 2.0 * i / columns))];
+            xs.Add(-PupilRadius);
+            xs.Add(PupilRadius);
+            xs = [.. xs.Distinct().OrderBy(x => x)];
+
+            void Quad(double xl, double tl, double bl, double xr, double tr, double br)
+            {
+                if (bl - tl <= 0 && br - tr <= 0)
+                    return;
+
+                GeometryVector2 a = new(xl, tl), b = new(xr, tr), c = new(xl, bl), d = new(xr, br);
+                triangles.Add([a, b, c]);
+                triangles.Add([b, d, c]);
+            }
+
+            for (int i = 0; i + 1 < xs.Count; i++)
+            {
+                var l = Column(xs[i]);
+                var r = Column(xs[i + 1]);
+                Quad(l.X, l.ATop, l.ABottom, r.X, r.ATop, r.ABottom);
+                Quad(l.X, l.BTop, l.BBottom, r.X, r.BTop, r.BBottom);
+            }
+
+            return triangles;
         }
-
-        /// <summary>The pupil's radius at <paramref name="openness"/>, in units of the eye's radius; 0 when too closed to show.</summary>
-        internal static double PupilRadius(double openness) => Iris(openness)?.PupilRadius ?? 0;
 
         /// <summary>How long a hovered eye takes to open: slow enough to see the lid sweep up.</summary>
         internal static readonly TimeSpan HoverOpenTime = TimeSpan.FromMilliseconds(500);
@@ -356,6 +402,7 @@ namespace WebAnnotation
             double downsample = _Parent.Downsample;
             List<CircleView> discs = [];
             List<PolyLineView> glyphs = [];
+            List<PositionColorMeshModel> irises = [];
             foreach (LocationCanvasView view in penHideButtonLocations)
             {
                 if (!TryPlacePenHideButton(view, out GeometryVector2 center, out double radius))
@@ -375,18 +422,10 @@ namespace WebAnnotation
                 }
 
                 float glyphAlpha = 0.3f + 0.7f * pop;
-                if (PenHideButtonLayout.Iris(openness) is { } iris)
-                {
-                    GeometryVector2 irisCenter = new(center.X + iris.Center.X * radius, center.Y + iris.Center.Y * radius);
-                    GeometryVector2 irisWorld = _Parent.ScreenToWorld(irisCenter.X, irisCenter.Y);
-                    // A white iris at half opacity whose middle (the pupil) is left clear.
-                    discs.Add(new RingCircleView(new Circle(irisWorld, radius * iris.IrisRadius * downsample), IrisColor)
-                    {
-                        Alpha = 0.5f * pop,
-                        SolidStart = (float)(iris.PupilRadius / iris.IrisRadius),
-                        FadeStart = (float)(iris.PupilRadius / iris.IrisRadius * 0.85),
-                    });
-                }
+                // One fixed iris, white at half opacity with a clear pupil, cropped by the lids each frame.
+                List<GeometryVector2[]> irisTriangles = PenHideButtonLayout.IrisTriangles(openness);
+                if (irisTriangles.Count > 0)
+                    irises.Add(MeshFromEyeTriangles(irisTriangles, center, radius, IrisColor * (0.5f * pop)));
 
                 double lineWidth = Math.Max(1.5, radius * 0.14) * downsample;
                 foreach (GeometryVector2[] stroke in PenHideButtonLayout.Glyph(openness))
@@ -401,11 +440,44 @@ namespace WebAnnotation
             if (penHideEyeOpenness.AnyRunning())
                 VikingXNAGraphics.FrameRequests.Request("eye animation");
 
-            if (discs.Count == 0)
-                return;
+            if (discs.Count > 0)
+                CircleView.Draw(graphicsDevice, scene, OverlayStyle.Alpha, [.. discs]);
 
-            CircleView.Draw(graphicsDevice, scene, OverlayStyle.Alpha, [.. discs]);
-            PolyLineView.Draw(graphicsDevice, scene, OverlayStyle.Alpha, [.. glyphs]);
+            if (irises.Count > 0 && basicEffect is not null)
+            {
+                // Premultiplied vertex colours over whatever is drawn, ignoring the annotations' depth and stencil.
+                BlendState blend = graphicsDevice.BlendState;
+                DepthStencilState depth = graphicsDevice.DepthStencilState;
+                graphicsDevice.BlendState = BlendState.AlphaBlend;
+                graphicsDevice.DepthStencilState = DepthStencilState.None;
+                MeshView<VertexPositionColor>.Draw(graphicsDevice, scene, basicEffect, CullMode.None, FillMode.Solid, irises);
+                graphicsDevice.BlendState = blend;
+                graphicsDevice.DepthStencilState = depth;
+            }
+
+            if (glyphs.Count > 0)
+                PolyLineView.Draw(graphicsDevice, scene, OverlayStyle.Alpha, [.. glyphs]);
+        }
+
+        /// <summary>A world-space mesh of eye-unit triangles (x right, y down) around a screen centre, in one premultiplied colour.</summary>
+        private PositionColorMeshModel MeshFromEyeTriangles(List<GeometryVector2[]> triangles, GeometryVector2 screenCenter, double radius, Color color)
+        {
+            VertexPositionColor[] vertices = new VertexPositionColor[triangles.Count * 3];
+            int n = 0;
+            foreach (GeometryVector2[] triangle in triangles)
+            {
+                foreach (GeometryVector2 o in triangle)
+                {
+                    GeometryVector2 world = _Parent.ScreenToWorld(screenCenter.X + o.X * radius, screenCenter.Y + o.Y * radius);
+                    vertices[n++] = new VertexPositionColor(new Microsoft.Xna.Framework.Vector3((float)world.X, (float)world.Y, 0), color);
+                }
+            }
+
+            return new PositionColorMeshModel
+            {
+                Verticies = vertices,
+                Edges = [.. Enumerable.Range(0, vertices.Length)],
+            };
         }
     }
 }
