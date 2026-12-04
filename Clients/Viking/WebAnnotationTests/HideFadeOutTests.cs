@@ -146,6 +146,37 @@ namespace WebAnnotationTests
         }
 
         [TestMethod]
+        public void SomeEyesAreCatsAndGoatsAndStaySo()
+        {
+            var counts = Enumerable.Range(1, 10000).GroupBy(id => PenHideButtonLayout.PupilOf(id)).ToDictionary(g => g.Key, g => g.Count());
+            foreach (var kind in new[] { PenHideButtonLayout.PupilKind.CatSlit, PenHideButtonLayout.PupilKind.GoatBar })
+                Assert.AreEqual(10000.0 / PenHideButtonLayout.AnimalEyeOneIn, counts[kind], 300, $"{kind} about 1 in {PenHideButtonLayout.AnimalEyeOneIn}");
+
+            Assert.AreEqual(PenHideButtonLayout.PupilOf(12345), PenHideButtonLayout.PupilOf(12345), "a location keeps its eye");
+        }
+
+        [TestMethod]
+        public void CatSlitIsTallAndGoatBarIsWide()
+        {
+            var cat = PenHideButtonLayout.Cat;
+            var goat = PenHideButtonLayout.Goat;
+            Assert.IsTrue(cat.PupilHalfHeight > 5 * cat.PupilHalfWidth);
+            Assert.IsTrue(goat.PupilHalfWidth > 2.5 * goat.PupilHalfHeight);
+            Assert.IsTrue(cat.IrisRadius > PenHideButtonLayout.IrisRadius, "cats and goats show little white");
+
+            foreach (var eye in new[] { cat, goat })
+            {
+                // The pupil is clear: no iris triangle has its centre inside it.
+                foreach (Vector2[] t in PenHideButtonLayout.IrisTriangles(1, eye, 200))
+                {
+                    double x = (t[0].X + t[1].X + t[2].X) / 3 - eye.IrisCenter.X;
+                    double y = (t[0].Y + t[1].Y + t[2].Y) / 3 - eye.IrisCenter.Y;
+                    Assert.IsFalse(Math.Abs(y) < eye.PupilHalfHeightAt(x) - 0.02, "the pupil is clear (within the straight chords between columns)");
+                }
+            }
+        }
+
+        [TestMethod]
         public void IrisIsCroppedByTheLidsNotRedrawn()
         {
             Assert.AreEqual(0, PenHideButtonLayout.IrisTriangles(0).Count, "closed: no iris");

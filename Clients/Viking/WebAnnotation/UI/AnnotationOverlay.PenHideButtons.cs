@@ -216,24 +216,98 @@ namespace WebAnnotation
         internal const double PupilRadius = 0.135;
 
         /// <summary>
-        /// Triangles (x right, y down, units of the eye's radius) covering the part of the iris ring that shows between the
-        /// lids at <paramref name="openness"/>: the fixed ring (<see cref="IrisCenter"/>, <see cref="IrisRadius"/>, minus
-        /// the pupil) cropped to lie below the upper lid and above the lower lid. Built in columns: each column of the ring
-        /// is two spans (above and below the pupil), each clipped to the lids; a clipped-away span collapses to zero height,
-        /// so the mesh stays continuous as the lid sweeps. Empty when closed.
+        /// An eye's iris and pupil, in units of the eye's radius. The pupil is a superellipse
+        /// (|x/HalfWidth|^n + |y/HalfHeight|^n = 1) centred on the iris: n = 2 is an ellipse, larger n is squarer.
         /// </summary>
-        internal static List<GeometryVector2[]> IrisTriangles(double openness, int columns = 24)
+        internal readonly record struct EyeAnatomy(GeometryVector2 IrisCenter, double IrisRadius, double PupilHalfWidth, double PupilHalfHeight, double PupilExponent)
+        {
+            /// <summary>The pupil's half-height in the column <paramref name="x"/> from its centre; 0 outside it.</summary>
+            public double PupilHalfHeightAt(double x)
+            {
+                double u = Math.Abs(x) / PupilHalfWidth;
+                return u >= 1 ? 0 : PupilHalfHeight * Math.Pow(1 - Math.Pow(u, PupilExponent), 1 / PupilExponent);
+            }
+        }
+
+        /// <summary>The pupil shapes an eye can have; see <see cref="AnatomyOf"/>.</summary>
+        internal enum PupilKind
+        {
+            /// <summary>Round, as in people: a modest iris with white around it.</summary>
+            Round,
+
+            /// <summary>A vertical slit, as in cats (small ambush hunters).</summary>
+            CatSlit,
+
+            /// <summary>A horizontal bar with rounded ends, as in goats and sheep (grazing prey watching the horizon).</summary>
+            GoatBar,
+        }
+
+        /// <summary>The round, human eye: <see cref="IrisCenter"/>, <see cref="IrisRadius"/>, <see cref="PupilRadius"/>.</summary>
+        internal static readonly EyeAnatomy Human = new(IrisCenter, IrisRadius, PupilRadius, PupilRadius, 2);
+
+        /// <summary>
+        /// Cats and goats show little or no white: the iris fills most of the opening, so it is larger and centred in the
+        /// open eye, and the lids crop its sides.
+        /// </summary>
+        private static readonly GeometryVector2 AnimalIrisCenter = new(0, -0.22);
+
+        private const double AnimalIrisRadius = 0.44;
+
+        /// <summary>A cat's slit: tall and narrow, nearly the iris's height (as in daylight).</summary>
+        internal static readonly EyeAnatomy Cat = new(AnimalIrisCenter, AnimalIrisRadius, AnimalIrisRadius * 0.1, AnimalIrisRadius * 0.85, 2);
+
+        /// <summary>A goat's bar: wide and low, with rounded-square ends.</summary>
+        internal static readonly EyeAnatomy Goat = new(AnimalIrisCenter, AnimalIrisRadius, AnimalIrisRadius * 0.72, AnimalIrisRadius * 0.24, 4);
+
+        /// <summary>How often (1 in this many locations) an eye is a cat's, and as often a goat's.</summary>
+        internal const int AnimalEyeOneIn = 10;
+
+        /// <summary>
+        /// The pupil of <paramref name="locationId"/>'s eye: the same for a location every time, mostly round, with the
+        /// occasional cat or goat (user, 2026-12-03: "for fun"). The ID is mixed first so neighbouring IDs differ.
+        /// </summary>
+        internal static PupilKind PupilOf(long locationId)
+        {
+            ulong mixed = unchecked((ulong)locationId * 0x9E3779B97F4A7C15UL);
+            mixed ^= mixed >> 29;
+            return (mixed % (ulong)AnimalEyeOneIn) switch
+            {
+                0 => PupilKind.CatSlit,
+                1 => PupilKind.GoatBar,
+                _ => PupilKind.Round,
+            };
+        }
+
+        /// <summary>The iris and pupil for a <paramref name="kind"/> of pupil.</summary>
+        internal static EyeAnatomy AnatomyOf(PupilKind kind) => kind switch
+        {
+            PupilKind.CatSlit => Cat,
+            PupilKind.GoatBar => Goat,
+            _ => Human,
+        };
+
+        /// <summary>The round iris: see <see cref="IrisTriangles(double, EyeAnatomy, int)"/>.</summary>
+        internal static List<GeometryVector2[]> IrisTriangles(double openness, int columns = 24) => IrisTriangles(openness, Human, columns);
+
+        /// <summary>
+        /// Triangles (x right, y down, units of the eye's radius) covering the part of the iris that shows between the
+        /// lids at <paramref name="openness"/>: the fixed iris disc of <paramref name="eye"/>, minus its pupil, cropped to
+        /// lie below the upper lid and above the lower lid. Built in columns: each column of the iris is two spans (above and
+        /// below the pupil), each clipped to the lids; a clipped-away span collapses to zero height, so the mesh stays
+        /// continuous as the lid sweeps. Empty when closed.
+        /// </summary>
+        internal static List<GeometryVector2[]> IrisTriangles(double openness, EyeAnatomy eye, int columns = 24)
         {
             double o = Math.Max(0.0, Math.Min(1.0, openness));
             List<GeometryVector2[]> triangles = [];
             if (o <= 0)
                 return triangles;
 
-            double cy = IrisCenter.Y;
+            double cx = eye.IrisCenter.X, cy = eye.IrisCenter.Y, irisRadius = eye.IrisRadius;
             (double X, double ATop, double ABottom, double BTop, double BBottom) Column(double x)
             {
-                double outer = Math.Sqrt(Math.Max(0.0, IrisRadius * IrisRadius - x * x));
-                double inner = Math.Sqrt(Math.Max(0.0, PupilRadius * PupilRadius - x * x));
+                double outer = Math.Sqrt(Math.Max(0.0, irisRadius * irisRadius - (x - cx) * (x - cx)));
+                double inner = Math.Min(outer, eye.PupilHalfHeightAt(x - cx));
                 double t = x / 0.65;
                 double top = UpperLid(t, o).Y;
                 double bottom = LowerLid(t).Y;
@@ -241,9 +315,10 @@ namespace WebAnnotation
                 return (x, Clip(cy - outer), Clip(cy - inner), Clip(cy + inner), Clip(cy + outer));
             }
 
-            List<double> xs = [.. Enumerable.Range(0, columns + 1).Select(i => IrisRadius * (-1 + 2.0 * i / columns))];
-            xs.Add(-PupilRadius);
-            xs.Add(PupilRadius);
+            // Even columns across the iris, plus extra ones across the pupil so a narrow slit keeps its shape.
+            List<double> xs = [.. Enumerable.Range(0, columns + 1).Select(i => cx + irisRadius * (-1 + 2.0 * i / columns))];
+            const int pupilColumns = 16;
+            xs.AddRange(Enumerable.Range(0, pupilColumns + 1).Select(i => cx + eye.PupilHalfWidth * (-1 + 2.0 * i / pupilColumns)));
             xs = [.. xs.Distinct().OrderBy(x => x)];
 
             void Quad(double xl, double tl, double bl, double xr, double tr, double br)
@@ -476,7 +551,8 @@ namespace WebAnnotation
 
                 float glyphAlpha = 0.3f + 0.7f * pop;
                 // One fixed iris, white at half opacity with a clear pupil, cropped by the lids each frame.
-                List<GeometryVector2[]> irisTriangles = PenHideButtonLayout.IrisTriangles(openness);
+                List<GeometryVector2[]> irisTriangles = PenHideButtonLayout.IrisTriangles(
+                    openness, PenHideButtonLayout.AnatomyOf(PenHideButtonLayout.PupilOf(view.ID)));
                 if (irisTriangles.Count > 0)
                     irises.Add(MeshFromEyeTriangles(irisTriangles, center, radius, IrisColor * (0.5f * pop)));
 
