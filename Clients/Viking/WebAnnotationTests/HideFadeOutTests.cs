@@ -159,6 +159,25 @@ namespace WebAnnotationTests
             Assert.AreEqual(PenHideButtonLayout.PupilOf(12345), PenHideButtonLayout.PupilOf(12345), "a location keeps its eye");
         }
 
+        /// <summary>A pupil in <see cref="PenHideButtonLayout.AnimalIrisRadius"/> units, whatever the iris's size.</summary>
+        private static Func<double, double, bool> Shape(PenHideButtonLayout.EyeAnatomy eye)
+        {
+            double scale = PenHideButtonLayout.AnimalIrisRadius / eye.IrisRadius;
+            return (u, v) => eye.InPupil(u * scale, v * scale);
+        }
+
+        [TestMethod]
+        public void NonMammalIrisFillsTheOpening()
+        {
+            foreach (var eye in new[] { PenHideButtonLayout.Cuttlefish, PenHideButtonLayout.Skate, PenHideButtonLayout.Gecko, PenHideButtonLayout.Frog })
+            {
+                foreach (var corner in new[] { new Vector2(-0.65, -0.05), new Vector2(0.65, -0.05), new Vector2(0, -0.45), new Vector2(0, 0.25) })
+                    Assert.IsTrue(Vector2.Distance(corner, eye.IrisCenter) <= eye.IrisRadius, $"iris reaches {corner}");
+            }
+
+            Assert.IsTrue(PenHideButtonLayout.Goat.IrisRadius < PenHideButtonLayout.OpeningIrisRadius, "mammals keep white corners");
+        }
+
         [TestMethod]
         public void PupilShapesHaveTheirAnimalsProportions()
         {
@@ -169,13 +188,13 @@ namespace WebAnnotationTests
             Assert.IsTrue(midLight(0.25, 0) && !midLight(0, 0.7) && midLight(0, 0.55), "mid-light cat: wider and shorter than the slit");
             Assert.IsFalse(midLight(0.12, 0.55), "pointed ends, not rounded");
             Assert.IsTrue(goat(0.6, 0) && !goat(0, 0.35), "goat: wide and low");
-            var skate = PenHideButtonLayout.Skate.InPupil;
+            var skate = Shape(PenHideButtonLayout.Skate);
             Assert.IsTrue(skate(0, 0.45) && !skate(0, 0), "skate: the operculum covers the middle, the crescent is below");
-            var gecko = PenHideButtonLayout.Gecko.InPupil;
+            var gecko = Shape(PenHideButtonLayout.Gecko);
             Assert.IsTrue(gecko(0, 0.5) && !gecko(0, 0.33), "gecko: pinholes with iris between");
-            var w = PenHideButtonLayout.Cuttlefish.InPupil;
+            var w = Shape(PenHideButtonLayout.Cuttlefish);
             Assert.IsTrue(w(0, -0.2) && w(0.4, 0.3) && !w(0.4, -0.2), "cuttlefish: up in the middle, down on each side");
-            var heart = PenHideButtonLayout.Frog.InPupil;
+            var heart = Shape(PenHideButtonLayout.Frog);
             Assert.IsTrue(heart(0.25, -0.3) && !heart(0, -0.52) && heart(0, 0.4), "heart: two lobes on top, point at the bottom");
             Assert.IsTrue(PenHideButtonLayout.Cat.IrisRadius > PenHideButtonLayout.IrisRadius, "animals show little white");
         }
@@ -243,10 +262,10 @@ namespace WebAnnotationTests
                     !eye.IsPupil((t[0].X + t[1].X + t[2].X) / 3, (t[0].Y + t[1].Y + t[2].Y) / 3));
                 Assert.IsTrue(outside <= pupil.Count / 20, $"{kind}: the pupil fill stays in the pupil ({outside} of {pupil.Count} off its edge)");
 
-                // Iris and pupil together cover the visible disc with no overlap.
+                // Iris and pupil together cover the visible disc with no overlap (the whole opening, up to sampling, for non-mammals).
                 double together = PenHideButtonLayout.IrisTriangles(1, eye, 160).Sum(TriangleArea) + pupil.Sum(TriangleArea);
                 double sclera = PenHideButtonLayout.ScleraTriangles(1, 160).Sum(TriangleArea);
-                Assert.IsTrue(together <= sclera + 1e-6, $"{kind}: iris and pupil fit inside the opening");
+                Assert.IsTrue(together <= sclera * 1.01 + 1e-6, $"{kind}: iris and pupil fit inside the opening");
             }
 
             Assert.IsTrue(PenHideButtonLayout.Human.WhiteSclera && PenHideButtonLayout.Cat.WhiteSclera && PenHideButtonLayout.CatMidLight.WhiteSclera && PenHideButtonLayout.Goat.WhiteSclera, "mammals: white");

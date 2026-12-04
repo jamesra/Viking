@@ -271,7 +271,25 @@ namespace WebAnnotation
         /// </summary>
         private static readonly GeometryVector2 AnimalIrisCenter = IrisCenter;
 
-        private const double AnimalIrisRadius = 0.44;
+        internal const double AnimalIrisRadius = 0.44;
+
+        /// <summary>
+        /// Iris radius that covers the whole fully open eye from <see cref="IrisCenter"/>: its farthest points are the
+        /// corners (±0.65, -0.05), 0.652 away.
+        /// </summary>
+        internal const double OpeningIrisRadius = 0.66;
+
+        /// <summary>
+        /// <paramref name="eye"/> with its iris filling the whole opening, corner to corner, as in fish, cephalopods,
+        /// reptiles and amphibians, which show no sclera at all (user, 2026-12-04). The pupil keeps its size: its shape is
+        /// given in <see cref="AnimalIrisRadius"/> units and scaled into the larger iris's.
+        /// </summary>
+        private static EyeAnatomy FillsOpening(EyeAnatomy eye)
+        {
+            Func<double, double, bool> pupil = eye.InPupil;
+            double scale = OpeningIrisRadius / eye.IrisRadius;
+            return eye with { IrisRadius = OpeningIrisRadius, InPupil = (u, v) => pupil(u * scale, v * scale) };
+        }
 
         /// <summary>A cat's slit: tall and narrow, nearly the iris's height (as in daylight).</summary>
         internal static readonly EyeAnatomy Cat = new(AnimalIrisCenter, AnimalIrisRadius, (u, v) => InEllipse(u, v, 0.1, 0.85),
@@ -309,7 +327,7 @@ namespace WebAnnotation
         /// A cuttlefish's W: a band along the curve v = 0.05 - 0.25 cos(2 pi u / 0.8), up at the middle and the ends, down
         /// between, tapering to the tips.
         /// </summary>
-        internal static readonly EyeAnatomy Cuttlefish = new(AnimalIrisCenter, AnimalIrisRadius, (u, v) =>
+        internal static readonly EyeAnatomy Cuttlefish = FillsOpening(new(AnimalIrisCenter, AnimalIrisRadius, (u, v) =>
         {
             const double halfWidth = 0.8;
             if (Math.Abs(u) >= halfWidth)
@@ -319,31 +337,31 @@ namespace WebAnnotation
             double halfThickness = 0.04 + 0.16 * Math.Sqrt(1 - (u / halfWidth) * (u / halfWidth));
             return Math.Abs(v - centre) < halfThickness;
         }, [new(176, 166, 128) /* silvery gold */, new(150, 150, 146) /* silver */, new(160, 130, 80) /* bronze */],
-           ThirdEyelid: false, Lashes: false, WhiteSclera: false);
+           ThirdEyelid: false, Lashes: false, WhiteSclera: false));
 
         /// <summary>A skate's crescent: a round pupil with the operculum, a lobe of iris, hanging into it from the top.</summary>
-        internal static readonly EyeAnatomy Skate = new(AnimalIrisCenter, AnimalIrisRadius,
+        internal static readonly EyeAnatomy Skate = FillsOpening(new(AnimalIrisCenter, AnimalIrisRadius,
             (u, v) => u * u + v * v < 0.6 * 0.6 && u * u + (v + 0.3) * (v + 0.3) > 0.5 * 0.5,
             [new(150, 142, 92) /* olive gold */, new(112, 112, 92) /* grey-green */, new(132, 104, 70) /* brown */],
-            ThirdEyelid: false, Lashes: false, WhiteSclera: false);
+            ThirdEyelid: false, Lashes: false, WhiteSclera: false));
 
         /// <summary>A gecko's closed slit: four pinholes in a vertical row. Geckos have no movable lids to blink with.</summary>
-        internal static readonly EyeAnatomy Gecko = new(AnimalIrisCenter, AnimalIrisRadius,
+        internal static readonly EyeAnatomy Gecko = FillsOpening(new(AnimalIrisCenter, AnimalIrisRadius,
             (u, v) => GeckoPinholeRows.Any(c => u * u + (v - c) * (v - c) < 0.13 * 0.13),
             [new(140, 140, 130) /* grey */, new(190, 160, 90) /* gold */, new(172, 92, 52) /* copper */,
              new(150, 44, 40) /* ruby */],
-            ThirdEyelid: false, Lashes: false, WhiteSclera: false);
+            ThirdEyelid: false, Lashes: false, WhiteSclera: false));
 
         private static readonly double[] GeckoPinholeRows = [-0.5, -0.17, 0.17, 0.5];
 
         /// <summary>A toad's heart, point down: (X^2 + Y^2 - 1)^3 - X^2 Y^3 &lt; 0 with Y up, scaled to half the iris.</summary>
-        internal static readonly EyeAnatomy Frog = new(AnimalIrisCenter, AnimalIrisRadius, (u, v) =>
+        internal static readonly EyeAnatomy Frog = FillsOpening(new(AnimalIrisCenter, AnimalIrisRadius, (u, v) =>
         {
             double x = u / 0.5, y = -v / 0.5 + 0.1;
             double r = x * x + y * y - 1;
             return r * r * r - x * x * y * y * y < 0;
         }, [new(192, 152, 62) /* gold */, new(162, 150, 72) /* green-gold */, new(150, 98, 54) /* bronze */],
-           ThirdEyelid: true, Lashes: false, WhiteSclera: false);
+           ThirdEyelid: true, Lashes: false, WhiteSclera: false));
 
         /// <summary>
         /// The iris colour of <paramref name="locationId"/>'s eye, from its species' colours: the same for a location every
