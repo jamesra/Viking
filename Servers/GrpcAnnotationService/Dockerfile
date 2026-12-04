@@ -49,6 +49,8 @@ COPY RTree/ RTree/
 COPY UnitsAndScale/ UnitsAndScale/
 COPY Utils/ Utils/
 COPY Servers/SectionCorrection/ Servers/SectionCorrection/
+# The TLS chain loader shared by the Kestrel servers (linked into the project as source).
+COPY Servers/Shared/ Servers/Shared/
 
 WORKDIR /src/Servers/GrpcAnnotationService
 # Restore again so a host obj/ that slipped into COPY cannot poison assets

@@ -41,6 +41,8 @@ COPY gRPC_Protos/Common/ gRPC_Protos/Common/
 COPY gRPC_Protos/SectionCorrection/ gRPC_Protos/SectionCorrection/
 COPY Servers/SectionCorrection/ Servers/SectionCorrection/
 COPY Servers/SectionCorrectionBuilder/ Servers/SectionCorrectionBuilder/
+# The TLS chain loader shared by the Kestrel servers (linked into the project as source).
+COPY Servers/Shared/ Servers/Shared/
 COPY Servers/ConnectomeDataModelCore/ Servers/ConnectomeDataModelCore/
 COPY AnnotationVizLib/ AnnotationVizLib/
 COPY AnnotationVizLibODataClient/ AnnotationVizLibODataClient/

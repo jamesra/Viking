@@ -1,10 +1,10 @@
 using System;
-using System.Security.Cryptography.X509Certificates;
+using System.Net.Security;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
-using Microsoft.AspNetCore.Server.Kestrel.Https;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
+using Viking.Servers.Tls;
 
 namespace Viking.GrpcSectionCorrectionService
 {
@@ -39,29 +39,24 @@ namespace Viking.GrpcSectionCorrectionService
                             // Loopback only: reachable by a process in the container (correction-menu), never
                             // from the host or the network, even if a port were published.
                             options.ListenLocalhost(80, listen => listen.Protocols = HttpProtocols.Http2);
-                            X509Certificate2 certificate = DockerTlsCertificate.TryLoad(
+                            // KestrelTlsCertificate sends fullchain.pem as written (Servers/Shared).
+                            SslStreamCertificateContext tls = KestrelTlsCertificate.TryLoad(
                                 context.Configuration["SSL_CERT_PATH"],
                                 context.Configuration["SSL_KEY_PATH"]);
-                            if (certificate is null)
+                            if (tls is null)
                             {
                                 Console.WriteLine(
                                     "SSL certificate files not found; not serving until certbot enrolls (loopback port 80 only).");
                                 return;
                             }
 
-                            X509Certificate2Collection intermediates = DockerTlsCertificate.LoadIntermediates(
-                                context.Configuration["SSL_CERT_PATH"], certificate);
                             Console.WriteLine(
-                                $"HTTPS uses {certificate.Subject} (expires {certificate.NotAfter:u}) with {intermediates.Count} intermediate certificate(s).");
+                                $"HTTPS uses {tls.TargetCertificate.Subject} (expires {tls.TargetCertificate.NotAfter:u}) with {tls.IntermediateCertificates.Count} intermediate certificate(s).");
 
                             options.ListenAnyIP(443, listen =>
                             {
                                 listen.Protocols = HttpProtocols.Http1AndHttp2;
-                                listen.UseHttps(new HttpsConnectionAdapterOptions
-                                {
-                                    ServerCertificate = certificate,
-                                    ServerCertificateChain = intermediates,
-                                });
+                                listen.UseHttpsWithFullChain(tls);
                             });
                             return;
                         }

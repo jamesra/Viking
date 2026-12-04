@@ -1,10 +1,10 @@
 using System;
-using System.Security.Cryptography.X509Certificates;
+using System.Net.Security;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
-using Microsoft.AspNetCore.Server.Kestrel.Https;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
+using Viking.Servers.Tls;
 
 namespace gRPCAnnotationService
 {
@@ -34,28 +34,21 @@ namespace gRPCAnnotationService
                             // Only :443, over TLS. No plain listener, not even for tests.
                             // The shared certificate from viking-certs when mounted, else the image's
                             // self-signed dev certificate (Kestrel's default certificate settings).
-                            X509Certificate2 certificate = DockerTlsCertificate.TryLoad(
+                            // KestrelTlsCertificate sends fullchain.pem as written (Servers/Shared).
+                            SslStreamCertificateContext tls = KestrelTlsCertificate.TryLoad(
                                 context.Configuration["SSL_CERT_PATH"],
                                 context.Configuration["SSL_KEY_PATH"]);
-                            Console.WriteLine(certificate is null
+                            Console.WriteLine(tls is null
                                 ? "SSL_CERT_PATH/SSL_KEY_PATH not found; HTTPS uses the image's development certificate."
-                                : $"HTTPS uses {context.Configuration["SSL_CERT_PATH"]} ({certificate.Subject}, expires {certificate.NotAfter:u}) with its intermediate certificates.");
-
-                            X509Certificate2Collection intermediates = certificate is null
-                                ? null
-                                : DockerTlsCertificate.LoadIntermediates(context.Configuration["SSL_CERT_PATH"], certificate);
+                                : $"HTTPS uses {context.Configuration["SSL_CERT_PATH"]} ({tls.TargetCertificate.Subject}, expires {tls.TargetCertificate.NotAfter:u}) with {tls.IntermediateCertificates.Count} intermediate certificate(s).");
 
                             options.ListenAnyIP(443, listen =>
                             {
                                 listen.Protocols = HttpProtocols.Http1AndHttp2;
-                                if (certificate is null)
+                                if (tls is null)
                                     listen.UseHttps();
                                 else
-                                    listen.UseHttps(new HttpsConnectionAdapterOptions
-                                    {
-                                        ServerCertificate = certificate,
-                                        ServerCertificateChain = intermediates,
-                                    });
+                                    listen.UseHttpsWithFullChain(tls);
                             });
                             return;
                         }

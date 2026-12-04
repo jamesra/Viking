@@ -21,4 +21,14 @@
     <ProjectReference Include="..\..\AnnotationVizLibODataClient\AnnotationVizLibODataClient.csproj" />
     <ProjectReference Include="..\..\Clients\Common\Common.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- KestrelTlsCertificateTests: the roots the released Viking client trusts (embedded in Grpc.Core 2.38) and
+         the cross-certificate viking-certs appends. PackageDownload fetches the package without referencing it. -->
+    <PackageDownload Include="Grpc.Core" Version="[2.38.0]" />
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>GrpcCore238Dll</_Parameter1>
+      <_Parameter2>$(NuGetPackageRoot)grpc.core/2.38.0/lib/netstandard2.0/Grpc.Core.dll</_Parameter2>
+    </AssemblyAttribute>
+    <None Include="..\certbot\cross-certs\*.pem" Link="cross-certs\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

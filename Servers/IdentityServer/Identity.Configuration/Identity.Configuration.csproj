@@ -13,4 +13,9 @@
 	  <PackageReference Include="Serilog" Version="3.1.1" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The TLS chain loader shared by every Viking Kestrel server (Identity, annotation, corrections). -->
+    <Compile Include="..\..\Shared\KestrelTlsCertificate.cs" Link="Shared\KestrelTlsCertificate.cs" />
+  </ItemGroup>
+
 </Project>

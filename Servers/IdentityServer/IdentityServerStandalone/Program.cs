@@ -122,7 +122,7 @@ namespace Viking.Identity.Server.Standalone
                         try
                         {
                             Log.Information("Certificate found");
-                            listenOptions.UseHttps(cert);
+                            listenOptions.UseHttpsSendingChain(cert, sslOptions);
                             Log.Information("Successfully configured Kestrel HTTPS with certificate: {Subject}", cert.Subject);
                         }
                         catch (CryptographicException ex)

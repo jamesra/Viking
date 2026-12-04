@@ -292,7 +292,7 @@ namespace Viking.Identity.Server.WebManagement
                     {
                         try
                         {
-                            listenOptions.UseHttps(sslCert);
+                            listenOptions.UseHttpsSendingChain(sslCert, sslOptions);
                             Log.Information("Successfully configured Kestrel HTTPS with certificate: {Subject}", sslCert.Subject);
                         }
                         catch (Exception ex)

@@ -36,6 +36,8 @@
 !Utils/**
 !Servers/SectionCorrection/
 !Servers/SectionCorrection/**
+!Servers/Shared/
+!Servers/Shared/**
 
 **/bin/
 **/bin/**

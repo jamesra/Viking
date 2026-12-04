@@ -60,6 +60,8 @@ RUN mkdir IdentityServer
 COPY Identity.DataContext/ Identity.DataContext/
 COPY Identity.Models/ Identity.Models/
 COPY IdentityServer/Identity.Configuration/ IdentityServer/Identity.Configuration/
+# The TLS chain loader shared by the Kestrel servers (linked into Identity.Configuration as source).
+COPY Shared/ Shared/
 COPY IdentityServer/Viking.Identity.Server.Extensions/ IdentityServer/Viking.Identity.Server.Extensions/
 
 COPY IdentityServer/IdentityServerStandalone/ IdentityServer/IdentityServerStandalone/

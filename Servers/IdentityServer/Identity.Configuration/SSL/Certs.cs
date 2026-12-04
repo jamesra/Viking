@@ -6,7 +6,10 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Threading.Tasks;
 using System.IO;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Serilog;
+using Viking.Servers.Tls;
 
 namespace Viking.SSL
 {
@@ -150,6 +153,23 @@ namespace Viking.SSL
             }
 
             return cert;
+        }
+
+        /// <summary>
+        /// Serves HTTPS on <paramref name="listen"/> with <paramref name="cert"/>. When
+        /// <see cref="SSLOptions.CertificatePath"/> is a PEM chain (viking-certs' fullchain.pem), its intermediates are
+        /// sent as written, through the chain loader shared with the gRPC services
+        /// (<see cref="KestrelTlsCertificate"/>), so a cross-certificate for clients with older roots is not trimmed.
+        /// A certificate with no PEM chain (PFX, store) is served as before.
+        /// </summary>
+        public static ListenOptions UseHttpsSendingChain(this ListenOptions listen, X509Certificate2 cert, SSLOptions config)
+        {
+            X509Certificate2Collection intermediates = KestrelTlsCertificate.LoadIntermediates(config.CertificatePath, cert);
+            if (intermediates.Count == 0 || !cert.HasPrivateKey)
+                return listen.UseHttps(cert);
+
+            Log.Information("Sending {Count} intermediate certificate(s) from {CertificatePath} as written", intermediates.Count, config.CertificatePath);
+            return listen.UseHttpsWithFullChain(KestrelTlsCertificate.CreateContext(cert, intermediates));
         }
 
         private static X509Certificate2 FindCertificateByDnsName(string dnsName)

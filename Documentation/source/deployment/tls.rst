@@ -47,6 +47,12 @@ To add a root, put its cross-certificate in ``cross-certs/`` and its fingerprint
 A certificate served from anywhere other than ``/certs`` (written by this renewer) does not get the
 cross-certificate and needs it added where it is served.
 
+The Kestrel servers (Identity, the gRPC annotation and section-correction services) send ``fullchain.pem``
+as written, through the one loader they share (``Servers/Shared/KestrelTlsCertificate.cs``). Left to itself,
+.NET rebuilds the chain against the container's trusted roots and drops the root it ends at; the aspnet
+image trusts "SSL.com TLS RSA Root CA 2022", so the cross-certificate was dropped and Identity on HypV1 sent
+only leaf and R1 (2026-12-04).
+
 Modes
 =====
 

@@ -104,7 +104,7 @@ public class Program
                         try
                         {
                             Log.Information("Certificate found");
-                            listenOptions.UseHttps(sslCert);
+                            listenOptions.UseHttpsSendingChain(sslCert, sslOptions);
                             Log.Information("Successfully configured Kestrel HTTPS with certificate: {Subject}", sslCert.Subject);
                         }
                         catch (Exception ex)
