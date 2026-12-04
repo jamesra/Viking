@@ -158,7 +158,7 @@ namespace WebAnnotation
             PolyLineView[] lids = [.. RevealHiddenButtonLayout.Glyph().Select(stroke => new PolyLineView(
                 stroke.Select(o => _Parent.ScreenToWorld(center.X + o.X * radius, center.Y + o.Y * radius)),
                 EyeColor, null, lineWidth, LineStyle.NoBlur)
-            { Alpha = (hover ? 1.0f : 0.6f) * opacity })];
+            { Alpha = (hover ? 1.0f : 0.6f) * opacity, ShowControlPoints = false })];
             PolyLineView.Draw(graphicsDevice, scene, OverlayStyle.Alpha, lids);
 
             // Keep drawing while it fades out with the last hidden location.
