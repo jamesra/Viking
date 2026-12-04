@@ -831,9 +831,7 @@ namespace WebAnnotation
             double downsample = _Parent.Downsample;
             List<Circle> reserved = [];
             List<CircleView> discs = [];
-            List<PolyLineView> glyphs = [];
-            List<PositionColorMeshModel> irises = [];
-            List<VertexPositionColorTexture> closedEyes = [];
+            EyeBatch eyes = new();
             foreach (LocationCanvasView view in penHideButtonLocations)
             {
                 if (!TryPlacePenHideButton(view, out GeometryVector2 center, out double radius))
@@ -853,38 +851,7 @@ namespace WebAnnotation
                     discs.Add(ring);
                 }
 
-                float glyphAlpha = 0.3f + 0.7f * pop;
-                // Back to front, all cropped by the lids each frame: the sclera (white in people; in animals, whose iris
-                // fills the opening, a darker shade of the iris for the corners), the iris in the species' colour, the
-                // dark pupil, then the third eyelid, a milky sheet, for animals that have one.
-                PenHideButtonLayout.EyeAnatomy anatomy = PenHideButtonLayout.AnatomyOf(PenHideButtonLayout.PupilOf(view.ID));
-                Color irisColor = PenHideButtonLayout.IrisColorOf(view.ID, anatomy);
-                Color scleraColor = anatomy.WhiteSclera ? ScleraColor : new Color(irisColor.ToVector3() * AnimalScleraShade);
-                AddEyeMesh(irises, PenHideButtonLayout.ScleraTriangles(openness), center, radius, scleraColor * (ScleraAlpha * pop));
-                AddEyeMesh(irises, PenHideButtonLayout.IrisTriangles(openness, anatomy), center, radius, irisColor * (IrisAlpha * pop));
-                AddEyeMesh(irises, PenHideButtonLayout.PupilTriangles(openness, anatomy), center, radius, PupilColor * (PupilAlpha * pop));
-
-                if (anatomy.ThirdEyelid)
-                {
-                    AddEyeMesh(irises, PenHideButtonLayout.MembraneTriangles(openness), center, radius, MembraneColor * (MembraneAlpha * pop));
-                }
-
-                if (openness <= 0)
-                {
-                    // At rest the eye never changes: one textured quad from the cached closed-eye texture, batched with the others.
-                    AddClosedEyeQuad(closedEyes, center, radius, glyphAlpha);
-                    continue;
-                }
-
-                double lineWidth = Math.Max(PenHideButtonLayout.MinimumStrokePixels, radius * PenHideButtonLayout.StrokeFraction) * downsample;
-                // Mammals keep their lashes as the eye opens; fish, cephalopods, reptiles and amphibians have none.
-                foreach (GeometryVector2[] stroke in PenHideButtonLayout.Glyph(openness, lashes: anatomy.Lashes))
-                {
-                    glyphs.Add(new PolyLineView(
-                        stroke.Select(o => _Parent.ScreenToWorld(center.X + o.X * radius, center.Y + o.Y * radius)),
-                        EyeColor, null, lineWidth, LineStyle.NoBlur)
-                    { Alpha = glyphAlpha, ShowControlPoints = false });
-                }
+                AddEye(eyes, center, radius, openness, view.ID, restAlpha: 0.3f, alpha: 1f, downsample);
             }
 
             // Drawn before the proposal buttons, which lay themselves out around these in the same frame.
@@ -896,26 +863,104 @@ namespace WebAnnotation
             if (discs.Count > 0)
                 CircleView.Draw(graphicsDevice, scene, OverlayStyle.Alpha, [.. discs]);
 
-            if (irises.Count > 0 && basicEffect is not null)
+            DrawEyes(graphicsDevice, scene, eyes, downsample);
+        }
+
+        /// <summary>The parts of the eyes drawn in one frame, batched by kind so each kind is one draw call.</summary>
+        private sealed class EyeBatch
+        {
+            public readonly List<PositionColorMeshModel> Meshes = [];
+            public readonly List<VertexPositionColorTexture> ClosedEyes = [];
+            public readonly List<PolyLineView> Glyphs = [];
+        }
+
+        /// <summary>
+        /// Adds one eye at screen <paramref name="center"/> and <paramref name="radius"/> (pixels) to <paramref name="batch"/>,
+        /// <paramref name="openness"/> open, its animal picked by <paramref name="key"/>. The strokes are at
+        /// <paramref name="restAlpha"/> when closed, solid when open; everything is times <paramref name="alpha"/>.
+        /// </summary>
+        private void AddEye(EyeBatch batch, GeometryVector2 center, double radius, double openness, long key, float restAlpha, float alpha, double downsample)
+        {
+            float pop = (float)openness;
+            float glyphAlpha = alpha * (restAlpha + (1 - restAlpha) * pop);
+            float partAlpha = alpha * pop;
+
+            // Back to front, all cropped by the lids each frame: the sclera (white in people; in animals, whose iris
+            // fills the opening, a darker shade of the iris for the corners), the iris in the species' colour, the
+            // dark pupil, then the third eyelid, a milky sheet, for animals that have one.
+            PenHideButtonLayout.EyeAnatomy anatomy = PenHideButtonLayout.AnatomyOf(PenHideButtonLayout.PupilOf(key));
+            Color irisColor = PenHideButtonLayout.IrisColorOf(key, anatomy);
+            Color scleraColor = anatomy.WhiteSclera ? ScleraColor : new Color(irisColor.ToVector3() * AnimalScleraShade);
+            AddEyeMesh(batch.Meshes, PenHideButtonLayout.ScleraTriangles(openness), center, radius, scleraColor * (ScleraAlpha * partAlpha));
+            AddEyeMesh(batch.Meshes, PenHideButtonLayout.IrisTriangles(openness, anatomy), center, radius, irisColor * (IrisAlpha * partAlpha));
+            AddEyeMesh(batch.Meshes, PenHideButtonLayout.PupilTriangles(openness, anatomy), center, radius, PupilColor * (PupilAlpha * partAlpha));
+
+            if (anatomy.ThirdEyelid)
+            {
+                AddEyeMesh(batch.Meshes, PenHideButtonLayout.MembraneTriangles(openness), center, radius, MembraneColor * (MembraneAlpha * partAlpha));
+            }
+
+            if (openness <= 0)
+            {
+                // At rest the eye never changes: one textured quad from the cached closed-eye texture, batched with the others.
+                AddClosedEyeQuad(batch.ClosedEyes, center, radius, glyphAlpha);
+                return;
+            }
+
+            double lineWidth = Math.Max(PenHideButtonLayout.MinimumStrokePixels, radius * PenHideButtonLayout.StrokeFraction) * downsample;
+            // Mammals keep their lashes as the eye opens; fish, cephalopods, reptiles and amphibians have none.
+            foreach (GeometryVector2[] stroke in PenHideButtonLayout.Glyph(openness, lashes: anatomy.Lashes))
+            {
+                batch.Glyphs.Add(new PolyLineView(
+                    stroke.Select(o => _Parent.ScreenToWorld(center.X + o.X * radius, center.Y + o.Y * radius)),
+                    EyeColor, null, lineWidth, LineStyle.NoBlur)
+                { Alpha = glyphAlpha, ShowControlPoints = false });
+            }
+        }
+
+        /// <summary>Draws a batch of eyes: the coloured parts, then the closed eyes' quads, then the strokes over their halo.</summary>
+        private void DrawEyes(GraphicsDevice graphicsDevice, VikingXNA.Scene scene, EyeBatch batch, double downsample)
+        {
+            if (batch.Meshes.Count > 0 && basicEffect is not null)
             {
                 // Premultiplied vertex colours over whatever is drawn, ignoring the annotations' depth and stencil.
                 BlendState blend = graphicsDevice.BlendState;
                 DepthStencilState depth = graphicsDevice.DepthStencilState;
                 graphicsDevice.BlendState = BlendState.AlphaBlend;
                 graphicsDevice.DepthStencilState = DepthStencilState.None;
-                MeshView<VertexPositionColor>.Draw(graphicsDevice, scene, basicEffect, CullMode.None, FillMode.Solid, irises);
+                MeshView<VertexPositionColor>.Draw(graphicsDevice, scene, basicEffect, CullMode.None, FillMode.Solid, batch.Meshes);
                 graphicsDevice.BlendState = blend;
                 graphicsDevice.DepthStencilState = depth;
             }
 
-            if (closedEyes.Count > 0)
-                DrawClosedEyes(graphicsDevice, scene, closedEyes);
+            if (batch.ClosedEyes.Count > 0)
+                DrawClosedEyes(graphicsDevice, scene, batch.ClosedEyes);
 
-            if (glyphs.Count > 0)
+            if (batch.Glyphs.Count > 0)
             {
-                PolyLineView.Draw(graphicsDevice, scene, OverlayStyle.Alpha, HaloFor(glyphs, downsample));
-                PolyLineView.Draw(graphicsDevice, scene, OverlayStyle.Alpha, [.. glyphs]);
+                PolyLineView.Draw(graphicsDevice, scene, OverlayStyle.Alpha, HaloFor(batch.Glyphs, downsample));
+                PolyLineView.Draw(graphicsDevice, scene, OverlayStyle.Alpha, [.. batch.Glyphs]);
             }
+        }
+
+        /// <summary>
+        /// Draws the eyes of the auto-segmentation proposals' eye buttons over their ovals: the same animated eye, solid at
+        /// rest (the oval behind it is already quiet), opening while the cursor is over it.
+        /// </summary>
+        private void DrawProposalEyes(GraphicsDevice graphicsDevice, VikingXNA.Scene scene, IReadOnlyList<WebAnnotation.UI.AutoPolygonize.ProposalEye> proposalEyes)
+        {
+            double downsample = _Parent.Downsample;
+            if (downsample <= 0)
+                return;
+
+            EyeBatch batch = new();
+            foreach (WebAnnotation.UI.AutoPolygonize.ProposalEye eye in proposalEyes)
+            {
+                GeometryVector2 center = _Parent.WorldToScreen(eye.Center.X, eye.Center.Y);
+                AddEye(batch, center, eye.Radius / downsample, eye.Openness, eye.Key, restAlpha: 1f, eye.Alpha, downsample);
+            }
+
+            DrawEyes(graphicsDevice, scene, batch, downsample);
         }
 
         /// <summary>The closed-eye texture (<see cref="PenHideButtonLayout.RasterizeClosedEye"/>), made once per device.</summary>

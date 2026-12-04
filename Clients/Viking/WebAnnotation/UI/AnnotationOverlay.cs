@@ -839,6 +839,7 @@ namespace WebAnnotation
             autoPolygonizeController = new AutoCirclePolygonizeController(_Parent, RequestCurrentSectionAnnotationsLoad, hiddenAnnotations)
             {
                 ProposalHidden = ScheduleHiddenAnnotationRedraw,
+                DrawEyes = DrawProposalEyes,
             };
             cacheSectionAnnotations.EntryEvicted -= OnSectionAnnotationsViewEvicted;
             cacheSectionAnnotations.EntryEvicted += OnSectionAnnotationsViewEvicted;

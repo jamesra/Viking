@@ -32,6 +32,14 @@ namespace WebAnnotation.UI.AutoPolygonize
         TopToBottom,
     }
 
+    /// <summary>The eye to draw on a proposal's eye button this frame, in world units.</summary>
+    /// <param name="Center">Centre of the eye button.</param>
+    /// <param name="Radius">Radius of the eye (the hide eye's unit), inside the button's oval.</param>
+    /// <param name="Openness">0 closed (at rest) to 1 open (under the cursor).</param>
+    /// <param name="Key">Picks the animal: the proposal's location, so it matches the circle's own hide eye.</param>
+    /// <param name="Alpha">The buttons' opacity this frame (setting x zoom fade x the proposal's fade-in).</param>
+    internal readonly record struct ProposalEye(Vector2 Center, double Radius, double Openness, long Key, float Alpha);
+
     /// <summary>Sizes of the proposal buttons, from the auto-segmentation preferences.</summary>
     /// <param name="SizePixels">Button diameter in screen pixels at 1x, which is volume units: the size in the image.</param>
     /// <param name="MinDiameterPixels">Smallest button that can be clicked, on screen; smaller buttons fade out.</param>

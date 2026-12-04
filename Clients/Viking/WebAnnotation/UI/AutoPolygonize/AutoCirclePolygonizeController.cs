@@ -216,6 +216,33 @@ namespace WebAnnotation.UI.AutoPolygonize
         private ProposalButtonKind? hoveredButton;
         private AutoPolygonizeProposal? hoveredButtonProposal;
 
+        /// <summary>
+        /// How open each proposal's eye button is (0 closed, at rest; 1 open, under the cursor), keyed by
+        /// <see cref="AutoPolygonizeProposal.LocationId"/> so it is the same animal as its circle's own hide eye.
+        /// </summary>
+        private readonly IconAnimations<long> eyeOpenness = new(rest: 0);
+
+        /// <summary>The eye glyphs queued with the buttons this frame, drawn by <see cref="DrawEyes"/> after them.</summary>
+        private readonly List<ProposalEye> queuedEyes = [];
+
+        /// <summary>
+        /// Draws the eye glyphs on the eye buttons, with the annotations' animated eye (the overlay's renderer), over the
+        /// buttons' gray ovals. Render thread.
+        /// </summary>
+        public Action<GraphicsDevice, VikingXNA.Scene, IReadOnlyList<ProposalEye>>? DrawEyes { get; set; }
+
+        /// <summary>Opens or closes the eye of <paramref name="proposal"/> as the cursor enters or leaves its eye button.</summary>
+        private void AnimateEye(AutoPolygonizeProposal? proposal, bool open)
+        {
+            if (proposal is null)
+                return;
+
+            long key = proposal.LocationId;
+            eyeOpenness.AnimateTo(key, open ? 1 : 0, open
+                ? PenHideButtonLayout.HoverOpenTime
+                : PenHideButtonLayout.ReverseCloseTime(eyeOpenness.Value(key)));
+        }
+
         /// <summary>When the pending redraw for a button's "?" or timeout is due (<see cref="Stopwatch"/> ticks), or 0.</summary>
         private long buttonRedrawDueTimestamp;
 
@@ -475,6 +502,8 @@ namespace WebAnnotation.UI.AutoPolygonize
             float alpha = (float)(Global.AnnotationSettings.AutoPolygonizeButtonOpacity * placement.Fade * proposal.FadeIn);
             ProposalButtonKind? hovered = ReferenceEquals(hoveredButtonProposal, proposal) ? hoveredButton : null;
             buttonsView.Add(placement, kind => buttonState.PhaseOf(proposal, kind), hovered, alpha);
+            queuedEyes.Add(new ProposalEye(placement.Eye, placement.Radius * ProposalButtonAtlas.EyeGlyphRadius,
+                                           eyeOpenness.Value(proposal.LocationId), proposal.LocationId, alpha));
         }
 
         public bool IsEnabled => enabled;
@@ -928,6 +957,14 @@ namespace WebAnnotation.UI.AutoPolygonize
             }
 
             buttonsView.Flush(graphicsDevice, scene);
+            if (queuedEyes.Count > 0)
+            {
+                DrawEyes?.Invoke(graphicsDevice, scene, queuedEyes);
+                queuedEyes.Clear();
+            }
+
+            if (eyeOpenness.AnyRunning())
+                VikingXNAGraphics.FrameRequests.Request("proposal eye animation");
 
             // A proposal that was accepted, replaced or removed takes its waiting button with it.
             if (buttonTarget is not null && !buttonTargetShown)
@@ -1050,6 +1087,9 @@ namespace WebAnnotation.UI.AutoPolygonize
             if (hoveredButtonProposal is null && hoveredButton is null && hoveredProposal is null)
                 return;
 
+            if (hoveredButton == ProposalButtonKind.Eye)
+                AnimateEye(hoveredButtonProposal, open: false);
+
             hoveredButtonProposal = null;
             hoveredButton = null;
             if (hoveredProposal is not null)
@@ -1081,6 +1121,11 @@ namespace WebAnnotation.UI.AutoPolygonize
 
             if (!ReferenceEquals(hoveredButtonProposal, nextButtonProposal) || hoveredButton != nextButton)
             {
+                if (hoveredButton == ProposalButtonKind.Eye)
+                    AnimateEye(hoveredButtonProposal, open: false);
+                if (nextButton == ProposalButtonKind.Eye)
+                    AnimateEye(nextButtonProposal, open: true);
+
                 hoveredButtonProposal = nextButtonProposal;
                 hoveredButton = nextButton;
                 parent.Invalidate();

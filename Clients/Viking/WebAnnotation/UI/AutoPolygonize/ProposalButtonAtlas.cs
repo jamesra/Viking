@@ -2,7 +2,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using Microsoft.Xna.Framework;
 using WebAnnotation.UI.Commands;
 using GeometryVector2 = Geometry.Vector2;
@@ -63,8 +62,11 @@ namespace WebAnnotation.UI.AutoPolygonize
         /// <summary>The eye button's oval, half width and half height in button radii.</summary>
         internal const double EyeOvalHalfWidth = 1.0, EyeOvalHalfHeight = 0.72;
 
-        /// <summary>Width of the closed eye drawn in the eye button, as a fraction of the oval's width.</summary>
-        private const double EyeGlyphFraction = 0.62;
+        /// <summary>
+        /// Radius of the eye drawn in the eye button, in button radii. The atlas holds only the oval; the eye itself is the
+        /// annotations' animated hide eye, drawn over it each frame so it opens on hover (<c>AutoCirclePolygonizeController.DrawEyes</c>).
+        /// </summary>
+        internal const double EyeGlyphRadius = 0.62 * EyeOvalHalfWidth;
 
         /// <summary>Half the side of the quad that shows a button of world <paramref name="radius"/>: the cell plus its margin.</summary>
         internal static double QuadHalfSize(double radius) => radius * (CellPixels / 2.0) / ButtonRadiusPixels;
@@ -105,31 +107,9 @@ namespace WebAnnotation.UI.AutoPolygonize
         {
             ProposalButtonKind.Accept => [[new(-0.43, 0), new(-0.13, -0.33), new(0.43, 0.37)]],
             ProposalButtonKind.Hide => [[new(-0.42, -0.42), new(0.42, 0.42)], [new(-0.42, 0.42), new(0.42, -0.42)]],
-            _ => ClosedEyeSymbol,
+            // The eye button's eye is drawn live over its oval (EyeGlyphRadius).
+            _ => [],
         };
-
-        /// <summary>
-        /// The annotations' closed hide eye (<see cref="PenHideButtonLayout.Glyph()"/>), flipped to y up, centred and scaled to
-        /// <see cref="EyeGlyphFraction"/> of the oval's width.
-        /// </summary>
-        internal static GeometryVector2[][] ClosedEyeSymbol { get; } = BuildClosedEyeSymbol();
-
-        private static GeometryVector2[][] BuildClosedEyeSymbol()
-        {
-            GeometryVector2[][] strokes = PenHideButtonLayout.Glyph();
-            double minX = double.MaxValue, maxX = double.MinValue, minY = double.MaxValue, maxY = double.MinValue;
-            foreach (GeometryVector2 p in strokes.SelectMany(s => s))
-            {
-                minX = Math.Min(minX, p.X);
-                maxX = Math.Max(maxX, p.X);
-                minY = Math.Min(minY, p.Y);
-                maxY = Math.Max(maxY, p.Y);
-            }
-
-            double scale = 2 * EyeOvalHalfWidth * EyeGlyphFraction / (maxX - minX);
-            double cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
-            return [.. strokes.Select(s => s.Select(p => new GeometryVector2((p.X - cx) * scale, -(p.Y - cy) * scale)).ToArray())];
-        }
 
         /// <summary>The "?" as strokes in button radii, world y up: a hook, a short stem, and a dot (<see cref="QuestionDot"/>).</summary>
         internal static GeometryVector2[][] QuestionMark { get; } = BuildQuestionMark();
@@ -201,7 +181,7 @@ namespace WebAnnotation.UI.AutoPolygonize
                 : kind == ProposalButtonKind.Accept ? Color.White : Color.Black;
             if (kind == ProposalButtonKind.Eye)
             {
-                // One click hides it, so it has no "?": every phase shows the eye.
+                // One click hides it, so it has no "?": every phase shows the plain oval, which the live eye is drawn on.
                 glyph = Color.Black;
                 phase = phase == ProposalButtonPhase.Pressed ? phase : ProposalButtonPhase.Idle;
             }
