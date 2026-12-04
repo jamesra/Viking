@@ -145,6 +145,58 @@ namespace WebAnnotation
             return [.. strokes];
         }
 
+        /// <summary>The closed eye's stroke width, as a fraction of the eye's radius; never thinner than <see cref="MinimumStrokePixels"/>.</summary>
+        internal const double StrokeFraction = 0.14;
+
+        /// <summary>The thinnest stroke drawn, in screen pixels, so a small eye stays visible.</summary>
+        internal const double MinimumStrokePixels = 1.5;
+
+        /// <summary>
+        /// The closed eye (<see cref="Glyph()"/>) rasterized into a <paramref name="size"/>-pixel square whose edges are the
+        /// eye's unit circle: per-pixel coverage 0..1, row-major, top row first (y down). Each pixel's coverage is how far its
+        /// centre lies inside the nearest stroke, with one pixel of antialiasing, and the stroke width follows the same rule
+        /// as the vector eye at this size (<see cref="StrokeFraction"/>, at least <see cref="MinimumStrokePixels"/>). Each mip
+        /// level is rasterized on its own so a small eye keeps a visible, crisp line instead of an averaged grey one.
+        /// </summary>
+        internal static float[] RasterizeClosedEye(int size)
+        {
+            float[] coverage = new float[size * size];
+            double pixelsPerUnit = size / 2.0;
+            double halfWidth = Math.Max(MinimumStrokePixels, StrokeFraction * pixelsPerUnit) / 2;
+            List<(GeometryVector2 A, GeometryVector2 B)> segments = [];
+            foreach (GeometryVector2[] stroke in Glyph(0))
+            {
+                for (int i = 0; i + 1 < stroke.Length; i++)
+                {
+                    segments.Add((new GeometryVector2((stroke[i].X + 1) * pixelsPerUnit, (stroke[i].Y + 1) * pixelsPerUnit),
+                                  new GeometryVector2((stroke[i + 1].X + 1) * pixelsPerUnit, (stroke[i + 1].Y + 1) * pixelsPerUnit)));
+                }
+            }
+
+            for (int row = 0; row < size; row++)
+            {
+                for (int col = 0; col < size; col++)
+                {
+                    GeometryVector2 p = new(col + 0.5, row + 0.5);
+                    double nearest = double.MaxValue;
+                    foreach ((GeometryVector2 a, GeometryVector2 b) in segments)
+                        nearest = Math.Min(nearest, DistanceToSegment(p, a, b));
+
+                    coverage[row * size + col] = (float)Math.Max(0.0, Math.Min(1.0, halfWidth + 0.5 - nearest));
+                }
+            }
+
+            return coverage;
+        }
+
+        private static double DistanceToSegment(GeometryVector2 p, GeometryVector2 a, GeometryVector2 b)
+        {
+            GeometryVector2 ab = b - a;
+            double lengthSquared = ab.X * ab.X + ab.Y * ab.Y;
+            double t = lengthSquared <= 0 ? 0 : Math.Max(0.0, Math.Min(1.0, ((p.X - a.X) * ab.X + (p.Y - a.Y) * ab.Y) / lengthSquared));
+            return GeometryVector2.Distance(p, new GeometryVector2(a.X + ab.X * t, a.Y + ab.Y * t));
+        }
+
         /// <summary>The fixed lower lid at <paramref name="t"/> (-1 to 1, corner to corner).</summary>
         private static GeometryVector2 LowerLid(double t) => new(0.65 * t, -0.05 + 0.3 * (1 - t * t));
 
@@ -403,6 +455,7 @@ namespace WebAnnotation
             List<CircleView> discs = [];
             List<PolyLineView> glyphs = [];
             List<PositionColorMeshModel> irises = [];
+            List<VertexPositionColorTexture> closedEyes = [];
             foreach (LocationCanvasView view in penHideButtonLocations)
             {
                 if (!TryPlacePenHideButton(view, out GeometryVector2 center, out double radius))
@@ -427,7 +480,14 @@ namespace WebAnnotation
                 if (irisTriangles.Count > 0)
                     irises.Add(MeshFromEyeTriangles(irisTriangles, center, radius, IrisColor * (0.5f * pop)));
 
-                double lineWidth = Math.Max(1.5, radius * 0.14) * downsample;
+                if (openness <= 0)
+                {
+                    // At rest the eye never changes: one textured quad from the cached closed-eye texture, batched with the others.
+                    AddClosedEyeQuad(closedEyes, center, radius, glyphAlpha);
+                    continue;
+                }
+
+                double lineWidth = Math.Max(PenHideButtonLayout.MinimumStrokePixels, radius * PenHideButtonLayout.StrokeFraction) * downsample;
                 foreach (GeometryVector2[] stroke in PenHideButtonLayout.Glyph(openness))
                 {
                     glyphs.Add(new PolyLineView(
@@ -455,8 +515,105 @@ namespace WebAnnotation
                 graphicsDevice.DepthStencilState = depth;
             }
 
+            if (closedEyes.Count > 0)
+                DrawClosedEyes(graphicsDevice, scene, closedEyes);
+
             if (glyphs.Count > 0)
                 PolyLineView.Draw(graphicsDevice, scene, OverlayStyle.Alpha, [.. glyphs]);
+        }
+
+        /// <summary>The closed-eye texture (<see cref="PenHideButtonLayout.RasterizeClosedEye"/>), made once per device.</summary>
+        private static Texture2D? closedEyeTexture;
+
+        /// <summary>Edge of the closed-eye texture's largest mip level, in pixels: larger than any eye is drawn.</summary>
+        private const int ClosedEyeTextureSize = 128;
+
+        /// <summary>
+        /// The closed-eye texture, in <see cref="EyeColor"/> with premultiplied alpha; every mip level rasterized on its own.
+        /// Rebuilt when the device changes or the texture was disposed.
+        /// </summary>
+        private static Texture2D ClosedEyeTexture(GraphicsDevice device)
+        {
+            if (closedEyeTexture is { IsDisposed: false } existing && existing.GraphicsDevice == device)
+                return existing;
+
+            Texture2D texture = new(device, ClosedEyeTextureSize, ClosedEyeTextureSize, true, SurfaceFormat.Color);
+            for (int level = 0, size = ClosedEyeTextureSize; level < texture.LevelCount; level++, size = Math.Max(1, size / 2))
+            {
+                float[] coverage = PenHideButtonLayout.RasterizeClosedEye(size);
+                Color[] pixels = [.. coverage.Select(c => EyeColor * c)];
+                texture.SetData(level, null, pixels, 0, pixels.Length);
+            }
+
+            closedEyeTexture = texture;
+            return texture;
+        }
+
+        /// <summary>Adds the two triangles of one closed eye's quad: its screen square mapped to world, tinted by <paramref name="alpha"/>.</summary>
+        private void AddClosedEyeQuad(List<VertexPositionColorTexture> vertices, GeometryVector2 center, double radius, float alpha)
+        {
+            Microsoft.Xna.Framework.Vector3 Corner(double dx, double dy)
+            {
+                GeometryVector2 world = _Parent.ScreenToWorld(center.X + dx * radius, center.Y + dy * radius);
+                return new Microsoft.Xna.Framework.Vector3((float)world.X, (float)world.Y, 0);
+            }
+
+            // Premultiplied: the tint scales colour and alpha alike.
+            Color tint = Color.White * alpha;
+            VertexPositionColorTexture topLeft = new(Corner(-1, -1), tint, new Microsoft.Xna.Framework.Vector2(0, 0));
+            VertexPositionColorTexture topRight = new(Corner(1, -1), tint, new Microsoft.Xna.Framework.Vector2(1, 0));
+            VertexPositionColorTexture bottomLeft = new(Corner(-1, 1), tint, new Microsoft.Xna.Framework.Vector2(0, 1));
+            VertexPositionColorTexture bottomRight = new(Corner(1, 1), tint, new Microsoft.Xna.Framework.Vector2(1, 1));
+            vertices.AddRange([topLeft, topRight, bottomLeft, topRight, bottomRight, bottomLeft]);
+        }
+
+        /// <summary>Draws every closed eye in one call: textured quads, trilinear filtered, over what is drawn.</summary>
+        private static void DrawClosedEyes(GraphicsDevice device, VikingXNA.Scene scene, List<VertexPositionColorTexture> vertices)
+        {
+            if (basicEffect is null)
+                return;
+
+            BlendState blend = device.BlendState;
+            DepthStencilState depth = device.DepthStencilState;
+            RasterizerState raster = device.RasterizerState;
+            SamplerState sampler = device.SamplerStates[0];
+            bool textureEnabled = basicEffect.TextureEnabled;
+            bool vertexColorEnabled = basicEffect.VertexColorEnabled;
+            bool lightingEnabled = basicEffect.LightingEnabled;
+            Texture2D? previousTexture = basicEffect.Texture;
+            try
+            {
+                device.BlendState = BlendState.AlphaBlend;
+                device.DepthStencilState = DepthStencilState.None;
+                device.RasterizerState = RasterizerState.CullNone;
+
+                basicEffect.SetScene(scene);
+                basicEffect.LightingEnabled = false;
+                basicEffect.TextureEnabled = true;
+                basicEffect.VertexColorEnabled = true;
+                basicEffect.Alpha = 1f;
+                basicEffect.DiffuseColor = Microsoft.Xna.Framework.Vector3.One;
+                basicEffect.Texture = ClosedEyeTexture(device);
+
+                VertexPositionColorTexture[] array = [.. vertices];
+                foreach (EffectPass pass in basicEffect.CurrentTechnique.Passes)
+                {
+                    pass.Apply();
+                    device.SamplerStates[0] = SamplerState.LinearClamp;
+                    device.DrawUserPrimitives(PrimitiveType.TriangleList, array, 0, array.Length / 3);
+                }
+            }
+            finally
+            {
+                basicEffect.Texture = previousTexture;
+                basicEffect.TextureEnabled = textureEnabled;
+                basicEffect.VertexColorEnabled = vertexColorEnabled;
+                basicEffect.LightingEnabled = lightingEnabled;
+                device.BlendState = blend;
+                device.DepthStencilState = depth;
+                device.RasterizerState = raster;
+                device.SamplerStates[0] = sampler;
+            }
         }
 
         /// <summary>A world-space mesh of eye-unit triangles (x right, y down) around a screen centre, in one premultiplied colour.</summary>

@@ -123,6 +123,29 @@ namespace WebAnnotationTests
             Math.Abs((t[1].X - t[0].X) * (t[2].Y - t[0].Y) - (t[2].X - t[0].X) * (t[1].Y - t[0].Y)) / 2;
 
         [TestMethod]
+        public void ClosedEyeTextureDrawsTheClosedGlyphAtEveryMipLevel()
+        {
+            foreach (int size in new[] { 128, 64, 32, 16, 8 })
+            {
+                float[] coverage = PenHideButtonLayout.RasterizeClosedEye(size);
+                Assert.AreEqual(size * size, coverage.Length);
+                Assert.IsTrue(coverage.All(c => c >= 0 && c <= 1), $"coverage in range at {size}");
+
+                // The closed lid's lowest point (t = 0) is solid; the corners of the square are empty.
+                Vector2 lid = PenHideButtonLayout.Glyph(0)[0][5];
+                int col = (int)((lid.X + 1) * size / 2), row = Math.Min(size - 1, (int)((lid.Y + 1) * size / 2));
+                Assert.IsTrue(coverage[row * size + col] > 0.5, $"lid drawn at {size}");
+                Assert.AreEqual(0, coverage[0], $"top-left corner clear at {size}");
+                Assert.AreEqual(0, coverage[size * size - 1], $"bottom-right corner clear at {size}");
+            }
+
+            // Small levels keep the minimum stroke width, so the line does not thin out to grey.
+            double inked16 = PenHideButtonLayout.RasterizeClosedEye(16).Sum();
+            double inked128 = PenHideButtonLayout.RasterizeClosedEye(128).Sum() / 64;
+            Assert.IsTrue(inked16 > inked128, "the 16 px eye has relatively more ink than a scaled-down 128 px eye");
+        }
+
+        [TestMethod]
         public void IrisIsCroppedByTheLidsNotRedrawn()
         {
             Assert.AreEqual(0, PenHideButtonLayout.IrisTriangles(0).Count, "closed: no iris");
