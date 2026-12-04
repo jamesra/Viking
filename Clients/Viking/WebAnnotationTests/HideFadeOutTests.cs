@@ -122,6 +122,14 @@ namespace WebAnnotationTests
         }
 
         [TestMethod]
+        public void LeavingPlaysTheOpeningBackwardsFromWhereItIs()
+        {
+            Assert.AreEqual(TimeSpan.FromMilliseconds(800), PenHideButtonLayout.ReverseCloseTime(1));
+            Assert.AreEqual(TimeSpan.FromMilliseconds(200), PenHideButtonLayout.ReverseCloseTime(0.25));
+            Assert.AreEqual(TimeSpan.Zero, PenHideButtonLayout.ReverseCloseTime(0));
+        }
+
+        [TestMethod]
         public void SettingDefaultsTo500AndRoundsTo100MsSteps()
         {
             Assert.AreEqual(500, AnnotationSettings.DEFAULT_HIDE_FADE_OUT_MS);

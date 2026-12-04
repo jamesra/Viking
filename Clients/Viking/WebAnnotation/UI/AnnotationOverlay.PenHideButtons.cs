@@ -167,8 +167,12 @@ namespace WebAnnotation
         /// <summary>How long a hovered eye takes to open: slow enough to see the lid sweep up.</summary>
         internal static readonly TimeSpan HoverOpenTime = TimeSpan.FromMilliseconds(800);
 
-        /// <summary>How long an eye takes to close again when the cursor leaves it without a click.</summary>
-        internal static readonly TimeSpan HoverCloseTime = TimeSpan.FromMilliseconds(300);
+        /// <summary>
+        /// How long an eye that is <paramref name="openness"/> open takes to close when the cursor leaves it without a
+        /// click: the opening played backwards from where it is, at the same rate.
+        /// </summary>
+        internal static TimeSpan ReverseCloseTime(double openness) =>
+            TimeSpan.FromTicks((long)(HoverOpenTime.Ticks * Math.Max(0.0, Math.Min(1.0, openness))));
 
         /// <summary>A clicked eye finishes closing this long before its annotation's fade-out ends.</summary>
         internal static readonly TimeSpan CloseLead = TimeSpan.FromMilliseconds(100);
@@ -318,7 +322,7 @@ namespace WebAnnotation
                 return;
 
             if (hoveredPenHideLocation is long left && !hiddenAnnotations.IsHidden(left))
-                penHideEyeOpenness.AnimateTo(left, 0, PenHideButtonLayout.HoverCloseTime);
+                penHideEyeOpenness.AnimateTo(left, 0, PenHideButtonLayout.ReverseCloseTime(penHideEyeOpenness.Value(left)));
             if (hovered is long entered)
                 penHideEyeOpenness.AnimateTo(entered, 1, PenHideButtonLayout.HoverOpenTime);
 
