@@ -23,11 +23,11 @@ namespace WebAnnotation
     /// </summary>
     internal static class RevealHiddenButtonLayout
     {
-        /// <summary>The button's radius in screen pixels.</summary>
-        internal const double RadiusPixels = 12;
+        /// <summary>The button's radius in screen pixels: the size of the pen choice buttons.</summary>
+        internal const double RadiusPixels = ActionSelectionCanvasControl.ButtonScreenPixels / 2;
 
         /// <summary>Gap between the button and the viewer's top and left edges, in screen pixels.</summary>
-        internal const double MarginPixels = 8;
+        internal const double MarginPixels = ActionSelectionCanvasControl.EdgeMarginPixels;
 
         internal static GeometryVector2 ScreenCenter => new(MarginPixels + RadiusPixels, MarginPixels + RadiusPixels);
 

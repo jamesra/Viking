@@ -95,10 +95,10 @@ namespace WebAnnotation.UI.Commands
         private bool CancelHover = false;
 
         /// <summary>Target button diameter in screen pixels for the right-side chrome column. Big enough for a caption inside.</summary>
-        private const double ButtonScreenPixels = 84;
+        internal const double ButtonScreenPixels = 84;
 
         /// <summary>Distance from the right and bottom edges of the viewer to the buttons, in screen pixels.</summary>
-        private const double EdgeMarginPixels = 24;
+        internal const double EdgeMarginPixels = 24;
 
         /// <summary>Gap between neighbouring buttons, in screen pixels.</summary>
         private const double ButtonGapPixels = 14;
