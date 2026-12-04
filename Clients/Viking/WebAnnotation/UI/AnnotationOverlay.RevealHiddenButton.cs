@@ -76,7 +76,11 @@ namespace WebAnnotation
         /// <summary>The open eye's opacity from the last frame (<see cref="RevealHiddenButtonLayout.Opacity"/>).</summary>
         private float revealHiddenButtonOpacity;
 
-        private bool revealHiddenButtonHovered;
+        /// <summary>
+        /// The open eye's key in the shared button layer: its hover and press come from
+        /// <see cref="CanvasButtonLayer.StateOf"/>, which tracks the mouse and a hovering pen for every button.
+        /// </summary>
+        private readonly object revealHiddenButtonKey = new();
 
         /// <summary>True while the open eye can show at all: annotations shown and the default command, in or out of pen mode.</summary>
         private bool RevealHiddenButtonAllowed =>
@@ -104,7 +108,8 @@ namespace WebAnnotation
             {
                 if (press.IsPrimary)
                     RevealHiddenOnSection();
-            }, owner: this);
+            }, owner: this)
+            { HoverKey = revealHiddenButtonKey };
         }
 
         /// <summary>Starts every hidden annotation on the current section fading back in.</summary>
@@ -121,17 +126,6 @@ namespace WebAnnotation
             InvalidateParent();
         }
 
-        /// <summary>Tracks whether the mouse or pen is over the open eye, so it is drawn brighter.</summary>
-        private void UpdateHoveredRevealHiddenButton(int x, int y)
-        {
-            bool hovered = RevealHiddenButtonAt(x, y) is not null;
-            if (hovered == revealHiddenButtonHovered)
-                return;
-
-            revealHiddenButtonHovered = hovered;
-            InvalidateParent();
-        }
-
         /// <summary>Draws the open eye in the top left corner, dark strokes over transparency like the closed eyes, at the opacity worked out this frame.</summary>
         private void DrawRevealHiddenButton(GraphicsDevice graphicsDevice, VikingXNA.Scene scene)
         {
@@ -139,7 +133,9 @@ namespace WebAnnotation
             if (opacity <= 0f)
                 return;
 
-            bool hover = revealHiddenButtonHovered && RevealHiddenButtonLayout.IsClickable(opacity);
+            // Its own look for hover and press (it has no disc for PenButtonStyle.DrawEffects): the strokes darken.
+            bool hover = _Parent.ButtonLayer.StateOf(revealHiddenButtonKey) != CanvasButtonVisualState.Normal &&
+                         RevealHiddenButtonLayout.IsClickable(opacity);
             GeometryVector2 center = RevealHiddenButtonLayout.ScreenCenter;
             double radius = RevealHiddenButtonLayout.RadiusPixels;
             double downsample = _Parent.Downsample;

@@ -10,6 +10,22 @@ namespace WebAnnotationTests.Commands
     {
         private const int Width = 1200;
 
+        /// <summary>
+        /// The commands' <c>ButtonAt</c> and the buttons' drawing each compute a button's hover key; a key that differs on
+        /// the two sides would leave that button without hover and press effects, silently.
+        /// </summary>
+        [TestMethod]
+        public void HoverKeysMatchPerButtonAndDifferBetweenButtons()
+        {
+            SegmentationPenButton[] all = [.. System.Enum.GetValues(typeof(SegmentationPenButton)).Cast<SegmentationPenButton>()];
+            foreach (SegmentationPenButton button in all)
+                Assert.AreEqual(SegmentationPenButtons.HoverKeyOf(button), SegmentationPenButtons.HoverKeyOf(button), $"{button} keeps its key");
+
+            Assert.AreEqual(all.Length, all.Select(SegmentationPenButtons.HoverKeyOf).Distinct().Count(), "each button its own key");
+            Assert.AreNotEqual(SegmentationPenButtons.HoverKeyOf(SegmentationPenButton.Accept), (object)SegmentationPenButton.Accept,
+                "not the bare enum value, which another kind of button could also use");
+        }
+
         [TestMethod]
         public void SkipIsOfferedOnlyWithAFallbackPolygon()
         {

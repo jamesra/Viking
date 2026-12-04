@@ -451,7 +451,7 @@ namespace WebAnnotation.UI.Commands
         {
             if (Buttons.Length > 0)
                 CircleView.Draw(graphicsDevice, scene, OverlayStyle.Alpha, ButtonViews());
-                PenButtonStyle.DrawHoverGlows(graphicsDevice, scene, Parent.ButtonLayer, Buttons);
+                PenButtonStyle.DrawEffects(graphicsDevice, scene, Parent.ButtonLayer, Buttons);
 
             // LabelView.Draw owns SpriteBatch.Begin/End; nesting Begin here leaves the batch open if the inner Begin throws.
             if (_buttonLabels.Length > 0 && Parent.fontArial != null && Parent.spriteBatch != null)

@@ -22,8 +22,8 @@ namespace Viking.UI.Controls
         /// </summary>
         private void HookPenEventsThroughButtonLayer(PenEventManager manager)
         {
-            // Every canvas button highlights while the mouse or a hovering pen is over it; redraw when that changes.
-            ButtonLayer.HoverChanged += (_, _) => Invalidate();
+            // Every canvas button looks hovered or pressed through the layer (StateOf); redraw when that changes.
+            ButtonLayer.StateChanged += (_, _) => Invalidate();
             manager.OnPenLeaveRange += (_, _) => ButtonLayer.OnPointerLeave();
 
             manager.OnPenContact += (sender, e) =>

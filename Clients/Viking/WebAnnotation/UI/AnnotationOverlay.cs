@@ -1269,7 +1269,6 @@ namespace WebAnnotation
             LastMouseMoveVolumeCoords = WorldPosition;
             autoPolygonizeController?.UpdateHover(WorldPosition);
             UpdateHoveredPenHideButton(e.X, e.Y);
-            UpdateHoveredRevealHiddenButton(e.X, e.Y);
 
             ICanvasView NextMouseOverObject = ObjectAtPosition(WorldPosition, out double distance) as ICanvasView;
             if (NextMouseOverObject != LastMouseOverObject)
@@ -1366,7 +1365,6 @@ namespace WebAnnotation
             autoPolygonizeController?.ClearHover();
             // A point no button can be at.
             UpdateHoveredPenHideButton(int.MinValue / 2, int.MinValue / 2);
-            UpdateHoveredRevealHiddenButton(int.MinValue / 2, int.MinValue / 2);
             if (LastMouseOverObject is not null || mouseOverEffect.viewObj is not null)
             {
                 mouseOverEffect.viewObj = null;
@@ -1470,7 +1468,6 @@ namespace WebAnnotation
                 // A hovering pen gets every hover effect the mouse does: the proposal and its buttons highlight too.
                 autoPolygonizeController?.UpdateHover(WorldPosition);
                 UpdateHoveredPenHideButton(e.X, e.Y);
-                UpdateHoveredRevealHiddenButton(e.X, e.Y);
                 ICanvasView NextMouseOverObject = ObjectAtPosition(WorldPosition, out double distance) as ICanvasView;
                 if (NextMouseOverObject != LastMouseOverObject)
                 {

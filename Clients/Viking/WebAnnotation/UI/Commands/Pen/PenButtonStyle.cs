@@ -1,6 +1,7 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using VikingXNAGraphics;
@@ -40,27 +41,47 @@ namespace WebAnnotation.UI.Commands
         /// <summary>Opacity of the button fill, so the image under a button shows through.</summary>
         internal const float DiscAlpha = 0.5f;
 
-        /// <summary>Opacity of the white glow over a hovered button's disc (<see cref="HoverGlowFor"/>).</summary>
+        /// <summary>Opacity of the white glow over a hovered button's disc.</summary>
         internal const float HoverGlowAlpha = 0.3f;
 
-        /// <summary>
-        /// A white disc over <paramref name="disc"/> that brightens a button while the mouse or a hovering pen is over it
-        /// (<c>CanvasButtonLayer.IsHovered</c>; user, 2026-12-04: every button highlights on hover). The same for every fill
-        /// colour, so no button keeps a second, hovered colour. Draw it after the disc, before the glyph.
-        /// </summary>
-        internal static CircleView HoverGlowFor(GeometryCircle disc) => new(disc, Color.White) { Alpha = HoverGlowAlpha };
+        /// <summary>Opacity of the dark disc over a pressed button's disc.</summary>
+        internal const float PressedShadeAlpha = 0.35f;
+
+        /// <summary>How far a pressed button's shade is inset from its rim, as a fraction of the radius: it reads as pushed in.</summary>
+        internal const double PressedInset = 0.08;
 
         /// <summary>
-        /// Draws <see cref="HoverGlowFor"/> over each of <paramref name="buttons"/> that <paramref name="layer"/> reports
-        /// hovered; the buttons' canvas buttons use the <see cref="VikingXNAGraphics.Controls.CircularButton"/> itself as their hover key.
+        /// The one place canvas button effects live (user, 2026-12-04: every button shows hover and press). For each
+        /// (<c>Key</c>, <c>Disc</c>), asks <paramref name="layer"/> for the state of the button named Key
+        /// (<see cref="Viking.UI.CanvasButtonLayer.StateOf"/>) and draws over its disc: hovered, a white glow that brightens
+        /// any fill; pressed, a dark disc inset from the rim. Normal draws nothing. Call it after the discs, before the glyphs.
+        /// The key must be the <c>CanvasButton.HoverKey</c> the button's <c>ButtonAt</c> returns.
         /// </summary>
-        internal static void DrawHoverGlows(Microsoft.Xna.Framework.Graphics.GraphicsDevice device, VikingXNA.Scene scene,
-                                            Viking.UI.CanvasButtonLayer layer, System.Collections.Generic.IEnumerable<VikingXNAGraphics.Controls.CircularButton> buttons)
+        internal static void DrawEffects(Microsoft.Xna.Framework.Graphics.GraphicsDevice device, VikingXNA.Scene scene,
+                                         Viking.UI.CanvasButtonLayer layer, IEnumerable<(object Key, GeometryCircle Disc)> buttons)
         {
-            CircleView[] glows = [.. buttons.Where(layer.IsHovered).Select(b => HoverGlowFor(b.Circle))];
-            if (glows.Length > 0)
-                CircleView.Draw(device, scene, OverlayStyle.Alpha, glows);
+            List<CircleView> effects = [];
+            foreach ((object key, GeometryCircle disc) in buttons)
+            {
+                switch (layer.StateOf(key))
+                {
+                    case Viking.UI.CanvasButtonVisualState.Hovered:
+                        effects.Add(new CircleView(disc, Color.White) { Alpha = HoverGlowAlpha });
+                        break;
+                    case Viking.UI.CanvasButtonVisualState.Pressed:
+                        effects.Add(new CircleView(new GeometryCircle(disc.Center, disc.Radius * (1 - PressedInset)), Color.Black) { Alpha = PressedShadeAlpha });
+                        break;
+                }
+            }
+
+            if (effects.Count > 0)
+                CircleView.Draw(device, scene, OverlayStyle.Alpha, [.. effects]);
         }
+
+        /// <summary><see cref="DrawEffects"/> for <see cref="VikingXNAGraphics.Controls.CircularButton"/>s, which are their own keys.</summary>
+        internal static void DrawEffects(Microsoft.Xna.Framework.Graphics.GraphicsDevice device, VikingXNA.Scene scene,
+                                         Viking.UI.CanvasButtonLayer layer, IEnumerable<VikingXNAGraphics.Controls.CircularButton> buttons) =>
+            DrawEffects(device, scene, layer, buttons.Select(b => ((object)b, b.Circle)));
 
         /// <summary>Luminance above which a disc is light enough that black text reads better than white.</summary>
         private const double DarkTextLuminanceThreshold = 0.4;

@@ -149,7 +149,7 @@ namespace WebAnnotation.UI.Commands
             */
 
             CircleView.Draw(graphicsDevice, scene, OverlayStyle.Alpha, [.. Buttons.Select(b => b.circleView)]);
-            PenButtonStyle.DrawHoverGlows(graphicsDevice, scene, Parent.ButtonLayer, Buttons);
+            PenButtonStyle.DrawEffects(graphicsDevice, scene, Parent.ButtonLayer, Buttons);
 
             if (DrawnShape2D != null)
             {

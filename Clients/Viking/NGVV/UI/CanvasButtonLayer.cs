@@ -22,6 +22,18 @@ namespace Viking.UI
         public bool IsPrimary => Button == MouseButtons.Left;
     }
 
+    /// <summary>How a canvas button should be drawn now (<see cref="CanvasButtonLayer.StateOf"/>).</summary>
+    public enum CanvasButtonVisualState
+    {
+        Normal,
+
+        /// <summary>The mouse or a hovering pen is over it.</summary>
+        Hovered,
+
+        /// <summary>Pressed, from mouse down or pen contact until the gesture lifts.</summary>
+        Pressed,
+    }
+
     /// <summary>
     /// A user-clickable button drawn on the viewer canvas, as returned by <see cref="ICanvasButtonProvider.ButtonAt"/>.
     /// The layer calls <see cref="Press"/> on the press (mouse down or pen contact) and <see cref="Release"/> when that
@@ -173,6 +185,19 @@ namespace Viking.UI
         /// <returns>True when the event must not reach the command or the overlays.</returns>
         public bool OnPress(CanvasButtonPress press)
         {
+            object? before = PressedKey;
+            try
+            {
+                return Press(press);
+            }
+            finally
+            {
+                NotifyIfPressedChanged(before);
+            }
+        }
+
+        private bool Press(CanvasButtonPress press)
+        {
             bool inWindow = gestureHeld || clockMs() < swallowUntilMs;
             CanvasButton? button = ButtonAt(press.X, press.Y);
 
@@ -203,10 +228,12 @@ namespace Viking.UI
         {
             if (gestureHeld)
             {
+                object? before = PressedKey;
                 gestureHeld = false;
                 swallowUntilMs = clockMs() + DoubleClickTimeMs;
                 CanvasButton? button = captured;
                 captured = null;
+                NotifyIfPressedChanged(before);
                 button?.Release();
                 return true;
             }
@@ -225,15 +252,36 @@ namespace Viking.UI
 
         /// <summary>
         /// The <see cref="CanvasButton.HoverKey"/> of the button under the mouse or hovering pen, or null. Every canvas button
-        /// highlights while hovered (user, 2026-12-04): its draw code asks <see cref="IsHovered"/>.
+        /// highlights while hovered (user, 2026-12-04): its draw code asks <see cref="StateOf"/>.
         /// </summary>
         public object? HoveredKey => hoveredKey;
 
-        /// <summary>Raised when <see cref="HoveredKey"/> changes, so the viewer redraws the old and new buttons.</summary>
-        public event EventHandler? HoverChanged;
+        /// <summary>The key of the button held from its press until the gesture lifts, or null.</summary>
+        public object? PressedKey => gestureHeld ? captured?.EffectiveHoverKey : null;
+
+        /// <summary>
+        /// Raised when <see cref="HoveredKey"/> or <see cref="PressedKey"/> changes, so the viewer redraws the buttons whose
+        /// look changed.
+        /// </summary>
+        public event EventHandler? StateChanged;
 
         /// <summary>True when the button named <paramref name="key"/> is under the mouse or hovering pen.</summary>
         public bool IsHovered(object? key) => key is not null && hoveredKey is not null && Equals(hoveredKey, key);
+
+        /// <summary>
+        /// How the button named <paramref name="key"/> should look: pressed while its gesture is held, else hovered while
+        /// the pointer is over it, else normal. The input side (this layer and <see cref="CanvasButton"/>) and a button's
+        /// drawing share nothing but the key.
+        /// </summary>
+        public CanvasButtonVisualState StateOf(object? key)
+        {
+            if (key is null)
+                return CanvasButtonVisualState.Normal;
+            if (PressedKey is object pressed && Equals(pressed, key))
+                return CanvasButtonVisualState.Pressed;
+
+            return IsHovered(key) ? CanvasButtonVisualState.Hovered : CanvasButtonVisualState.Normal;
+        }
 
         /// <summary>The mouse moved, or a pen hovers, at client point (<paramref name="x"/>, <paramref name="y"/>).</summary>
         public void OnPointerMove(int x, int y)
@@ -260,15 +308,24 @@ namespace Viking.UI
                 return;
 
             hoveredKey = key;
-            HoverChanged?.Invoke(this, EventArgs.Empty);
+            StateChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        /// <summary>Raises <see cref="StateChanged"/> when the pressed button changed across a press or release.</summary>
+        private void NotifyIfPressedChanged(object? before)
+        {
+            if (!Equals(before, PressedKey))
+                StateChanged?.Invoke(this, EventArgs.Empty);
         }
 
         /// <summary>Ends any gesture, e.g. when the viewer loses the mouse capture.</summary>
         public void Reset()
         {
+            object? before = PressedKey;
             gestureHeld = false;
             captured = null;
             swallowUntilMs = long.MinValue;
+            NotifyIfPressedChanged(before);
         }
 
         private sealed class Registration(CanvasButtonLayer layer, ICanvasButtonProvider provider) : IDisposable

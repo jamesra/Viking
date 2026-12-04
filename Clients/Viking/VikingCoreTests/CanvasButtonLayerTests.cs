@@ -40,7 +40,7 @@ namespace VikingCoreTests
             layer.Register(new SquareProvider("a", new Rectangle(0, 0, 10, 10), log));
             IDisposable b = layer.Register(new SquareProvider("b", new Rectangle(20, 0, 10, 10), log));
             int changes = 0;
-            layer.HoverChanged += (_, _) => changes++;
+            layer.StateChanged += (_, _) => changes++;
 
             layer.OnPointerMove(5, 5);
             layer.OnPointerMove(6, 6);
@@ -59,6 +59,29 @@ namespace VikingCoreTests
             Assert.IsNull(layer.HoveredKey);
             Assert.AreEqual(5, changes);
             Assert.IsFalse(layer.IsHovered(null));
+        }
+
+        [TestMethod]
+        public void StateIsPressedFromPressToReleaseThenHovered()
+        {
+            CanvasButtonLayer layer = NewLayer();
+            List<string> log = [];
+            layer.Register(new SquareProvider("a", new Rectangle(0, 0, 10, 10), log));
+            int changes = 0;
+            layer.StateChanged += (_, _) => changes++;
+
+            layer.OnPointerMove(5, 5);
+            Assert.AreEqual(CanvasButtonVisualState.Hovered, layer.StateOf("a"));
+
+            layer.OnPress(new CanvasButtonPress(5, 5, MouseButtons.Left));
+            Assert.AreEqual(CanvasButtonVisualState.Pressed, layer.StateOf("a"));
+            layer.OnPointerMove(50, 50);
+            Assert.AreEqual(CanvasButtonVisualState.Pressed, layer.StateOf("a"), "dragging off keeps it pressed until the lift");
+
+            layer.OnRelease();
+            Assert.AreEqual(CanvasButtonVisualState.Normal, layer.StateOf("a"));
+            Assert.AreEqual(CanvasButtonVisualState.Normal, layer.StateOf(null));
+            Assert.AreEqual(4, changes, "hover, press, leave the button, release");
         }
 
         [TestMethod]

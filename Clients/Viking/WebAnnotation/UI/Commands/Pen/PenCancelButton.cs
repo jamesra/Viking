@@ -54,7 +54,8 @@ namespace WebAnnotation.UI.Commands
         /// <summary>The views drawn for <see cref="cachedFrame"/>; rebuilt only when the screen frame changes.</summary>
         private PenButtonStyle.ScreenFrame? cachedFrame;
         private CircleView[] discViews = [];
-        private CircleView? hoverGlow;
+        /// <summary>The disc drawn for <see cref="cachedFrame"/>, in world space; its hover and press look is <see cref="PenButtonStyle.DrawEffects"/>.</summary>
+        private GeometryCircle? disc;
         private PolyLineView[] glyphViews = [];
 
         private readonly SectionViewerControl parent = parent ?? throw new ArgumentNullException(nameof(parent));
@@ -102,8 +103,8 @@ namespace WebAnnotation.UI.Commands
 
             // 50% black backing so the red X and white caption read on any tissue, then the red ring.
             CircleView.Draw(graphicsDevice, scene, OverlayStyle.Alpha, discViews);
-            if (parent.ButtonLayer.IsHovered(this) && hoverGlow is not null)
-                CircleView.Draw(graphicsDevice, scene, OverlayStyle.Alpha, [hoverGlow]);
+            if (disc is GeometryCircle drawn)
+                PenButtonStyle.DrawEffects(graphicsDevice, scene, parent.ButtonLayer, [(this, drawn)]);
 
             foreach (PolyLineView line in glyphViews)
                 line.Draw(graphicsDevice, scene, OverlayStyle.Alpha);
@@ -121,7 +122,7 @@ namespace WebAnnotation.UI.Commands
             GeometryCircle disc = new(parent.ScreenToWorld(cx, cy), RadiusPixels * downsample);
 
             discViews = [new CircleView(disc, Color.Black) { Alpha = PenButtonStyle.DiscAlpha }, PenButtonStyle.RingFor(disc, RedColor)];
-            hoverGlow = PenButtonStyle.HoverGlowFor(disc);
+            this.disc = disc;
             glyphViews = [.. Glyph().Select(stroke => new PolyLineView(
                 stroke.Select(offset => parent.ScreenToWorld(cx + offset.X, cy + offset.Y)),
                 RedColor,
