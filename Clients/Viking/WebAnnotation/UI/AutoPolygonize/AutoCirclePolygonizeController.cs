@@ -393,7 +393,8 @@ namespace WebAnnotation.UI.AutoPolygonize
             // The eye hides the proposal for a while, as Del over it does, in one click: Insert undoes it.
             if (kind == ProposalButtonKind.Eye)
             {
-                TryHideProposalAt(worldPosition, TimeSpan.FromSeconds(Global.AnnotationSettings.HideAnnotationSeconds));
+                TryHideProposalAt(worldPosition, TimeSpan.FromSeconds(Global.AnnotationSettings.HideAnnotationSeconds),
+                                  TimeSpan.FromMilliseconds(Global.AnnotationSettings.HideFadeOutMs));
                 ProposalHidden?.Invoke();
                 return true;
             }
@@ -1001,10 +1002,12 @@ namespace WebAnnotation.UI.AutoPolygonize
         }
 
         /// <summary>
-        /// Del: hides the ring nearest <paramref name="worldPosition"/> (within the hit radius) for <paramref name="duration"/>.
+        /// Del or the eye button: hides the ring nearest <paramref name="worldPosition"/> (within the hit radius) for
+        /// <paramref name="duration"/>, fading it and its buttons out over <paramref name="fadeOut"/> as a hidden annotation
+        /// fades (user, 2026-12-04: it vanished at once). Its eye closes as it goes.
         /// </summary>
         /// <returns>False when no visible ring is under the mouse.</returns>
-        public bool TryHideProposalAt(Vector2 worldPosition, TimeSpan duration)
+        public bool TryHideProposalAt(Vector2 worldPosition, TimeSpan duration, TimeSpan fadeOut)
         {
             // Del over either button hides its proposal, buttons and all, as Del on the ring does.
             if (!TryHitButton(worldPosition, out AutoPolygonizeProposal proposal, out _) &&
@@ -1022,7 +1025,8 @@ namespace WebAnnotation.UI.AutoPolygonize
                 hoveredButtonProposal = null;
             }
 
-            hiddenProposals.Hide(proposal, duration);
+            hiddenProposals.Hide(proposal, duration, fadeOut);
+            eyeOpenness.AnimateTo(proposal.LocationId, 0, PenHideButtonLayout.CloseTime(fadeOut));
             if (ReferenceEquals(hoveredProposal, proposal))
             {
                 proposal.IsHighlighted = false;

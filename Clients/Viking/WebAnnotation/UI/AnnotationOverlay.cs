@@ -2119,7 +2119,8 @@ break;
 
             // An auto-segmentation ring is drawn over the annotations, so a ring under the mouse goes first.
             TimeSpan hideFor = TimeSpan.FromSeconds(Global.AnnotationSettings.HideAnnotationSeconds);
-            if (autoPolygonizeController?.TryHideProposalAt(GetMouseWorldPosition(), hideFor) == true)
+            if (autoPolygonizeController?.TryHideProposalAt(GetMouseWorldPosition(), hideFor,
+                    TimeSpan.FromMilliseconds(Global.AnnotationSettings.HideFadeOutMs)) == true)
             {
                 ScheduleHiddenAnnotationRedraw();
                 return;
