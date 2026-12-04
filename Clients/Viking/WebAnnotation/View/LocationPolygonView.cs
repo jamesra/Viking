@@ -25,6 +25,9 @@ namespace WebAnnotation.View
     internal class LocationPolygonView : LocationCanvasView, ILabelView, ICanvasViewContainer, Viking.Common.IHelp, IColorView, IOverlappedLinkHost
     {
         private StructureLabelsBase? curveLabels;
+
+        /// <summary>The polygon's labels, or null before they are built.</summary>
+        internal StructureLabelsBase? Labels => curveLabels;
         private OverlappedLinkCircleView? OverlappedLinkView;
 
         OverlappedLinkCircleView? IOverlappedLinkHost.OverlappedLinkView => OverlappedLinkView;

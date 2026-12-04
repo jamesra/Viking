@@ -293,6 +293,27 @@ namespace WebAnnotation.View
         public bool IsLabelVisible(VikingXNA.Scene scene) => StructureIDLabelView.IsVisible(scene);
 
         /// <summary>
+        /// The ID row's centre, its reading direction (pointing right on screen) and its half width and line height, all in
+        /// world units, as last drawn; null before the row has been measured with a font. Used to place the pen-mode eye just
+        /// after the ID text, where the user learns to look for it.
+        /// </summary>
+        internal (Geometry.Vector2 Center, Geometry.Vector2 Direction, double HalfWidth, double LineHeight)? IdRowExtent()
+        {
+            LabelView? view = StructureIDLabelView;
+            if (view is null || view.font is null || string.IsNullOrEmpty(view.Text))
+                return null;
+
+            Geometry.Rectangle rect = view.BoundingRect;
+            Geometry.Vector2 direction = new(Math.Cos(view.Rotation), Math.Sin(view.Rotation));
+            if (direction.X < 0 || (direction.X == 0 && direction.Y < 0))
+                direction = new Geometry.Vector2(-direction.X, -direction.Y);
+
+            Geometry.Vector2 center = view.Rotation == 0f ? rect.Center : view.Position;
+            return (center, direction, rect.Width / 2.0, view.FontSize);
+        }
+
+
+        /// <summary>
         /// Draw the text for the location at the specified screen coordinates
         /// </summary>
         /// <param name="spriteBatch"></param>

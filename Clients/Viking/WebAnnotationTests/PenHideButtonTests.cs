@@ -38,6 +38,26 @@ namespace WebAnnotationTests
         }
 
         [TestMethod]
+        public void EyeSitsJustAfterTheIdTextOnItsLine()
+        {
+            (Vector2 center, double radius) = PenHideButtonLayout.AfterLabel(new Vector2(100, 50), new Vector2(1, 0), halfWidth: 40, lineHeight: 20);
+
+            Assert.AreEqual(20 * PenHideButtonLayout.FractionOfLineHeight, radius, 1e-9);
+            Assert.AreEqual(50, center.Y, 1e-9, "on the text's centre line");
+            Assert.AreEqual(140 + radius * PenHideButtonLayout.GapAfterLabel, center.X - radius, 1e-9, "a small gap after the text");
+        }
+
+        [TestMethod]
+        public void EyeFollowsARotatedLabel()
+        {
+            Vector2 along = new(Math.Sqrt(0.5), Math.Sqrt(0.5));
+            (Vector2 center, double radius) = PenHideButtonLayout.AfterLabel(new Vector2(0, 0), along, halfWidth: 30, lineHeight: 10);
+            double reach = 30 + radius * (1 + PenHideButtonLayout.GapAfterLabel);
+            Assert.AreEqual(reach * along.X, center.X, 1e-9);
+            Assert.AreEqual(reach * along.Y, center.Y, 1e-9);
+        }
+
+        [TestMethod]
         public void EyeOnAPolygonIsInsideIt()
         {
             // An L: the bounding-box centre (60, 60) is outside it.

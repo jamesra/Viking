@@ -18,7 +18,9 @@ namespace WebAnnotation
     /// without a viewer.
     /// </summary>
     /// <remarks>
-    /// The eye sits inside the shape it marks (user, 2026-12-03):
+    /// The eye is placed consistently so the user finds it without it standing out (user, 2026-12-03):
+    /// - a circle or polygon with a drawn label: just after its ID text, on the same line (<see cref="AfterLabel"/>);
+    /// otherwise inside the shape it marks:
     /// - a circle: at its centre, half the size of the overlapped-link markers ("link icons",
     ///   <see cref="LabelLayout.CircleMarkerRadius"/> of the radius);
     /// - a polygon or closed curve: at the centre of its largest inscribed circle, sized as for that circle;
@@ -36,6 +38,23 @@ namespace WebAnnotation
         /// <summary>The eye of a circle (or a polygon's inscribed circle) in world units: its centre, half a link marker.</summary>
         internal static (GeometryVector2 Center, double Radius) InsideCircle(Circle circle) =>
             (circle.Center, LabelLayout.CircleMarkerRadius * circle.Radius * FractionOfLinkMarker);
+
+        /// <summary>The eye's radius as a fraction of the ID text's line height.</summary>
+        internal const double FractionOfLineHeight = 0.3;
+
+        /// <summary>Gap between the end of the ID text and the eye, in eye radii.</summary>
+        internal const double GapAfterLabel = 0.6;
+
+        /// <summary>
+        /// The eye just after a label row in world units: on the row's centre line, past its right end (on screen) by
+        /// <see cref="GapAfterLabel"/> eye radii, <see cref="FractionOfLineHeight"/> of the line height in radius.
+        /// </summary>
+        internal static (GeometryVector2 Center, double Radius) AfterLabel(GeometryVector2 rowCenter, GeometryVector2 direction, double halfWidth, double lineHeight)
+        {
+            double radius = lineHeight * FractionOfLineHeight;
+            double reach = halfWidth + radius * (1 + GapAfterLabel);
+            return (new GeometryVector2(rowCenter.X + direction.X * reach, rowCenter.Y + direction.Y * reach), radius);
+        }
 
         /// <summary>The eye of a polygon in world units: inside it, at its largest inscribed circle.</summary>
         internal static (GeometryVector2 Center, double Radius) InsidePolygon(Polygon polygon) =>
@@ -123,7 +142,11 @@ namespace WebAnnotation
         /// <summary>The location whose eye the mouse or pen is over, drawn brighter.</summary>
         private long? hoveredPenHideLocation;
 
-        private static readonly Color EyeColor = Color.White;
+        /// <summary>The eyes' glyph and ring: dark, so they read as part of the label rather than as a button.</summary>
+        private static readonly Color EyeColor = new(25, 25, 25);
+
+        /// <summary>The disc behind an eye under the cursor, so it pops.</summary>
+        private static readonly Color EyeHoverBackground = Color.White;
 
         /// <summary>True while the eyes are shown: pen mode, the preference on, annotations shown, and no other command running.</summary>
         private bool PenHideButtonsShown =>
@@ -151,6 +174,17 @@ namespace WebAnnotation
         /// <summary>The eye's world centre and radius for a view (<see cref="PenHideButtonLayout"/>), or null when it gets none.</summary>
         private static (GeometryVector2 Center, double Radius)? PenHideButtonSpot(LocationCanvasView view)
         {
+            // Circles and polygons: just after the ID text, the one place the user learns to look. Inside the shape
+            // (circle centre, polygon interior) only until the label has been drawn once.
+            StructureLabelsBase? labels = view switch
+            {
+                LocationCircleView c => c.structureLabels,
+                LocationPolygonView p => p.Labels,
+                _ => null,
+            };
+            if (labels?.IdRowExtent() is { } row)
+                return PenHideButtonLayout.AfterLabel(row.Center, row.Direction, row.HalfWidth, row.LineHeight);
+
             switch (view)
             {
                 case LocationCircleViewBase circle:
@@ -236,7 +270,7 @@ namespace WebAnnotation
 
         /// <summary>
         /// Draws an eye on each location of this section drawn this frame, under the auto-segmentation buttons. Faint so it does
-        /// not compete with the tissue: a 25% black disc, a thin white ring and a white glyph at 55%, brighter under the cursor.
+        /// not compete with the tissue: a dark glyph at 30% and a barely visible ring; under the cursor it pops on a white disc.
         /// </summary>
         private void DrawPenHideButtons(GraphicsDevice graphicsDevice, VikingXNA.Scene scene, IEnumerable<LocationCanvasView> drawn)
         {
@@ -259,9 +293,10 @@ namespace WebAnnotation
 
                 bool hover = hoveredPenHideLocation == view.ID;
                 Circle disc = new(_Parent.ScreenToWorld(center.X, center.Y), radius * downsample);
-                discs.Add(new CircleView(disc, Color.Black) { Alpha = hover ? 0.45f : 0.25f });
+                if (hover)
+                    discs.Add(new CircleView(disc, EyeHoverBackground) { Alpha = 0.75f });
                 CircleView ring = PenButtonStyle.RingFor(disc, EyeColor);
-                ring.Alpha = hover ? 0.9f : 0.45f;
+                ring.Alpha = hover ? 0.9f : 0.12f;
                 discs.Add(ring);
 
                 double lineWidth = Math.Max(1.5, radius * 0.14) * downsample;
@@ -270,7 +305,7 @@ namespace WebAnnotation
                     glyphs.Add(new PolyLineView(
                         stroke.Select(o => _Parent.ScreenToWorld(center.X + o.X * radius, center.Y + o.Y * radius)),
                         EyeColor, null, lineWidth)
-                    { Alpha = hover ? 1.0f : 0.55f });
+                    { Alpha = hover ? 1.0f : 0.3f });
                 }
             }
 

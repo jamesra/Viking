@@ -132,7 +132,7 @@ namespace WebAnnotation
             InvalidateParent();
         }
 
-        /// <summary>Draws the open eye in the top left corner, in the closed eyes' style, at the opacity worked out this frame.</summary>
+        /// <summary>Draws the open eye in the top left corner, dark on a faint white disc like a hovered closed eye, at the opacity worked out this frame.</summary>
         private void DrawRevealHiddenButton(GraphicsDevice graphicsDevice, VikingXNA.Scene scene)
         {
             float opacity = revealHiddenButtonOpacity;
@@ -146,19 +146,19 @@ namespace WebAnnotation
 
             Circle disc = new(_Parent.ScreenToWorld(center.X, center.Y), radius * downsample);
             CircleView ring = PenButtonStyle.RingFor(disc, EyeColor);
-            ring.Alpha = (hover ? 1.0f : 0.8f) * opacity;
+            ring.Alpha = (hover ? 1.0f : 0.5f) * opacity;
             CircleView pupil = new(new Circle(disc.Center, radius * RevealHiddenButtonLayout.PupilRadius * downsample), EyeColor)
             {
-                Alpha = (hover ? 1.0f : 0.85f) * opacity,
+                Alpha = (hover ? 1.0f : 0.6f) * opacity,
             };
             CircleView.Draw(graphicsDevice, scene, OverlayStyle.Alpha,
-                [new CircleView(disc, Color.Black) { Alpha = (hover ? 0.6f : 0.4f) * opacity }, ring, pupil]);
+                [new CircleView(disc, EyeHoverBackground) { Alpha = (hover ? 0.8f : 0.35f) * opacity }, ring, pupil]);
 
             double lineWidth = Math.Max(1.5, radius * 0.12) * downsample;
             PolyLineView[] lids = [.. RevealHiddenButtonLayout.Glyph().Select(stroke => new PolyLineView(
                 stroke.Select(o => _Parent.ScreenToWorld(center.X + o.X * radius, center.Y + o.Y * radius)),
                 EyeColor, null, lineWidth)
-            { Alpha = (hover ? 1.0f : 0.85f) * opacity })];
+            { Alpha = (hover ? 1.0f : 0.6f) * opacity })];
             PolyLineView.Draw(graphicsDevice, scene, OverlayStyle.Alpha, lids);
 
             // Keep drawing while it fades out with the last hidden location.
