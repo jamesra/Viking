@@ -618,8 +618,8 @@ namespace WebAnnotation
             return triangles;
         }
 
-        /// <summary>How long a hovered eye takes to open: slow enough to see the lid sweep up (user, 2026-12-04: 500 ms was slow).</summary>
-        internal static readonly TimeSpan HoverOpenTime = TimeSpan.FromMilliseconds(300);
+        /// <summary>How long a hovered eye takes to open: slow enough to see the lid sweep up (user, 2026-12-04: 500 ms was slow, 300 too fast).</summary>
+        internal static readonly TimeSpan HoverOpenTime = TimeSpan.FromMilliseconds(400);
 
         /// <summary>
         /// How long an eye that is <paramref name="openness"/> open takes to close when the cursor leaves it without a
