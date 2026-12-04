@@ -212,7 +212,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
             HelpEntry.For(HelpInput.RightDrag, "Delete background points under cursor", HelpModifiers.Ctrl),
         ];
 
-        public HelpEntry[] Help => [.. MouseHelp, .. KeyHelp];
+        public HelpEntry[] Help => [.. MouseHelp, .. PenHelp, .. KeyHelp];
 
         public ObservableCollection<HelpEntry> ObservableHelp => new(Help);
 
@@ -732,6 +732,95 @@ namespace WebAnnotation.UI.Commands.Segmentation
 
             base.OnMouseDoubleClick(sender, e);
         }
+
+        #region Pen
+        /// <summary>
+        /// Pen help, next to the handlers (user, 2026-12-04: the prompts had no pen path at all). Buttons take their taps
+        /// through <see cref="ButtonAt"/>; the eraser end keeps its usual job of moving the view.
+        /// </summary>
+        public static readonly HelpEntry[] PenHelp =
+        [
+            HelpEntry.For(HelpInput.PenContact, "Tap to add a foreground point (green); hold the barrel button for a background point (red)"),
+            HelpEntry.For(HelpInput.PenContact, "Accept that result", where: "on a green point inside a result"),
+            HelpEntry.For(HelpInput.PenContact, "Remove the point", where: "on any other point"),
+        ];
+
+        /// <summary>
+        /// A pen tap: on a green point inside a result it accepts that result (the mouse's double-click), on any other point
+        /// it removes the point, elsewhere it adds a foreground point, or a background point with the barrel button held. The
+        /// first tap also shows the pen buttons (accept, skip), as the paint command does.
+        /// </summary>
+        protected override void OnPenContact(object sender, PenEventArgs e)
+        {
+            if (!PlacesPoints || placementFinished || e.Erase)
+            {
+                base.OnPenContact(sender, e);
+                return;
+            }
+
+            if (!ShowPenButtons)
+            {
+                ShowPenButtons = true;
+                Parent.Invalidate();
+            }
+
+            Geometry.Vector2 worldPos = Parent.ScreenToWorld(e.X, e.Y);
+            double radius = WebAnnotation.Global.AnnotationSettings.SegmentationPointRadius;
+            if (ForegroundPointsContain(worldPos) && FindPolygonViewContainingPoint(worldPos)?.InputPolygon is Polygon result)
+            {
+                selectedPolygon = result;
+                Execute();
+                return;
+            }
+
+            if (RemovePointsWithinRadius(foregroundPoints, worldPos, radius) | RemovePointsWithinRadius(backgroundPoints, worldPos, radius))
+            {
+                UpdatePointViews();
+                RequestSegmentationOrClear();
+                return;
+            }
+
+            if (e.Barrel)
+                HandleBackgroundPointAddition(worldPos);
+            else
+                HandleForegroundPointAddition(worldPos);
+        }
+
+        /// <summary>
+        /// A hovering pen gets the mouse's hover: the result under a green point lights up. The base command's cancel on a
+        /// barrel press is not wanted while placing points: the barrel picks a background point (the red X cancels).
+        /// </summary>
+        protected override void OnPenMove(object sender, PenEventArgs e)
+        {
+            if (!PlacesPoints || e.Erase)
+            {
+                base.OnPenMove(sender, e);
+                return;
+            }
+
+            Geometry.Vector2 worldPos = Parent.ScreenToWorld(e.X, e.Y);
+            Parent.StatusPosition = worldPos;
+            SaveAsOldPenPosition(e);
+            SetHoveredPolygon(!e.InContact && ForegroundPointsContain(worldPos) ? FindPolygonViewContainingPoint(worldPos) : null);
+            CheckForViewportChange();
+        }
+
+        /// <summary>The pen left the screen's range: nothing is under it any more.</summary>
+        protected override void OnPenLeaveRange(object sender, PenEventArgs e)
+        {
+            SetHoveredPolygon(null);
+            base.OnPenLeaveRange(sender, e);
+        }
+
+        private void SetHoveredPolygon(SolidPolygonView view)
+        {
+            if (ReferenceEquals(hoveredPolygonView, view))
+                return;
+
+            hoveredPolygonView = view;
+            Parent.Invalidate();
+        }
+        #endregion
 
         private void HandleForegroundPointAddition(Geometry.Vector2 worldPos)
         {
