@@ -230,6 +230,7 @@ namespace WebAnnotation.UI.AutoPolygonize
             public Polygon? Polygon;
             public Circle? Seed;
             public ProposalButtonOptions Options;
+            public List<Circle> Obstacles = [];
             public ProposalButtonPlacement? Placement;
         }
 
@@ -250,18 +251,48 @@ namespace WebAnnotation.UI.AutoPolygonize
 
             ProposalButtonOptions options = ButtonOptions;
             Circle? seed = SeedCircle(proposal);
+            List<Circle> obstacles = ButtonObstaclesNear(proposal.Polygon, seed, options);
             ButtonPlacementCache entry = buttonPlacements.GetOrCreateValue(proposal);
-            if (!ReferenceEquals(entry.Polygon, proposal.Polygon) || !Nullable.Equals(entry.Seed, seed) || entry.Options != options)
+            if (!ReferenceEquals(entry.Polygon, proposal.Polygon) || !Nullable.Equals(entry.Seed, seed) || entry.Options != options ||
+                !entry.Obstacles.SequenceEqual(obstacles))
             {
                 entry.Polygon = proposal.Polygon;
                 entry.Seed = seed;
                 entry.Options = options;
-                entry.Placement = ProposalButtonLayout.Place(proposal.Polygon, seed, downsample: 1, options);
+                entry.Obstacles = obstacles;
+                entry.Placement = ProposalButtonLayout.Place(proposal.Polygon, seed, downsample: 1, options, obstacles);
             }
 
             return entry.Placement is null
                 ? null
                 : entry.Placement with { Fade = ProposalButtonLayout.FadeFor(entry.Placement.Radius, downsample, options) };
+        }
+
+        /// <summary>
+        /// Other buttons' reserved circles (the eyes on annotations, <see cref="CanvasButtonLayer.Reserve"/>) that a
+        /// proposal's buttons could reach: inside the polygon's bounds, or beside its seed circle, padded by the pair's
+        /// largest size. Rounded so a reservation that wobbles by a fraction of a pixel does not re-run the layout.
+        /// </summary>
+        private List<Circle> ButtonObstaclesNear(Polygon polygon, Circle? seed, ProposalButtonOptions options)
+        {
+            if (polygon is null)
+                return [];
+
+            Geometry.Rectangle box = polygon.BoundingBox;
+            double left = box.Left, right = box.Right, bottom = box.Bottom, top = box.Top;
+            if (seed is Circle s)
+            {
+                left = Math.Min(left, s.Center.X - s.Radius);
+                right = Math.Max(right, s.Center.X + s.Radius);
+                bottom = Math.Min(bottom, s.Center.Y - s.Radius);
+                top = Math.Max(top, s.Center.Y + s.Radius);
+            }
+
+            double pad = options.SizePixels * ProposalButtonLayout.PairHalfLength;
+            static double Round(double v) => Math.Round(v, 1);
+            return [.. parent.ButtonLayer.ReservedNear(new Geometry.Rectangle(left - pad, right + pad, bottom - pad, top + pad))
+                .Select(c => new Circle(new Vector2(Round(c.Center.X), Round(c.Center.Y)), Round(c.Radius)))
+                .OrderBy(c => c.Center.X).ThenBy(c => c.Center.Y)];
         }
 
         /// <summary>

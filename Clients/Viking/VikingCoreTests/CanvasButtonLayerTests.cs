@@ -48,6 +48,24 @@ namespace VikingCoreTests
         }
 
         [TestMethod]
+        public void ReservationsAreSharedPerOwnerAndFoundByArea()
+        {
+            CanvasButtonLayer layer = NewLayer();
+            object eyes = new(), other = new();
+            layer.Reserve(eyes, [new Geometry.Circle(new Geometry.Vector2(0, 0), 5), new Geometry.Circle(new Geometry.Vector2(100, 100), 5)]);
+            layer.Reserve(other, [new Geometry.Circle(new Geometry.Vector2(12, 0), 3)]);
+
+            Geometry.Rectangle nearOrigin = new(-20, 20, -20, 20);
+            Assert.AreEqual(2, layer.ReservedNear(nearOrigin).Count, "both owners' circles near the origin");
+
+            layer.Reserve(eyes, [new Geometry.Circle(new Geometry.Vector2(100, 100), 5)]);
+            Assert.AreEqual(1, layer.ReservedNear(nearOrigin).Count, "a new reservation replaces the owner's old one");
+
+            layer.Reserve(other, []);
+            Assert.AreEqual(0, layer.ReservedNear(nearOrigin).Count, "an empty one clears it");
+        }
+
+        [TestMethod]
         public void UnregisteredProviderNoLongerHits()
         {
             CanvasButtonLayer layer = NewLayer();

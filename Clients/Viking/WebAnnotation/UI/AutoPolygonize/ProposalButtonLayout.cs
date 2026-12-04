@@ -101,18 +101,28 @@ namespace WebAnnotation.UI.AutoPolygonize
         /// <see cref="ProposalButtonPlacement.Fade"/>; the positions and size do not depend on it. Null when the polygon
         /// is null or the downsample is not positive.
         /// </summary>
-        public static ProposalButtonPlacement? Place(Polygon polygon, Circle? seed, double downsample, ProposalButtonOptions options)
+        public static ProposalButtonPlacement? Place(Polygon polygon, Circle? seed, double downsample, ProposalButtonOptions options) =>
+            Place(polygon, seed, downsample, options, []);
+
+        /// <summary>
+        /// As <see cref="Place(Polygon, Circle?, double, ProposalButtonOptions)"/>, kept clear of
+        /// <paramref name="obstacles"/>: other buttons' reserved circles (<c>CanvasButtonLayer.Reserve</c>), such as the
+        /// hide eyes on annotations. They are kept out of the pair's rectangle as the seed circle is.
+        /// </summary>
+        public static ProposalButtonPlacement? Place(Polygon polygon, Circle? seed, double downsample, ProposalButtonOptions options,
+                                                     IReadOnlyList<Circle> obstacles)
         {
             if (polygon is null || downsample <= 0 || double.IsNaN(downsample))
                 return null;
 
+            obstacles ??= [];
             double maxRadius = options.SizePixels / 2.0;
             double minRadius = options.MinDiameterPixels / 2.0;
 
             ProposalButtonPlacement? best = null;
             foreach (ProposalButtonArrangement arrangement in new[] { ProposalButtonArrangement.LeftToRight, ProposalButtonArrangement.TopToBottom })
             {
-                ProposalButtonPlacement? outside = PlaceOutsideSeed(polygon, seed, maxRadius, arrangement);
+                ProposalButtonPlacement? outside = PlaceOutsideSeed(polygon, seed, maxRadius, arrangement, obstacles);
                 if (outside is not null && outside.Radius >= minRadius)
                     return outside with { Fade = FadeFor(outside.Radius, downsample, options) };
 
@@ -122,7 +132,7 @@ namespace WebAnnotation.UI.AutoPolygonize
 
             if (seed is Circle circle && circle.Radius > 0)
             {
-                ProposalButtonPlacement beside = PlaceBesideSeed(circle, maxRadius);
+                ProposalButtonPlacement beside = PlaceBesideSeed(circle, maxRadius, obstacles);
                 return beside with { Fade = FadeFor(beside.Radius, downsample, options) };
             }
 
@@ -146,7 +156,8 @@ namespace WebAnnotation.UI.AutoPolygonize
         internal static (double X, double Y) HalfSize(ProposalButtonArrangement arrangement) =>
             arrangement == ProposalButtonArrangement.LeftToRight ? (PairHalfLength, 1) : (1, PairHalfLength);
 
-        private static ProposalButtonPlacement? PlaceOutsideSeed(Polygon polygon, Circle? seed, double maxRadius, ProposalButtonArrangement arrangement)
+        private static ProposalButtonPlacement? PlaceOutsideSeed(Polygon polygon, Circle? seed, double maxRadius, ProposalButtonArrangement arrangement,
+                                                                 IReadOnlyList<Circle> obstacles)
         {
             (double halfX, double halfY) = HalfSize(arrangement);
             List<(Vector2 A, Vector2 B)> edges = EdgesOf(polygon);
@@ -161,6 +172,9 @@ namespace WebAnnotation.UI.AutoPolygonize
 
                 if (seed is Circle c)
                     clearance = Math.Min(clearance, SeedClearance(p, c, halfX, halfY));
+
+                foreach (Circle obstacle in obstacles)
+                    clearance = Math.Min(clearance, SeedClearance(p, obstacle, halfX, halfY));
 
                 return clearance;
             }
@@ -189,24 +203,46 @@ namespace WebAnnotation.UI.AutoPolygonize
         }
 
         /// <summary>
-        /// The pair side by side just outside <paramref name="seed"/> at its lower right: the pair rectangle's upper-left
-        /// corner is on the circle at -45°, so the whole rectangle is beyond the tangent there and clear of the circle,
-        /// whatever its labels and markers hold. The circle's labels are laid out inside it (each row's width is the
-        /// circle's chord), so no label can be covered, at any size or text length.
+        /// The pair side by side just outside <paramref name="seed"/>, at its lower right unless that covers one of
+        /// <paramref name="obstacles"/>; then the first clear one of lower left, upper right and upper left, or, if every
+        /// corner is covered, the one farthest from them. In each, the pair rectangle's nearest corner is on the circle at
+        /// 45° to the axes, so the whole rectangle is beyond the tangent there and clear of the circle, whatever its labels
+        /// and markers hold. The circle's labels are laid out inside it (each row's width is the circle's chord), so no
+        /// label can be covered, at any size or text length.
         /// </summary>
-        private static ProposalButtonPlacement PlaceBesideSeed(Circle seed, double maxRadius)
+        private static ProposalButtonPlacement PlaceBesideSeed(Circle seed, double maxRadius, IReadOnlyList<Circle> obstacles)
         {
             double radius = Math.Min(maxRadius, seed.Radius * BesideRadiusFraction);
             (double halfX, double halfY) = HalfSize(ProposalButtonArrangement.LeftToRight);
             double diagonal = seed.Radius / Math.Sqrt(2);
 
-            // World y points up, so "below" is a smaller y.
-            Vector2 corner = new(seed.Center.X + diagonal, seed.Center.Y - diagonal);
-            Vector2 middle = new(corner.X + halfX * radius, corner.Y - halfY * radius);
-            double halfSpacing = radius * (1 + GapFraction / 2);
-            Vector2 accept = new(middle.X - halfSpacing, middle.Y);
-            Vector2 hide = new(middle.X + halfSpacing, middle.Y);
-            return new ProposalButtonPlacement(accept, hide, radius, Fade: 1, BesideCircle: true, ProposalButtonArrangement.LeftToRight);
+            // (sx, sy): which way from the centre; world y points up, so lower right is (+1, -1).
+            ProposalButtonPlacement? farthest = null;
+            double farthestClearance = double.MinValue;
+            foreach ((int sx, int sy) in new[] { (1, -1), (-1, -1), (1, 1), (-1, 1) })
+            {
+                Vector2 corner = new(seed.Center.X + sx * diagonal, seed.Center.Y + sy * diagonal);
+                Vector2 middle = new(corner.X + sx * halfX * radius, corner.Y + sy * halfY * radius);
+                double halfSpacing = radius * (1 + GapFraction / 2);
+                ProposalButtonPlacement placement = new(new Vector2(middle.X - halfSpacing, middle.Y), new Vector2(middle.X + halfSpacing, middle.Y),
+                                                        radius, Fade: 1, BesideCircle: true, ProposalButtonArrangement.LeftToRight);
+
+                // The largest pair this spot could hold clear of every obstacle; it is clear when that is at least the radius.
+                double clearance = double.MaxValue;
+                foreach (Circle obstacle in obstacles)
+                    clearance = Math.Min(clearance, SeedClearance(middle, obstacle, halfX, halfY));
+
+                if (clearance >= radius)
+                    return placement;
+
+                if (clearance > farthestClearance)
+                {
+                    farthestClearance = clearance;
+                    farthest = placement;
+                }
+            }
+
+            return farthest!;
         }
 
         private static List<(Vector2 A, Vector2 B)> EdgesOf(Polygon polygon)

@@ -621,6 +621,24 @@ namespace WebAnnotation
         /// <summary>The locations whose eyes were drawn last frame, in draw order; the click test uses the same set.</summary>
         private LocationCanvasView[] penHideButtonLocations = [];
 
+        /// <summary>The key the eyes reserve their places under in the shared button layer.</summary>
+        private readonly object penHideButtonReservation = new();
+
+        /// <summary>
+        /// The circle an eye reserves: its own, a little larger for a gap, rounded to steps of about 10% of its size so a
+        /// zoom does not shift every reservation (and re-run the layouts that avoid them) on every frame.
+        /// </summary>
+        private static Circle ReservationFor(Circle eye)
+        {
+            double radius = eye.Radius * 1.15;
+            if (radius <= 0)
+                return eye;
+
+            double stepped = Math.Pow(1.1, Math.Ceiling(Math.Log(radius) / Math.Log(1.1)));
+            double grid = stepped * 0.25;
+            return new Circle(new GeometryVector2(Math.Round(eye.Center.X / grid) * grid, Math.Round(eye.Center.Y / grid) * grid), stepped + grid);
+        }
+
         /// <summary>The location whose eye the mouse or pen is over, drawn brighter.</summary>
         private long? hoveredPenHideLocation;
 
@@ -819,6 +837,7 @@ namespace WebAnnotation
             if (!PenHideButtonsShown)
             {
                 penHideButtonLocations = [];
+                _Parent.ButtonLayer.Reserve(penHideButtonReservation, []);
                 return;
             }
 
@@ -826,6 +845,7 @@ namespace WebAnnotation
             penHideButtonLocations = [.. drawn.Where(view => (int)view.Z == section)];
 
             double downsample = _Parent.Downsample;
+            List<Circle> reserved = [];
             List<CircleView> discs = [];
             List<PolyLineView> glyphs = [];
             List<PositionColorMeshModel> irises = [];
@@ -840,6 +860,7 @@ namespace WebAnnotation
                 // Foreground strokes over transparency, nothing behind them: faint when closed, darkening as the lid opens.
                 float pop = (float)openness;
                 Circle disc = new(_Parent.ScreenToWorld(center.X, center.Y), radius * downsample);
+                reserved.Add(ReservationFor(disc));
                 // A border only on lines, where the eye stands in for a vertex point; over a shape it would be clutter.
                 if (view is LocationLineViewBase and not LocationClosedCurveView)
                 {
@@ -881,6 +902,9 @@ namespace WebAnnotation
                     { Alpha = glyphAlpha, ShowControlPoints = false });
                 }
             }
+
+            // Drawn before the proposal buttons, which lay themselves out around these in the same frame.
+            _Parent.ButtonLayer.Reserve(penHideButtonReservation, reserved);
 
             if (penHideEyeOpenness.AnyRunning())
                 VikingXNAGraphics.FrameRequests.Request("eye animation");

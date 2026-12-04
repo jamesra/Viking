@@ -118,6 +118,42 @@ namespace Viking.UI
             return null;
         }
 
+        private readonly Dictionary<object, Geometry.Circle[]> reserved = [];
+
+        /// <summary>
+        /// Records where <paramref name="owner"/>'s buttons sit, as world-space circles, replacing what it reserved before
+        /// (an empty list clears it). Buttons with a fixed place (the eyes on annotations) reserve theirs as they are
+        /// drawn; buttons that can move (a proposal's accept and hide pair) lay themselves out around
+        /// <see cref="ReservedNear"/>, so no two kinds of button cover each other.
+        /// </summary>
+        public void Reserve(object owner, IReadOnlyList<Geometry.Circle> worldCircles)
+        {
+            if (owner is null)
+                throw new ArgumentNullException(nameof(owner));
+
+            if (worldCircles is null || worldCircles.Count == 0)
+                reserved.Remove(owner);
+            else
+                reserved[owner] = [.. worldCircles];
+        }
+
+        /// <summary>The reserved circles that reach into <paramref name="worldBounds"/>, from every owner.</summary>
+        public List<Geometry.Circle> ReservedNear(Geometry.Rectangle worldBounds)
+        {
+            List<Geometry.Circle> near = [];
+            foreach (Geometry.Circle[] circles in reserved.Values)
+            {
+                foreach (Geometry.Circle c in circles)
+                {
+                    if (c.Center.X + c.Radius >= worldBounds.Left && c.Center.X - c.Radius <= worldBounds.Right &&
+                        c.Center.Y + c.Radius >= worldBounds.Bottom && c.Center.Y - c.Radius <= worldBounds.Top)
+                        near.Add(c);
+                }
+            }
+
+            return near;
+        }
+
         /// <summary>True where a pen stroke must not put a point: on a button, or while a button gesture is held.</summary>
         public bool IsScreenPointBlocked(int x, int y) => gestureHeld || ButtonAt(x, y) is not null;
 

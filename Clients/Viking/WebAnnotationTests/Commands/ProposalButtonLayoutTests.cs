@@ -135,6 +135,45 @@ namespace WebAnnotationTests.Commands
         }
 
         [TestMethod]
+        public void ReservedButtonInTheBestSpot_ButtonsGoElsewhere()
+        {
+            Polygon polygon = Square(0, 0, 200);
+            Circle seed = new(new Vector2(-100, 0), 60);
+            ProposalButtonPlacement free = ProposalButtonLayout.Place(polygon, seed, downsample: 1, Options);
+            Vector2 freeMiddle = (free.Accept + free.Hide) / 2;
+
+            // An eye sitting where the pair would have gone.
+            Circle eye = new(freeMiddle, 15);
+            ProposalButtonPlacement placement = ProposalButtonLayout.Place(polygon, seed, downsample: 1, Options, [eye]);
+
+            AssertRectangleFits(placement, polygon, seed);
+            AssertRectangleFits(placement, polygon, eye);
+        }
+
+        [TestMethod]
+        public void BesideTheCircle_SkipsACornerAnotherButtonHolds()
+        {
+            Circle seed = new(new Vector2(0, 0), 100);
+            Vector2[] ring = new Vector2[65];
+            for (int i = 0; i < 64; i++)
+            {
+                double angle = 2 * Math.PI * i / 64;
+                ring[i] = new Vector2(103 * Math.Cos(angle), 103 * Math.Sin(angle));
+            }
+            ring[64] = ring[0];
+            Polygon polygon = new(ring);
+            ProposalButtonPlacement lowerRight = ProposalButtonLayout.Place(polygon, seed, downsample: 1, Options);
+
+            Circle eye = new((lowerRight.Accept + lowerRight.Hide) / 2, 20);
+            ProposalButtonPlacement placement = ProposalButtonLayout.Place(polygon, seed, downsample: 1, Options, [eye]);
+
+            Assert.IsTrue(placement.BesideCircle);
+            Assert.IsTrue((placement.Accept + placement.Hide).X / 2 < seed.Center.X, "moved to the lower left, the next corner");
+            foreach (Vector2 center in new[] { placement.Accept, placement.Hide })
+                Assert.IsTrue(Vector2.Distance(center, eye.Center) >= eye.Radius + placement.Radius, "clear of the eye");
+        }
+
+        [TestMethod]
         public void NoSeedCircle_ButtonsUseTheWholePolygon()
         {
             Polygon polygon = Square(0, 0, 50);
