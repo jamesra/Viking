@@ -403,7 +403,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
                 Parent.ScreenToWorld(chrome.Cancel.X, chrome.Cancel.Y),
                 chrome.ButtonRadius * downsample,
                 Fade: 1,
-                InsideCircle: false,
+                BesideCircle: false,
                 ProposalButtonArrangement.TopToBottom);
             besideButtons.Add(placement, _ => ProposalButtonPhase.Idle, hoveredButton, 1f);
             besideButtons.Flush(graphicsDevice, scene);

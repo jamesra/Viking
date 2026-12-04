@@ -54,7 +54,7 @@ namespace WebAnnotationTests.Commands
             ProposalButtonPlacement placement = ProposalButtonLayout.Place(polygon, seed, downsample: 1, Options);
 
             Assert.IsNotNull(placement);
-            Assert.IsFalse(placement.InsideCircle);
+            Assert.IsFalse(placement.BesideCircle);
             Assert.AreEqual(ProposalButtonArrangement.LeftToRight, placement.Arrangement);
             Assert.IsTrue(placement.Accept.X < placement.Hide.X, "accept on the left");
             Assert.AreEqual(placement.Accept.Y, placement.Hide.Y, 1e-9, "on one line");
@@ -108,7 +108,7 @@ namespace WebAnnotationTests.Commands
         }
 
         [TestMethod]
-        public void NoRoomOutsideTheCircle_ButtonsGoInsideItsLowerRight()
+        public void NoRoomOutsideTheCircle_ButtonsGoJustOutsideItsLowerRight()
         {
             // A proposal that hugs its circle: 3 units of room all round, too little for a 12 px button.
             Circle seed = new(new Vector2(0, 0), 100);
@@ -124,14 +124,14 @@ namespace WebAnnotationTests.Commands
             ProposalButtonPlacement placement = ProposalButtonLayout.Place(polygon, seed, downsample: 1, Options);
 
             Assert.IsNotNull(placement);
-            Assert.IsTrue(placement.InsideCircle);
+            Assert.IsTrue(placement.BesideCircle);
             Assert.AreEqual(ProposalButtonArrangement.LeftToRight, placement.Arrangement);
             Assert.IsTrue(placement.Accept.X < placement.Hide.X, "accept on the left, hide on the right");
             Assert.AreEqual(placement.Accept.Y, placement.Hide.Y, 1e-9);
             Assert.IsTrue(placement.Accept.Y < seed.Center.Y, "below the centre (world y is up)");
             Assert.IsTrue((placement.Accept + placement.Hide).X / 2 > seed.Center.X, "right of the centre");
             foreach (Vector2 center in new[] { placement.Accept, placement.Hide })
-                Assert.IsTrue(Vector2.Distance(center, seed.Center) + placement.Radius <= seed.Radius, "inside the circle");
+                Assert.IsTrue(Vector2.Distance(center, seed.Center) - placement.Radius >= seed.Radius, "outside the circle, clear of its labels");
         }
 
         [TestMethod]
@@ -142,7 +142,7 @@ namespace WebAnnotationTests.Commands
             ProposalButtonPlacement placement = ProposalButtonLayout.Place(polygon, seed: null, downsample: 1, Options);
 
             Assert.IsNotNull(placement);
-            Assert.IsFalse(placement.InsideCircle);
+            Assert.IsFalse(placement.BesideCircle);
             AssertRectangleFits(placement, polygon, null);
         }
 
@@ -181,7 +181,7 @@ namespace WebAnnotationTests.Commands
         [TestMethod]
         public void FadedButtonsTakeNoClicks()
         {
-            ProposalButtonPlacement faint = new(new Vector2(0, 0), new Vector2(10, 0), Radius: 4, Fade: 0.4, InsideCircle: false);
+            ProposalButtonPlacement faint = new(new Vector2(0, 0), new Vector2(10, 0), Radius: 4, Fade: 0.4, BesideCircle: false);
             ProposalButtonPlacement clear = faint with { Fade = 0.6 };
 
             Assert.IsNull(faint.HitTest(new Vector2(0, 0)));

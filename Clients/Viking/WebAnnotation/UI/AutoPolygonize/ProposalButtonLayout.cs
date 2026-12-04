@@ -36,9 +36,10 @@ namespace WebAnnotation.UI.AutoPolygonize
     /// <param name="Hide">Centre of the hide button.</param>
     /// <param name="Radius">Radius of both buttons, in world units.</param>
     /// <param name="Fade">0 to 1 at the current zoom: 1 at or above an easily clickable size, falling to 0 just below the smallest clickable size.</param>
-    /// <param name="InsideCircle">True when there was no room outside the seed circle and the buttons sit inside it.</param>
+    /// <param name="BesideCircle">True when the proposal had no room for the buttons, so they sit just outside the seed
+    /// circle at its lower right. Never inside it: the circle holds the structure's labels and link markers.</param>
     /// <param name="Arrangement">Side by side or one above the other.</param>
-    internal sealed record ProposalButtonPlacement(Vector2 Accept, Vector2 Hide, double Radius, double Fade, bool InsideCircle,
+    internal sealed record ProposalButtonPlacement(Vector2 Accept, Vector2 Hide, double Radius, double Fade, bool BesideCircle,
         ProposalButtonArrangement Arrangement = ProposalButtonArrangement.LeftToRight)
     {
         /// <summary>Below this fade the buttons are too faint to click: a click passes through to what is under them.</summary>
@@ -74,8 +75,8 @@ namespace WebAnnotation.UI.AutoPolygonize
     /// largest one of its shape fits (<see cref="PoleOfInaccessibility.MaximumClearCircle"/> with a rectangle-shaped
     /// clearance), and the buttons take <see cref="RoomFill"/> of that room, up to
     /// <see cref="ProposalButtonOptions.SizePixels"/>. If neither arrangement leaves a button of
-    /// <see cref="ProposalButtonOptions.MinDiameterPixels"/> (at 1x), the pair goes side by side inside the circle's lower
-    /// right. Only the fade follows the zoom (<see cref="FadeFor"/>).
+    /// <see cref="ProposalButtonOptions.MinDiameterPixels"/> (at 1x), the pair goes side by side just outside the circle's
+    /// lower right, never over its labels. Only the fade follows the zoom (<see cref="FadeFor"/>).
     /// </remarks>
     internal static class ProposalButtonLayout
     {
@@ -91,11 +92,8 @@ namespace WebAnnotation.UI.AutoPolygonize
         /// <summary>The fade runs from the smallest clickable size up to this many times that size.</summary>
         internal const double FadeRange = 1.25;
 
-        /// <summary>Button radius inside the seed circle, as a fraction of the circle's radius.</summary>
-        internal const double InsideRadiusFraction = 0.22;
-
-        /// <summary>Where the pair sits inside the seed circle, as a fraction of its radius right of and below its centre.</summary>
-        internal const double InsideOffsetX = 0.3, InsideOffsetY = 0.5;
+        /// <summary>Button radius beside the seed circle, as a fraction of the circle's radius.</summary>
+        internal const double BesideRadiusFraction = 0.22;
 
         /// <summary>
         /// The buttons for a proposal <paramref name="polygon"/> grown from <paramref name="seed"/> (null when the seed is
@@ -124,8 +122,8 @@ namespace WebAnnotation.UI.AutoPolygonize
 
             if (seed is Circle circle && circle.Radius > 0)
             {
-                ProposalButtonPlacement inside = PlaceInsideSeed(circle, maxRadius);
-                return inside with { Fade = FadeFor(inside.Radius, downsample, options) };
+                ProposalButtonPlacement beside = PlaceBesideSeed(circle, maxRadius);
+                return beside with { Fade = FadeFor(beside.Radius, downsample, options) };
             }
 
             return best is null ? null : best with { Fade = FadeFor(best.Radius, downsample, options) };
@@ -187,19 +185,28 @@ namespace WebAnnotation.UI.AutoPolygonize
             (Vector2 accept, Vector2 hide) = arrangement == ProposalButtonArrangement.LeftToRight
                 ? (new Vector2(room.Center.X - offset, room.Center.Y), new Vector2(room.Center.X + offset, room.Center.Y))
                 : (new Vector2(room.Center.X, room.Center.Y + offset), new Vector2(room.Center.X, room.Center.Y - offset));
-            return new ProposalButtonPlacement(accept, hide, radius, Fade: 1, InsideCircle: false, arrangement);
+            return new ProposalButtonPlacement(accept, hide, radius, Fade: 1, BesideCircle: false, arrangement);
         }
 
-        private static ProposalButtonPlacement PlaceInsideSeed(Circle seed, double maxRadius)
+        /// <summary>
+        /// The pair side by side just outside <paramref name="seed"/> at its lower right: the pair rectangle's upper-left
+        /// corner is on the circle at -45°, so the whole rectangle is beyond the tangent there and clear of the circle,
+        /// whatever its labels and markers hold. The circle's labels are laid out inside it (each row's width is the
+        /// circle's chord), so no label can be covered, at any size or text length.
+        /// </summary>
+        private static ProposalButtonPlacement PlaceBesideSeed(Circle seed, double maxRadius)
         {
-            double radius = Math.Min(maxRadius, seed.Radius * InsideRadiusFraction);
-            double halfSpacing = radius * (1 + GapFraction / 2);
+            double radius = Math.Min(maxRadius, seed.Radius * BesideRadiusFraction);
+            (double halfX, double halfY) = HalfSize(ProposalButtonArrangement.LeftToRight);
+            double diagonal = seed.Radius / Math.Sqrt(2);
 
-            // World y points up, so "below the centre" is a smaller y.
-            Vector2 middle = new(seed.Center.X + seed.Radius * InsideOffsetX, seed.Center.Y - seed.Radius * InsideOffsetY);
+            // World y points up, so "below" is a smaller y.
+            Vector2 corner = new(seed.Center.X + diagonal, seed.Center.Y - diagonal);
+            Vector2 middle = new(corner.X + halfX * radius, corner.Y - halfY * radius);
+            double halfSpacing = radius * (1 + GapFraction / 2);
             Vector2 accept = new(middle.X - halfSpacing, middle.Y);
             Vector2 hide = new(middle.X + halfSpacing, middle.Y);
-            return new ProposalButtonPlacement(accept, hide, radius, Fade: 1, InsideCircle: true, ProposalButtonArrangement.LeftToRight);
+            return new ProposalButtonPlacement(accept, hide, radius, Fade: 1, BesideCircle: true, ProposalButtonArrangement.LeftToRight);
         }
 
         private static List<(Vector2 A, Vector2 B)> EdgesOf(Polygon polygon)
