@@ -836,7 +836,10 @@ namespace WebAnnotation
 
             _Parent.Camera.PropertyChanged += new System.ComponentModel.PropertyChangedEventHandler(OnCameraPropertyChanged);
 
-            autoPolygonizeController = new AutoCirclePolygonizeController(_Parent, RequestCurrentSectionAnnotationsLoad, hiddenAnnotations);
+            autoPolygonizeController = new AutoCirclePolygonizeController(_Parent, RequestCurrentSectionAnnotationsLoad, hiddenAnnotations)
+            {
+                ProposalHidden = ScheduleHiddenAnnotationRedraw,
+            };
             cacheSectionAnnotations.EntryEvicted -= OnSectionAnnotationsViewEvicted;
             cacheSectionAnnotations.EntryEvicted += OnSectionAnnotationsViewEvicted;
             if (Global.AnnotationSettings.AutoPolygonizeCircles)

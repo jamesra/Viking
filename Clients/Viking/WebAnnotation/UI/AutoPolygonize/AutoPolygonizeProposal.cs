@@ -700,14 +700,15 @@ namespace WebAnnotation.UI.AutoPolygonize
         ];
 
         /// <summary>
-        /// The accept and hide buttons inside a proposal, handled by <see cref="AutoCirclePolygonizeController.PressButtonAt"/>
+        /// The accept, hide and eye buttons inside a proposal, handled by <see cref="AutoCirclePolygonizeController.PressButtonAt"/>
         /// from the overlay's mouse-down and pen-contact handlers. Esc is in the overlay's key table.
         /// </summary>
         internal static readonly HelpEntry[] ButtonHelp =
         [
             HelpEntry.For(HelpInput.LeftClick, "Accept: click, then click the ? that appears", where: "on the green circle"),
             HelpEntry.For(HelpInput.LeftClick, "Hide until the circle changes: click, then click the ?", where: "on the red square"),
-            HelpEntry.For(HelpInput.PenContact, "Tap a proposal's button, then tap its ? to accept or hide it"),
+            HelpEntry.For(HelpInput.LeftClick, "Hide for a while (Insert brings it back)", where: "on the gray eye"),
+            HelpEntry.For(HelpInput.PenContact, "Tap a proposal's button, then tap its ? to accept or hide it; one tap on the eye hides it for a while"),
         ];
 
         /// <summary>

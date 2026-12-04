@@ -27,7 +27,7 @@ namespace WebAnnotationTests.Commands
         private static void AssertRectangleFits(ProposalButtonPlacement placement, Polygon polygon, Circle? seed)
         {
             (double halfX, double halfY) = ProposalButtonLayout.HalfSize(placement.Arrangement);
-            Vector2 middle = new((placement.Accept.X + placement.Hide.X) / 2, (placement.Accept.Y + placement.Hide.Y) / 2);
+            Vector2 middle = placement.Middle;
             double hx = halfX * placement.Radius, hy = halfY * placement.Radius;
             foreach (Vector2 corner in new[]
             {
@@ -64,6 +64,34 @@ namespace WebAnnotationTests.Commands
         }
 
         [TestMethod]
+        public void EyeIsCentredAboveAcceptAndHide_AnEquilateralTriangle()
+        {
+            foreach (Polygon polygon in new[] { Square(0, 0, 200), Rectangle(0, 0, 15, 200) })
+            {
+                ProposalButtonPlacement placement = ProposalButtonLayout.Place(polygon, seed: null, downsample: 1, Options);
+                double side = ProposalButtonLayout.Spacing(placement.Radius);
+
+                Assert.AreEqual(side, Vector2.Distance(placement.Accept, placement.Hide), 1e-9);
+                Assert.AreEqual(side, Vector2.Distance(placement.Accept, placement.Eye), 1e-9);
+                Assert.AreEqual(side, Vector2.Distance(placement.Hide, placement.Eye), 1e-9);
+                if (placement.Arrangement == ProposalButtonArrangement.LeftToRight)
+                {
+                    Assert.AreEqual((placement.Accept.X + placement.Hide.X) / 2, placement.Eye.X, 1e-9, "centred");
+                    Assert.IsTrue(placement.Eye.Y > placement.Accept.Y, "above (world y is up)");
+                }
+                else
+                {
+                    Assert.AreEqual((placement.Accept.Y + placement.Hide.Y) / 2, placement.Eye.Y, 1e-9, "centred");
+                    Assert.IsTrue(placement.Eye.X < placement.Accept.X, "to the left");
+                }
+
+                if (placement.IsClickable)
+                    Assert.AreEqual(ProposalButtonKind.Eye, placement.HitTest(placement.Eye));
+                AssertRectangleFits(placement, polygon, null);
+            }
+        }
+
+        [TestMethod]
         public void ZoomChangesOnlyTheFade()
         {
             Polygon polygon = Square(0, 0, 200);
@@ -82,8 +110,8 @@ namespace WebAnnotationTests.Commands
         [TestMethod]
         public void NarrowRoom_StacksWithAcceptOnTop()
         {
-            // 20 wide: side by side the buttons would be under 12 px across; stacked they are 16.
-            Polygon polygon = Rectangle(0, 0, 10, 200);
+            // 30 wide: side by side (4.3 radii across) the buttons would be under 12 px across; stacked (4.0 radii) they are 12.
+            Polygon polygon = Rectangle(0, 0, 15, 200);
 
             ProposalButtonPlacement placement = ProposalButtonLayout.Place(polygon, seed: null, downsample: 1, Options);
 
@@ -220,7 +248,7 @@ namespace WebAnnotationTests.Commands
         [TestMethod]
         public void FadedButtonsTakeNoClicks()
         {
-            ProposalButtonPlacement faint = new(new Vector2(0, 0), new Vector2(10, 0), Radius: 4, Fade: 0.4, BesideCircle: false);
+            ProposalButtonPlacement faint = new(new Vector2(0, 0), new Vector2(10, 0), new Vector2(5, 8.66), Radius: 4, Fade: 0.4, BesideCircle: false);
             ProposalButtonPlacement clear = faint with { Fade = 0.6 };
 
             Assert.IsNull(faint.HitTest(new Vector2(0, 0)));

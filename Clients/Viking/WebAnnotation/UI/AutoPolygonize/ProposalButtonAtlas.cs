@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Microsoft.Xna.Framework;
 using WebAnnotation.UI.Commands;
 using GeometryVector2 = Geometry.Vector2;
@@ -27,7 +28,8 @@ namespace WebAnnotation.UI.AutoPolygonize
         internal const double ButtonRadiusPixels = 56;
 
         internal const int Columns = 4;
-        internal const int Rows = 4;
+        /// <summary>Two rows (plain, hovered) for each <see cref="ProposalButtonKind"/>, rounded up to a power of two.</summary>
+        internal const int Rows = 8;
         internal const int Width = Columns * CellPixels;
         internal const int Height = Rows * CellPixels;
 
@@ -55,6 +57,15 @@ namespace WebAnnotation.UI.AutoPolygonize
         internal static readonly Color AcceptColor = new(20, 170, 60);
         internal static readonly Color HideColor = new(225, 35, 35);
 
+        /// <summary>The eye button's fill: gray and see-through, so it stays quieter than accept and hide.</summary>
+        internal static readonly Color EyeColor = new(128, 128, 128, 115);
+
+        /// <summary>The eye button's oval, half width and half height in button radii.</summary>
+        internal const double EyeOvalHalfWidth = 1.0, EyeOvalHalfHeight = 0.72;
+
+        /// <summary>Width of the closed eye drawn in the eye button, as a fraction of the oval's width.</summary>
+        private const double EyeGlyphFraction = 0.62;
+
         /// <summary>Half the side of the quad that shows a button of world <paramref name="radius"/>: the cell plus its margin.</summary>
         internal static double QuadHalfSize(double radius) => radius * (CellPixels / 2.0) / ButtonRadiusPixels;
 
@@ -73,9 +84,14 @@ namespace WebAnnotation.UI.AutoPolygonize
         /// <summary>The fill of <paramref name="kind"/> in <paramref name="phase"/>: darker when pressed, lighter when hovered.</summary>
         internal static Color FillColor(ProposalButtonKind kind, ProposalButtonPhase phase, bool hovered)
         {
-            Color color = kind == ProposalButtonKind.Accept ? AcceptColor : HideColor;
+            Color color = kind switch
+            {
+                ProposalButtonKind.Accept => AcceptColor,
+                ProposalButtonKind.Hide => HideColor,
+                _ => EyeColor,
+            };
             if (phase == ProposalButtonPhase.Pressed)
-                return new Color((int)(color.R * PressedShade), (int)(color.G * PressedShade), (int)(color.B * PressedShade));
+                return new Color((int)(color.R * PressedShade), (int)(color.G * PressedShade), (int)(color.B * PressedShade), (int)color.A);
             if (hovered)
                 return Color.Lerp(color, Color.White, HoverTint);
             return color;
@@ -85,9 +101,35 @@ namespace WebAnnotation.UI.AutoPolygonize
         /// The strokes of a button's symbol as offsets from its centre in button radii, world y up: the check follows the
         /// segmentation pen buttons' check, the X spans most of the square.
         /// </summary>
-        internal static GeometryVector2[][] Symbol(ProposalButtonKind kind) => kind == ProposalButtonKind.Accept
-            ? [[new(-0.43, 0), new(-0.13, -0.33), new(0.43, 0.37)]]
-            : [[new(-0.42, -0.42), new(0.42, 0.42)], [new(-0.42, 0.42), new(0.42, -0.42)]];
+        internal static GeometryVector2[][] Symbol(ProposalButtonKind kind) => kind switch
+        {
+            ProposalButtonKind.Accept => [[new(-0.43, 0), new(-0.13, -0.33), new(0.43, 0.37)]],
+            ProposalButtonKind.Hide => [[new(-0.42, -0.42), new(0.42, 0.42)], [new(-0.42, 0.42), new(0.42, -0.42)]],
+            _ => ClosedEyeSymbol,
+        };
+
+        /// <summary>
+        /// The annotations' closed hide eye (<see cref="PenHideButtonLayout.Glyph()"/>), flipped to y up, centred and scaled to
+        /// <see cref="EyeGlyphFraction"/> of the oval's width.
+        /// </summary>
+        internal static GeometryVector2[][] ClosedEyeSymbol { get; } = BuildClosedEyeSymbol();
+
+        private static GeometryVector2[][] BuildClosedEyeSymbol()
+        {
+            GeometryVector2[][] strokes = PenHideButtonLayout.Glyph();
+            double minX = double.MaxValue, maxX = double.MinValue, minY = double.MaxValue, maxY = double.MinValue;
+            foreach (GeometryVector2 p in strokes.SelectMany(s => s))
+            {
+                minX = Math.Min(minX, p.X);
+                maxX = Math.Max(maxX, p.X);
+                minY = Math.Min(minY, p.Y);
+                maxY = Math.Max(maxY, p.Y);
+            }
+
+            double scale = 2 * EyeOvalHalfWidth * EyeGlyphFraction / (maxX - minX);
+            double cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+            return [.. strokes.Select(s => s.Select(p => new GeometryVector2((p.X - cx) * scale, -(p.Y - cy) * scale)).ToArray())];
+        }
 
         /// <summary>The "?" as strokes in button radii, world y up: a hook, a short stem, and a dot (<see cref="QuestionDot"/>).</summary>
         internal static GeometryVector2[][] QuestionMark { get; } = BuildQuestionMark();
@@ -133,7 +175,7 @@ namespace WebAnnotation.UI.AutoPolygonize
         private static Vector4[] RasterizeLevelZero()
         {
             Vector4[] texels = new Vector4[Width * Height];
-            foreach (ProposalButtonKind kind in new[] { ProposalButtonKind.Accept, ProposalButtonKind.Hide })
+            foreach (ProposalButtonKind kind in new[] { ProposalButtonKind.Accept, ProposalButtonKind.Hide, ProposalButtonKind.Eye })
             {
                 foreach (ProposalButtonPhase phase in new[] { ProposalButtonPhase.Idle, ProposalButtonPhase.Pressed, ProposalButtonPhase.Waiting, ProposalButtonPhase.Armed })
                 {
@@ -152,10 +194,18 @@ namespace WebAnnotation.UI.AutoPolygonize
         {
             double scale = phase == ProposalButtonPhase.Pressed ? PressedScale : 1;
             Color fill = FillColor(kind, phase, hovered);
-            Color outline = hovered ? Color.White : Color.Black;
+            // The eye keeps its black border; hovered, its fill is lighter and less see-through instead.
+            Color outline = hovered && kind != ProposalButtonKind.Eye ? Color.White : Color.Black;
             Color glyph = phase == ProposalButtonPhase.Armed
                 ? PenButtonStyle.LabelColorFor(fill)
                 : kind == ProposalButtonKind.Accept ? Color.White : Color.Black;
+            if (kind == ProposalButtonKind.Eye)
+            {
+                // One click hides it, so it has no "?": every phase shows the eye.
+                glyph = Color.Black;
+                phase = phase == ProposalButtonPhase.Pressed ? phase : ProposalButtonPhase.Idle;
+            }
+
             GeometryVector2[][]? strokes = phase switch
             {
                 ProposalButtonPhase.Idle => Symbol(kind),
@@ -172,9 +222,12 @@ namespace WebAnnotation.UI.AutoPolygonize
                     // Button radii, origin at the cell centre, y up.
                     GeometryVector2 p = new((x + 0.5 - half) * texel, (half - (y + 0.5)) * texel);
 
-                    double shape = kind == ProposalButtonKind.Accept
-                        ? Math.Sqrt(p.X * p.X + p.Y * p.Y) - scale
-                        : RoundedSquareDistance(p, SquareHalfSide * scale, SquareHalfSide * scale * SquareCornerFraction);
+                    double shape = kind switch
+                    {
+                        ProposalButtonKind.Accept => Math.Sqrt(p.X * p.X + p.Y * p.Y) - scale,
+                        ProposalButtonKind.Hide => RoundedSquareDistance(p, SquareHalfSide * scale, SquareHalfSide * scale * SquareCornerFraction),
+                        _ => EllipseDistance(p, EyeOvalHalfWidth * scale, EyeOvalHalfHeight * scale),
+                    };
 
                     float alpha = Coverage(shape, texel);
                     if (alpha <= 0)
@@ -197,6 +250,16 @@ namespace WebAnnotation.UI.AutoPolygonize
 
         /// <summary>How much of a texel a shape covers, from its signed distance (negative inside), with one texel of blur.</summary>
         private static float Coverage(double distance, double texel) => (float)Math.Max(0, Math.Min(1, 0.5 - distance / texel));
+
+        /// <summary>Signed distance to an axis-aligned ellipse, close enough near its edge for one texel of anti-aliasing.</summary>
+        internal static double EllipseDistance(GeometryVector2 p, double halfWidth, double halfHeight)
+        {
+            double k0 = Math.Sqrt(p.X * p.X / (halfWidth * halfWidth) + p.Y * p.Y / (halfHeight * halfHeight));
+            if (k0 <= 0)
+                return -Math.Min(halfWidth, halfHeight);
+            double k1 = Math.Sqrt(p.X * p.X / Math.Pow(halfWidth, 4) + p.Y * p.Y / Math.Pow(halfHeight, 4));
+            return k0 * (k0 - 1) / k1;
+        }
 
         private static double RoundedSquareDistance(GeometryVector2 p, double halfSide, double cornerRadius)
         {

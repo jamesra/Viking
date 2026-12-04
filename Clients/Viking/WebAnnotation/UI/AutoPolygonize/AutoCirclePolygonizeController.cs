@@ -363,6 +363,14 @@ namespace WebAnnotation.UI.AutoPolygonize
                 return false;
             }
 
+            // The eye hides the proposal for a while, as Del over it does, in one click: Insert undoes it.
+            if (kind == ProposalButtonKind.Eye)
+            {
+                TryHideProposalAt(worldPosition, TimeSpan.FromSeconds(Global.AnnotationSettings.HideAnnotationSeconds));
+                ProposalHidden?.Invoke();
+                return true;
+            }
+
             ProposalButtonClick click = buttonState.Press(
                 proposal,
                 kind,
@@ -382,6 +390,12 @@ namespace WebAnnotation.UI.AutoPolygonize
             parent.Invalidate();
             return true;
         }
+
+        /// <summary>
+        /// Raised after the eye button hid a proposal for a while, so the overlay redraws it when the hide ends (as it does
+        /// after Del).
+        /// </summary>
+        public Action? ProposalHidden { get; set; }
 
         /// <summary>The mouse button or pen was lifted: a pressed proposal button starts its confirm delay.</summary>
         public void ReleaseButton()

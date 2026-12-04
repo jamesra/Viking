@@ -53,7 +53,7 @@ namespace WebAnnotationTests.Commands
         public void MipChainRunsDownToOneTexel()
         {
             Assert.AreEqual(ProposalButtonAtlas.Width * ProposalButtonAtlas.Height, levels[0].Length);
-            Assert.AreEqual(10, levels.Count, "512, 256, ... 1");
+            Assert.AreEqual(11, levels.Count, "1024 tall: 1024, 512, ... 1");
             Assert.AreEqual(1, levels[levels.Count - 1].Length);
             Assert.IsTrue(levels[levels.Count - 1][0].A > 0, "the buttons still show in the smallest level");
         }

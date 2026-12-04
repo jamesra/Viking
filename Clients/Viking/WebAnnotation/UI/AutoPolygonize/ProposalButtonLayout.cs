@@ -6,7 +6,7 @@ using Geometry;
 
 namespace WebAnnotation.UI.AutoPolygonize
 {
-    /// <summary>The two buttons drawn inside an auto-segmentation proposal.</summary>
+    /// <summary>The three buttons drawn inside an auto-segmentation proposal.</summary>
     internal enum ProposalButtonKind
     {
         /// <summary>Green circle with a white check: saves the proposal as the cell's outline.</summary>
@@ -14,15 +14,21 @@ namespace WebAnnotation.UI.AutoPolygonize
 
         /// <summary>Red rounded square with a black X: hides the proposal until its circle changes.</summary>
         Hide,
+
+        /// <summary>
+        /// Gray translucent oval with a black border and a closed eye: hides the proposal for a while, as Del over it does
+        /// (Insert brings it back). One click, since it undoes itself.
+        /// </summary>
+        Eye,
     }
 
-    /// <summary>How the two buttons sit relative to each other.</summary>
+    /// <summary>How the buttons sit relative to each other. The three centres always make an equilateral triangle.</summary>
     internal enum ProposalButtonArrangement
     {
-        /// <summary>Side by side, accept on the left. Used whenever it fits.</summary>
+        /// <summary>Accept and hide side by side (accept on the left), the eye centred above them. Used whenever it fits.</summary>
         LeftToRight,
 
-        /// <summary>One above the other, accept on top. Used when side by side does not fit.</summary>
+        /// <summary>Accept above hide, the eye centred to their left. Used when side by side does not fit.</summary>
         TopToBottom,
     }
 
@@ -31,17 +37,38 @@ namespace WebAnnotation.UI.AutoPolygonize
     /// <param name="MinDiameterPixels">Smallest button that can be clicked, on screen; smaller buttons fade out.</param>
     internal readonly record struct ProposalButtonOptions(double SizePixels, double MinDiameterPixels);
 
-    /// <summary>Where a proposal's two buttons go, in volume (world) space, and how visible they are.</summary>
+    /// <summary>Where a proposal's three buttons go, in volume (world) space, and how visible they are.</summary>
     /// <param name="Accept">Centre of the accept button.</param>
     /// <param name="Hide">Centre of the hide button.</param>
-    /// <param name="Radius">Radius of both buttons, in world units.</param>
+    /// <param name="Eye">Centre of the eye button: the third corner of the equilateral triangle on accept and hide.</param>
+    /// <param name="Radius">Radius of every button, in world units.</param>
     /// <param name="Fade">0 to 1 at the current zoom: 1 at or above an easily clickable size, falling to 0 just below the smallest clickable size.</param>
     /// <param name="BesideCircle">True when the proposal had no room for the buttons, so they sit just outside the seed
     /// circle at its lower right. Never inside it: the circle holds the structure's labels and link markers.</param>
     /// <param name="Arrangement">Side by side or one above the other.</param>
-    internal sealed record ProposalButtonPlacement(Vector2 Accept, Vector2 Hide, double Radius, double Fade, bool BesideCircle,
+    internal sealed record ProposalButtonPlacement(Vector2 Accept, Vector2 Hide, Vector2 Eye, double Radius, double Fade, bool BesideCircle,
         ProposalButtonArrangement Arrangement = ProposalButtonArrangement.LeftToRight)
     {
+        /// <summary>
+        /// The placement for the centre of the buttons' bounding rectangle (<see cref="ProposalButtonLayout.HalfSize"/>):
+        /// accept and hide on one side of it, the eye on the other, all <see cref="ProposalButtonLayout.Spacing"/> apart.
+        /// </summary>
+        internal static ProposalButtonPlacement Around(Vector2 middle, double radius, ProposalButtonArrangement arrangement, bool besideCircle)
+        {
+            double half = ProposalButtonLayout.Spacing(radius) / 2;
+            double depth = half * Math.Sqrt(3) / 2;
+
+            // World y points up: "above" is the larger y.
+            return arrangement == ProposalButtonArrangement.LeftToRight
+                ? new(new Vector2(middle.X - half, middle.Y - depth), new Vector2(middle.X + half, middle.Y - depth), new Vector2(middle.X, middle.Y + depth),
+                      radius, Fade: 1, besideCircle, arrangement)
+                : new(new Vector2(middle.X + depth, middle.Y + half), new Vector2(middle.X + depth, middle.Y - half), new Vector2(middle.X - depth, middle.Y),
+                      radius, Fade: 1, besideCircle, arrangement);
+        }
+
+        /// <summary>Centre of the buttons' bounding rectangle.</summary>
+        public Vector2 Middle => new(((Accept.X + Hide.X) / 2 + Eye.X) / 2, ((Accept.Y + Hide.Y) / 2 + Eye.Y) / 2);
+
         /// <summary>Below this fade the buttons are too faint to click: a click passes through to what is under them.</summary>
         internal const double ClickableFade = 0.5;
 
@@ -49,7 +76,12 @@ namespace WebAnnotation.UI.AutoPolygonize
         public bool IsClickable => Fade >= ClickableFade;
 
         /// <summary>Centre of <paramref name="kind"/>.</summary>
-        public Vector2 CenterOf(ProposalButtonKind kind) => kind == ProposalButtonKind.Accept ? Accept : Hide;
+        public Vector2 CenterOf(ProposalButtonKind kind) => kind switch
+        {
+            ProposalButtonKind.Accept => Accept,
+            ProposalButtonKind.Hide => Hide,
+            _ => Eye,
+        };
 
         /// <summary>The button under <paramref name="worldPosition"/>, or null; nothing is hit while the buttons are not clickable.</summary>
         public ProposalButtonKind? HitTest(Vector2 worldPosition)
@@ -61,6 +93,8 @@ namespace WebAnnotation.UI.AutoPolygonize
                 return ProposalButtonKind.Accept;
             if (Vector2.Distance(worldPosition, Hide) <= Radius)
                 return ProposalButtonKind.Hide;
+            if (Vector2.Distance(worldPosition, Eye) <= Radius)
+                return ProposalButtonKind.Eye;
             return null;
         }
     }
@@ -70,12 +104,13 @@ namespace WebAnnotation.UI.AutoPolygonize
     /// depend on the zoom, so the buttons never move and keep their size in the image.
     /// </summary>
     /// <remarks>
-    /// Both buttons go in one rectangle, side by side (accept on the left) when that fits inside the proposed polygon
-    /// and outside the circle it grew from, otherwise one above the other (accept on top). The rectangle goes where the
+    /// The three buttons go in one rectangle, their centres an equilateral triangle (user, 2026-12-04): accept and hide
+    /// side by side (accept on the left) with the eye centred above, when that fits inside the proposed polygon and
+    /// outside the circle it grew from, otherwise accept above hide with the eye centred to their left. The rectangle goes where the
     /// largest one of its shape fits (<see cref="PoleOfInaccessibility.MaximumClearCircle"/> with a rectangle-shaped
     /// clearance), and the buttons take <see cref="RoomFill"/> of that room, up to
     /// <see cref="ProposalButtonOptions.SizePixels"/>. If neither arrangement leaves a button of
-    /// <see cref="ProposalButtonOptions.MinDiameterPixels"/> (at 1x), the pair goes side by side just outside the circle's
+    /// <see cref="ProposalButtonOptions.MinDiameterPixels"/> (at 1x), the buttons go, as a triangle with the eye above, just outside the circle's
     /// lower right, never over its labels. Only the fade follows the zoom (<see cref="FadeFor"/>).
     /// </remarks>
     internal static class ProposalButtonLayout
@@ -83,11 +118,20 @@ namespace WebAnnotation.UI.AutoPolygonize
         /// <summary>Fraction of the free room a button fills, so it never touches the outline or the circle.</summary>
         internal const double RoomFill = 0.8;
 
-        /// <summary>Gap between the two buttons, as a fraction of the button radius.</summary>
+        /// <summary>Gap between two buttons, as a fraction of the button radius.</summary>
         internal const double GapFraction = 0.3;
 
-        /// <summary>Half the long side of the pair's rectangle, in button radii: two buttons and the gap.</summary>
+        /// <summary>Half the long side of the buttons' rectangle, in button radii: two buttons and the gap.</summary>
         internal const double PairHalfLength = 2 + GapFraction / 2;
+
+        /// <summary>
+        /// Half the short side of the buttons' rectangle, in button radii: a button on each side of the triangle's height,
+        /// which is <see cref="Spacing"/> x √3/2.
+        /// </summary>
+        internal static readonly double TriangleHalfDepth = 1 + (1 + GapFraction / 2) * Math.Sqrt(3) / 2;
+
+        /// <summary>Distance between any two button centres: the side of the triangle.</summary>
+        internal static double Spacing(double radius) => 2 * radius * (1 + GapFraction / 2);
 
         /// <summary>The fade runs from the smallest clickable size up to this many times that size.</summary>
         internal const double FadeRange = 1.25;
@@ -107,7 +151,7 @@ namespace WebAnnotation.UI.AutoPolygonize
         /// <summary>
         /// As <see cref="Place(Polygon, Circle?, double, ProposalButtonOptions)"/>, kept clear of
         /// <paramref name="obstacles"/>: other buttons' reserved circles (<c>CanvasButtonLayer.Reserve</c>), such as the
-        /// hide eyes on annotations. They are kept out of the pair's rectangle as the seed circle is.
+        /// hide eyes on annotations. They are kept out of the buttons' rectangle as the seed circle is.
         /// </summary>
         public static ProposalButtonPlacement? Place(Polygon polygon, Circle? seed, double downsample, ProposalButtonOptions options,
                                                      IReadOnlyList<Circle> obstacles)
@@ -152,9 +196,9 @@ namespace WebAnnotation.UI.AutoPolygonize
             return (diameterPixels - start) / (full - start);
         }
 
-        /// <summary>The pair's rectangle half sizes, in button radii, for <paramref name="arrangement"/>.</summary>
+        /// <summary>The buttons' rectangle half sizes, in button radii, for <paramref name="arrangement"/>.</summary>
         internal static (double X, double Y) HalfSize(ProposalButtonArrangement arrangement) =>
-            arrangement == ProposalButtonArrangement.LeftToRight ? (PairHalfLength, 1) : (1, PairHalfLength);
+            arrangement == ProposalButtonArrangement.LeftToRight ? (PairHalfLength, TriangleHalfDepth) : (TriangleHalfDepth, PairHalfLength);
 
         private static ProposalButtonPlacement? PlaceOutsideSeed(Polygon polygon, Circle? seed, double maxRadius, ProposalButtonArrangement arrangement,
                                                                  IReadOnlyList<Circle> obstacles)
@@ -162,7 +206,7 @@ namespace WebAnnotation.UI.AutoPolygonize
             (double halfX, double halfY) = HalfSize(arrangement);
             List<(Vector2 A, Vector2 B)> edges = EdgesOf(polygon);
 
-            // The largest button radius r whose pair rectangle, centred at p, stays inside the polygon and clear of the seed.
+            // The largest button radius r whose buttons' rectangle, centred at p, stays inside the polygon and clear of the seed.
             // It is 1-Lipschitz (the rectangle norm is never longer than the Euclidean one), as the search needs.
             double RectangleClearance(Vector2 p)
             {
@@ -193,19 +237,13 @@ namespace WebAnnotation.UI.AutoPolygonize
                 return null;
 
             double radius = Math.Min(maxRadius, room.Radius * RoomFill);
-            double offset = radius * (1 + GapFraction / 2);
-
-            // World y points up, so "on top" is the larger y.
-            (Vector2 accept, Vector2 hide) = arrangement == ProposalButtonArrangement.LeftToRight
-                ? (new Vector2(room.Center.X - offset, room.Center.Y), new Vector2(room.Center.X + offset, room.Center.Y))
-                : (new Vector2(room.Center.X, room.Center.Y + offset), new Vector2(room.Center.X, room.Center.Y - offset));
-            return new ProposalButtonPlacement(accept, hide, radius, Fade: 1, BesideCircle: false, arrangement);
+            return ProposalButtonPlacement.Around(room.Center, radius, arrangement, besideCircle: false);
         }
 
         /// <summary>
-        /// The pair side by side just outside <paramref name="seed"/>, at its lower right unless that covers one of
+        /// The buttons (accept and hide side by side, the eye above) just outside <paramref name="seed"/>, at its lower right unless that covers one of
         /// <paramref name="obstacles"/>; then the first clear one of lower left, upper right and upper left, or, if every
-        /// corner is covered, the one farthest from them. In each, the pair rectangle's nearest corner is on the circle at
+        /// corner is covered, the one farthest from them. In each, the buttons' rectangle's nearest corner is on the circle at
         /// 45° to the axes, so the whole rectangle is beyond the tangent there and clear of the circle, whatever its labels
         /// and markers hold. The circle's labels are laid out inside it (each row's width is the circle's chord), so no
         /// label can be covered, at any size or text length.
@@ -223,11 +261,9 @@ namespace WebAnnotation.UI.AutoPolygonize
             {
                 Vector2 corner = new(seed.Center.X + sx * diagonal, seed.Center.Y + sy * diagonal);
                 Vector2 middle = new(corner.X + sx * halfX * radius, corner.Y + sy * halfY * radius);
-                double halfSpacing = radius * (1 + GapFraction / 2);
-                ProposalButtonPlacement placement = new(new Vector2(middle.X - halfSpacing, middle.Y), new Vector2(middle.X + halfSpacing, middle.Y),
-                                                        radius, Fade: 1, BesideCircle: true, ProposalButtonArrangement.LeftToRight);
+                ProposalButtonPlacement placement = ProposalButtonPlacement.Around(middle, radius, ProposalButtonArrangement.LeftToRight, besideCircle: true);
 
-                // The largest pair this spot could hold clear of every obstacle; it is clear when that is at least the radius.
+                // The largest buttons this spot could hold clear of every obstacle; it is clear when that is at least the radius.
                 double clearance = double.MaxValue;
                 foreach (Circle obstacle in obstacles)
                     clearance = Math.Min(clearance, SeedClearance(middle, obstacle, halfX, halfY));

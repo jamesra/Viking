@@ -419,14 +419,17 @@ namespace WebAnnotation.UI.Commands.Segmentation
         private void DrawChrome(GraphicsDevice graphicsDevice, VikingXNA.Scene scene, MaskEditChrome chrome)
         {
             double downsample = Parent.Downsample;
+            GeometryVector2 accept = Parent.ScreenToWorld(chrome.Accept.X, chrome.Accept.Y);
             ProposalButtonPlacement placement = new(
-                Parent.ScreenToWorld(chrome.Accept.X, chrome.Accept.Y),
+                accept,
                 Parent.ScreenToWorld(chrome.Cancel.X, chrome.Cancel.Y),
+                Eye: accept,
                 chrome.ButtonRadius * downsample,
                 Fade: 1,
                 BesideCircle: false,
                 ProposalButtonArrangement.TopToBottom);
-            besideButtons.Add(placement, _ => ProposalButtonPhase.Idle, hoveredButton, 1f);
+            // Accept and cancel only: the chrome has no eye.
+            besideButtons.Add(placement, _ => ProposalButtonPhase.Idle, hoveredButton, 1f, ProposalButtonsView.AcceptAndHide);
             besideButtons.Flush(graphicsDevice, scene);
 
             if (Parent.spriteBatch is null || Parent.fontArial is null)

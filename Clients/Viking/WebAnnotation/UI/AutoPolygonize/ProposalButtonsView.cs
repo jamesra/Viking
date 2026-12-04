@@ -17,7 +17,11 @@ namespace WebAnnotation.UI.AutoPolygonize
     /// </summary>
     internal sealed class ProposalButtonsView
     {
-        private static readonly ProposalButtonKind[] Kinds = [ProposalButtonKind.Accept, ProposalButtonKind.Hide];
+        /// <summary>A proposal's buttons.</summary>
+        internal static readonly ProposalButtonKind[] AllKinds = [ProposalButtonKind.Accept, ProposalButtonKind.Hide, ProposalButtonKind.Eye];
+
+        /// <summary>Just accept and hide (cancel), for chrome that borrows their look, such as the mask edit's.</summary>
+        internal static readonly ProposalButtonKind[] AcceptAndHide = [ProposalButtonKind.Accept, ProposalButtonKind.Hide];
 
         /// <summary>The atlas texels, rasterised on first use and kept, so a new or reset device only uploads them.</summary>
         private static readonly Lazy<List<Color[]>> AtlasLevels = new(ProposalButtonAtlas.BuildMipLevels);
@@ -33,21 +37,23 @@ namespace WebAnnotation.UI.AutoPolygonize
         private BasicEffect? effect;
 
         /// <summary>
-        /// Queues both buttons of <paramref name="placement"/>. <paramref name="phaseOf"/> gives each button's phase,
-        /// <paramref name="hovered"/> the one under the cursor, and <paramref name="alpha"/> the overall opacity.
+        /// Queues the buttons of <paramref name="placement"/>: <paramref name="kinds"/>, or all three when null.
+        /// <paramref name="phaseOf"/> gives each button's phase, <paramref name="hovered"/> the one under the cursor, and
+        /// <paramref name="alpha"/> the overall opacity.
         /// </summary>
         public void Add(
             ProposalButtonPlacement placement,
             Func<ProposalButtonKind, ProposalButtonPhase> phaseOf,
             ProposalButtonKind? hovered,
-            float alpha)
+            float alpha,
+            IReadOnlyList<ProposalButtonKind>? kinds = null)
         {
             if (alpha <= 0f || placement.Radius <= 0)
                 return;
 
             Color tint = new(1f, 1f, 1f, Math.Min(1f, alpha));
             double halfSize = ProposalButtonAtlas.QuadHalfSize(placement.Radius);
-            foreach (ProposalButtonKind kind in Kinds)
+            foreach (ProposalButtonKind kind in kinds ?? AllKinds)
             {
                 (Vector2 topLeft, Vector2 bottomRight) = ProposalButtonAtlas.UvOf(kind, phaseOf(kind), hovered == kind);
                 AddQuad(placement.CenterOf(kind), halfSize, topLeft, bottomRight, tint);
