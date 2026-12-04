@@ -246,10 +246,11 @@ namespace WebAnnotation
         internal static readonly EyeAnatomy Human = new(IrisCenter, IrisRadius, PupilRadius, PupilRadius, 2);
 
         /// <summary>
-        /// Cats and goats show little or no white: the iris fills most of the opening, so it is larger and centred in the
-        /// open eye, and the lids crop its sides.
+        /// Cats and goats show little or no white: the iris fills most of the opening, so it is larger, and the lids crop
+        /// it. It is centred where the human iris is, the middle of the fully open eye (upper lid -0.45, lower lid 0.25 at
+        /// x = 0); set higher, the lower half of a goat's bar showed and the upper half was hidden.
         /// </summary>
-        private static readonly GeometryVector2 AnimalIrisCenter = new(0, -0.22);
+        private static readonly GeometryVector2 AnimalIrisCenter = IrisCenter;
 
         private const double AnimalIrisRadius = 0.44;
 
