@@ -125,7 +125,7 @@ namespace WebAnnotation
         internal static GeometryVector2[][] Glyph(double openness) => Glyph(openness, lashes: true);
 
         /// <summary>
-        /// As <see cref="Glyph(double)"/>; with <paramref name="lashes"/> false an opening eye has no lashes (animals, user
+        /// As <see cref="Glyph(double)"/>; with <paramref name="lashes"/> false an opening eye has no lashes (species without them, user
         /// 2026-12-04). The closed eye always has them: they are what make it read as closed.
         /// </summary>
         internal static GeometryVector2[][] Glyph(double openness, bool lashes)
@@ -226,10 +226,10 @@ namespace WebAnnotation
         /// in units of the iris's radius from its centre (u right, v down), so every pupil shape is drawn by the same code.
         /// <paramref name="IrisColors"/> are the species' usual iris colours, one picked per location
         /// (<see cref="IrisColorOf"/>); <paramref name="ThirdEyelid"/> is true for animals with a nictitating membrane
-        /// (<see cref="MembraneTriangles"/>).
+        /// (<see cref="MembraneTriangles"/>); <paramref name="Lashes"/> is true for species with eyelashes (mammals).
         /// </summary>
         internal readonly record struct EyeAnatomy(GeometryVector2 IrisCenter, double IrisRadius, Func<double, double, bool> InPupil,
-                                                   Color[] IrisColors, bool ThirdEyelid)
+                                                   Color[] IrisColors, bool ThirdEyelid, bool Lashes)
         {
             /// <summary>True when the eye-unit point (<paramref name="x"/>, <paramref name="y"/>) is in the pupil.</summary>
             public bool IsPupil(double x, double y) => InPupil((x - IrisCenter.X) / IrisRadius, (y - IrisCenter.Y) / IrisRadius);
@@ -271,7 +271,7 @@ namespace WebAnnotation
         internal static readonly EyeAnatomy Human = new(IrisCenter, IrisRadius, (u, v) => InEllipse(u, v, PupilRadius / IrisRadius, PupilRadius / IrisRadius),
             [new(99, 57, 29), new(99, 57, 29), new(142, 112, 58) /* hazel */, new(96, 130, 74) /* green */,
              new(88, 128, 176) /* blue */, new(124, 136, 148) /* grey */, new(176, 122, 44) /* amber */],
-            ThirdEyelid: false);
+            ThirdEyelid: false, Lashes: true);
 
         /// <summary>
         /// Animals show little or no white: the iris fills most of the opening, so it is larger, and the lids crop it. It is
@@ -286,14 +286,14 @@ namespace WebAnnotation
         internal static readonly EyeAnatomy Cat = new(AnimalIrisCenter, AnimalIrisRadius, (u, v) => InEllipse(u, v, 0.1, 0.85),
             [new(214, 162, 40) /* gold */, new(184, 180, 64) /* yellow-green */, new(112, 162, 72) /* green */,
              new(192, 112, 40) /* copper */, new(104, 156, 210) /* blue, as in Siamese */],
-            ThirdEyelid: true);
+            ThirdEyelid: true, Lashes: true);
 
         /// <summary>A goat's bar: wide and low, with rounded-square ends (a superellipse, exponent 4).</summary>
         internal static readonly EyeAnatomy Goat = new(AnimalIrisCenter, AnimalIrisRadius,
             (u, v) => Math.Pow(Math.Abs(u / 0.72), 4) + Math.Pow(Math.Abs(v / 0.24), 4) < 1,
             [new(198, 148, 58) /* amber */, new(206, 186, 112) /* pale gold */, new(138, 94, 50) /* brown */,
              new(132, 172, 204) /* blue */],
-            ThirdEyelid: true);
+            ThirdEyelid: true, Lashes: true);
 
         /// <summary>
         /// A cuttlefish's W: a band along the curve v = 0.05 - 0.25 cos(2 pi u / 0.8), up at the middle and the ends, down
@@ -309,20 +309,20 @@ namespace WebAnnotation
             double halfThickness = 0.04 + 0.16 * Math.Sqrt(1 - (u / halfWidth) * (u / halfWidth));
             return Math.Abs(v - centre) < halfThickness;
         }, [new(176, 166, 128) /* silvery gold */, new(150, 150, 146) /* silver */, new(160, 130, 80) /* bronze */],
-           ThirdEyelid: false);
+           ThirdEyelid: false, Lashes: false);
 
         /// <summary>A skate's crescent: a round pupil with the operculum, a lobe of iris, hanging into it from the top.</summary>
         internal static readonly EyeAnatomy Skate = new(AnimalIrisCenter, AnimalIrisRadius,
             (u, v) => u * u + v * v < 0.6 * 0.6 && u * u + (v + 0.3) * (v + 0.3) > 0.5 * 0.5,
             [new(150, 142, 92) /* olive gold */, new(112, 112, 92) /* grey-green */, new(132, 104, 70) /* brown */],
-            ThirdEyelid: false);
+            ThirdEyelid: false, Lashes: false);
 
         /// <summary>A gecko's closed slit: four pinholes in a vertical row. Geckos have no movable lids to blink with.</summary>
         internal static readonly EyeAnatomy Gecko = new(AnimalIrisCenter, AnimalIrisRadius,
             (u, v) => GeckoPinholeRows.Any(c => u * u + (v - c) * (v - c) < 0.13 * 0.13),
             [new(140, 140, 130) /* grey */, new(190, 160, 90) /* gold */, new(172, 92, 52) /* copper */,
              new(150, 44, 40) /* ruby */],
-            ThirdEyelid: false);
+            ThirdEyelid: false, Lashes: false);
 
         private static readonly double[] GeckoPinholeRows = [-0.5, -0.17, 0.17, 0.5];
 
@@ -333,7 +333,7 @@ namespace WebAnnotation
             double r = x * x + y * y - 1;
             return r * r * r - x * x * y * y * y < 0;
         }, [new(192, 152, 62) /* gold */, new(162, 150, 72) /* green-gold */, new(150, 98, 54) /* bronze */],
-           ThirdEyelid: true);
+           ThirdEyelid: true, Lashes: false);
 
         /// <summary>
         /// The iris colour of <paramref name="locationId"/>'s eye, from its species' colours: the same for a location every
@@ -798,8 +798,8 @@ namespace WebAnnotation
                 }
 
                 double lineWidth = Math.Max(PenHideButtonLayout.MinimumStrokePixels, radius * PenHideButtonLayout.StrokeFraction) * downsample;
-                // Only people keep lashes as the eye opens.
-                foreach (GeometryVector2[] stroke in PenHideButtonLayout.Glyph(openness, lashes: anatomy.Equals(PenHideButtonLayout.Human)))
+                // Mammals keep their lashes as the eye opens; fish, cephalopods, reptiles and amphibians have none.
+                foreach (GeometryVector2[] stroke in PenHideButtonLayout.Glyph(openness, lashes: anatomy.Lashes))
                 {
                     glyphs.Add(new PolyLineView(
                         stroke.Select(o => _Parent.ScreenToWorld(center.X + o.X * radius, center.Y + o.Y * radius)),

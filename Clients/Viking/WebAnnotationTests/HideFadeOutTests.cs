@@ -202,6 +202,8 @@ namespace WebAnnotationTests
 
             Assert.IsTrue(PenHideButtonLayout.Cat.ThirdEyelid && PenHideButtonLayout.Goat.ThirdEyelid && PenHideButtonLayout.Frog.ThirdEyelid);
             Assert.IsFalse(PenHideButtonLayout.Human.ThirdEyelid || PenHideButtonLayout.Gecko.ThirdEyelid || PenHideButtonLayout.Skate.ThirdEyelid);
+            Assert.IsTrue(PenHideButtonLayout.Human.Lashes && PenHideButtonLayout.Cat.Lashes && PenHideButtonLayout.Goat.Lashes, "mammals have lashes");
+            Assert.IsFalse(PenHideButtonLayout.Frog.Lashes || PenHideButtonLayout.Gecko.Lashes || PenHideButtonLayout.Skate.Lashes || PenHideButtonLayout.Cuttlefish.Lashes);
         }
 
         [TestMethod]
