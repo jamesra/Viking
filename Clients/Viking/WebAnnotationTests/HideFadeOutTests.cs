@@ -101,6 +101,9 @@ namespace WebAnnotationTests
             Vector2[][] open = PenHideButtonLayout.Glyph(1);
             Assert.AreEqual(5, closed.Length, "lid and four lashes");
             Assert.AreEqual(2, open.Length, "upper and lower lids, no lashes");
+            Assert.AreEqual(6, PenHideButtonLayout.Glyph(0.3).Length, "a person's opening eye keeps shrinking lashes");
+            Assert.AreEqual(2, PenHideButtonLayout.Glyph(0.3, lashes: false).Length, "an animal's opening eye has none");
+            Assert.AreEqual(5, PenHideButtonLayout.Glyph(0, lashes: false).Length, "every closed eye has lashes");
             foreach (double o in new[] { 0, 0.3, 0.7, 1 })
                 Assert.IsTrue(PenHideButtonLayout.Glyph(o).SelectMany(s => s).All(p => p.X * p.X + p.Y * p.Y < 1), $"inside the ring at {o}");
         }

@@ -122,7 +122,13 @@ namespace WebAnnotation
         /// down), drawn black. The lower lid never moves; the upper lid lies on it when closed and swings up as the eye opens. The lashes
         /// hang from the closed lid and shrink away as it opens. The iris is a black ring around a clear pupil (<see cref="Iris"/>).
         /// </summary>
-        internal static GeometryVector2[][] Glyph(double openness)
+        internal static GeometryVector2[][] Glyph(double openness) => Glyph(openness, lashes: true);
+
+        /// <summary>
+        /// As <see cref="Glyph(double)"/>; with <paramref name="lashes"/> false an opening eye has no lashes (animals, user
+        /// 2026-12-04). The closed eye always has them: they are what make it read as closed.
+        /// </summary>
+        internal static GeometryVector2[][] Glyph(double openness, bool lashes)
         {
             double o = Math.Max(0.0, Math.Min(1.0, openness));
             const int arcPoints = 11;
@@ -133,7 +139,7 @@ namespace WebAnnotation
                 strokes.Add(Arc(t => UpperLid(t, o)));
 
             double lash = 1 - o;
-            if (lash > 0.05)
+            if (lash > 0.05 && (lashes || o <= 0))
             {
                 foreach (double t in new[] { -0.75, -0.25, 0.25, 0.75 })
                 {
@@ -792,7 +798,8 @@ namespace WebAnnotation
                 }
 
                 double lineWidth = Math.Max(PenHideButtonLayout.MinimumStrokePixels, radius * PenHideButtonLayout.StrokeFraction) * downsample;
-                foreach (GeometryVector2[] stroke in PenHideButtonLayout.Glyph(openness))
+                // Only people keep lashes as the eye opens.
+                foreach (GeometryVector2[] stroke in PenHideButtonLayout.Glyph(openness, lashes: anatomy.Equals(PenHideButtonLayout.Human)))
                 {
                     glyphs.Add(new PolyLineView(
                         stroke.Select(o => _Parent.ScreenToWorld(center.X + o.X * radius, center.Y + o.Y * radius)),
