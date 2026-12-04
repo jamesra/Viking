@@ -196,7 +196,8 @@ namespace GeometryTests
         /// <summary>
         /// Regression rings found by random search: three control points within 0.005 of each other make the fitted
         /// curve revisit a point it already passed, so the polygon constructor rejects the raw curve with "Duplicate
-        /// point found in exterior ring". Smooth drops the repeat and still returns a smoothed ring.
+        /// point found in exterior ring". Smooth drops the repeat and still returns a smoothed ring. (The closed fit now merges
+        /// points closer than CatmullRom.MinClosedControlPointSpacing, which removes most such repeats before Smooth sees them.)
         /// </summary>
         [TestMethod]
         public void RepeatedPointInTheFittedCurveIsDroppedRatherThanThrown()
@@ -225,19 +226,8 @@ namespace GeometryTests
             {
                 string message = $"{ring.Length - 1} control points, {interpolations} interpolations";
                 Polygon poly = new(ring);
-                Vector2[] rawCurve = poly.ExteriorRing.CalculateCurvePoints(interpolations, true);
-                bool rawCurveRejected = false;
-                try
-                {
-                    _ = new Polygon(rawCurve);
-                }
-                catch (ArgumentException)
-                {
-                    rawCurveRejected = true;
-                }
-
-                Assert.IsTrue(rawCurveRejected, $"{message}: the raw fitted curve must be rejected by the Polygon constructor, or this regression pins nothing");
-
+                // Since CatmullRom.MinClosedControlPointSpacing (2026-12-04) the fit merges these near points itself, so the
+                // raw curve may now be accepted too; Smooth must still return a clean ring either way.
                 Polygon smoothed = poly.Smooth(interpolations);
 
                 Assert.AreNotSame(poly, smoothed, message);

@@ -10,6 +10,12 @@ namespace Geometry
         /// <summary>
         /// In a closed curve we append some repeating control points to the list so the implementation can index them without special cases.
         /// </summary>
+        /// <summary>
+        /// Control points of a closed curve closer than this (mosaic or volume pixels) are merged before fitting. Ten times
+        /// <see cref="Tolerance.Epsilon"/>, a hundredth of a pixel: far below what an annotation resolves.
+        /// </summary>
+        public const double MinClosedControlPointSpacing = 10 * Tolerance.Epsilon;
+
         private static List<Vector2> GetControlPointsForClosedCurve(IList<Vector2> cp)
         {
             ///
@@ -18,15 +24,23 @@ namespace Geometry
             /// We need to input E - A - B - C - D - E - A - B to return a complete curve with the same starting/ending point as the input
             ///
 
-            //Remove any points that are closer than epsilon distanceu04908
-            for (int i = 1; i < cp.Count - 1; i++)
+            // Merge control points closer than MinClosedControlPointSpacing, including the last with the first. Points only
+            // a little over Epsilon apart fit interpolated points that the duplicate removal then treats as equal, and it
+            // dropped the closing point or a control point (the "First and last point should be identical" assert, from
+            // traced auto-segmentation rings, user 2026-12-04).
+            double minSpacingSquared = MinClosedControlPointSpacing * MinClosedControlPointSpacing;
+            for (int i = 1; i < cp.Count; i++)
             {
-                if (Vector2.DistanceSquared(cp[i - 1], cp[i]) < Tolerance.EpsilonSquared)
+                if (Vector2.DistanceSquared(cp[i - 1], cp[i]) < minSpacingSquared)
                 {
                     cp.RemoveAt(i);
                     i--;
                 }
             }
+
+            // A last point just short of the first closes the ring: make it the first exactly.
+            if (cp.Count > 3 && Vector2.DistanceSquared(cp[0], cp[cp.Count - 1]) < minSpacingSquared)
+                cp[cp.Count - 1] = cp[0];
 
             List<Vector2> output = [.. cp];
             /*
@@ -106,7 +120,9 @@ namespace Geometry
 #if DEBUG
             for (int i = 0; i < ControlPoints.Count; i++)
             {
-                Debug.Assert(points.Contains(ControlPoints[i]),
+                // A closed curve merges control points closer than MinClosedControlPointSpacing, so one may be that far off.
+                Debug.Assert(points.Contains(ControlPoints[i]) ||
+                             (closed && points.Any(p => Vector2.DistanceSquared(p, ControlPoints[i]) <= MinClosedControlPointSpacing * MinClosedControlPointSpacing)),
                     $"FitCurve output is missing control point #{i} of {ControlPoints.Count} {ControlPoints[i]}");
             }
 #endif
