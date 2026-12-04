@@ -686,9 +686,9 @@ namespace WebAnnotation
 
         /// <summary>
         /// The whole eye's opacity when fully open, times each part's own below: strokes and parts (user, 2026-12-04: slightly
-        /// more transparent).
+        /// more transparent, 0.75; back to 1 for now: separate strokes that cross, a lid and a pupil, still blend twice there).
         /// </summary>
-        internal const float OpenEyeOpacity = 0.75f;
+        internal const float OpenEyeOpacity = 1f;
 
         /// <summary>Opacity of the coloured iris.</summary>
         private const float IrisAlpha = 0.9f;
