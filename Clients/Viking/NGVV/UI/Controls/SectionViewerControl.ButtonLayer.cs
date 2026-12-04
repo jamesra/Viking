@@ -22,6 +22,10 @@ namespace Viking.UI.Controls
         /// </summary>
         private void HookPenEventsThroughButtonLayer(PenEventManager manager)
         {
+            // Every canvas button highlights while the mouse or a hovering pen is over it; redraw when that changes.
+            ButtonLayer.HoverChanged += (_, _) => Invalidate();
+            manager.OnPenLeaveRange += (_, _) => ButtonLayer.OnPointerLeave();
+
             manager.OnPenContact += (sender, e) =>
             {
                 // The eraser end never presses a button; it keeps its own meaning.
@@ -39,6 +43,10 @@ namespace Viking.UI.Controls
             };
             manager.OnPenMove += (sender, e) =>
             {
+                // A hovering pen highlights the button under it, as the mouse does.
+                if (!e.InContact)
+                    ButtonLayer.OnPointerMove(e.X, e.Y);
+
                 if (ButtonLayer.ShouldSwallowMove())
                     return;
 
@@ -92,10 +100,18 @@ namespace Viking.UI.Controls
         /// <inheritdoc />
         protected override void OnMouseMove(MouseEventArgs e)
         {
+            ButtonLayer.OnPointerMove(e.X, e.Y);
             if (ButtonLayer.ShouldSwallowMove())
                 return;
 
             base.OnMouseMove(e);
+        }
+
+        /// <inheritdoc />
+        protected override void OnMouseLeave(System.EventArgs e)
+        {
+            ButtonLayer.OnPointerLeave();
+            base.OnMouseLeave(e);
         }
 
         /// <inheritdoc />

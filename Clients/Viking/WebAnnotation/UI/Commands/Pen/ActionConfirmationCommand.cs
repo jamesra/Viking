@@ -12,7 +12,7 @@ using Viking.UI;
 using Viking.UI.Controls;
 using VikingXNA;
 using VikingXNAGraphics;
-using VikingXNAGraphics.Controls;
+using VikingXNAGraphics.Controls;
 using Vector2 = Microsoft.Xna.Framework.Vector2;
 using Vector3 = Microsoft.Xna.Framework.Vector3;
 
@@ -214,6 +214,7 @@ namespace WebAnnotation.UI.Commands
             */
 
             CircleView.Draw(graphicsDevice, scene, OverlayStyle.Alpha, [.. Buttons.Select(b => b.circleView)]);
+            PenButtonStyle.DrawHoverGlows(graphicsDevice, scene, Parent.ButtonLayer, Buttons);
 
             if (DrawnShape2D != null)
             {
@@ -297,7 +298,8 @@ namespace WebAnnotation.UI.Commands
                         return;
                     }
                 }
-            });
+            })
+            { HoverKey = hit[0] };
         }
 
         protected override void OnMouseDown(object sender, MouseEventArgs e) => base.OnMouseDown(sender, e);

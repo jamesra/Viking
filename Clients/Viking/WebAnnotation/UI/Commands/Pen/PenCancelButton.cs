@@ -54,6 +54,7 @@ namespace WebAnnotation.UI.Commands
         /// <summary>The views drawn for <see cref="cachedFrame"/>; rebuilt only when the screen frame changes.</summary>
         private PenButtonStyle.ScreenFrame? cachedFrame;
         private CircleView[] discViews = [];
+        private CircleView? hoverGlow;
         private PolyLineView[] glyphViews = [];
 
         private readonly SectionViewerControl parent = parent ?? throw new ArgumentNullException(nameof(parent));
@@ -78,6 +79,20 @@ namespace WebAnnotation.UI.Commands
         /// <summary>True when the screen point is on the button of this viewer.</summary>
         internal bool HitTest(double x, double y) => HitTest(parent.ClientSize.Width, x, y, parent.DockedChromeInsets);
 
+        /// <summary>
+        /// The canvas button for this button at (<paramref name="x"/>, <paramref name="y"/>), running
+        /// <paramref name="cancel"/> on a left click or pen tap, or null off it. Hover is tracked under this instance.
+        /// </summary>
+        internal Viking.UI.CanvasButton? ButtonAt(int x, int y, Action cancel) =>
+            HitTest(x, y)
+                ? new Viking.UI.CanvasButton(press =>
+                {
+                    if (press.IsPrimary)
+                        cancel();
+                })
+                { HoverKey = this }
+                : null;
+
         /// <summary>Draws the button over the scene. Depth testing should already be off.</summary>
         internal void Draw(GraphicsDevice graphicsDevice, VikingXNA.Scene scene)
         {
@@ -87,6 +102,9 @@ namespace WebAnnotation.UI.Commands
 
             // 50% black backing so the red X and white caption read on any tissue, then the red ring.
             CircleView.Draw(graphicsDevice, scene, OverlayStyle.Alpha, discViews);
+            if (parent.ButtonLayer.IsHovered(this) && hoverGlow is not null)
+                CircleView.Draw(graphicsDevice, scene, OverlayStyle.Alpha, [hoverGlow]);
+
             foreach (PolyLineView line in glyphViews)
                 line.Draw(graphicsDevice, scene, OverlayStyle.Alpha);
 
@@ -103,6 +121,7 @@ namespace WebAnnotation.UI.Commands
             GeometryCircle disc = new(parent.ScreenToWorld(cx, cy), RadiusPixels * downsample);
 
             discViews = [new CircleView(disc, Color.Black) { Alpha = PenButtonStyle.DiscAlpha }, PenButtonStyle.RingFor(disc, RedColor)];
+            hoverGlow = PenButtonStyle.HoverGlowFor(disc);
             glyphViews = [.. Glyph().Select(stroke => new PolyLineView(
                 stroke.Select(offset => parent.ScreenToWorld(cx + offset.X, cy + offset.Y)),
                 RedColor,

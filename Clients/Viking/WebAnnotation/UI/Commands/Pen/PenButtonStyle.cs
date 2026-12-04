@@ -40,6 +40,28 @@ namespace WebAnnotation.UI.Commands
         /// <summary>Opacity of the button fill, so the image under a button shows through.</summary>
         internal const float DiscAlpha = 0.5f;
 
+        /// <summary>Opacity of the white glow over a hovered button's disc (<see cref="HoverGlowFor"/>).</summary>
+        internal const float HoverGlowAlpha = 0.3f;
+
+        /// <summary>
+        /// A white disc over <paramref name="disc"/> that brightens a button while the mouse or a hovering pen is over it
+        /// (<c>CanvasButtonLayer.IsHovered</c>; user, 2026-12-04: every button highlights on hover). The same for every fill
+        /// colour, so no button keeps a second, hovered colour. Draw it after the disc, before the glyph.
+        /// </summary>
+        internal static CircleView HoverGlowFor(GeometryCircle disc) => new(disc, Color.White) { Alpha = HoverGlowAlpha };
+
+        /// <summary>
+        /// Draws <see cref="HoverGlowFor"/> over each of <paramref name="buttons"/> that <paramref name="layer"/> reports
+        /// hovered; the buttons' canvas buttons use the <see cref="VikingXNAGraphics.Controls.CircularButton"/> itself as their hover key.
+        /// </summary>
+        internal static void DrawHoverGlows(Microsoft.Xna.Framework.Graphics.GraphicsDevice device, VikingXNA.Scene scene,
+                                            Viking.UI.CanvasButtonLayer layer, System.Collections.Generic.IEnumerable<VikingXNAGraphics.Controls.CircularButton> buttons)
+        {
+            CircleView[] glows = [.. buttons.Where(layer.IsHovered).Select(b => HoverGlowFor(b.Circle))];
+            if (glows.Length > 0)
+                CircleView.Draw(device, scene, OverlayStyle.Alpha, glows);
+        }
+
         /// <summary>Luminance above which a disc is light enough that black text reads better than white.</summary>
         private const double DarkTextLuminanceThreshold = 0.4;
 

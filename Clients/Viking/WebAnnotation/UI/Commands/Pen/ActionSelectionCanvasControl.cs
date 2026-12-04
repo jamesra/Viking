@@ -451,6 +451,7 @@ namespace WebAnnotation.UI.Commands
         {
             if (Buttons.Length > 0)
                 CircleView.Draw(graphicsDevice, scene, OverlayStyle.Alpha, ButtonViews());
+                PenButtonStyle.DrawHoverGlows(graphicsDevice, scene, Parent.ButtonLayer, Buttons);
 
             // LabelView.Draw owns SpriteBatch.Begin/End; nesting Begin here leaves the batch open if the inner Begin throws.
             if (_buttonLabels.Length > 0 && Parent.fontArial != null && Parent.spriteBatch != null)
@@ -561,14 +562,8 @@ namespace WebAnnotation.UI.Commands
         /// </summary>
         public override CanvasButton? ButtonAt(int x, int y)
         {
-            if ((cancelButton ??= new PenCancelButton(Parent)).HitTest(x, y))
-            {
-                return new CanvasButton(press =>
-                {
-                    if (press.IsPrimary)
-                        CancelCommand();
-                });
-            }
+            if ((cancelButton ??= new PenCancelButton(Parent)).ButtonAt(x, y, CancelCommand) is CanvasButton cancel)
+                return cancel;
 
             Geometry.Vector2 WorldPosition = Parent.ScreenToWorld(x, y);
             List<IClickable> buttons = CanvasButtonClicks.ButtonsAt(ActionInteractables.Values.SelectMany(list => list), WorldPosition);
@@ -585,7 +580,8 @@ namespace WebAnnotation.UI.Commands
                         return;
                     }
                 }
-            });
+            })
+            { HoverKey = buttons[0] };
         }
 
         /// <summary>A click on a shape preview picks its choice. Buttons never get here: see <see cref="ButtonAt"/>.</summary>

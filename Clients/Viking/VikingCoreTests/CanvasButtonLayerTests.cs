@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
@@ -30,6 +31,51 @@ namespace VikingCoreTests
 
         [TestInitialize]
         public void Init() => now = 1000;
+
+        [TestMethod]
+        public void HoverFollowsThePointerAndReportsEachChangeOnce()
+        {
+            CanvasButtonLayer layer = NewLayer();
+            List<string> log = [];
+            layer.Register(new SquareProvider("a", new Rectangle(0, 0, 10, 10), log));
+            IDisposable b = layer.Register(new SquareProvider("b", new Rectangle(20, 0, 10, 10), log));
+            int changes = 0;
+            layer.HoverChanged += (_, _) => changes++;
+
+            layer.OnPointerMove(5, 5);
+            layer.OnPointerMove(6, 6);
+            Assert.IsTrue(layer.IsHovered("a"));
+            Assert.AreEqual(1, changes, "moving within a button is not a change");
+
+            layer.OnPointerMove(25, 5);
+            Assert.IsTrue(layer.IsHovered("b") && !layer.IsHovered("a"));
+
+            b.Dispose();
+            layer.RefreshHover();
+            Assert.IsNull(layer.HoveredKey, "a button that went away under a still pointer is no longer hovered");
+
+            layer.OnPointerMove(5, 5);
+            layer.OnPointerLeave();
+            Assert.IsNull(layer.HoveredKey);
+            Assert.AreEqual(5, changes);
+            Assert.IsFalse(layer.IsHovered(null));
+        }
+
+        [TestMethod]
+        public void HoverKeyNamesTheButtonOverItsOwner()
+        {
+            CanvasButton button = new(_ => { }, owner: "annotation") { HoverKey = "eye" };
+            CanvasButtonLayer layer = NewLayer();
+            layer.Register(new FixedProvider(button));
+            layer.OnPointerMove(0, 0);
+            Assert.IsTrue(layer.IsHovered("eye"));
+            Assert.IsFalse(layer.IsHovered("annotation"));
+        }
+
+        private sealed class FixedProvider(CanvasButton button) : ICanvasButtonProvider
+        {
+            public CanvasButton? ButtonAt(int x, int y) => button;
+        }
 
         [TestMethod]
         public void LaterProviderIsOnTop()

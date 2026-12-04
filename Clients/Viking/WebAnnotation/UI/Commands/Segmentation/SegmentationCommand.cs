@@ -562,26 +562,27 @@ namespace WebAnnotation.UI.Commands.Segmentation
             if (placementFinished)
                 return null;
 
-            if ((cancelButton ??= new PenCancelButton(Parent)).HitTest(x, y))
-                return PrimaryButton(CancelCommand);
+            if ((cancelButton ??= new PenCancelButton(Parent)).ButtonAt(x, y, CancelCommand) is CanvasButton cancel)
+                return cancel;
 
             if (ShowPenButtons &&
                 SegmentationPenButtons.HitTest(
                     PenButtonsIncludeSkip, Parent.ClientSize.Width, x, y, Parent.DockedChromeInsets, PenButtonsIncludePaintActions)
                     is SegmentationPenButton pressed)
             {
-                return PrimaryButton(() => HandlePenButton(pressed));
+                return PrimaryButton(() => HandlePenButton(pressed), SegmentationPenButtons.HoverKeyOf(pressed));
             }
 
             return null;
         }
 
         /// <summary>A canvas button that runs <paramref name="action"/> on a left click or pen tap and ignores other presses.</summary>
-        protected static CanvasButton PrimaryButton(Action action) => new(press =>
+        protected static CanvasButton PrimaryButton(Action action, object? hoverKey = null) => new(press =>
         {
             if (press.IsPrimary)
                 action();
-        });
+        })
+        { HoverKey = hoverKey };
 
         protected override void OnMouseDown(object sender, MouseEventArgs e)
         {

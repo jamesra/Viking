@@ -54,6 +54,13 @@ namespace WebAnnotation.UI.Commands.Segmentation
         private (PenButtonStyle.ScreenFrame Frame, bool IncludeSkip, bool IncludePaintActions)? cachedKey;
         private CircleView[] discViews = [];
         private PolyLineView[] glyphViews = [];
+        private (SegmentationPenButton Button, CircleView Glow)[] hoverGlows = [];
+
+        /// <summary>
+        /// The hover key of <paramref name="button"/>'s canvas button (<c>CanvasButton.HoverKey</c>), the same in every
+        /// command that shows these buttons.
+        /// </summary>
+        internal static object HoverKeyOf(SegmentationPenButton button) => (typeof(SegmentationPenButtons), button);
 
         /// <summary>
         /// The buttons shown, top to bottom. Skip is offered only when there is a dragged polygon to fall back to;
@@ -106,6 +113,10 @@ namespace WebAnnotation.UI.Commands.Segmentation
                 Rebuild(key.Item1, includeSkip, includePaintActions);
 
             CircleView.Draw(graphicsDevice, scene, OverlayStyle.Alpha, discViews);
+            CircleView[] glows = [.. hoverGlows.Where(g => parent.ButtonLayer.IsHovered(HoverKeyOf(g.Button))).Select(g => g.Glow)];
+            if (glows.Length > 0)
+                CircleView.Draw(graphicsDevice, scene, OverlayStyle.Alpha, glows);
+
             foreach (PolyLineView line in glyphViews)
                 line.Draw(graphicsDevice, scene, OverlayStyle.Alpha);
         }
@@ -116,6 +127,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
             double downsample = parent.Downsample;
             List<CircleView> discs = new(buttons.Count * 2);
             List<PolyLineView> glyphs = [];
+            List<(SegmentationPenButton Button, CircleView Glow)> glowViews = new(buttons.Count);
 
             for (int i = 0; i < buttons.Count; i++)
             {
@@ -124,6 +136,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
                 Color color = DiscColor(buttons[i]);
                 discs.Add(new CircleView(circle, color) { Alpha = PenButtonStyle.DiscAlpha });
                 discs.Add(PenButtonStyle.RingFor(circle, color));
+                glowViews.Add((buttons[i], PenButtonStyle.HoverGlowFor(circle)));
 
                 foreach (GeometryVector2[] stroke in Glyph(buttons[i]))
                 {
@@ -137,6 +150,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
 
             discViews = [.. discs];
             glyphViews = [.. glyphs];
+            hoverGlows = [.. glowViews];
             cachedKey = (frame, includeSkip, includePaintActions);
         }
 

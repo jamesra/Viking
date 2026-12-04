@@ -44,6 +44,16 @@ namespace Viking.UI
         /// </summary>
         public bool AcceptsRepeatPress { get; init; }
 
+        /// <summary>
+        /// Names the button for hover highlighting: equal keys are the same button, however often <c>ButtonAt</c> builds
+        /// a new <see cref="CanvasButton"/> for it. The button's draw code asks <see cref="CanvasButtonLayer.IsHovered"/>
+        /// with the same key. Falls back to <see cref="Owner"/>; with neither, the button is never reported hovered.
+        /// </summary>
+        public object? HoverKey { get; init; }
+
+        /// <summary>The key hover is tracked by: <see cref="HoverKey"/>, else <see cref="Owner"/>.</summary>
+        internal object? EffectiveHoverKey => HoverKey ?? Owner;
+
         /// <summary>Runs the button's action for <paramref name="e"/>.</summary>
         public void Press(CanvasButtonPress e) => press(e);
 
@@ -209,6 +219,49 @@ namespace Viking.UI
 
         /// <summary>A double-click (or the click WinForms raises before mouse up): swallowed inside a button gesture.</summary>
         public bool ShouldSwallowClick() => gestureHeld || clockMs() < swallowUntilMs;
+
+        private (int X, int Y)? pointer;
+        private object? hoveredKey;
+
+        /// <summary>
+        /// The <see cref="CanvasButton.HoverKey"/> of the button under the mouse or hovering pen, or null. Every canvas button
+        /// highlights while hovered (user, 2026-12-04): its draw code asks <see cref="IsHovered"/>.
+        /// </summary>
+        public object? HoveredKey => hoveredKey;
+
+        /// <summary>Raised when <see cref="HoveredKey"/> changes, so the viewer redraws the old and new buttons.</summary>
+        public event EventHandler? HoverChanged;
+
+        /// <summary>True when the button named <paramref name="key"/> is under the mouse or hovering pen.</summary>
+        public bool IsHovered(object? key) => key is not null && hoveredKey is not null && Equals(hoveredKey, key);
+
+        /// <summary>The mouse moved, or a pen hovers, at client point (<paramref name="x"/>, <paramref name="y"/>).</summary>
+        public void OnPointerMove(int x, int y)
+        {
+            pointer = (x, y);
+            RefreshHover();
+        }
+
+        /// <summary>The mouse left the viewer or the pen left its range: nothing is hovered.</summary>
+        public void OnPointerLeave()
+        {
+            pointer = null;
+            RefreshHover();
+        }
+
+        /// <summary>
+        /// Tests the last pointer position again, for buttons that appeared, moved or went away under a still pointer (a
+        /// pan, a command ending). The viewer calls it as it draws.
+        /// </summary>
+        public void RefreshHover()
+        {
+            object? key = pointer is (int x, int y) ? ButtonAt(x, y)?.EffectiveHoverKey : null;
+            if (Equals(key, hoveredKey))
+                return;
+
+            hoveredKey = key;
+            HoverChanged?.Invoke(this, EventArgs.Empty);
+        }
 
         /// <summary>Ends any gesture, e.g. when the viewer loses the mouse capture.</summary>
         public void Reset()

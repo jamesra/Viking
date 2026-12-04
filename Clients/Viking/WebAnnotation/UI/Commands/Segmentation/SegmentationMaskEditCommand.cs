@@ -233,19 +233,20 @@ namespace WebAnnotation.UI.Commands.Segmentation
                     return Primary(CancelCommand);
             }
 
-            if (cancelButton.HitTest(x, y))
-                return Primary(CancelCommand);
+            if (cancelButton.ButtonAt(x, y, CancelCommand) is CanvasButton cancel)
+                return cancel;
 
             if (SegmentationPenButtons.HitTest(includeSkip: false, Parent.ClientSize.Width, x, y, Parent.DockedChromeInsets) is SegmentationPenButton.Accept)
-                return Primary(Accept);
+                return Primary(Accept, SegmentationPenButtons.HoverKeyOf(SegmentationPenButton.Accept));
 
             return null;
 
-            static CanvasButton Primary(Action action) => new(press =>
+            static CanvasButton Primary(Action action, object? hoverKey = null) => new(press =>
             {
                 if (press.IsPrimary)
                     action();
-            });
+            })
+            { HoverKey = hoverKey };
         }
 
         /// <summary>A left press away from the buttons (<see cref="ButtonAt"/>) starts moving the mask.</summary>

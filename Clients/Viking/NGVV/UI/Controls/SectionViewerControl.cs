@@ -1839,6 +1839,9 @@ namespace Viking.UI.Controls
             if (Section is null)
                 return;
 
+            // Buttons may have moved under a still pointer (a pan, a command starting or ending).
+            ButtonLayer.RefreshHover();
+
             GraphicsDevice? graphicsDevice = Device;
             RenderTargetBinding[] originalRenderTargets = Device.GetRenderTargets();
             Geometry.Rectangle Bounds = scene.VisibleWorldBounds;

@@ -522,11 +522,11 @@ namespace WebAnnotation.UI.Commands.Segmentation
             if (IsFinished)
                 return null;
 
-            if (paintCancelButton.HitTest(x, y))
-                return PrimaryButton(CancelCommand);
+            if (paintCancelButton.ButtonAt(x, y, CancelCommand) is CanvasButton cancel)
+                return cancel;
 
             if (ShowPenButtons && PenButtonAt(x, y) is SegmentationPenButton button)
-                return PrimaryButton(() => HandlePenButton(button));
+                return PrimaryButton(() => HandlePenButton(button), SegmentationPenButtons.HoverKeyOf(button));
 
             return null;
         }

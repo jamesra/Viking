@@ -405,14 +405,7 @@ namespace WebAnnotation.UI.Commands
         /// </summary>
         public override CanvasButton? ButtonAt(int x, int y)
         {
-            if (!(cancelButton ??= new PenCancelButton(Parent)).HitTest(x, y))
-                return null;
-
-            return new CanvasButton(press =>
-            {
-                if (press.IsPrimary)
-                    CancelCommand();
-            });
+            return (cancelButton ??= new PenCancelButton(Parent)).ButtonAt(x, y, CancelCommand);
         }
 
         public override void OnDraw(Microsoft.Xna.Framework.Graphics.GraphicsDevice graphicsDevice, VikingXNA.Scene scene, Microsoft.Xna.Framework.Graphics.BasicEffect basicEffect)
