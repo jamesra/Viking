@@ -158,11 +158,11 @@ namespace WebAnnotation
         /// as the vector eye at this size (<see cref="StrokeFraction"/>, at least <see cref="MinimumStrokePixels"/>). Each mip
         /// level is rasterized on its own so a small eye keeps a visible, crisp line instead of an averaged grey one.
         /// </summary>
-        internal static float[] RasterizeClosedEye(int size)
+        internal static float[] RasterizeClosedEye(int size, double extraPixelsEachSide = 0)
         {
             float[] coverage = new float[size * size];
             double pixelsPerUnit = size / 2.0;
-            double halfWidth = Math.Max(MinimumStrokePixels, StrokeFraction * pixelsPerUnit) / 2;
+            double halfWidth = Math.Max(MinimumStrokePixels, StrokeFraction * pixelsPerUnit) / 2 + extraPixelsEachSide;
             List<(GeometryVector2 A, GeometryVector2 B)> segments = [];
             foreach (GeometryVector2[] stroke in Glyph(0))
             {
@@ -218,8 +218,12 @@ namespace WebAnnotation
         /// <summary>
         /// An eye's iris and pupil. The iris is a disc in units of the eye's radius; the pupil is any region, given as a test
         /// in units of the iris's radius from its centre (u right, v down), so every pupil shape is drawn by the same code.
+        /// <paramref name="IrisColors"/> are the species' usual iris colours, one picked per location
+        /// (<see cref="IrisColorOf"/>); <paramref name="ThirdEyelid"/> is true for animals with a nictitating membrane
+        /// (<see cref="MembraneTriangles"/>).
         /// </summary>
-        internal readonly record struct EyeAnatomy(GeometryVector2 IrisCenter, double IrisRadius, Func<double, double, bool> InPupil)
+        internal readonly record struct EyeAnatomy(GeometryVector2 IrisCenter, double IrisRadius, Func<double, double, bool> InPupil,
+                                                   Color[] IrisColors, bool ThirdEyelid)
         {
             /// <summary>True when the eye-unit point (<paramref name="x"/>, <paramref name="y"/>) is in the pupil.</summary>
             public bool IsPupil(double x, double y) => InPupil((x - IrisCenter.X) / IrisRadius, (y - IrisCenter.Y) / IrisRadius);
@@ -257,7 +261,11 @@ namespace WebAnnotation
             (u / halfWidth) * (u / halfWidth) + (v / halfHeight) * (v / halfHeight) < 1;
 
         /// <summary>The round, human eye: <see cref="IrisCenter"/>, <see cref="IrisRadius"/>, <see cref="PupilRadius"/>.</summary>
-        internal static readonly EyeAnatomy Human = new(IrisCenter, IrisRadius, (u, v) => InEllipse(u, v, PupilRadius / IrisRadius, PupilRadius / IrisRadius));
+        // Brown is the most common human iris colour, so it is listed twice.
+        internal static readonly EyeAnatomy Human = new(IrisCenter, IrisRadius, (u, v) => InEllipse(u, v, PupilRadius / IrisRadius, PupilRadius / IrisRadius),
+            [new(99, 57, 29), new(99, 57, 29), new(142, 112, 58) /* hazel */, new(96, 130, 74) /* green */,
+             new(88, 128, 176) /* blue */, new(124, 136, 148) /* grey */, new(176, 122, 44) /* amber */],
+            ThirdEyelid: false);
 
         /// <summary>
         /// Animals show little or no white: the iris fills most of the opening, so it is larger, and the lids crop it. It is
@@ -269,11 +277,17 @@ namespace WebAnnotation
         private const double AnimalIrisRadius = 0.44;
 
         /// <summary>A cat's slit: tall and narrow, nearly the iris's height (as in daylight).</summary>
-        internal static readonly EyeAnatomy Cat = new(AnimalIrisCenter, AnimalIrisRadius, (u, v) => InEllipse(u, v, 0.1, 0.85));
+        internal static readonly EyeAnatomy Cat = new(AnimalIrisCenter, AnimalIrisRadius, (u, v) => InEllipse(u, v, 0.1, 0.85),
+            [new(214, 162, 40) /* gold */, new(184, 180, 64) /* yellow-green */, new(112, 162, 72) /* green */,
+             new(192, 112, 40) /* copper */, new(104, 156, 210) /* blue, as in Siamese */],
+            ThirdEyelid: true);
 
         /// <summary>A goat's bar: wide and low, with rounded-square ends (a superellipse, exponent 4).</summary>
         internal static readonly EyeAnatomy Goat = new(AnimalIrisCenter, AnimalIrisRadius,
-            (u, v) => Math.Pow(Math.Abs(u / 0.72), 4) + Math.Pow(Math.Abs(v / 0.24), 4) < 1);
+            (u, v) => Math.Pow(Math.Abs(u / 0.72), 4) + Math.Pow(Math.Abs(v / 0.24), 4) < 1,
+            [new(198, 148, 58) /* amber */, new(206, 186, 112) /* pale gold */, new(138, 94, 50) /* brown */,
+             new(132, 172, 204) /* blue */],
+            ThirdEyelid: true);
 
         /// <summary>
         /// A cuttlefish's W: a band along the curve v = 0.05 - 0.25 cos(2 pi u / 0.8), up at the middle and the ends, down
@@ -288,15 +302,21 @@ namespace WebAnnotation
             double centre = 0.05 - 0.25 * Math.Cos(2 * Math.PI * u / halfWidth);
             double halfThickness = 0.04 + 0.16 * Math.Sqrt(1 - (u / halfWidth) * (u / halfWidth));
             return Math.Abs(v - centre) < halfThickness;
-        });
+        }, [new(176, 166, 128) /* silvery gold */, new(150, 150, 146) /* silver */, new(160, 130, 80) /* bronze */],
+           ThirdEyelid: false);
 
         /// <summary>A skate's crescent: a round pupil with the operculum, a lobe of iris, hanging into it from the top.</summary>
         internal static readonly EyeAnatomy Skate = new(AnimalIrisCenter, AnimalIrisRadius,
-            (u, v) => u * u + v * v < 0.6 * 0.6 && u * u + (v + 0.3) * (v + 0.3) > 0.5 * 0.5);
+            (u, v) => u * u + v * v < 0.6 * 0.6 && u * u + (v + 0.3) * (v + 0.3) > 0.5 * 0.5,
+            [new(150, 142, 92) /* olive gold */, new(112, 112, 92) /* grey-green */, new(132, 104, 70) /* brown */],
+            ThirdEyelid: false);
 
-        /// <summary>A gecko's closed slit: four pinholes in a vertical row.</summary>
+        /// <summary>A gecko's closed slit: four pinholes in a vertical row. Geckos have no movable lids to blink with.</summary>
         internal static readonly EyeAnatomy Gecko = new(AnimalIrisCenter, AnimalIrisRadius,
-            (u, v) => GeckoPinholeRows.Any(c => u * u + (v - c) * (v - c) < 0.13 * 0.13));
+            (u, v) => GeckoPinholeRows.Any(c => u * u + (v - c) * (v - c) < 0.13 * 0.13),
+            [new(140, 140, 130) /* grey */, new(190, 160, 90) /* gold */, new(172, 92, 52) /* copper */,
+             new(150, 44, 40) /* ruby */],
+            ThirdEyelid: false);
 
         private static readonly double[] GeckoPinholeRows = [-0.5, -0.17, 0.17, 0.5];
 
@@ -306,7 +326,69 @@ namespace WebAnnotation
             double x = u / 0.5, y = -v / 0.5 + 0.1;
             double r = x * x + y * y - 1;
             return r * r * r - x * x * y * y * y < 0;
-        });
+        }, [new(192, 152, 62) /* gold */, new(162, 150, 72) /* green-gold */, new(150, 98, 54) /* bronze */],
+           ThirdEyelid: true);
+
+        /// <summary>
+        /// The iris colour of <paramref name="locationId"/>'s eye, from its species' colours: the same for a location every
+        /// time, taken from other bits of the mixed ID than <see cref="PupilOf"/>.
+        /// </summary>
+        internal static Color IrisColorOf(long locationId, EyeAnatomy eye)
+        {
+            ulong mixed = unchecked((ulong)locationId * 0x9E3779B97F4A7C15UL);
+            mixed ^= mixed >> 29;
+            return eye.IrisColors[(int)((mixed >> 32) % (ulong)eye.IrisColors.Length)];
+        }
+
+        /// <summary>
+        /// How far the third eyelid has crossed the eye at <paramref name="openness"/>: 0 tucked into the inner corner, 1
+        /// covering the opening. It sweeps across in the first 40% of a close, ahead of the lid, and on opening stays over
+        /// the eye until the lid is 60% up, then slides back.
+        /// </summary>
+        internal static double MembraneCover(double openness) => Math.Max(0.0, Math.Min(1.0, (1 - openness) / 0.4));
+
+        /// <summary>Slope of the third eyelid's leading edge (x per y): its lower part leads, so it sweeps slightly down.</summary>
+        private const double MembraneEdgeSlope = 0.3;
+
+        /// <summary>
+        /// Triangles (eye units, x right, y down) of the third eyelid at <paramref name="openness"/>: a sheet from the inner
+        /// corner (left) to a slanted leading edge, cropped to the opening between the lids. Empty when tucked away or closed.
+        /// </summary>
+        internal static List<GeometryVector2[]> MembraneTriangles(double openness, int columns = 48)
+        {
+            double o = Math.Max(0.0, Math.Min(1.0, openness));
+            double cover = MembraneCover(o);
+            List<GeometryVector2[]> triangles = [];
+            if (o <= 0 || cover <= 0)
+                return triangles;
+
+            // The leading edge crosses y = IrisCenter.Y at `lead`; it runs from wholly left of the eye to wholly right.
+            double reach = 0.65 + MembraneEdgeSlope * 0.5;
+            double lead = -reach + 2 * reach * cover;
+            (double Top, double Bottom) Span(double x)
+            {
+                double t = x / 0.65;
+                double top = UpperLid(t, o).Y, bottom = LowerLid(t).Y;
+                // Covered where the edge, at this height, is right of x: y >= IrisCenter.Y + (x - lead) / slope.
+                double from = Math.Max(top, Math.Min(bottom, IrisCenter.Y + (x - lead) / MembraneEdgeSlope));
+                return (from, Math.Max(from, bottom));
+            }
+
+            for (int i = 0; i < columns; i++)
+            {
+                double xl = -0.65 + 1.3 * i / columns, xr = -0.65 + 1.3 * (i + 1) / columns;
+                var l = Span(xl);
+                var r = Span(xr);
+                if (l.Bottom - l.Top <= 0 && r.Bottom - r.Top <= 0)
+                    continue;
+
+                GeometryVector2 a = new(xl, l.Top), b = new(xr, r.Top), c = new(xl, l.Bottom), d = new(xr, r.Bottom);
+                triangles.Add([a, b, c]);
+                triangles.Add([b, d, c]);
+            }
+
+            return triangles;
+        }
 
         /// <summary>
         /// The pupil of <paramref name="locationId"/>'s eye: the same for a location every time; every kind equally likely
@@ -501,8 +583,33 @@ namespace WebAnnotation
         /// <summary>The eyes' glyph and ring: dark, so they read as part of the label rather than as a button.</summary>
         private static readonly Color EyeColor = new(25, 25, 25);
 
-        /// <summary>The iris, drawn at half opacity around a clear pupil.</summary>
-        private static readonly Color IrisColor = Color.White;
+        /// <summary>Opacity of the coloured iris, fully open.</summary>
+        private const float IrisAlpha = 0.75f;
+
+        /// <summary>The third eyelid: a milky, translucent sheet.</summary>
+        private static readonly Color MembraneColor = new(236, 232, 226);
+
+        private const float MembraneAlpha = 0.45f;
+
+        /// <summary>
+        /// The light halo around the dark strokes, so the eye reads over dark and light tissue alike (user, 2026-12-04:
+        /// the halo rather than sampling the image).
+        /// </summary>
+        private static readonly Color HaloColor = Color.White;
+
+        /// <summary>Opacity of the halo relative to its stroke.</summary>
+        internal const float HaloAlpha = 0.55f;
+
+        /// <summary>Width of the halo on each side of a stroke, in screen pixels.</summary>
+        internal const double HaloPixels = 1.0;
+
+        /// <summary>
+        /// The halo for <paramref name="strokes"/>: the same lines, <see cref="HaloPixels"/> wider on each side, in
+        /// <see cref="HaloColor"/>; drawn before the strokes so they sit on it.
+        /// </summary>
+        private static PolyLineView[] HaloFor(IEnumerable<PolyLineView> strokes, double downsample) =>
+            [.. strokes.Select(s => new PolyLineView(s.ControlPoints, HaloColor, null, s.LineWidth + 2 * HaloPixels * downsample, LineStyle.NoBlur)
+            { Alpha = HaloAlpha * s.Alpha, ShowControlPoints = false })];
 
 
         /// <summary>True while the eyes are shown: pen mode, the preference on, annotations shown, and no other command running.</summary>
@@ -663,11 +770,19 @@ namespace WebAnnotation
                 }
 
                 float glyphAlpha = 0.3f + 0.7f * pop;
-                // One fixed iris, white at half opacity with a clear pupil, cropped by the lids each frame.
-                List<GeometryVector2[]> irisTriangles = PenHideButtonLayout.IrisTriangles(
-                    openness, PenHideButtonLayout.AnatomyOf(PenHideButtonLayout.PupilOf(view.ID)));
+                // One fixed iris in the species' colour with a clear pupil, cropped by the lids each frame; then the third
+                // eyelid, a milky sheet over it, for animals that have one.
+                PenHideButtonLayout.EyeAnatomy anatomy = PenHideButtonLayout.AnatomyOf(PenHideButtonLayout.PupilOf(view.ID));
+                List<GeometryVector2[]> irisTriangles = PenHideButtonLayout.IrisTriangles(openness, anatomy);
                 if (irisTriangles.Count > 0)
-                    irises.Add(MeshFromEyeTriangles(irisTriangles, center, radius, IrisColor * (0.5f * pop)));
+                    irises.Add(MeshFromEyeTriangles(irisTriangles, center, radius, PenHideButtonLayout.IrisColorOf(view.ID, anatomy) * (IrisAlpha * pop)));
+
+                if (anatomy.ThirdEyelid)
+                {
+                    List<GeometryVector2[]> membrane = PenHideButtonLayout.MembraneTriangles(openness);
+                    if (membrane.Count > 0)
+                        irises.Add(MeshFromEyeTriangles(membrane, center, radius, MembraneColor * (MembraneAlpha * pop)));
+                }
 
                 if (openness <= 0)
                 {
@@ -708,7 +823,10 @@ namespace WebAnnotation
                 DrawClosedEyes(graphicsDevice, scene, closedEyes);
 
             if (glyphs.Count > 0)
+            {
+                PolyLineView.Draw(graphicsDevice, scene, OverlayStyle.Alpha, HaloFor(glyphs, downsample));
                 PolyLineView.Draw(graphicsDevice, scene, OverlayStyle.Alpha, [.. glyphs]);
+            }
         }
 
         /// <summary>The closed-eye texture (<see cref="PenHideButtonLayout.RasterizeClosedEye"/>), made once per device.</summary>
@@ -729,8 +847,15 @@ namespace WebAnnotation
             Texture2D texture = new(device, ClosedEyeTextureSize, ClosedEyeTextureSize, true, SurfaceFormat.Color);
             for (int level = 0, size = ClosedEyeTextureSize; level < texture.LevelCount; level++, size = Math.Max(1, size / 2))
             {
-                float[] coverage = PenHideButtonLayout.RasterizeClosedEye(size);
-                Color[] pixels = [.. coverage.Select(c => EyeColor * c)];
+                // Dark strokes on a light halo, premultiplied: the halo shows only where the stroke does not.
+                float[] stroke = PenHideButtonLayout.RasterizeClosedEye(size);
+                float[] halo = PenHideButtonLayout.RasterizeClosedEye(size, HaloPixels);
+                Color[] pixels = new Color[stroke.Length];
+                for (int i = 0; i < pixels.Length; i++)
+                {
+                    float haloOnly = Math.Max(0f, halo[i] - stroke[i]) * HaloAlpha;
+                    pixels[i] = new Color(EyeColor.ToVector4() * stroke[i] + HaloColor.ToVector4() * haloOnly);
+                }
                 texture.SetData(level, null, pixels, 0, pixels.Length);
             }
 

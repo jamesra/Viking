@@ -183,6 +183,47 @@ namespace WebAnnotationTests
         }
 
         [TestMethod]
+        public void ThirdEyelidSweepsAheadOfTheLidAndRetractsAfterIt()
+        {
+            Assert.AreEqual(0, PenHideButtonLayout.MembraneTriangles(1).Count, "open: tucked away");
+            Assert.AreEqual(0, PenHideButtonLayout.MembraneTriangles(0).Count, "closed: nothing shows");
+            Assert.AreEqual(1, PenHideButtonLayout.MembraneCover(0.6), 1e-9, "covering while the lid is still 60% open");
+
+            double Area(double o) => PenHideButtonLayout.MembraneTriangles(o, 200).Sum(TriangleArea);
+            double partial = Area(0.85), full = Area(0.6);
+            Assert.IsTrue(partial > 0 && partial < full, "part way across, then over the whole opening");
+
+            // It enters from the inner corner (left).
+            double meanX = PenHideButtonLayout.MembraneTriangles(0.9, 200).SelectMany(t => t).Average(p => p.X);
+            Assert.IsTrue(meanX < 0, "the sheet comes from the left");
+
+            Assert.IsTrue(PenHideButtonLayout.Cat.ThirdEyelid && PenHideButtonLayout.Goat.ThirdEyelid && PenHideButtonLayout.Frog.ThirdEyelid);
+            Assert.IsFalse(PenHideButtonLayout.Human.ThirdEyelid || PenHideButtonLayout.Gecko.ThirdEyelid || PenHideButtonLayout.Skate.ThirdEyelid);
+        }
+
+        [TestMethod]
+        public void IrisColoursComeFromTheSpeciesAndStayWithTheLocation()
+        {
+            foreach (var kind in PenHideButtonLayout.PupilKinds)
+            {
+                var eye = PenHideButtonLayout.AnatomyOf(kind);
+                var seen = Enumerable.Range(1, 500).Select(id => PenHideButtonLayout.IrisColorOf(id, eye)).Distinct().ToList();
+                Assert.IsTrue(seen.All(c => eye.IrisColors.Contains(c)), $"{kind}: only its own colours");
+                Assert.AreEqual(eye.IrisColors.Distinct().Count(), seen.Count, $"{kind}: every colour turns up");
+            }
+
+            Assert.AreEqual(PenHideButtonLayout.IrisColorOf(777, PenHideButtonLayout.Cat), PenHideButtonLayout.IrisColorOf(777, PenHideButtonLayout.Cat));
+        }
+
+        [TestMethod]
+        public void HaloIsWiderThanTheStroke()
+        {
+            double stroke = PenHideButtonLayout.RasterizeClosedEye(64).Sum();
+            double halo = PenHideButtonLayout.RasterizeClosedEye(64, 1).Sum();
+            Assert.IsTrue(halo > stroke * 1.3, "a pixel more on each side");
+        }
+
+        [TestMethod]
         public void EveryOpenEyeShowsIrisAroundAClearPupil()
         {
             foreach (var kind in PenHideButtonLayout.PupilKinds)
