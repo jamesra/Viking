@@ -122,24 +122,6 @@ namespace WebAnnotationTests
         }
 
         [TestMethod]
-        public void WhiteDiscLeavesTheOpeningClear()
-        {
-            double Area(Vector2[] t) => Math.Abs((t[1].X - t[0].X) * (t[2].Y - t[0].Y) - (t[2].X - t[0].X) * (t[1].Y - t[0].Y)) / 2;
-
-            double closed = PenHideButtonLayout.WhiteTriangles(0, 200).Sum(Area);
-            double open = PenHideButtonLayout.WhiteTriangles(1, 200).Sum(Area);
-            Assert.AreEqual(Math.PI, closed, 0.01, "closed: the whole disc is white");
-            Assert.IsTrue(open < closed - 0.3, "open: the sclera is cut out");
-
-            var iris = PenHideButtonLayout.Iris(1)!.Value;
-            foreach (Vector2[] t in PenHideButtonLayout.WhiteTriangles(1, 200))
-            {
-                Vector2 c = new((t[0].X + t[1].X + t[2].X) / 3, (t[0].Y + t[1].Y + t[2].Y) / 3);
-                Assert.IsFalse(Vector2.Distance(c, iris.Center) < iris.PupilRadius, "nothing white over the pupil");
-            }
-        }
-
-        [TestMethod]
         public void SettingDefaultsTo500AndRoundsTo100MsSteps()
         {
             Assert.AreEqual(500, AnnotationSettings.DEFAULT_HIDE_FADE_OUT_MS);
