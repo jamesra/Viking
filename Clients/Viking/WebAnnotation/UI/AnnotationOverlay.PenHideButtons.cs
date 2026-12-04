@@ -20,7 +20,7 @@ namespace WebAnnotation
     /// </summary>
     /// <remarks>
     /// The eye is placed consistently so the user finds it without it standing out (user, 2026-12-03):
-    /// - a circle or polygon with a drawn label: just after its ID text, on the same line (<see cref="AfterLabel"/>);
+    /// - a polygon with a drawn label: just after its ID text, on the same line (<see cref="AfterLabel"/>);
     /// otherwise inside the shape it marks:
     /// - a circle: at its centre, half the size of the overlapped-link markers ("link icons",
     ///   <see cref="LabelLayout.CircleMarkerRadius"/> of the radius);
@@ -114,8 +114,8 @@ namespace WebAnnotation
 
         /// <summary>
         /// The eye's strokes at <paramref name="openness"/> (0 closed, 1 open), in units of the eye's radius (x right, y
-        /// down). The lower lid never moves; the upper lid lies on it when closed and swings up as the eye opens. The lashes
-        /// hang from the closed lid and shrink away as it opens. The iris and pupil are discs (<see cref="Iris"/>).
+        /// down), drawn black. The lower lid never moves; the upper lid lies on it when closed and swings up as the eye opens. The lashes
+        /// hang from the closed lid and shrink away as it opens. The iris is a black ring around a clear pupil (<see cref="Iris"/>).
         /// </summary>
         internal static GeometryVector2[][] Glyph(double openness)
         {
@@ -159,6 +159,49 @@ namespace WebAnnotation
             double halfGap = 0.35 * o;
             double iris = Math.Min(0.24, halfGap);
             return (new GeometryVector2(0, LowerLid(0).Y - halfGap), iris, iris * 0.45);
+        }
+
+        /// <summary>
+        /// Triangles (unit disc, x right, y down) covering the eye's white disc except the opening between the lids, so the
+        /// sclera shows the image through it. Built column by column: each column of the disc is split at the lids where it
+        /// crosses the eye, and is whole outside it.
+        /// </summary>
+        internal static List<GeometryVector2[]> WhiteTriangles(double openness, int columns = 32)
+        {
+            double o = Math.Max(0.0, Math.Min(1.0, openness));
+            const double corner = 0.65;
+            (double X, double Top, double Bottom, double Upper, double Lower) Column(double x)
+            {
+                double h = Math.Sqrt(Math.Max(0.0, 1 - x * x));
+                double t = x / corner;
+                bool inEye = Math.Abs(t) < 1;
+                double upper = inEye ? UpperLid(t, o).Y : LowerLid(1).Y;
+                double lower = inEye ? LowerLid(t).Y : LowerLid(1).Y;
+                return (x, -h, h, upper, lower);
+            }
+
+            // Columns at even steps, plus the two eye corners so the split meets them exactly.
+            List<double> xs = [.. Enumerable.Range(0, columns + 1).Select(i => -1 + 2.0 * i / columns)];
+            xs.Add(-corner);
+            xs.Add(corner);
+            xs = [.. xs.Distinct().OrderBy(x => x)];
+
+            List<GeometryVector2[]> triangles = [];
+            void Quad(GeometryVector2 a, GeometryVector2 b, GeometryVector2 c, GeometryVector2 d)
+            {
+                triangles.Add([a, b, c]);
+                triangles.Add([b, d, c]);
+            }
+
+            for (int i = 0; i + 1 < xs.Count; i++)
+            {
+                var l = Column(xs[i]);
+                var r = Column(xs[i + 1]);
+                Quad(new(l.X, l.Top), new(r.X, r.Top), new(l.X, Math.Min(l.Upper, l.Bottom)), new(r.X, Math.Min(r.Upper, r.Bottom)));
+                Quad(new(l.X, Math.Max(l.Lower, l.Top)), new(r.X, Math.Max(r.Lower, r.Top)), new(l.X, l.Bottom), new(r.X, r.Bottom));
+            }
+
+            return triangles;
         }
 
         /// <summary>The pupil's radius at <paramref name="openness"/>, in units of the eye's radius; 0 when too closed to show.</summary>
@@ -206,8 +249,6 @@ namespace WebAnnotation
         /// <summary>The disc behind an eye under the cursor, so it pops.</summary>
         private static readonly Color EyeHoverBackground = Color.White;
 
-        /// <summary>The iris of an opening or open eye.</summary>
-        private static readonly Color IrisColor = new(60, 110, 170);
 
         /// <summary>True while the eyes are shown: pen mode, the preference on, annotations shown, and no other command running.</summary>
         private bool PenHideButtonsShown =>
@@ -235,15 +276,9 @@ namespace WebAnnotation
         /// <summary>The eye's world centre and radius for a view (<see cref="PenHideButtonLayout"/>), or null when it gets none.</summary>
         private static (GeometryVector2 Center, double Radius)? PenHideButtonSpot(LocationCanvasView view)
         {
-            // Circles and polygons: just after the ID text, the one place the user learns to look. Inside the shape
-            // (circle centre, polygon interior) only until the label has been drawn once.
-            StructureLabelsBase? labels = view switch
-            {
-                LocationCircleView c => c.structureLabels,
-                LocationPolygonView p => p.Labels,
-                _ => null,
-            };
-            if (labels?.IdRowExtent() is { } row)
+            // Polygons: just after the ID text, the one place the user learns to look; their interior only until the label
+            // has been drawn once. Circles and lines keep their own places.
+            if (view is LocationPolygonView polygonView && polygonView.Labels?.IdRowExtent() is { } row)
                 return PenHideButtonLayout.AfterLabel(row.Center, row.Direction, row.HalfWidth, row.LineHeight);
 
             switch (view)
@@ -352,6 +387,7 @@ namespace WebAnnotation
             double downsample = _Parent.Downsample;
             List<CircleView> discs = [];
             List<PolyLineView> glyphs = [];
+            List<PositionColorMeshModel> whites = [];
             foreach (LocationCanvasView view in penHideButtonLocations)
             {
                 if (!TryPlacePenHideButton(view, out GeometryVector2 center, out double radius))
@@ -359,11 +395,12 @@ namespace WebAnnotation
 
                 // The eye opens under the cursor and pops with it; a clicked eye closes and fades back as it shuts.
                 double openness = penHideEyeOpenness.Value(view.ID);
-                // Closed: translucent. Opening and open: popped on a white disc (white by a quarter open).
+                // Closed: translucent. Opening and open: popped on a white disc (white by a quarter open), black and white,
+                // with the sclera and pupil left as transparent holes.
                 float pop = (float)Math.Min(1.0, openness * 4);
                 Circle disc = new(_Parent.ScreenToWorld(center.X, center.Y), radius * downsample);
                 if (pop > 0f)
-                    discs.Add(new CircleView(disc, EyeHoverBackground) { Alpha = 0.9f * pop });
+                    whites.Add(WhiteAroundOpening(center, radius, openness, 0.9f * pop));
                 CircleView ring = PenButtonStyle.RingFor(disc, EyeColor);
                 ring.Alpha = 0.12f + (0.9f - 0.12f) * pop;
                 discs.Add(ring);
@@ -373,8 +410,13 @@ namespace WebAnnotation
                 {
                     GeometryVector2 irisCenter = new(center.X + iris.Center.X * radius, center.Y + iris.Center.Y * radius);
                     GeometryVector2 irisWorld = _Parent.ScreenToWorld(irisCenter.X, irisCenter.Y);
-                    discs.Add(new CircleView(new Circle(irisWorld, radius * iris.IrisRadius * downsample), IrisColor) { Alpha = glyphAlpha });
-                    discs.Add(new CircleView(new Circle(irisWorld, radius * iris.PupilRadius * downsample), EyeColor) { Alpha = glyphAlpha });
+                    // A black ring whose middle (the pupil) is left clear.
+                    discs.Add(new RingCircleView(new Circle(irisWorld, radius * iris.IrisRadius * downsample), EyeColor)
+                    {
+                        Alpha = glyphAlpha,
+                        SolidStart = (float)(iris.PupilRadius / iris.IrisRadius),
+                        FadeStart = (float)(iris.PupilRadius / iris.IrisRadius * 0.85),
+                    });
                 }
 
                 double lineWidth = Math.Max(1.5, radius * 0.14) * downsample;
@@ -393,8 +435,37 @@ namespace WebAnnotation
             if (discs.Count == 0)
                 return;
 
+            if (whites.Count > 0 && basicEffect is not null)
+            {
+                bool vertexColors = basicEffect.VertexColorEnabled;
+                basicEffect.VertexColorEnabled = true;
+                MeshView<VertexPositionColor>.Draw(graphicsDevice, scene, basicEffect, CullMode.None, FillMode.Solid, whites);
+                basicEffect.VertexColorEnabled = vertexColors;
+            }
+
             CircleView.Draw(graphicsDevice, scene, OverlayStyle.Alpha, [.. discs]);
             PolyLineView.Draw(graphicsDevice, scene, OverlayStyle.Alpha, [.. glyphs]);
+        }
+
+        /// <summary>The white disc behind an opening eye, with the opening between the lids left out, as a world-space mesh.</summary>
+        private PositionColorMeshModel WhiteAroundOpening(GeometryVector2 screenCenter, double radius, double openness, float alpha)
+        {
+            Color white = EyeHoverBackground.SetAlpha(alpha);
+            List<VertexPositionColor> vertices = [];
+            foreach (GeometryVector2[] triangle in PenHideButtonLayout.WhiteTriangles(openness))
+            {
+                foreach (GeometryVector2 o in triangle)
+                {
+                    GeometryVector2 world = _Parent.ScreenToWorld(screenCenter.X + o.X * radius, screenCenter.Y + o.Y * radius);
+                    vertices.Add(new VertexPositionColor(new Microsoft.Xna.Framework.Vector3((float)world.X, (float)world.Y, 0), white));
+                }
+            }
+
+            return new PositionColorMeshModel
+            {
+                Verticies = [.. vertices],
+                Edges = [.. Enumerable.Range(0, vertices.Count)],
+            };
         }
     }
 }
