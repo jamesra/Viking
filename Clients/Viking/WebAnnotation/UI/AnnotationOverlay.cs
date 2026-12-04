@@ -535,6 +535,9 @@ namespace WebAnnotation
                 if (PenHideButtonsShown)
                     help.AddRange(PenHideButtonHelp);
 
+                if (revealHiddenButtonOpacity > 0f)
+                    help.AddRange(RevealHiddenButtonHelp);
+
                 help.Add(HelpEntry.Text("Checkbox \"Auto polygonize circles in view\" turns idle segmentation off"));
                 help.AddRange(AnnotationStatusChips.Help);
 
@@ -1260,6 +1263,7 @@ namespace WebAnnotation
             LastMouseMoveVolumeCoords = WorldPosition;
             autoPolygonizeController?.UpdateHover(WorldPosition);
             UpdateHoveredPenHideButton(e.X, e.Y);
+            UpdateHoveredRevealHiddenButton(e.X, e.Y);
 
             ICanvasView NextMouseOverObject = ObjectAtPosition(WorldPosition, out double distance) as ICanvasView;
             if (NextMouseOverObject != LastMouseOverObject)
@@ -1438,6 +1442,7 @@ namespace WebAnnotation
             else
             {
                 UpdateHoveredPenHideButton(e.X, e.Y);
+                UpdateHoveredRevealHiddenButton(e.X, e.Y);
                 ICanvasView NextMouseOverObject = ObjectAtPosition(WorldPosition, out double distance) as ICanvasView;
                 if (NextMouseOverObject != LastMouseOverObject)
                 {
@@ -3381,7 +3386,9 @@ break;
             ISet<long>? hiddenStructures = (_Parent.CurrentCommand as AnnotationOverlayPenFreeDrawCommandV2)?.HiddenStructureIDs;
 
             ICollection<LocationCanvasView> Locations = currentSectionAnnotations.GetLocations(scene.VisibleWorldBounds);
-            List<LocationCanvasView> listLocationsToDraw = hiddenAnnotations.VisibleToDraw(HiddenStructureTypes.ExcludeLocations(HiddenStructures.ExcludeLocations(FindVisibleLocations(Locations, scene), hiddenStructures)));
+            List<LocationCanvasView> locationsInScene = [.. HiddenStructureTypes.ExcludeLocations(HiddenStructures.ExcludeLocations(FindVisibleLocations(Locations, scene), hiddenStructures))];
+            UpdateRevealHiddenButton(locationsInScene);
+            List<LocationCanvasView> listLocationsToDraw = hiddenAnnotations.VisibleToDraw(locationsInScene);
             ICollection<LocationCanvasView> RefLocations = currentSectionAnnotations.AdjacentLocationsNotOverlappedInRegion(Bounds);
             List<LocationCanvasView> listVisibleNonOverlappingLocationsOnAdjacentSections = hiddenAnnotations.VisibleToDraw(HiddenStructureTypes.ExcludeLocations(HiddenStructures.ExcludeLocations(FindVisibleLocations(RefLocations, scene), hiddenStructures))); //Find the locations on the adjacent sections
 
@@ -3479,6 +3486,7 @@ break;
             cellOverlap.Draw(graphicsDevice, scene);
 
             DrawPenHideButtons(graphicsDevice, scene, listLocationsToDraw);
+            DrawRevealHiddenButton(graphicsDevice, scene);
             autoPolygonizeController?.Draw(graphicsDevice, scene);
 
             // Time-based like the shimmer: ask for the next frame until the animation ends.

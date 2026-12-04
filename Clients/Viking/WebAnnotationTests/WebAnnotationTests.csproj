@@ -156,6 +156,7 @@
     <Compile Include="CircleOpacityDebounceTests.cs" />
     <Compile Include="AnnotationPreferencesProposalButtonsTests.cs" />
     <Compile Include="PenHideButtonTests.cs" />
+    <Compile Include="RevealHiddenButtonTests.cs" />
     <Compile Include="Commands\AnnotationStatusChipsTests.cs" />
     <Compile Include="Commands\VolumeToSectionFallbackTests.cs" />
     <Compile Include="Commands\HitTestLocationLinkPreferenceTests.cs" />

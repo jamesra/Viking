@@ -1,0 +1,169 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Geometry;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Viking.Common;
+using Viking.UI;
+using VikingXNAGraphics;
+using WebAnnotation.UI.Commands;
+using WebAnnotation.UI;
+using WebAnnotation.ViewModel;
+using WebAnnotation.View;
+using GeometryVector2 = Geometry.Vector2;
+
+namespace WebAnnotation
+{
+    /// <summary>
+    /// The open-eye button in the viewer's top left corner, the counterpart of the closed eyes: shown in pen mode while the
+    /// default command runs and a location in view is hidden (Del or a closed eye). Clicking it brings back everything hidden
+    /// on the section. It fades out as the last hidden location in view fades back in, at the same rate, and takes no click
+    /// once it has started to fade.
+    /// </summary>
+    internal static class RevealHiddenButtonLayout
+    {
+        /// <summary>The button's radius in screen pixels.</summary>
+        internal const double RadiusPixels = 12;
+
+        /// <summary>Gap between the button and the viewer's top and left edges, in screen pixels.</summary>
+        internal const double MarginPixels = 8;
+
+        internal static GeometryVector2 ScreenCenter => new(MarginPixels + RadiusPixels, MarginPixels + RadiusPixels);
+
+        /// <summary>
+        /// The button's opacity: 1 minus how far the least faded-in hidden location has come back, so the button fades out
+        /// as the last one fades in; 0 when nothing is hidden. <paramref name="fadeIns"/> are the hidden locations' fades
+        /// (0 hidden, 1 fully back).
+        /// </summary>
+        internal static float Opacity(IEnumerable<float> fadeIns)
+        {
+            float least = 1f;
+            foreach (float fade in fadeIns)
+                least = Math.Min(least, fade);
+
+            return 1f - least;
+        }
+
+        /// <summary>Clickable only at full opacity: once the last hidden location starts fading in, the button is leaving.</summary>
+        internal static bool IsClickable(float opacity) => opacity >= 1f;
+
+        /// <summary>
+        /// The strokes of an open eye, as offsets from the centre in units of the radius (x right, y down): the upper and
+        /// lower lids meeting at the corners. The pupil is drawn as a filled disc of <see cref="PupilRadius"/>.
+        /// </summary>
+        internal static GeometryVector2[][] Glyph()
+        {
+            const int arcPoints = 11;
+            GeometryVector2 Lid(double t, double sign) => new(0.65 * t, sign * 0.38 * (1 - t * t));
+            GeometryVector2[] Arc(double sign) => [.. Enumerable.Range(0, arcPoints).Select(i => Lid(-1 + 2.0 * i / (arcPoints - 1), sign))];
+            return [Arc(-1), Arc(1)];
+        }
+
+        /// <summary>The pupil's radius in units of the button's radius.</summary>
+        internal const double PupilRadius = 0.2;
+    }
+
+    internal partial class AnnotationOverlay
+    {
+        /// <summary>Help for the open eye, listed beside its press handler (<see cref="RevealHiddenButtonAt"/>).</summary>
+        internal static readonly HelpEntry[] RevealHiddenButtonHelp =
+        [
+            new("Bring back every hidden annotation on the section", HelpModifiers.None,
+                [HelpInput.LeftClick, HelpInput.PenContact], "on the open eye at the top left"),
+        ];
+
+        /// <summary>The open eye's opacity from the last frame (<see cref="RevealHiddenButtonLayout.Opacity"/>).</summary>
+        private float revealHiddenButtonOpacity;
+
+        private bool revealHiddenButtonHovered;
+
+        /// <summary>True while the open eye can show at all: pen mode, annotations shown, and the default command.</summary>
+        private bool RevealHiddenButtonAllowed =>
+            Global.PenMode && _Parent is not null && _Parent.ShowOverlays && IsCommandDefault();
+
+        /// <summary>Works out the open eye's opacity from the section's locations in view, before hidden ones are dropped.</summary>
+        private void UpdateRevealHiddenButton(IEnumerable<LocationCanvasView> locationsInView)
+        {
+            revealHiddenButtonOpacity = RevealHiddenButtonAllowed && !hiddenAnnotations.IsEmpty
+                ? RevealHiddenButtonLayout.Opacity(locationsInView.Select(view => hiddenAnnotations.FadeIn(view)).Where(fade => fade < 1f))
+                : 0f;
+        }
+
+        /// <summary>
+        /// The open eye at a screen point, or null. A left click or pen tap brings back every location hidden on the current
+        /// section, the rings they seed and the links that touch them, fading in as Insert does.
+        /// </summary>
+        private CanvasButton? RevealHiddenButtonAt(int x, int y)
+        {
+            if (!RevealHiddenButtonAllowed || !RevealHiddenButtonLayout.IsClickable(revealHiddenButtonOpacity) ||
+                !PenHideButtonLayout.Contains(RevealHiddenButtonLayout.ScreenCenter, RevealHiddenButtonLayout.RadiusPixels, x, y))
+                return null;
+
+            return new CanvasButton(press =>
+            {
+                if (press.IsPrimary)
+                    RevealHiddenOnSection();
+            }, owner: this);
+        }
+
+        /// <summary>Starts every hidden annotation on the current section fading back in.</summary>
+        private void RevealHiddenOnSection()
+        {
+            SectionAnnotationsView? section = GetAnnotationsForSection(CurrentSectionNumber);
+            if (section is null)
+                return;
+
+            HashSet<long> ids = [.. section.GetLocations().Select(view => view.ID)];
+            int restored = hiddenAnnotations.RestoreAll(key => TemporarilyHiddenAnnotations.KeyTouches(key, ids));
+            System.Diagnostics.Trace.WriteLine($"Open eye restored {restored} hidden annotations on section {CurrentSectionNumber}");
+            ScheduleHiddenAnnotationRedraw();
+            InvalidateParent();
+        }
+
+        /// <summary>Tracks whether the mouse or pen is over the open eye, so it is drawn brighter.</summary>
+        private void UpdateHoveredRevealHiddenButton(int x, int y)
+        {
+            bool hovered = RevealHiddenButtonAt(x, y) is not null;
+            if (hovered == revealHiddenButtonHovered)
+                return;
+
+            revealHiddenButtonHovered = hovered;
+            InvalidateParent();
+        }
+
+        /// <summary>Draws the open eye in the top left corner, in the closed eyes' style, at the opacity worked out this frame.</summary>
+        private void DrawRevealHiddenButton(GraphicsDevice graphicsDevice, VikingXNA.Scene scene)
+        {
+            float opacity = revealHiddenButtonOpacity;
+            if (opacity <= 0f)
+                return;
+
+            bool hover = revealHiddenButtonHovered && RevealHiddenButtonLayout.IsClickable(opacity);
+            GeometryVector2 center = RevealHiddenButtonLayout.ScreenCenter;
+            double radius = RevealHiddenButtonLayout.RadiusPixels;
+            double downsample = _Parent.Downsample;
+
+            Circle disc = new(_Parent.ScreenToWorld(center.X, center.Y), radius * downsample);
+            CircleView ring = PenButtonStyle.RingFor(disc, EyeColor);
+            ring.Alpha = (hover ? 1.0f : 0.8f) * opacity;
+            CircleView pupil = new(new Circle(disc.Center, radius * RevealHiddenButtonLayout.PupilRadius * downsample), EyeColor)
+            {
+                Alpha = (hover ? 1.0f : 0.85f) * opacity,
+            };
+            CircleView.Draw(graphicsDevice, scene, OverlayStyle.Alpha,
+                [new CircleView(disc, Color.Black) { Alpha = (hover ? 0.6f : 0.4f) * opacity }, ring, pupil]);
+
+            double lineWidth = Math.Max(1.5, radius * 0.12) * downsample;
+            PolyLineView[] lids = [.. RevealHiddenButtonLayout.Glyph().Select(stroke => new PolyLineView(
+                stroke.Select(o => _Parent.ScreenToWorld(center.X + o.X * radius, center.Y + o.Y * radius)),
+                EyeColor, null, lineWidth)
+            { Alpha = (hover ? 1.0f : 0.85f) * opacity })];
+            PolyLineView.Draw(graphicsDevice, scene, OverlayStyle.Alpha, lids);
+
+            // Keep drawing while it fades out with the last hidden location.
+            if (!RevealHiddenButtonLayout.IsClickable(opacity))
+                VikingXNAGraphics.FrameRequests.Request("open eye fade");
+        }
+    }
+}

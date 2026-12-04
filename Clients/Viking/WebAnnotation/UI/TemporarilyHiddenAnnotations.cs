@@ -127,6 +127,42 @@ namespace WebAnnotation.UI
             }
         }
 
+        /// <summary>
+        /// Starts bringing back, as <see cref="Restore(object)"/> does, every hidden key <paramref name="keyMatches"/> accepts.
+        /// </summary>
+        /// <returns>How many keys started fading back in.</returns>
+        public int RestoreAll(Func<object, bool> keyMatches)
+        {
+            lock (gate)
+            {
+                Prune();
+                DateTime now = utcNow();
+                int restored = 0;
+                foreach (KeyValuePair<object, Entry> pair in entryByKey.Where(e => keyMatches(e.Key)).ToList())
+                {
+                    if (now < pair.Value.FadeStart)
+                    {
+                        entryByKey[pair.Key] = pair.Value with { FadeStart = now, Expiry = now + pair.Value.FadeLength };
+                        restored++;
+                    }
+                }
+
+                return restored;
+            }
+        }
+
+        /// <summary>
+        /// True when <paramref name="key"/> belongs to one of <paramref name="locationIds"/>: the location itself, a ring
+        /// seeded by it, or a location link with an end there. Structure links are not tied to a section and always match.
+        /// </summary>
+        public static bool KeyTouches(object key, ISet<long> locationIds) => key switch
+        {
+            long id => locationIds.Contains(id),
+            RingKey ring => locationIds.Contains(ring.LocationId),
+            LocationLinkKey link => locationIds.Contains(link.A) || locationIds.Contains(link.B),
+            _ => true,
+        };
+
         /// <summary>Brings back the location <paramref name="locationId"/>; see <see cref="Restore(object)"/>.</summary>
         public bool Restore(long locationId) => Restore((object)locationId);
 

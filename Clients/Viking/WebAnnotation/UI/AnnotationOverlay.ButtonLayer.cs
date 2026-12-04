@@ -21,7 +21,7 @@ namespace WebAnnotation
             Geometry.Vector2 world = _Parent.ScreenToWorld(x, y);
             AutoCirclePolygonizeController? controller = autoPolygonizeController;
             if (controller is null || !controller.TryHitButton(world, out AutoPolygonizeProposal proposal, out _))
-                return PenHideButtonAt(x, y);
+                return RevealHiddenButtonAt(x, y) ?? PenHideButtonAt(x, y);
 
             return new CanvasButton(
                 press =>
