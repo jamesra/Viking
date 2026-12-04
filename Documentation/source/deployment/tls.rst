@@ -28,6 +28,25 @@ the host over scp (connectomes-deploy ``certs push -From``) needs the group itse
 
 The proxy never terminates TLS (port 443 is SNI passthrough), so it needs no certificate.
 
+Cross-certificates for old gRPC clients
+=======================================
+
+The released WCF Viking client calls segmentation and annotation servers through Grpc.Core, which trusts only
+its own bundled ``roots.pem`` (Grpc.Core 2.38), not the Windows store. Some CA roots are newer than that
+file: InCommon/CertiNext certificates issued through SSL.com chain to "SSL.com TLS RSA Root CA 2022", which it
+lacks, so Viking showed ``segmentation.connectomes.pitt.edu`` as offline although browsers accepted it.
+
+When the last certificate of a chain was issued by such a root, the renewer appends SSL.com's
+cross-certificate for it (the same root, signed by "SSL.com EV Root Certification Authority RSA R2", which
+``roots.pem`` has) to ``fullchain.pem`` and ``chain.pem`` on every issue, renewal and manual publish. The
+cross-certificates ship in the image (``Servers/certbot/cross-certs/``) and are pinned by SHA-256 in
+``renew-loop.sh`` (``CROSS_CERTS``); a file that does not match its pin stops the renewer. Let's Encrypt
+chains and any other chain are left as they are. ``TLS_CROSS_CERTS=off`` in ``host.env`` turns it off.
+To add a root, put its cross-certificate in ``cross-certs/`` and its fingerprint in ``CROSS_CERTS``.
+
+A certificate served from anywhere other than ``/certs`` (written by this renewer) does not get the
+cross-certificate and needs it added where it is served.
+
 Modes
 =====
 

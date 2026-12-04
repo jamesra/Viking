@@ -128,6 +128,37 @@ if [[ ! "${TLS_CERT_NAME}" =~ ^[A-Za-z0-9._-]+$ ]]; then
   exit 2
 fi
 
+# Cross-certificates for roots that old clients lack. Grpc.Core (the C-core gRPC in the released WCF Viking client)
+# trusts only its bundled roots.pem, which predates some CA roots: a chain that ends at such a root fails there
+# (UNAVAILABLE) though browsers accept it. When the last certificate of a published chain was issued by the
+# subject of a cross-certificate below, that cross-certificate is appended to fullchain.pem and chain.pem, so the
+# client can build the path to an older root it has. Chains to other roots (Let's Encrypt) are left as they are.
+# Each file ships in this image and is pinned by the SHA-256 fingerprint of its DER; a mismatch stops the renewer.
+#   SSLcom-TLS-Root-2022-RSA_cross.pem: "SSL.com TLS RSA Root CA 2022" signed by "SSL.com EV Root Certification
+#     Authority RSA R2" (in Grpc.Core 2.38 roots.pem); valid to 2038-11-03. Source:
+#     https://repo-certs.ssl.com/repo/certs/SSLcom-TLS-Root-2022-RSA_cross.pem (SSL.com repository). The
+#     InCommon/CertiNext certificates issued through SSL.com (segmentation.connectomes.pitt.edu) chain to that root.
+# TLS_CROSS_CERTS=off turns this off (default on).
+CROSS_CERT_DIR="${CROSS_CERT_DIR:-/opt/identity-certbot/cross-certs}"
+CROSS_CERTS=(
+  "SSLcom-TLS-Root-2022-RSA_cross.pem 6BCB147D41E9B577F40002A5C4BA08846737805AAFE8554DD0E72204F6007BA7"
+)
+case "${TLS_CROSS_CERTS:-on}" in off|0|false|FALSE|no) CROSS_CERTS=() ;; esac
+
+# Prints the uppercase hex SHA-256 fingerprint (no colons) of the PEM certificate on stdin.
+cert_sha256() {
+  openssl x509 -noout -fingerprint -sha256 2>/dev/null | sed 's/^.*=//; s/://g' | tr 'a-f' 'A-F'
+}
+
+for entry in "${CROSS_CERTS[@]}"; do
+  read -r cross_file cross_pin <<< "${entry}"
+  cross_fp="$(cert_sha256 < "${CROSS_CERT_DIR}/${cross_file}" 2>/dev/null)"
+  if [ "${cross_fp}" != "${cross_pin}" ] || [ "$(grep -c 'BEGIN CERTIFICATE' "${CROSS_CERT_DIR}/${cross_file}")" != "1" ]; then
+    log "Cross-certificate ${CROSS_CERT_DIR}/${cross_file} is missing or has SHA-256 '${cross_fp}', not the pinned ${cross_pin}. Refusing to start."
+    exit 2
+  fi
+done
+
 # ---------------------------------------------------------------------------------------------------
 # Publishing
 # ---------------------------------------------------------------------------------------------------
@@ -174,6 +205,35 @@ split_fullchain() {
     /-----BEGIN CERTIFICATE-----/ { n++ }
     { if (n <= 1) print > cert; else print > chain }
   ' "${fullchain}"
+}
+
+# Prints the last certificate of the PEM bundle on stdin.
+last_cert() {
+  awk '/-----BEGIN CERTIFICATE-----/ { block = "" } { sub(/\r$/, ""); block = block $0 "\n" }
+       /-----END CERTIFICATE-----/ { last = block } END { printf "%s", last }'
+}
+
+# Appends the matching cross-certificate (CROSS_CERTS) to $1/fullchain.pem and $1/chain.pem when the chain's
+# last certificate was issued by the cross-certificate's subject. A chain already ending in the cross-certificate
+# is issued by a root the clients have, so this does nothing on files it has run on before.
+append_cross_certs() {
+  local dir="$1" entry file pin issuer subject f
+  [ ${#CROSS_CERTS[@]} -gt 0 ] && [ -f "${dir}/fullchain.pem" ] || return 0
+  issuer="$(last_cert < "${dir}/fullchain.pem" | openssl x509 -noout -issuer -nameopt RFC2253 2>/dev/null | sed 's/^issuer=//')"
+  [ -n "${issuer}" ] || return 0
+  for entry in "${CROSS_CERTS[@]}"; do
+    read -r file pin <<< "${entry}"
+    subject="$(openssl x509 -in "${CROSS_CERT_DIR}/${file}" -noout -subject -nameopt RFC2253 2>/dev/null | sed 's/^subject=//')"
+    [ "${issuer}" = "${subject}" ] || continue
+    for f in fullchain.pem chain.pem; do
+      [ -f "${dir}/${f}" ] || continue
+      # A file that does not end in a newline would glue the two PEM blocks together.
+      if [ -s "${dir}/${f}" ] && [ -n "$(tail -c 1 "${dir}/${f}")" ]; then echo >> "${dir}/${f}"; fi
+      tr -d '\r' < "${CROSS_CERT_DIR}/${file}" >> "${dir}/${f}"
+    done
+    log "Chain ends at ${issuer}; appended the cross-certificate ${file} for clients without that root."
+    return 0
+  done
 }
 
 content_hash() {
@@ -223,16 +283,19 @@ publish_lineage() {
   fi
   mkdir -p "${OUT_DIR}"
   local new_hash old_hash tmp f
-  new_hash="$(content_hash "${LIVE_DIR}")"
-  old_hash="$(cat "${OUT_DIR}/.published-sha256" 2>/dev/null || true)"
-  if [ "${new_hash}" = "${old_hash}" ] && [ -f "${OUT_DIR}/cert.pfx" ] && [ "$(content_hash "${OUT_DIR}")" = "${new_hash}" ]; then
-    set_cert_modes "${OUT_DIR}"
-    return 2
-  fi
+  # The files are staged first, so the hash covers what is published, TLS_CHAIN_APPEND included.
   tmp="$(mktemp -d "${CERTS_ROOT}/.${TLS_CERT_NAME}.tmp.XXXXXX")" || return 1
   for f in fullchain.pem privkey.pem cert.pem chain.pem; do
     cp -L "${LIVE_DIR}/${f}" "${tmp}/${f}" || { rm -rf "${tmp}"; return 1; }
   done
+  append_cross_certs "${tmp}"
+  new_hash="$(content_hash "${tmp}")"
+  old_hash="$(cat "${OUT_DIR}/.published-sha256" 2>/dev/null || true)"
+  if [ "${new_hash}" = "${old_hash}" ] && [ -f "${OUT_DIR}/cert.pfx" ] && [ "$(content_hash "${OUT_DIR}")" = "${new_hash}" ]; then
+    rm -rf "${tmp}"
+    set_cert_modes "${OUT_DIR}"
+    return 2
+  fi
   if ! write_pfx "${tmp}" "${tmp}/cert.pfx"; then
     log "openssl could not write cert.pfx; publishing the PEM files without it."
     rm -f "${tmp}/cert.pfx"
@@ -266,6 +329,7 @@ publish_manual() {
     return 1
   fi
   local new_hash old_hash
+  append_cross_certs "${OUT_DIR}"
   new_hash="$(content_hash "${OUT_DIR}")"
   old_hash="$(cat "${OUT_DIR}/.published-sha256" 2>/dev/null || true)"
   if [ "${new_hash}" = "${old_hash}" ] && [ -f "${OUT_DIR}/cert.pfx" ]; then

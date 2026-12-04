@@ -7,6 +7,8 @@ RUN apk add --no-cache bash certbot certbot-dns-cloudflare docker-cli tzdata ope
 WORKDIR /opt/identity-certbot
 
 COPY renew-loop.sh reload-identity.sh ./
+# Pinned cross-certificates appended to chains that end at a root old gRPC clients lack (renew-loop.sh CROSS_CERTS).
+COPY cross-certs/ ./cross-certs/
 RUN sed -i 's/\r$//' /opt/identity-certbot/*.sh && dos2unix /opt/identity-certbot/*.sh
 RUN chmod +x /opt/identity-certbot/*.sh
 

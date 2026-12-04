@@ -58,6 +58,9 @@ services:
       # Numeric group that may read privkey.pem and cert.pfx (root:<gid> 640). Empty = 644 (renew-loop.sh).
       TLS_KEY_GID: ${TLS_KEY_GID:-}
       TLS_MANUAL_POLL_SECONDS: ${TLS_MANUAL_POLL_SECONDS:-300}
+      # on (default): a chain ending at a root Grpc.Core lacks (SSL.com TLS RSA Root CA 2022) gets the pinned
+      # cross-certificate appended (renew-loop.sh CROSS_CERTS). Other chains are untouched. off: never.
+      TLS_CROSS_CERTS: ${TLS_CROSS_CERTS:-on}
       # Deprecated names, read by renew-loop.sh only when the TLS_* name is empty (it logs a warning).
       LETSENCRYPT_EMAIL: ${LETSENCRYPT_EMAIL:-}
       LETSENCRYPT_PRIMARY_DOMAIN: ${LETSENCRYPT_PRIMARY_DOMAIN:-}
