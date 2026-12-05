@@ -35,11 +35,12 @@ The Architecture track follows [core/architecture.md](core/architecture.md). For
   - no production project references a test project;
   - no cycles between projects;
   - generated gRPC types come only from `gRPC_Protos` (no second copy of a `.proto` message in another assembly).
-- **Page.** `Documentation/source/server/architecture.rst` becomes the C4 context and container page: Viking
-  clients, the gRPC and WCF annotation services, section correction, Identity, segmentation (Sam2Trainer), OData and
-  export (IIS), the annotation databases, the tile servers, and the deploy hosts as deployment notes. Its figure is a
-  Mermaid or Graphviz source kept next to the page (the old `Architecture.png` is replaced). Until rewritten, the
-  page is one standing A2 candidate.
+- **Pages.** The C4 context and container page is on the umbrella site (connectomes-docs, see
+  [core/docs-standard.md](core/docs-standard.md) Where pages go): Viking clients, the gRPC and WCF annotation
+  services, section correction, Identity, segmentation (Sam2Trainer), OData and export (IIS), the annotation
+  databases and the tile servers. `Documentation/source/server/architecture.rst` becomes the component page for this
+  repo's projects. Figures are Mermaid or Graphviz sources kept next to each page (the old `Architecture.png` is
+  replaced). Until both match the graph, each is a standing A2 candidate.
 - **Wire contracts.** A rule fix that moves a type across assemblies used by released clients, or touches a `.proto`,
   is a proposal (see Rules below).
 

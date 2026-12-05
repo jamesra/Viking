@@ -14,14 +14,17 @@ each stored procedure, function, and view stating purpose, parameters, and calle
 
 Readers are lab members who run Viking and operators who deploy a database or server.
 
-| Kind | Where |
-|------|-------|
-| Tutorial | `Documentation/source/Client/` (annotators), `Documentation/source/deployment/` (a first deploy end to end) |
-| How-to | `Documentation/source/deployment/` (one task per page); `Servers/AnnotationDatabase/config-template/README.md` (database setup); `Servers/GrpcAnnotationService/config-template/README.md` (service setup and deploy) |
-| Reference | `Documentation/source/server/`, `Documentation/source/developerdocs/grpc/` (RPCs, ports, settings); `README.md` per project (what it is, how to build, where things are) |
-| Explanation | `Documentation/source/server/architecture.rst` (the C4 architecture page, [scope.md](scope.md) Architecture); `Documentation/source/decisions/` (decision records) |
+New tutorial, how-to and explanation pages go on the umbrella site, connectomes-docs
+([core/docs-standard.md](core/docs-standard.md) Where pages go). What stays in this repo:
 
-Add a file only when none of these fits. Index pages (`toctree.rst`, `index.rst`) say which kind each linked page is.
+| Kind | Where in Viking |
+|------|-----------------|
+| Reference | `Documentation/source/server/`, `Documentation/source/developerdocs/grpc/`, `Documentation/source/deployment/` (RPCs, ports, settings, deploy steps); `Servers/AnnotationDatabase/config-template/README.md`, `Servers/GrpcAnnotationService/config-template/README.md`; `README.md` per project |
+| Explanation | `Documentation/source/server/architecture.rst` (the component page, [scope.md](scope.md) Architecture); `Documentation/source/decisions/` (decision records) |
+
+Existing Viking tutorials, how-tos and explanations (`Documentation/source/Client/`, parts of `deployment/`) move to
+the umbrella only as the core rule says (remove here, link, update `what-lives-where.md`). Add a file only when none
+of these fits. Index pages (`toctree.rst`, `index.rst`) say which kind each linked page is.
 
 ## Terms
 

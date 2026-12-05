@@ -28,6 +28,26 @@ https://diataxis.fr):
 
 A page that mixes kinds is split along the seam. Index pages say which kind each linked page is.
 
+## Where pages go
+
+James Anderson's rule (D1, 2026-12-05): "Middle path. Doc keeps track of what lives where. As topics are pulled
+into main page they are removed from old sites. New work by agents is put on umbrella."
+
+- New tutorial, how-to and explanation pages go on the umbrella site: repo jamesra/connectomes-docs
+  (`D:\src\git\connectomes-docs`), branch `main`, under `source/`, published to https://connectomes.pitt.edu/. Each
+  page declares `page-kind:` (tutorial | how-to | reference | explanation) in its front matter; the build runs with
+  `-W` and fails without it.
+- Reference for one repo's code (API, settings, CLI options, deploy steps) stays in that repo, next to the code, and
+  changes in the same commit as the code.
+- Decision records and component-level architecture pages stay in the repo ([decision-records.md](decision-records.md),
+  [architecture.md](architecture.md)). Context and container (C4) pages are on the umbrella.
+- Moving an existing page to the umbrella: in the same change, remove it from the old site, leave a link to the new
+  page, and update `source/reference/what-lives-where.md` (the source of truth for where each topic lives). Or ask
+  Docs RC (the documentation editor session) to move it.
+- Tissue images in examples and figures come only from volumes listed in `source/reference/example-volumes.md`.
+- A loop commits to connectomes-docs only on `main`, by path, in the same wake as the repo change it documents, and
+  names the counterpart commit in each message.
+
 ## Rules for every page
 
 - **One source of truth.** Link instead of copying. A command, port, path or setting appears in one place only.
