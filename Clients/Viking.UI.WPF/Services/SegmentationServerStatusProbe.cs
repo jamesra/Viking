@@ -72,7 +72,7 @@ namespace Viking.UI.WPF.Services
         /// Opens a TLS channel to <paramref name="target"/>: the segmentation server only speaks TLS, and the target comes
         /// from <see cref="GrpcChannelTarget.TryFormat"/>, the rule the segmentation channel itself uses.
         /// </summary>
-        internal static Channel CreateChannel(GrpcChannelTarget target) => new Channel(target.Target, GrpcTrust.Credentials);
+        internal static Channel CreateChannel(GrpcChannelTarget target) => new Channel(target.Target, new SslCredentials());
 
         /// <summary>One GetServerStatus call on an open channel. Never throws; a failed call is an unreachable result.</summary>
         internal static async Task<SegmentationServerProbeResult> CallAsync(Channel channel, string endpoint, CancellationToken cancellationToken)
