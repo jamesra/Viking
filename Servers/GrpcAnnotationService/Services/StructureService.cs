@@ -932,12 +932,12 @@ namespace gRPCAnnotationService
                 throw new RpcException(new Status(StatusCode.NotFound, $"Structures not found: {string.Join(", ", missing)}"));
         }
 
-        /// <summary>Builds the [dbo].[integer_list] table valued parameter the network procedures take.</summary>
-        private static DataTable IdTable(IEnumerable<long> ids)
+        /// <summary>Builds the [dbo].[integer_list] table valued parameter the network procedures take. Repeated ids are sent once: the type's ID column is a PRIMARY KEY, so a duplicate would fail the whole call (error 2627).</summary>
+        internal static DataTable IdTable(IEnumerable<long> ids)
         {
             var table = new DataTable();
             table.Columns.Add("ID", typeof(long));
-            foreach (var id in ids)
+            foreach (var id in ids.Distinct())
                 table.Rows.Add(id);
             return table;
         }
