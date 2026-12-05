@@ -31,6 +31,27 @@ public sealed class ProjectReferenceRulesTests
     }
 
     [TestMethod]
+    public void Projects_AreClassifiedByKind()
+    {
+        // Guards the library rule: a project kind that is no longer recognised would turn its half of the rule off.
+        (string Path, bool IsTest, bool IsExecutable, bool IsWebHost)[] known =
+        [
+            ("Geometry/Geometry.csproj", false, false, false),
+            ("GeometryTests/GeometryTests.csproj", true, false, false),
+            ("Clients/Viking/Viking/Viking.csproj", false, true, false),
+            ("Servers/GrpcAnnotationService/GrpcAnnotationService.csproj", false, false, true),
+        ];
+        foreach (var expected in known)
+        {
+            var node = Graph.Nodes[expected.Path];
+            Assert.AreEqual((expected.IsTest, expected.IsExecutable, expected.IsWebHost),
+                (node.IsTest, node.IsExecutable, node.IsWebHost), $"Kind (test, executable, web host) of {expected.Path}");
+            Assert.AreEqual(!(expected.IsTest || expected.IsExecutable || expected.IsWebHost), node.IsLibrary,
+                $"IsLibrary of {expected.Path}");
+        }
+    }
+
+    [TestMethod]
     public void Servers_NeverReferenceClientApplications()
     {
         // Reason: servers deploy without the desktop clients; a server that needs client code needs a shared library.
