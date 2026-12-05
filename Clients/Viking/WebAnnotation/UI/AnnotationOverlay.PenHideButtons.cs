@@ -481,39 +481,109 @@ namespace WebAnnotation
             return PupilKind.Round;
         }
 
-        /// <summary>How far an open eye glances from the centre, in eye units: the pupil stays inside the opening.</summary>
-        internal const double GazeReachX = 0.15, GazeReachY = 0.06;
+        /// <summary>
+        /// How far an open eye glances from the centre, in eye units (y down): sideways, up, and down. Down reaches furthest,
+        /// as people glance down more than up (user, 2026-12-04); a pupil partly under the lower lid reads as looking down.
+        /// </summary>
+        internal const double GazeReachX = 0.15, GazeReachUp = 0.06, GazeReachDown = 0.10;
+
+        /// <summary>The longest small glance, in eye units: most glances are short steps from where the eye looks now.</summary>
+        internal const double GazeStep = 0.06;
+
+        /// <summary>Chance a fixation looks straight ahead again, and chance it is a big jump anywhere in reach.</summary>
+        private const double GazeCentreChance = 0.25, GazeJumpChance = 1.0 / 6;
+
+        /// <summary>Chance a big jump goes below the centre line.</summary>
+        private const double GazeDownChance = 0.65;
+
+        /// <summary>
+        /// Small steps are followed back at most this many fixations to the last centre return or jump; older history counts
+        /// as straight ahead, so a gaze costs a bounded amount of work (a reset comes about every 2.4 fixations).
+        /// </summary>
+        private const int GazeMaxWalk = 16;
 
         /// <summary>How long a glance takes from one fixation to the next, in seconds (saccades last tens of milliseconds).</summary>
         internal const double SaccadeSeconds = 0.04;
 
+        /// <summary>True when <paramref name="offset"/> lies inside the gaze reach (the half-ellipses up and down).</summary>
+        internal static bool InGazeReach(GeometryVector2 offset, double tolerance = 1e-9)
+        {
+            double ry = offset.Y < 0 ? GazeReachUp : GazeReachDown;
+            return (offset.X / GazeReachX) * (offset.X / GazeReachX) + (offset.Y / ry) * (offset.Y / ry) <= 1 + tolerance;
+        }
+
+        /// <summary>Pulls <paramref name="offset"/> back along its ray from the centre onto the reach's edge when it lies outside.</summary>
+        private static GeometryVector2 ClampToGazeReach(GeometryVector2 offset)
+        {
+            double ry = offset.Y < 0 ? GazeReachUp : GazeReachDown;
+            double e = Math.Sqrt((offset.X / GazeReachX) * (offset.X / GazeReachX) + (offset.Y / ry) * (offset.Y / ry));
+            return e <= 1 ? offset : new GeometryVector2(offset.X / e, offset.Y / e);
+        }
+
         /// <summary>
         /// Where <paramref name="key"/>'s eye looks at <paramref name="seconds"/>, as an offset of its iris in eye units
         /// (user, 2026-12-04: saccades). Fixation k starts at k + 0.5 h(k) seconds, h a hash of the key and k in [0, 1), so
-        /// fixations last 0.5 to 1.5 s; each looks at a point inside the ellipse of <see cref="GazeReachX"/> by
-        /// <see cref="GazeReachY"/>, a third of them straight ahead, and the move to it takes <see cref="SaccadeSeconds"/>,
-        /// eased. The same key and time give the same gaze.
+        /// fixations last 0.5 to 1.5 s. Each fixation looks straight ahead (<see cref="GazeCentreChance"/>), jumps anywhere
+        /// in reach, mostly down (<see cref="GazeJumpChance"/>), or else takes a small step of at most
+        /// <see cref="GazeStep"/> from the last one, kept in reach. The move takes <see cref="SaccadeSeconds"/>, eased. The
+        /// same key and time give the same gaze.
         /// </summary>
         internal static GeometryVector2 GazeOffset(long key, double seconds)
         {
+            // The salt is multiplied in and the full splitmix64 finalizer applied, so salts one bit apart give independent
+            // numbers (with one mixing round, step length and direction were correlated and the gaze drifted up).
             ulong Hash(long k, long n, ulong salt)
             {
-                ulong h = unchecked((ulong)k * 0x9E3779B97F4A7C15UL ^ (ulong)n * 0xC2B2AE3D27D4EB4FUL ^ salt);
-                h ^= h >> 31;
+                ulong h = unchecked((ulong)k * 0x9E3779B97F4A7C15UL ^ (ulong)n * 0xC2B2AE3D27D4EB4FUL ^ salt * 0xD6E8FEB86659FD93UL);
+                h ^= h >> 30;
                 h = unchecked(h * 0xBF58476D1CE4E5B9UL);
-                h ^= h >> 29;
+                h ^= h >> 27;
+                h = unchecked(h * 0x94D049BB133111EBUL);
+                h ^= h >> 31;
                 return h;
             }
 
             double Unit(long n, ulong salt) => (Hash(key, n, salt) >> 11) * (1.0 / (1UL << 53));
             double Start(long n) => n + 0.5 * Unit(n, 1);
+
+            // A reset fixation's own target (straight ahead or a jump), or null for a small step.
+            GeometryVector2? Reset(long n)
+            {
+                double kind = Unit(n, 2);
+                if (kind < GazeCentreChance)
+                    return new GeometryVector2(0, 0);
+                if (kind >= GazeCentreChance + GazeJumpChance)
+                    return null;
+
+                double angle = Math.PI * Unit(n, 3), reach = Math.Sqrt(Unit(n, 4));
+                double down = Unit(n, 5) < GazeDownChance ? 1 : -1;
+                return new GeometryVector2(GazeReachX * reach * Math.Cos(angle),
+                                           down * (down > 0 ? GazeReachDown : GazeReachUp) * reach * Math.Sin(angle));
+            }
+
             GeometryVector2 Target(long n)
             {
-                if (Unit(n, 2) < 1.0 / 3)
-                    return new GeometryVector2(0, 0);
+                long first = n;
+                GeometryVector2 gaze = new(0, 0);
+                for (long back = n; back > n - GazeMaxWalk; back--)
+                {
+                    if (Reset(back) is GeometryVector2 reset)
+                    {
+                        gaze = reset;
+                        first = back + 1;
+                        break;
+                    }
 
-                double angle = 2 * Math.PI * Unit(n, 3), reach = Math.Sqrt(Unit(n, 4));
-                return new GeometryVector2(GazeReachX * reach * Math.Cos(angle), GazeReachY * reach * Math.Sin(angle));
+                    first = back;
+                }
+
+                for (long m = first; m <= n; m++)
+                {
+                    double angle = 2 * Math.PI * Unit(m, 6), step = GazeStep * Math.Sqrt(Unit(m, 7));
+                    gaze = ClampToGazeReach(new GeometryVector2(gaze.X + step * Math.Cos(angle), gaze.Y + step * Math.Sin(angle)));
+                }
+
+                return gaze;
             }
 
             long slot = (long)Math.Floor(seconds);

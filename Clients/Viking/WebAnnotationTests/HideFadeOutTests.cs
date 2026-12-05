@@ -158,9 +158,7 @@ namespace WebAnnotationTests
                 long key = random.Next();
                 double seconds = random.NextDouble() * 1000;
                 Vector2 gaze = PenHideButtonLayout.GazeOffset(key, seconds);
-                double e = (gaze.X / PenHideButtonLayout.GazeReachX) * (gaze.X / PenHideButtonLayout.GazeReachX) +
-                           (gaze.Y / PenHideButtonLayout.GazeReachY) * (gaze.Y / PenHideButtonLayout.GazeReachY);
-                Assert.IsTrue(e <= 1 + 1e-9, $"key {key} at {seconds} s looks out of reach: {gaze}");
+                Assert.IsTrue(PenHideButtonLayout.InGazeReach(gaze), $"key {key} at {seconds} s looks out of reach: {gaze}");
                 Assert.AreEqual(gaze, PenHideButtonLayout.GazeOffset(key, seconds), "the same key and time give the same gaze");
             }
 
@@ -177,6 +175,33 @@ namespace WebAnnotationTests
 
             Assert.IsTrue(moving <= 20 * PenHideButtonLayout.SaccadeSeconds * 1000 + 20, $"moved during {moving} ms of 20 s");
             Assert.IsTrue(moving > 0, "it glances");
+        }
+
+        [TestMethod]
+        public void GlancesAreMostlyShortStepsAndLookDownMoreThanUp()
+        {
+            // One sample in the middle of each fixation (fixation k holds from at most k + 0.5 until k + 1).
+            List<double> moves = [];
+            int down = 0, up = 0;
+            for (long key = 1; key <= 50; key++)
+            {
+                Vector2 previous = PenHideButtonLayout.GazeOffset(key, 0.75);
+                for (int k = 1; k < 200; k++)
+                {
+                    Vector2 now = PenHideButtonLayout.GazeOffset(key, k + 0.75);
+                    if (now != previous)
+                        moves.Add(Math.Sqrt((now.X - previous.X) * (now.X - previous.X) + (now.Y - previous.Y) * (now.Y - previous.Y)));
+                    if (now.Y > 0.02) down++;
+                    else if (now.Y < -0.02) up++;
+                    previous = now;
+                }
+            }
+
+            moves.Sort();
+            double median = moves[moves.Count / 2];
+            Assert.IsTrue(median <= PenHideButtonLayout.GazeStep, $"median glance {median:F3} should be a short step");
+            Assert.IsTrue(moves[moves.Count - 1] > PenHideButtonLayout.GazeStep, "an occasional big jump");
+            Assert.IsTrue(down > 1.3 * up, $"looks down ({down}) more than up ({up})");
         }
 
         [TestMethod]
