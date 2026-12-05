@@ -168,12 +168,38 @@ namespace Viking.UI.WPF
             bar.Rebuild();
         }
 
-        private void OnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) => Rebuild();
+        private bool _rebuildQueued;
 
-        /// <summary>Arranges the entries and starts at a random one, so a long list is not always read from the top.</summary>
-        private void Rebuild()
+        /// <summary>
+        /// Queues one <see cref="Rebuild"/> for the whole burst of changes. Commands refill the list with a Clear and one Add
+        /// per entry; a rebuild per change rebuilt every row that many times on one mouse move, and froze the UI for 1.8 s
+        /// (user, 2026-12-04; caught by the UI hang watchdog).
+        /// </summary>
+        private void OnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
         {
-            _arranged = Entries is { } entries ? HelpEntry.Arrange(entries) : [];
+            if (_rebuildQueued)
+                return;
+
+            _rebuildQueued = true;
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(() =>
+            {
+                _rebuildQueued = false;
+                Rebuild(onlyIfChanged: true);
+            }));
+        }
+
+        /// <summary>
+        /// Arranges the entries and starts at a random one, so a long list is not always read from the top. With
+        /// <paramref name="onlyIfChanged"/>, does nothing when the arranged entries are the ones shown: moving between two
+        /// annotations of a kind refills the same help, and the bar keeps its page.
+        /// </summary>
+        private void Rebuild(bool onlyIfChanged = false)
+        {
+            IReadOnlyList<HelpEntry> arranged = Entries is { } entries ? HelpEntry.Arrange(entries) : [];
+            if (onlyIfChanged && arranged.SequenceEqual(_arranged))
+                return;
+
+            _arranged = arranged;
             _shown = [.. _arranged.Where(e => !e.IsDivider)];
             comboHelp.ItemsSource = _arranged;
             comboHelp.SelectedIndex = -1;
