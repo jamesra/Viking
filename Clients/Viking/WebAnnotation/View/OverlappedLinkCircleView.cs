@@ -187,12 +187,15 @@ namespace WebAnnotation.View
         /// <summary>Distance of the link markers' arc from a circle's centre, as a fraction of its radius.</summary>
         internal const double LinkArcFraction = 0.75;
 
+        /// <summary>Where the hide eye sits on the link arc, in radians clockwise from 12 o'clock: the top right (user, 2026-12-04).</summary>
+        internal const double EyeArcAngle = Math.PI / 4;
+
         /// <summary>
         /// The angles, in radians clockwise from 12 o'clock, of <paramref name="count"/> markers on a circle's top arc: centred
         /// on 12 o'clock, <paramref name="stepSize"/> (in half turns) apart. A slot whose marker (radius
-        /// <paramref name="markerRadiusFraction"/> of the circle's) would overlap the hide eye at the arc's right end
+        /// <paramref name="markerRadiusFraction"/> of the circle's) would overlap the hide eye at <see cref="EyeArcAngle"/>
         /// (<see cref="PenHideButtonLayout.OnLinkArc"/>) is skipped, and that marker and the ones after it
-        /// move one slot on. Only seven or more links above reach the eye (user, 2026-12-04: skip over it; two rows of
+        /// move one slot on. Three or more links above reach the eye (user, 2026-12-04: skip over it; two rows of
         /// smaller markers would be the fuller answer if it ever matters).
         /// </summary>
         internal static double[] UpperArcAngles(int count, double stepSize, double markerRadiusFraction)
@@ -203,7 +206,7 @@ namespace WebAnnotation.View
 
             bool OnEye(double angle)
             {
-                double dx = LinkArcFraction * Math.Sin(angle) - LinkArcFraction, dy = LinkArcFraction * Math.Cos(angle);
+                double dx = LinkArcFraction * (Math.Sin(angle) - Math.Sin(EyeArcAngle)), dy = LinkArcFraction * (Math.Cos(angle) - Math.Cos(EyeArcAngle));
                 return Math.Sqrt(dx * dx + dy * dy) < markerRadiusFraction + eyeRadiusFraction;
             }
 

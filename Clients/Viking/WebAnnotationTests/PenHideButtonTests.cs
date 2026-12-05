@@ -44,12 +44,14 @@ namespace WebAnnotationTests
             (Vector2 center, double radius) = PenHideButtonLayout.OnLinkArc(circle);
 
             Assert.AreEqual(PenHideButtonLayout.InsideCircle(circle).Radius, radius, 1e-9, "the same size as before");
-            Assert.AreEqual(new Vector2(100 + 0.75 * 60, 100), center, "3 o'clock on the link arc, inside the rim");
+            double offset = 0.75 * 60 * Math.Sqrt(0.5);
+            Assert.AreEqual(100 + offset, center.X, 1e-9, "the top right of the link arc (world y up), inside the rim");
+            Assert.AreEqual(100 + offset, center.Y, 1e-9, "at 45 degrees");
             Assert.IsTrue(Vector2.Distance(center, circle.Center) + radius < 60, "wholly inside the circle");
         }
 
         /// <summary>
-        /// Links above keep their centred layout and never cover the eye: up to six fit beside it unmoved, from seven on a
+        /// Links above keep their centred layout and never cover the eye: up to two fit beside it unmoved, from three on a
         /// link that would land on it skips to the next slot (user, 2026-12-04).
         /// </summary>
         [TestMethod]
@@ -67,7 +69,7 @@ namespace WebAnnotationTests
                 {
                     Vector2 marker = new(0.75 * Math.Sin(angles[i]), 0.75 * Math.Cos(angles[i]));
                     Assert.IsTrue(Vector2.Distance(marker, eye) >= markerRadius + eyeRadius, $"{count} links: link {i} covers the eye");
-                    if (count <= 6)
+                    if (count <= 2)
                         Assert.AreEqual(((i - half) * step - offset) * Math.PI, angles[i], 1e-12, $"{count} links keep the centred layout");
                 }
             }

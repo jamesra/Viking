@@ -23,7 +23,7 @@ namespace WebAnnotation
     /// - a polygon with a laid-out label: on its own label row just above the ID (user, 2026-12-04;
     ///   <see cref="WebAnnotation.View.StructureLabelsBase.EyeRowSpot"/>), sized to the row;
     /// otherwise inside the shape it marks:
-    /// - a circle: at the right end of its link-marker arc, the rightmost slot of the links above (<see cref="OnLinkArc"/>;
+    /// - a circle: at the top right of its link-marker arc, among the slots of the links above (<see cref="OnLinkArc"/>;
     ///   user, 2026-12-04: annotators drag circles from the centre), half the size of the overlapped-link markers ("link
     ///   icons", <see cref="LabelLayout.CircleMarkerRadius"/> of the radius);
     /// - a polygon or closed curve: at the centre of its largest inscribed circle, sized as for that circle;
@@ -47,13 +47,14 @@ namespace WebAnnotation
 
         /// <summary>
         /// The eye of a circle in world units: on the circle's link-marker arc (<see cref="OverlappedLinkCircleView.LinkArcFraction"/>
-        /// of the radius) at its right end, 3 o'clock, the rightmost slot of the links to sections above (user, 2026-12-04).
-        /// The links keep their centred layout; a link that would land on the eye skips to the next slot
-        /// (<see cref="OverlappedLinkCircleView.UpperArcAngles"/>), which takes seven or more links above. The centre stays
-        /// free for dragging and the eye covers no label row's middle. Same size as before, half a link marker.
+        /// of the radius) at <see cref="OverlappedLinkCircleView.EyeArcAngle"/>, the top right, where a window's close
+        /// button is (user, 2026-12-04), among the slots of the links to sections above. The links keep their centred layout;
+        /// a link that would land on the eye skips past it (<see cref="OverlappedLinkCircleView.UpperArcAngles"/>), which
+        /// takes three or more links above. The centre stays free for dragging. Same size as before, half a link marker.
         /// </summary>
         internal static (GeometryVector2 Center, double Radius) OnLinkArc(Circle circle) =>
-            (new GeometryVector2(circle.Center.X + OverlappedLinkCircleView.LinkArcFraction * circle.Radius, circle.Center.Y),
+            (new GeometryVector2(circle.Center.X + OverlappedLinkCircleView.LinkArcFraction * circle.Radius * Math.Sin(OverlappedLinkCircleView.EyeArcAngle),
+                                 circle.Center.Y + OverlappedLinkCircleView.LinkArcFraction * circle.Radius * Math.Cos(OverlappedLinkCircleView.EyeArcAngle)),
              LabelLayout.CircleMarkerRadius * circle.Radius * FractionOfLinkMarker);
 
         /// <summary>The eye of a polygon in world units: inside it, at its largest inscribed circle.</summary>
