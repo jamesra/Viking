@@ -41,6 +41,23 @@
             Description  = 'nginx: SNI passthrough on 443 to every Viking service, ACME HTTP-01 webroot and https redirect on 80'
         }
 
+        'viking-docs' = @{
+            Engine       = 'compose'
+            RepoRootVar  = 'VIKING_REPO_ROOT_HOST'
+            ComposeFiles = @('Servers/docs/docker-compose.yml')
+            Profiles     = @()
+            # Joins viking-proxy's network (viking-proxy_default): start viking-proxy first. The proxy routes the
+            # bare domain here only when its run env sets VIKING_UPSTREAM_LANDING=viking-docs:8450.
+            Required     = @('VIKING_DOMAIN', 'TLS_CERT_NAME')
+            Example      = 'deploy/examples/example.viking-docs.run.env'
+            Secrets      = @()
+            # Not published on the host; the compose healthcheck probes https://127.0.0.1:8450/ in the container.
+            HealthUrl    = ''
+            Ports        = @()
+            Os           = @('linux')
+            Description  = 'Documentation site on the bare domain: nginx (TLS on 8450, passed through by viking-proxy) plus a git sync of the built site'
+        }
+
         'viking-certs' = @{
             Engine       = 'compose'
             RepoRootVar  = 'VIKING_REPO_ROOT_HOST'

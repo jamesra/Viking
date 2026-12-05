@@ -61,5 +61,26 @@ Checks::
    docker compose -p viking-proxy exec viking-proxy nginx -T | less
    openssl s_client -connect <host>:443 -servername annotation.<domain> </dev/null | openssl x509 -noout -subject
 
+Documentation site (viking-docs)
+===============================
+
+The ``viking-docs`` stack (``Servers/docs/``) serves the documentation site on the bare domain. Its nginx
+terminates TLS on port 8450 with the shared certificate (``/certs/<TLS_CERT_NAME>/``) and is reached
+only by the proxy, by name on the proxy's network; no host port is published. ``viking-docs-sync``
+fetches ``DOCS_BRANCH`` of ``DOCS_REPO`` (a built site) every ``DOCS_INTERVAL`` seconds into
+``Data/viking-docs/releases/<sha>`` and switches the ``current`` link to it, keeping three releases. A
+failed fetch keeps the current site. With ``DOCS_REPO`` empty it serves only the placeholder, a copy of
+the proxy's landing page (``Servers/docs/placeholder/``).
+
+#. Start ``viking-proxy`` first (``viking-docs`` joins its network), then ``stack.ps1 up viking-docs``.
+#. In ``Run/viking-proxy/viking-proxy.run.env`` set ``VIKING_UPSTREAM_LANDING=viking-docs:8450``, and
+   ``VIKING_UPSTREAM_DEFAULT=viking-docs:8450`` if clients without SNI (load-balancer health checks)
+   should get the site too; then ``stack.ps1 restart viking-proxy``.
+#. Check: ``openssl s_client -connect <host>:443 -servername <domain> </dev/null`` shows the
+   certificate, and ``curl -sI https://<domain>/`` returns 200.
+
+To go back, unset the two proxy keys and restart the proxy. Without the ``viking-docs`` stack the proxy
+is unchanged. The settings are in ``deploy/examples/example.viking-docs.run.env``.
+
 The routing was ported from the Nginx Proxy Manager ``stream.conf`` and ``custom/http.conf`` of the
 old single-host setup. Its ``rogue1`` route and the HTTP-terminated proxy hosts are not carried over.

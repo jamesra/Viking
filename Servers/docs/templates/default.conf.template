@@ -1,0 +1,37 @@
+# Rendered by the nginx image's envsubst into /etc/nginx/conf.d/default.conf (TLS_CERT_NAME and
+# VIKING_* only). The documentation site for the bare domain; viking-proxy passes TLS through to 8450.
+# default_server: clients that send no SNI (load-balancer health checks) get the site too.
+
+server {
+    listen 8450 ssl default_server;
+    http2 on;
+    server_name ${VIKING_HOSTNAME_LANDING};
+
+    ssl_certificate     /certs/${TLS_CERT_NAME}/fullchain.pem;
+    ssl_certificate_key /certs/${TLS_CERT_NAME}/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+
+    gzip on;
+    gzip_vary on;
+    gzip_types text/plain text/css application/javascript application/json image/svg+xml;
+
+    # current -> releases/<sha> (or releases/placeholder), switched atomically by viking-docs-sync.
+    root /srv/docs/current;
+    index index.html;
+    error_page 404 /404.html;
+
+    # A location with its own add_header drops the server-level ones, so each location repeats them.
+    location / {
+        try_files $uri $uri/ $uri.html =404;
+        add_header Cache-Control "public, max-age=300" always;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options nosniff always;
+    }
+
+    # Sphinx's hashed static assets.
+    location ~ ^/(_static|_images)/ {
+        add_header Cache-Control "public, max-age=86400" always;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options nosniff always;
+    }
+}
