@@ -168,6 +168,20 @@ namespace WebAnnotation.UI
         }
 
         /// <summary>
+        /// The fade (<see cref="FadeIn(object)"/>) of every hidden key <paramref name="keyMatches"/> accepts, of any kind:
+        /// locations, rings, links. What the open eye button shows for, so a new kind of hidden view needs no change there.
+        /// </summary>
+        public List<float> FadeIns(Func<object, bool> keyMatches)
+        {
+            lock (gate)
+            {
+                Prune();
+                DateTime now = utcNow();
+                return [.. entryByKey.Where(e => keyMatches(e.Key)).Select(e => FadeOf(e.Value, now))];
+            }
+        }
+
+        /// <summary>
         /// True when <paramref name="key"/> belongs to one of <paramref name="locationIds"/>: the location itself, a ring
         /// seeded by it, or a location link with an end there. Structure links are not tied to a section and always match.
         /// </summary>

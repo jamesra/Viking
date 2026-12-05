@@ -17,9 +17,9 @@ namespace WebAnnotation
 {
     /// <summary>
     /// The open-eye button in the viewer's top left corner, the counterpart of the closed eyes: shown while the
-    /// default command runs and a location in view is hidden (Del or a closed eye). Clicking it brings back everything hidden
-    /// on the section. It fades out as the last hidden location in view fades back in, at the same rate, and takes no click
-    /// once it has started to fade.
+    /// default command runs and anything on the section is hidden (Del or a closed eye): a location, an auto-segmentation
+    /// ring, a link (<c>AnnotationOverlay.RevealScope</c>). Clicking it brings back everything in that scope. It fades out as
+    /// the last hidden one fades back in, at the same rate, and takes no click once it has started to fade.
     /// </summary>
     internal static class RevealHiddenButtonLayout
     {
@@ -86,11 +86,34 @@ namespace WebAnnotation
         private bool RevealHiddenButtonAllowed =>
             _Parent is not null && _Parent.ShowOverlays && IsCommandDefault();
 
-        /// <summary>Works out the open eye's opacity from the section's locations in view, before hidden ones are dropped.</summary>
-        private void UpdateRevealHiddenButton(IEnumerable<LocationCanvasView> locationsInView)
+        /// <summary>The adjacent sections' locations in view last frame, before hidden ones were dropped.</summary>
+        private HashSet<long> revealAdjacentLocationIds = [];
+
+        /// <summary>
+        /// The one scope of the open eye, for showing it and for what it brings back: every hidden key, of any kind
+        /// (<see cref="TemporarilyHiddenAnnotations.KeyOf"/>: a location, an auto-segmentation ring, a link), that touches a
+        /// location of the current section or an adjacent section's location in view (<see cref="TemporarilyHiddenAnnotations.KeyTouches"/>).
+        /// Asking the store for hidden keys, rather than the views drawn for their fades, covers whatever can be hidden
+        /// (user, 2026-12-04: a hidden proposal did not show the eye).
+        /// </summary>
+        private Func<object, bool> RevealScope()
         {
+            HashSet<long> ids = [.. revealAdjacentLocationIds];
+            if (GetAnnotationsForSection(CurrentSectionNumber) is SectionAnnotationsView section)
+                ids.UnionWith(section.GetLocations().Select(view => view.ID));
+
+            return key => TemporarilyHiddenAnnotations.KeyTouches(key, ids);
+        }
+
+        /// <summary>
+        /// Works out the open eye's opacity from every hidden key in its scope (<see cref="RevealScope"/>);
+        /// <paramref name="adjacentInView"/> are the adjacent sections' locations in view, before hidden ones are dropped.
+        /// </summary>
+        private void UpdateRevealHiddenButton(IEnumerable<LocationCanvasView> adjacentInView)
+        {
+            revealAdjacentLocationIds = [.. adjacentInView.Select(view => view.ID)];
             revealHiddenButtonOpacity = RevealHiddenButtonAllowed && !hiddenAnnotations.IsEmpty
-                ? RevealHiddenButtonLayout.Opacity(locationsInView.Select(view => hiddenAnnotations.FadeIn(view)).Where(fade => fade < 1f))
+                ? RevealHiddenButtonLayout.Opacity(hiddenAnnotations.FadeIns(RevealScope()).Where(fade => fade < 1f))
                 : 0f;
         }
 
@@ -112,15 +135,10 @@ namespace WebAnnotation
             { HoverKey = revealHiddenButtonKey };
         }
 
-        /// <summary>Starts every hidden annotation on the current section fading back in.</summary>
+        /// <summary>Starts everything hidden in the open eye's scope (<see cref="RevealScope"/>) fading back in.</summary>
         private void RevealHiddenOnSection()
         {
-            SectionAnnotationsView? section = GetAnnotationsForSection(CurrentSectionNumber);
-            if (section is null)
-                return;
-
-            HashSet<long> ids = [.. section.GetLocations().Select(view => view.ID)];
-            int restored = hiddenAnnotations.RestoreAll(key => TemporarilyHiddenAnnotations.KeyTouches(key, ids));
+            int restored = hiddenAnnotations.RestoreAll(RevealScope());
             System.Diagnostics.Trace.WriteLine($"Open eye restored {restored} hidden annotations on section {CurrentSectionNumber}");
             ScheduleHiddenAnnotationRedraw();
             InvalidateParent();

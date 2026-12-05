@@ -3416,9 +3416,9 @@ break;
 
             ICollection<LocationCanvasView> Locations = currentSectionAnnotations.GetLocations(scene.VisibleWorldBounds);
             List<LocationCanvasView> locationsInScene = [.. HiddenStructureTypes.ExcludeLocations(HiddenStructures.ExcludeLocations(FindVisibleLocations(Locations, scene), hiddenStructures))];
-            UpdateRevealHiddenButton(locationsInScene);
             List<LocationCanvasView> listLocationsToDraw = hiddenAnnotations.VisibleToDraw(locationsInScene);
             ICollection<LocationCanvasView> RefLocations = currentSectionAnnotations.AdjacentLocationsNotOverlappedInRegion(Bounds);
+            UpdateRevealHiddenButton(RefLocations);
             List<LocationCanvasView> listVisibleNonOverlappingLocationsOnAdjacentSections = hiddenAnnotations.VisibleToDraw(HiddenStructureTypes.ExcludeLocations(HiddenStructures.ExcludeLocations(FindVisibleLocations(RefLocations, scene), hiddenStructures))); //Find the locations on the adjacent sections
 
             //Draw all of the locations on the current section

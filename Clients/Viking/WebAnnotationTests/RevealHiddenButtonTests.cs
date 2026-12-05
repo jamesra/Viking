@@ -10,7 +10,7 @@ using WebAnnotation.UI;
 namespace WebAnnotationTests
 {
     /// <summary>
-    /// The open-eye button at the top left in pen mode: shown while a location in view is hidden, fading out as the last one
+    /// The open-eye button at the top left: shown while anything on the section is hidden, fading out as the last one
     /// fades in, clickable only before that fade starts, and bringing back everything hidden on the section.
     /// </summary>
     [TestClass]
@@ -36,6 +36,29 @@ namespace WebAnnotationTests
             float opacity = RevealHiddenButtonLayout.Opacity([0.9f, 0.3f]);
             Assert.AreEqual(0.7f, opacity, 1e-6);
             Assert.IsFalse(RevealHiddenButtonLayout.IsClickable(opacity));
+        }
+
+        /// <summary>
+        /// The button asks the store for every hidden key in scope, so a hidden auto-segmentation ring shows it as a hidden
+        /// location does (user, 2026-12-04: hiding a proposal with its eye showed no open eye).
+        /// </summary>
+        [TestMethod]
+        public void AHiddenRingAloneShowsTheButtonAndIsBroughtBack()
+        {
+            DateTime now = new(2026, 12, 4, 12, 0, 0, DateTimeKind.Utc);
+            TemporarilyHiddenAnnotations hidden = new(() => now);
+            hidden.Hide(new TemporarilyHiddenAnnotations.RingKey(5), TimeSpan.FromSeconds(60));
+            hidden.Hide(new TemporarilyHiddenAnnotations.RingKey(8), TimeSpan.FromSeconds(60));
+
+            HashSet<long> section = [5];
+            Func<object, bool> scope = key => TemporarilyHiddenAnnotations.KeyTouches(key, section);
+            CollectionAssert.AreEqual(new[] { 0f }, hidden.FadeIns(scope), "only the ring seeded on this section");
+            Assert.AreEqual(1f, RevealHiddenButtonLayout.Opacity(hidden.FadeIns(scope)));
+
+            Assert.AreEqual(1, hidden.RestoreAll(scope));
+            now += TimeSpan.FromSeconds(10);
+            Assert.AreEqual(0f, RevealHiddenButtonLayout.Opacity(hidden.FadeIns(scope)), "gone once the ring is back");
+            Assert.IsTrue(hidden.IsHidden(new TemporarilyHiddenAnnotations.RingKey(8)), "another section's ring stays hidden");
         }
 
         [TestMethod]
