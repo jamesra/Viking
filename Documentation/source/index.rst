@@ -43,6 +43,7 @@ Contents
    Server Operation Documentation <server/toctree>
    Deployment <deployment/toctree>
    About <about>
+   Decision Records (explanation) <decisions/index>
    
 Account creation
 ================

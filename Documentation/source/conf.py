@@ -30,7 +30,8 @@ extensions = ['sphinx.ext.autodoc',
               'sphinxcontrib.httpdomain',
               'sphinx.ext.autosummary',
               'sphinxarg.ext',
-              'sphinx.ext.intersphinx']
+              'sphinx.ext.intersphinx',
+              'myst_parser']
 
 
 # Add any paths that contain templates here, relative to this directory.
@@ -38,7 +39,7 @@ templates_path = [u'_templates']
 
 
 # The suffix of source filenames.
-source_suffix = '.rst'
+source_suffix = ['.rst', '.md']
 
 # The encoding of source files.
 source_encoding = u'utf-8-sig'
