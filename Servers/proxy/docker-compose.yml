@@ -67,6 +67,9 @@ services:
       VIKING_UPSTREAM_SEGMENTATIONDEMO: ${VIKING_UPSTREAM_SEGMENTATIONDEMO:-${VIKING_COMPUTE_HOST:-host.docker.internal}:40444}
       # Legacy IIS host (WCF annotation, OData, DataExport, tiles).
       VIKING_UPSTREAM_WEBSVC: ${VIKING_UPSTREAM_WEBSVC:-${VIKING_IIS_HOST:-host.docker.internal}:443}
+      # The bare domain (VIKING_HOSTNAME_LANDING). Default: the built-in landing page (landing.conf).
+      # Set to a container's TLS port (e.g. viking-docs:8450) to pass it through instead.
+      VIKING_UPSTREAM_LANDING: ${VIKING_UPSTREAM_LANDING:-127.0.0.1:8444}
       # Unknown SNI names.
       VIKING_UPSTREAM_DEFAULT: ${VIKING_UPSTREAM_DEFAULT:-${VIKING_IIS_HOST:-host.docker.internal}:443}
       # host:port for plain HTTP to the IIS host (e.g. iis-host:80). Empty = websvc on :80 redirects to https.

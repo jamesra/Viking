@@ -16,6 +16,10 @@ Port 443
    ``VIKING_UPSTREAM_<SERVICE>`` (``host:port`` of the service's own TLS port). Unknown names go to
    ``VIKING_UPSTREAM_DEFAULT`` (the IIS host). Upstreams are resolved per connection, so a host that is
    down does not stop the proxy.
+   The bare domain (``VIKING_HOSTNAME_LANDING``) goes to ``VIKING_UPSTREAM_LANDING``. Unset, that is
+   ``127.0.0.1:8444``, a static landing page the proxy serves itself (``templates/landing.conf.template``,
+   TLS-terminated with the shared certificate). Set it to a container's own TLS port, such as the docs
+   site (``viking-docs:8450``), to pass the bare domain through like every other name.
 
 Port 80
    ``/.well-known/acme-challenge/`` from the ``viking-certs`` webroot (HTTP-01), ``/healthz``, a
@@ -45,6 +49,7 @@ GALLERY, TEM, SEM      ``host.docker.internal:8442``               web (gallery-
 SEGMENTATION           ``${VIKING_COMPUTE_HOST}:40443``            compute
 SEGMENTATIONDEMO       ``${VIKING_COMPUTE_HOST}:40444``            compute
 SEGMENTATION models    lines in ``models.d/segmentation.map``      compute (written by ``stack.ps1 viking-segmentation model``)
+LANDING                ``127.0.0.1:8444``                          proxy (built-in landing page)
 WEBSVC, DEFAULT        ``${VIKING_IIS_HOST}:443``                  iis
 =====================  ==========================================  ===============================
 
