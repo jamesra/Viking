@@ -19,6 +19,8 @@ gained from about 2026-10-20 on. Earlier changes are not listed.
 
 ## 1.2.111 — not yet released
 
+* **Fix: unchanged structure types are not saved.** Pressing **OK** in a structure type's properties without changing anything queued the type for saving as if it had been edited. Now only a changed name, code, notes, colour or parent is saved.
+<!-- WebAnnotationModel: StructureTypeObj Name/Notes/Code/Abstract/AllowedShapes setters return on an unchanged value, as ParentID and Color did; AllowedShapes getter read itself (StackOverflow on any read) and now reads _AllowedShapes. -->
 <!-- WebAnnotationModel: StructureObj.Notes setter marks a local edit only when the value differs, as Verified/Confidence and the WCF client's setter do, so the Notes page no longer queues an unchanged structure on OK/Apply. Not user-visible yet: StructureGeneralPage still calls EditAttributes, which marks every time; when that half lands, add a user bullet "OK without changes saves nothing" (Last Editor no longer stamped). -->
 * **Fix: tag changes are saved.** Toggling a tag on a location or structure with a tag hotkey, or editing a structure's tags on its **General** property page, said the tag was changed but did not send it to the server, and the next refresh removed it. Tag changes are now saved like any other edit, and a refresh that arrives before the save keeps them.
 <!-- WebAnnotationModel: LocationObj/StructureObj ToggleAttribute/AddAttributeAsync/RemoveAttributeAsync and StructureObj.EditAttributes call MarkLocalEdit(Attributes); Location/Structure updaters keep Attributes while IsLocallyEdited. SetAttributes stays the server-values path. -->

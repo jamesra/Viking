@@ -62,11 +62,19 @@ namespace WebAnnotationModel.Objects
         }
 
         private string _Name;
+
+        /// <summary>
+        /// Display name. Like every editable field here, assigning the current value is a no-op: no change events and
+        /// no <see cref="DBACTION.UPDATE"/> (the Properties dialog assigns every field on OK).
+        /// </summary>
         public string Name
         {
             get => _Name;
             set
             {
+                if (_Name == value)
+                    return;
+
                 OnPropertyChanging(nameof(Name));
                 _Name = value;
                 MarkLocalEdit(nameof(Name));
@@ -75,11 +83,16 @@ namespace WebAnnotationModel.Objects
         }
 
         private string _Notes;
+
+        /// <summary>Free-text notes. Assigning the current value is a no-op (see <see cref="Name"/>).</summary>
         public string Notes
         {
             get => _Notes;
             set
             {
+                if (_Notes == value)
+                    return;
+
                 OnPropertyChanging(nameof(Notes));
                 _Notes = value;
                 MarkLocalEdit(nameof(Notes));
@@ -109,11 +122,16 @@ namespace WebAnnotationModel.Objects
         }
 
         private string _Code;
+
+        /// <summary>Short code shown on structure labels. Assigning the current value is a no-op (see <see cref="Name"/>).</summary>
         public string Code
         {
             get => _Code;
             set
             {
+                if (_Code == value)
+                    return;
+
                 OnPropertyChanging(nameof(Code));
                 _Code = value;
                 MarkLocalEdit(nameof(Code));
@@ -121,13 +139,20 @@ namespace WebAnnotationModel.Objects
             }
         }
 
-        /// <summary>True when this type is a folder in the type tree, not a creatable annotation type.</summary>
         private bool _Abstract;
+
+        /// <summary>
+        /// True when this type is a folder in the type tree, not a creatable annotation type. Assigning the current
+        /// value is a no-op (see <see cref="Name"/>).
+        /// </summary>
         public bool Abstract
         {
             get => _Abstract;
             set
             {
+                if (_Abstract == value)
+                    return;
+
                 OnPropertyChanging(nameof(Abstract));
                 _Abstract = value;
                 MarkLocalEdit(nameof(Abstract));
@@ -135,13 +160,20 @@ namespace WebAnnotationModel.Objects
             }
         }
 
-        // Getter reads the property, not _AllowedShapes — do not treat as a working bitmask until that is fixed.
         private int _AllowedShapes;
+
+        /// <summary>
+        /// Bitmask of the shapes structures of this type may be drawn with, indexed by the proto's shape enum.
+        /// Assigning the current value is a no-op (see <see cref="Name"/>).
+        /// </summary>
         public int AllowedShapes
         {
-            get => AllowedShapes;
+            get => _AllowedShapes;
             set
             {
+                if (_AllowedShapes == value)
+                    return;
+
                 OnPropertyChanging(nameof(AllowedShapes));
                 _AllowedShapes = value;
                 MarkLocalEdit(nameof(AllowedShapes));
