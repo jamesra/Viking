@@ -137,6 +137,28 @@ namespace ConnectomeDataModelCoreTests
             Assert.True(store.Committed);
         }
 
+        /// <summary>
+        /// A batch that updates one linked location twice used to fail after the commit: the response's links were
+        /// keyed by ID and the repeated ID threw, so the client got Internal for writes that were saved. Every
+        /// result row now carries the location's links.
+        /// </summary>
+        [Fact]
+        public async Task UpdatingALinkedLocationTwiceInOneBatchReturnsLinksOnBothRows()
+        {
+            var store = new FakeDatabase();
+            store.AddLocation(1, z: 10);
+            store.AddLocation(2, z: 11);
+            store.Links.Add((1, 2));
+            using var db = NewContext(store);
+            Track(db, store, 1);
+
+            var response = await NewService(db).Update(Request(Update(1), Update(1)), new TestCallContext());
+
+            Assert.Equal(new[] { true, true }, response.Results.Select(r => r.Success).ToArray());
+            Assert.All(response.Results, r => Assert.Equal(new[] { 2L }, r.Updated.Links.ToArray()));
+            Assert.True(store.Committed);
+        }
+
         [Fact]
         public async Task CreatingWithARepeatedPeerSavesOneLink()
         {

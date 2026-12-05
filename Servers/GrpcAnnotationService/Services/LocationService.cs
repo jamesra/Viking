@@ -698,13 +698,17 @@ namespace gRPCAnnotationService
             if (links.Count == 0)
                 return;
 
-            var byId = locations.ToDictionary(l => l.Id);
+            // A batch may repeat an ID (two updates of one location); every copy gets the links.
+            var byId = locations.ToLookup(l => l.Id);
             foreach (var link in links)
             {
-                if (byId.TryGetValue(link.A, out var a) && !a.Links.Contains(link.B))
-                    a.Links.Add(link.B);
-                if (link.B != link.A && byId.TryGetValue(link.B, out var b) && !b.Links.Contains(link.A))
-                    b.Links.Add(link.A);
+                foreach (var a in byId[link.A])
+                    if (!a.Links.Contains(link.B))
+                        a.Links.Add(link.B);
+                if (link.B != link.A)
+                    foreach (var b in byId[link.B])
+                        if (!b.Links.Contains(link.A))
+                            b.Links.Add(link.A);
             }
         }
 
