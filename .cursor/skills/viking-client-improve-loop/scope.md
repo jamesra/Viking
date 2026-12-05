@@ -9,7 +9,7 @@ Each wake works one track. The scout rotates tracks as well as categories (see [
 | Track | Repo / branch | Paths | Build and test |
 |-------|---------------|-------|----------------|
 | **Client** (WCF) | `d:\src\git\Viking-Net4.8` / `Net4.8` | `Clients/Viking`, `Clients/MonogameTestbed`, shared client libraries those compile, `Clients/VikingBenchmarks` | Viking (net48), MonogameTestbed (net9.0), covering test projects |
-| **Docs** | `d:\src\git\Viking-Net4.8` / `Net4.8` | see [docs.md](docs.md) | documented commands actually run |
+| **Docs** | `d:\src\git\Viking-Net4.8` / `Net4.8`; new tutorials, how-tos and explanations in `d:\src\git\connectomes-docs` / `main` | see [docs.md](docs.md) | documented commands actually run; Sphinx build of the repo changed |
 | **Architecture** | `d:\src\git\Viking-Net4.8` / `Net4.8` | the projects in `Clients/Viking.sln` and the shared libraries they reference; `Clients/VikingArchitectureTests`; `Documentation/source/Client/architecture.rst` | `VikingArchitectureTests` (net48), graph rebuilt from the `.csproj` files ([core/architecture.md](core/architecture.md)) |
 
 ## Rules

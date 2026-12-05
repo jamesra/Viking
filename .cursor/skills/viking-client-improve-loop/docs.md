@@ -15,11 +15,14 @@ Readers are lab members who run Viking to trace cells and their connections, and
 
 | Kind | Where |
 |------|-------|
-| Tutorial, how-to, reference, explanation | Sphinx docs in `Documentation/source/` (`Client/` for the viewer) |
+| New tutorial, how-to and explanation pages | the umbrella site https://connectomes.pitt.edu/: `D:\src\git\connectomes-docs\source\` (branch `main`), each page with `page-kind:` front matter (James, 2026-12-05: new docs from agents go on the umbrella) |
+| Client reference (settings, commands, hotkeys, version history) | Sphinx docs in `Documentation/source/Client/`, next to the code |
 | What it is, how to build | `README.md` |
 | User-visible changes | `VikingChangelog.md` (the `user-changelog` rule) |
 | Decision records | `Documentation/source/decisions/NNNN-short-slug.md` (MyST Markdown), listed by a glob toctree in `Documentation/source/decisions/index.md` ([core/decision-records.md](core/decision-records.md)); the first record's commit adds `myst_parser` to `Documentation/source/conf.py` if it is missing |
 | Architecture page | `Documentation/source/Client/architecture.rst` ([core/architecture.md](core/architecture.md)) |
+
+Moving an existing client page to the umbrella: in the same change, remove it from `Documentation/source/`, leave a link to its new place, and update `connectomes-docs/source/reference/what-lives-where.md` (or ask the docs editor session, git-d5). Stage by path in each repo.
 
 Reference pages for hotkeys and mouse or pen help come from their `KeyBinding` tables and `HelpEntry` lists (the
 `help-entries` rule); generate them rather than copying.
