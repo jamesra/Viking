@@ -30,7 +30,7 @@ version recorded in Clients/Viking/Viking/Viking.csproj when that work shipped. 
 Documentation/source/Client/versionhistory.rst.
 -->
 
-## 1.2.156 — not yet released
+## 1.2.156 — 2026-12-04 (Viking Test, unsigned)
 
 * **Fix: moving the mouse over annotations no longer freezes Viking for a second or two.** The help bar under the image rebuilt itself once per help line each time the pointer reached a different annotation.
 <!-- HelpBar.OnCollectionChanged queues one Rebuild per burst (Dispatcher, Background) and skips it when the arranged entries are unchanged; DefaultCommand.RefreshHelpForWorldPosition refills ObservableHelp with Clear + one Add per entry. 1.8 s UI freeze caught by the Debug UI hang watchdog, user, 2026-12-04. -->
