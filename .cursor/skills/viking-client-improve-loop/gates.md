@@ -70,7 +70,10 @@ screen.
   Geometry/Geometry.Core and VolumeModel below WebAnnotationModel, below the viewer (NGVV, WebAnnotation),
   below `Viking.exe`; no library references `Viking.exe` or a test project; Geometry and VolumeModel reference no UI or
   MonoGame assembly.
-- **Page:** `Documentation/source/Client/architecture.rst`, figure from a Graphviz or Mermaid source kept next to it.
+- **Pages:** `Documentation/source/Client/architecture.rst` is the C4 component page for this repo's client projects
+  (the layers above), with a figure from a Graphviz or Mermaid source kept next to it. The context and container page
+  is on the umbrella site (connectomes-docs); check there only the containers this repo builds (the WCF Viking client,
+  the WCF annotation server). Until each matches the graph, it is a standing A2 candidate.
 
 ## Executable doc checks: client commands
 

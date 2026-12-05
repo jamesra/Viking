@@ -42,13 +42,19 @@ accepted it, cited next to the exemption ([decision-records.md](decision-records
 
 ## The architecture page
 
-One page in the repo's docs, at C4 context and container level (Brown, *The C4 model*, https://c4model.com): the
-system, its users and neighbouring systems, then its containers (applications, services, databases, libraries the
-loop names as containers) and the dependencies between them. Its figure is generated from source the repo keeps
-(Mermaid, PlantUML or Graphviz), so a wake can regenerate it. It is an Explanation page in the Diátaxis split and
-links to the decision records that shaped it.
+C4 levels (Brown, *The C4 model*, https://c4model.com) live in two places ([docs-standard.md](docs-standard.md) Where
+pages go):
 
-The check: every container on the page maps to nodes of the graph and every top-level node maps to a container; each
+- **Context and container** (the system, its users and neighbouring systems; its applications, services, databases
+  and the dependencies between them) are on the umbrella site, connectomes-docs, shared by every repo.
+- **Component** (the repo's own projects or packages and their dependencies) is one page in the repo, which the loop
+  names.
+
+Figures are generated from source kept next to the page (Mermaid, PlantUML or Graphviz), so a wake can regenerate
+them. Both are Explanation pages and link to the decision records that shaped them.
+
+The check (on the repo's component page, and on the umbrella's container page for the containers this repo builds):
+every container or component on the page maps to nodes of the graph and every top-level node maps to a container; each
 arrow on the page is backed by at least one edge, and no edge between containers is missing an arrow. Record each
 difference in `architecture.pageMismatches`.
 
