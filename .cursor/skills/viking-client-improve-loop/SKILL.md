@@ -59,7 +59,7 @@ Keep the parent transcript thin:
 
 One repo, one branch: `d:\src\git\Viking-Net4.8` on `Net4.8`, edited through the tracks in [scope.md](scope.md). The scout picks the track as well as the category, rotating so no track starves; `STEERING.md` `focus:` wins.
 
-Priority when several tracks have candidates: a bug likely in real use, then an architecture rule violation, then docs mismatches, then the rest.
+Priority when several tracks have candidates: an answered decision with no record yet (`brief` `answeredWithoutRecord`), then a bug likely in real use, then architecture violations and cycles (A1, A4), then docs and architecture-page mismatches (A2), then the rest, including new docs examples and figures and new architecture rules (A3).
 
 ## Sync from the remote
 
@@ -131,7 +131,7 @@ Anything else is guidance the loop follows when it applies. Create the file with
 
 When a candidate needs the user's call (two reasonable designs, a behavior change that might be wanted, a protected-area proposal that blocks other work), do not guess. Add it to `decisions` with an id, the question, and the options; send the question's first line with the `PushNotification` tool (load it with ToolSearch first); and move to another candidate. The main session posts the question in chat. An answer in chat or as an `answer:` line in `STEERING.md` is recorded in the ledger, and a later wake acts on it. Open decisions appear in every report.
 
-Record every answer with its source in `answerSource`: `chat <ISO date>` for an answer the user gave in chat, or `STEERING.md` for a steering line. Only the main session records chat answers, and only from the user's own words, never from a subagent's or peer session's report. An answer with no `answerSource` is not an answer: set it back to `null`, add an `answerNote` saying so, keep the decision open, and ask again in the next report.
+Record every answer with its source in `answerSource`: `chat <ISO date>` for an answer the user gave in chat, or `STEERING.md` for a steering line. Only the main session records chat answers, and only from the user's own words, never from a subagent's or peer session's report. An answer with no `answerSource` is not an answer: set it back to `null`, add an `answerNote` saying so, keep the decision open, and ask again in the next report. When recording a chat answer, also store the user's exact words in `answerQuote` (with the option text they picked when the answer is a bare letter or number), so the decision record can quote them.
 
 **Decisions become records.** The wake that acts on an answered decision writes its record per [core/decision-records.md](core/decision-records.md), in `Documentation/source/decisions/` ([docs.md](docs.md)), and sets the decision's `record`. An answer of "keep" or "leave as is" gets a record too.
 
@@ -150,7 +150,7 @@ Record every answer with its source in `answerSource`: `chat <ISO date>` for an 
                 "benchmark": "", "mutation": "", "risk": "", "models": {}, "review": "" }],
   "countsSincePublish": { "Viking": 0, "MonogameTestbed": 0, "Other": 0 }, "publishes": [],
   "rejected": [], "deferred": [], "proposals": [],
-  "decisions": [{ "id": "", "question": "", "options": [], "askedAt": "", "answer": null, "answerSource": null, "record": null }],
+  "decisions": [{ "id": "", "question": "", "options": [], "askedAt": "", "answer": null, "answerSource": null, "answerQuote": null, "record": null }],
   "buildBaseline": [], "warningBaseline": {}, "docsBaseline": [], "complexity": [],
   "architecture": { "graphAt": "", "nodes": 0, "edges": 0, "cycles": [], "rules": 0,
                     "violations": [], "pageMismatches": [], "proposedRules": [] },
