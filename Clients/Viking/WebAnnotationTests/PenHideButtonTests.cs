@@ -38,39 +38,40 @@ namespace WebAnnotationTests
         }
 
         [TestMethod]
-        public void EyeOnACircleSitsJustOutsideItsRimAtTheTopRight()
+        public void EyeOnACircleSitsAtTheRightEndOfItsLinkArc()
         {
             Circle circle = new(new Vector2(100, 100), 60);
-            (Vector2 center, double radius) = PenHideButtonLayout.OnRim(circle, new Vector2(1, 1), (_, _) => true);
+            (Vector2 center, double radius) = PenHideButtonLayout.OnLinkArc(circle);
 
             Assert.AreEqual(PenHideButtonLayout.InsideCircle(circle).Radius, radius, 1e-9, "the same size as before");
-            Assert.AreEqual(60 + radius * (1 + PenHideButtonLayout.RimGap), Vector2.Distance(center, circle.Center), 1e-9, "outside the rim, a small gap from it");
-            Assert.AreEqual(center.X - 100, center.Y - 100, 1e-9, "at 45 degrees");
-            Assert.IsTrue(center.X > 100 && center.Y > 100, "up and to the right (world y is up)");
+            Assert.AreEqual(new Vector2(100 + 0.75 * 60, 100), center, "3 o'clock on the link arc, inside the rim");
+            Assert.IsTrue(Vector2.Distance(center, circle.Center) + radius < 60, "wholly inside the circle");
         }
 
+        /// <summary>
+        /// Links above keep their centred layout and never cover the eye: up to six fit beside it unmoved, from seven on a
+        /// link that would land on it skips to the next slot (user, 2026-12-04).
+        /// </summary>
         [TestMethod]
-        public void EyeOnACircleMovesAroundTheRimToTheNearestClearSpot()
+        public void LinksAboveKeepTheirLayoutAndSkipOverTheEye()
         {
-            Circle circle = new(new Vector2(0, 0), 60);
-            // A neighbour covers the top right quarter: 30 to 90 degrees and 0 touch it; -15 (60 degrees from the top
-            // right, tried before 105) is the nearest clear step.
-            (Vector2 center, _) = PenHideButtonLayout.OnRim(circle, new Vector2(1, 1), (spot, r) => !(spot.X > -r && spot.Y > -r));
-            Assert.AreEqual(-15, Math.Atan2(center.Y, center.X) * 180 / Math.PI, 1e-6);
+            const double markerRadius = 1.0 / 6;
+            double step = markerRadius / (0.75 * Math.PI / 2);
+            (Vector2 eye, double eyeRadius) = PenHideButtonLayout.OnLinkArc(new Circle(new Vector2(0, 0), 1));
 
-            // An adjacent section's small circle on the rim at the top right (R 19445 beside C 15320, user 2026-12-04):
-            // 30 and 60 degrees still touch it, 15 is the nearest clear step.
-            Circle marker = new(new Vector2(60 * Math.Cos(Math.PI / 4), 60 * Math.Sin(Math.PI / 4)), 20);
-            (Vector2 beside, _) = PenHideButtonLayout.OnRim(circle, new Vector2(1, 1),
-                (spot, r) => Vector2.Distance(spot, marker.Center) >= r + marker.Radius);
-            Assert.AreEqual(15, Math.Atan2(beside.Y, beside.X) * 180 / Math.PI, 1e-6);
-
-            // Nowhere clear: the top right anyway.
-            (Vector2 fallback, _) = PenHideButtonLayout.OnRim(circle, new Vector2(1, 1), (_, _) => false);
-            Assert.AreEqual(fallback.X, fallback.Y, 1e-9);
-            Assert.IsTrue(fallback.X > 0);
+            for (int count = 1; count <= 14; count++)
+            {
+                double[] angles = WebAnnotation.View.OverlappedLinkCircleView.UpperArcAngles(count, step, markerRadius);
+                double half = count / 2, offset = ((double)(1 - count) % 2) * (step / 2);
+                for (int i = 0; i < count; i++)
+                {
+                    Vector2 marker = new(0.75 * Math.Sin(angles[i]), 0.75 * Math.Cos(angles[i]));
+                    Assert.IsTrue(Vector2.Distance(marker, eye) >= markerRadius + eyeRadius, $"{count} links: link {i} covers the eye");
+                    if (count <= 6)
+                        Assert.AreEqual(((i - half) * step - offset) * Math.PI, angles[i], 1e-12, $"{count} links keep the centred layout");
+                }
+            }
         }
-
 
         [TestMethod]
         public void EyeOnAPolygonIsInsideIt()

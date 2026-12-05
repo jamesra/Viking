@@ -147,6 +147,9 @@ namespace WebAnnotation.View
 
         public ICanvasView GetAnnotationAtPosition(Geometry.Vector2 position) => PickableLinkViews.FirstOrDefault(l => l.Contains(position));
 
+        /// <summary>The marker discs, hidden or not, so a circle's hide eye can sit clear of them.</summary>
+        public IEnumerable<Circle> MarkerCircles => linkViews.Select(l => l.Circle);
+
         /// <summary>Every marker under <paramref name="position"/>, hidden or not, so Del and Insert can pick one by its link.</summary>
         public IEnumerable<OverlappedLocationLinkView> LinkViewsAt(Geometry.Vector2 position) => linkViews.Where(l => l.Contains(position));
 
@@ -181,6 +184,43 @@ namespace WebAnnotation.View
             return listCircles;
         }
 
+        /// <summary>Distance of the link markers' arc from a circle's centre, as a fraction of its radius.</summary>
+        internal const double LinkArcFraction = 0.75;
+
+        /// <summary>
+        /// The angles, in radians clockwise from 12 o'clock, of <paramref name="count"/> markers on a circle's top arc: centred
+        /// on 12 o'clock, <paramref name="stepSize"/> (in half turns) apart. A slot whose marker (radius
+        /// <paramref name="markerRadiusFraction"/> of the circle's) would overlap the hide eye at the arc's right end
+        /// (<see cref="PenHideButtonLayout.OnLinkArc"/>) is skipped, and that marker and the ones after it
+        /// move one slot on. Only seven or more links above reach the eye (user, 2026-12-04: skip over it; two rows of
+        /// smaller markers would be the fuller answer if it ever matters).
+        /// </summary>
+        internal static double[] UpperArcAngles(int count, double stepSize, double markerRadiusFraction)
+        {
+            double halfCount = count / 2;
+            double angleOffset = ((double)(1 - count) % 2) * (stepSize / 2);
+            double eyeRadiusFraction = LabelLayout.CircleMarkerRadius * PenHideButtonLayout.FractionOfLinkMarker;
+
+            bool OnEye(double angle)
+            {
+                double dx = LinkArcFraction * Math.Sin(angle) - LinkArcFraction, dy = LinkArcFraction * Math.Cos(angle);
+                return Math.Sqrt(dx * dx + dy * dy) < markerRadiusFraction + eyeRadiusFraction;
+            }
+
+            double[] angles = new double[count];
+            int slot = 0;
+            for (int i = 0; i < count; i++, slot++)
+            {
+                double angle;
+                while (OnEye(angle = ((slot - halfCount) * stepSize - angleOffset) * Math.PI))
+                    slot++;
+
+                angles[i] = angle;
+            }
+
+            return angles;
+        }
+
         /// <summary>
         /// A linked location overlapping with our location is drawn as a small circle.  This function stores the position of those smaller circles along an arc
         /// </summary>
@@ -200,8 +240,7 @@ namespace WebAnnotation.View
             //Figure out how large link images would be
             double linkRadius = OuterCircle.Radius / 6;
 
-            double linkArcNormalizedDistanceFromCenter = 0.75;
-            double linkArcDistanceFromCenter = linkArcNormalizedDistanceFromCenter * OuterCircle.Radius;
+            double linkArcDistanceFromCenter = LinkArcFraction * OuterCircle.Radius;
             double circumferenceOfLinkArc = linkArcDistanceFromCenter * Math.PI; //Don't multiply by two since we only use top half of circle
 
             double UpperArcLinkRadius = linkRadius;
@@ -227,16 +266,12 @@ namespace WebAnnotation.View
             double UpperArcStepSize = UpperArcLinkRadius / (circumferenceOfLinkArc / 2);
             double LowerArcStepSize = LowerArcLinkRadius / (circumferenceOfLinkArc / 2);
 
-            double halfNumLinksAbove = listLinksAbove.Count / 2;
-            double angleOffset = ((double)(1 - listLinksAbove.Count) % 2) * (UpperArcStepSize / 2);
+            // Links above take the top arc, clear of the hide eye at its right end.
+            double[] upperAngles = UpperArcAngles(listLinksAbove.Count, UpperArcStepSize, UpperArcLinkRadius / OuterCircle.Radius);
             for (int iLocAbove = 0; iLocAbove < listLinksAbove.Count; iLocAbove++)
             {
                 LocationObj linkLoc = listLinksAbove[iLocAbove];
-
-                //Figure out where the link should be drawn. 
-                //Allocate the top 180 degree arc for links above, the bottom 180 for links below
-
-                double angle = ((((iLocAbove - halfNumLinksAbove) * UpperArcStepSize) - angleOffset) * Math.PI); //- angleOffset;
+                double angle = upperAngles[iLocAbove];
 
                 Vector3 positionOffset = new((float)Math.Sin(angle), (float)Math.Cos(angle), 0);
                 positionOffset *= (float)linkArcDistanceFromCenter;
@@ -248,7 +283,7 @@ namespace WebAnnotation.View
             }
 
             double halfNumLinksBelow = listLinksBelow.Count / 2;
-            angleOffset = ((double)(1 - listLinksBelow.Count) % 2) * (LowerArcStepSize / 2);
+            double angleOffset = ((double)(1 - listLinksBelow.Count) % 2) * (LowerArcStepSize / 2);
             for (int iLocBelow = 0; iLocBelow < listLinksBelow.Count; iLocBelow++)
             {
                 LocationObj linkLoc = listLinksBelow[iLocBelow];

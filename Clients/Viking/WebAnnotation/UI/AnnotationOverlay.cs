@@ -3514,7 +3514,7 @@ break;
                 _Parent.Section.ActiveSectionToVolumeTransform);
             cellOverlap.Draw(graphicsDevice, scene);
 
-            DrawPenHideButtons(graphicsDevice, scene, listLocationsToDraw, listVisibleNonOverlappingLocationsOnAdjacentSections);
+            DrawPenHideButtons(graphicsDevice, scene, listLocationsToDraw);
             DrawRevealHiddenButton(graphicsDevice, scene);
             autoPolygonizeController?.Draw(graphicsDevice, scene);
 
