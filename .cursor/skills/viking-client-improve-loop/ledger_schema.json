@@ -1,0 +1,13 @@
+{
+  "keys": [
+    "startedAt", "deadline", "intervalMinutes", "nextWakeAt", "stop",
+    "hotspots", "baselineFailures", "flaky", "baselineNote",
+    "lastCategory", "lastTrack", "emptyWakes", "wakeCount", "compactSummary",
+    "candidate", "commits", "countsSincePublish", "publishes", "publishHolds", "announcements",
+    "rejected", "deferred", "proposals", "decisions", "answers",
+    "buildBaseline", "warningBaseline", "docsBaseline", "complexity", "architecture",
+    "reworked", "mirrorPending", "lastSync", "syncSkips", "modelSubstitutions",
+    "lastReportAt", "reports", "notes"
+  ],
+  "brief": ["countsSincePublish", "mirrorPending", "syncSkips"]
+}

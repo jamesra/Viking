@@ -1,126 +1,113 @@
-# Gates: what a change must pass
+# Gates: the client loop's deltas
 
-Read by the implementer and the reviewer. Protected areas are in [protected.md](protected.md).
+Read by the implementer and the reviewer, together with [core/gates-core.md](core/gates-core.md), which holds the
+shared gates (acceptance list, bug fixes, math, test coverage, baselines, executable doc checks, mutation,
+benchmarks, commit, decisions). This file names the client's tools, builds, traps and publish rules; where it
+disagrees with the core, it wins. Protected areas are in [protected.md](protected.md).
 
-## Accept a change only if all hold
+## Builds
 
-- **Not protected.** The change edits nothing in Protected areas.
-- **Real callers.** Every generalization serves two or more existing call sites. No code for hypothetical callers.
-- **Net simpler.** For refactoring, production code gets shorter, or a rule that lived in several places now lives in one. Performance changes may add a little code if the benchmark gain is real and the code stays readable.
-- **No new flags.** Do not merge methods with a `bool` or mode parameter that picks between old bodies.
-- **Structural, not cosmetic.** Renames, formatting, `var` or style changes, attribute-only edits, and `using` sorting do not count as a wake's change on their own. They may ride along with a structural change in the same lines.
-- **Semantics traps checked.** Records gain value equality (check dictionary keys, `HashSet`, `==`, reference identity). A class becoming a struct changes copy and null behavior. `in` on a non-readonly struct adds defensive copies. LINQ is lazy where a loop was eager. Async changes timing and thread. Check each caller for the trap that applies.
-- **Same behavior.** A test pins the old behavior before the edit and passes after it. Bug fixes are the one exception; they follow Bug fixes.
-- **Reviewable size.** About 300 changed lines at most. Larger work goes to `deferred` with a one-line plan; do a smaller slice now if one exists.
-- **No new warnings.** Each file the change touches ends with no more compiler warnings than `warningBaseline` records for its project. New code builds warning-free; nullable and XML doc warnings count.
-- **Complexity does not grow.** In a file listed in `complexity`, no changed method ends longer than about 60 lines or nested deeper than three levels unless it already was, and an already-over method does not get worse. The gate never requires a split: a method may grow by a few lines when the only way to keep it under the limit is a split that neither removes a copy nor reads more easily (see category 9). Refresh that file's entries in `complexity` after the commit.
-- **Builds everywhere it is used.** Shared-library edits build Viking (.NET Framework 4.8) and MonogameTestbed (.NET 9). `Span<T>` and `ArrayPool<T>` on .NET 4.8 need `System.Memory`/`System.Buffers`; do not add a package only to save a few allocations.
-- **Documentation.** Follow [docs.md](docs.md) (read it once per wake before writing docs): API docs on new or changed code, and any user doc that names a changed script, setting, port, or behavior is updated in the same commit.
-- **Architecture rules hold.** Once `Clients/VikingArchitectureTests` exists, it is green after every change, whatever the track. A change that adds a `ProjectReference` or a cross-project `using` updates `dependencyGraph`; one that adds a layer or an allowed edge updates `Documentation/source/Client/architecture.rst` in the same commit.
-- **Docs are executable where they can be.** A doc change that names a command, script parameter, path, setting, hotkey or menu path is checked by running or resolving it, not by reading it: run the command (or `--help` for a destructive one), check the path exists in the tree, grep the setting or hotkey in its `KeyBinding` table or settings class, and build the Sphinx docs (`Documentation/make.bat html`) with no new warnings when an `.rst` file changed. A check that can run repeatedly (a path or hotkey named in a doc) is better as a test than as a one-off.
+- Shared-library edits build Viking (.NET Framework 4.8) and MonogameTestbed (.NET 9), for every target framework each
+  project declares (a net48 target catches APIs that only modern .NET has, such as `MinBy` or index-from-end).
+- Baseline builds: every solution holding a Client-track project (`Clients/Viking.sln`, `Everything.sln`,
+  `Clients/Viewer.sln`) and every shared library they reference.
+- Warnings count per project; nullable and XML doc warnings count.
+- `Span<T>` and `ArrayPool<T>` on .NET 4.8 need `System.Memory`/`System.Buffers`; do not add a package only to save a
+  few allocations.
 
-If no candidate passes, revert and add `{ path, category, reason }` to `rejected`. Skip rejected paths later unless the code around them changed.
+## C# semantics traps
 
-## Bug fixes
+Records gain value equality (check dictionary keys, `HashSet`, `==`, reference identity). A class becoming a struct
+changes copy and null behavior. `in` on a non-readonly struct adds defensive copies. LINQ is lazy where a loop was
+eager. Async changes timing and thread. On .NET 4.8, records and `init` need an internal `IsExternalInit` shim
+(copy `Clients/Viking/NGVV/IsExternalInit.cs`).
 
-The loop may fix bugs that are likely to occur in real use, without asking first. A bug qualifies when ordinary use, real volume data, or real server responses can reach it:
+## Bug fixes: client specifics
 
-- crashes or unhandled exceptions: null data from the server, empty collections, missing sections or tiles, `nan` transforms;
-- wrong results: off-by-one errors in section or index math, wrong coordinate space, unit or scale mix-ups, culture-sensitive number parsing or formatting, exact `float`/`double` equality, and the math and precision errors below;
-- resource leaks: undisposed graphics resources, GDI objects, or streams, and event subscriptions never removed;
-- concurrency defects: `async void` outside event handlers, `.Result`/`.Wait()` on the UI thread, races on shared state, swallowed exceptions that hide failures.
+- Typical real-use shapes: null data from the server, empty collections, missing sections or tiles, `NaN` transforms;
+  off-by-one in section or index math; undisposed graphics resources, GDI objects or streams, and event subscriptions
+  never removed; `async void` outside event handlers and `.Result`/`.Wait()` on the UI thread.
+- A bug a Viking user could notice gets one line in `VikingChangelog.md` in the same commit (the repo's
+  `user-changelog` rule), so the next Viking Test announcement lists it.
+- The sibling sweep covers this repo's Client-track paths and every shared library they compile. Do not search or
+  edit `d:\src\git\Viking`; the server loop owns it.
 
-Bugs that need contrived input, or that sit only in dead or test-only code, are not worth a wake; log them in `rejected`.
+## Math and precision: client magnitudes
 
-How to fix one:
+Volume coordinates reach the hundreds of thousands of pixels, section numbers run into the thousands, and
+measurements are later converted to physical units (pixels to nm or µm). Coordinate spaces: mosaic, section, volume,
+screen.
 
-1. Reproduce it first with a test that fails on the current code. Prefer a property test that generates the inputs that trigger it. Commit that test only if it passes after the fix; never commit a failing test.
-2. Make the smallest fix that turns the test green without breaking other tests. The rest of the gates still apply.
-3. Fix only the defect. If the fix would change user-visible behavior beyond removing the defect (UI flow, defaults, what gets saved), add it to `decisions` instead.
-4. For a bug a Viking user could notice, add one line to `VikingChangelog.md` in the same commit, so the next Viking Test announcement lists it.
-5. If the bug is in a protected area, or cannot be reproduced outside the UI or a live server, write a proposal with the evidence and the likely fix.
-6. **Sweep for siblings.** Name the defect's pattern in one line (see Bug patterns in [categories.md](categories.md); add the pattern there if it is new). Search this repo, the Client-track paths and every shared library they compile, for other instances, and add each hit to `deferred` with its file, line, and the pattern. Fix only the wake's instance; the hits become later candidates. Do not search or edit `d:\src\git\Viking` for this; the server loop owns it.
+- **Under-precise:** `float` for volume-space coordinates, accumulated transforms or long sums. Use `double` for
+  geometry and measurement. Rendering may keep `float` for MonoGame vertex data; subtract a nearby origin (camera or
+  section offset) in `double` before converting.
+- **Overly precise:** `double` or `decimal` for pixel intensities, colors, tile indices or GPU-bound vertices. Narrow
+  only with a benchmark and a test that results stay within the data's resolution, and only if neighbours in the
+  pathway would not cast back up.
+- **Round trips** include implicit narrowing through `Vector2`/`Vector3` and mixed `float`/`double` arithmetic. Count
+  the conversions a precision change adds or removes along the whole pathway.
 
-## Math and precision
+## Test coverage: client tools and examples
 
-This is scientific code: annotation geometry, section transforms, and measurements feed research results. A math or precision error counts as a bug likely in real use whenever real data can reach it. Check types against the data they hold: volume coordinates reach the hundreds of thousands of pixels, section numbers run into the thousands, and measurements are later converted to physical units.
+- **Property tests: FsCheck**, already referenced by `MonogameTestbed`, `GeometryTests` and `MorphologyMeshTest`; add
+  it to another test project when needed. Keep domain generators (polygons, transforms, section ranges) in the test
+  project. For `float` code compare against `double`; for `double` code against `decimal` or exact rationals where it
+  helps.
+- **Closed sets** here: annotation and location types, command and action types, hotkey actions, pen and
+  barrel-button kinds, store event kinds. `BarrelButtonBindingTests.FormatThenParse_RoundTrips` shows the enumeration.
+- **Batch and boundary** APIs here: store `Add`, `GetObjectsByIDs` and `Save`, `ReviewChangeFeed.ApplyDeletes`,
+  polygon, polyline and curve-fitting constructors over point lists, section range parsing. "Largest real size" is a
+  full section's locations or a contour with thousands of vertices.
+- A test-only wake (category 14) picks hotspots and shared libraries first; it counts toward the six-commit publish
+  only if it would have caught a real defect.
 
-Math errors to look for:
+## Architecture: client tools
 
-- integer division or `int` overflow where a real or 64-bit result is meant (areas, pixel counts, products of tile dimensions);
-- truncation where `Math.Floor` is meant, `%` on negative coordinates, and banker's rounding where away-from-zero is meant;
-- degrees versus radians, and swapped `x`/`y` or row/column order;
-- wrong coordinate space (mosaic, section, volume, screen) or a missing unit conversion (pixels to nm or µm);
-- catastrophic cancellation: subtracting nearly equal large numbers in orientation, area, intersection, or distance tests;
-- normalizing a zero-length vector, inverting a singular or near-singular transform, and `NaN` or infinity spreading silently;
-- long sums that drift (use compensated summation or sum in `double`), and squared distances that overflow `float`;
-- precision round trips: a value narrowed (`double` to `float`, `long` to `int`) to fit one parameter or field, then widened again by the caller or the next step because the rest of the pathway uses the higher precision. The precision is lost for nothing, and every conversion costs time, plus an array copy for buffers. Match the pathway's precision instead: widen the parameter rather than narrowing the data. Being overly precise at one step is better than a lossy round trip. Narrow once, at the true boundary where the lower precision is consumed (GPU upload, file write, display), and check or clamp there when the value can exceed the target's range. This includes implicit narrowing through `Vector2`/`Vector3`, mixed `float`/`double` arithmetic, and floating point to integer or signed to unsigned conversions.
+- **Extractor:** `ProjectReference`s in the `.csproj` files of `Clients/Viking.sln` and the shared libraries they
+  reference, plus cross-project `using`s. Graph in `.loop/architecture-graph.json` beside the ledger.
+- **Rule check:** `Clients/VikingArchitectureTests`, NetArchTest, built for `net48` and run with the other tests.
+  Starting layers (codify only what holds now; see [categories.md](categories.md) Architecture):
+  Geometry/Geometry.Core and VolumeModel below WebAnnotationModel, below the viewer (NGVV, WebAnnotation),
+  below `Viking.exe`; no library references `Viking.exe` or a test project; Geometry and VolumeModel reference no UI or
+  MonoGame assembly.
+- **Page:** `Documentation/source/Client/architecture.rst`, figure from a Graphviz or Mermaid source kept next to it.
 
-Precision of types:
+## Executable doc checks: client commands
 
-- **Under-precise:** `float` holding volume-space coordinates, accumulated transforms, or long sums, where its roughly 7 significant digits lose sub-pixel accuracy at real magnitudes. Use `double` for geometry and measurement. Rendering may keep `float` for MonoGame and GPU vertex data; subtract a nearby origin (camera or section offset) in `double` before converting, rather than widening the vertex type.
-- **Overly precise:** `double` or `decimal` for data that is inherently coarse, such as pixel intensities, colors, tile indices, or GPU-bound vertices. These waste memory and bandwidth and imply accuracy the data does not have. Narrow them only with a benchmark and a test showing results stay within the data's real resolution. Narrowing must not add conversions at the boundaries: if neighbors in the pathway would cast back up, leave the type alone.
-- **Cost of changing precision:** count the conversions the change adds or removes along the whole pathway, not just at the edited member, including CPU cost, array copies, and precision lost. Prefer the option with fewer conversions. When precision and speed conflict, keep precision unless a benchmark on real data shows the gain matters and a test shows the loss stays within the data's resolution.
-- **Comparisons:** a fixed absolute epsilon is wrong across magnitudes. Use a relative or ULP-based tolerance sized to the data, and name the constant with a comment on where the value comes from.
+- Sphinx docs: `Documentation/make.bat html` with no new warnings when an `.rst` changed; `make.bat linkcheck` on the
+  changed pages.
+- A hotkey, menu path or setting named in a doc is resolved in its `KeyBinding` table, menu code or settings class (a
+  check that can run repeatedly is better as a test).
+- Commands that need a live annotation server run only against a test server or are marked as not checked by the loop.
 
-Changing a numeric type in a serialized, persisted, or wire type is a format change: write a proposal.
+## Mutation and benchmarks: client tools
 
-## Test coverage
+- **Mutation:** Stryker.NET (`dotnet stryker`, a global tool) from the covering test project with `--mutate` on the
+  changed file. It often cannot analyse these projects; mutate by hand then (core Mutation check).
+- **Benchmarks:** BenchmarkDotNet in `Clients/VikingBenchmarks` (create on first need: a console project
+  multi-targeting `net48` and `net9.0`, added to the solutions that own the code under test). Release builds,
+  `[MemoryDiagnoser]`, old code as the baseline method, setup in `[GlobalSetup]`, no hand-written loops in benchmark
+  bodies; `[IterationSetup]` invocations run at least 100 ms. Run with `--statisticalTest 5%`; re-run a 5-10% result
+  with `--iterationCount 30`. Runtime: `net48` for Viking code, `net9.0` for MonogameTestbed-only code, both for
+  shared code. Realistic inputs: test resources, `MorphologyMeshTest/DifficultCases`, captured annotation or volume
+  data, real sizes.
 
-Every change is covered by a test that would fail if the change were wrong.
+## Commit
 
-1. **Property tests with FsCheck**, the default. FsCheck is already referenced by `MonogameTestbed`, `GeometryTests`, and `MorphologyMeshTest`; add the package to another test project when it needs one. Good properties: round trips (serialize then parse, transform then inverse), invariants (bounds contain every point, area is never negative), old-versus-new equivalence for refactors on generated inputs, and agreement with a slow, obviously correct reference implementation. Write custom generators for domain types (polygons, transforms, section ranges) and keep them in the test project for reuse. For numerical code:
-   - generate values across the real magnitude range, not only small numbers;
-   - include near-degenerate cases (collinear points, tiny or huge polygons, near-singular transforms) and `NaN` or infinity where the input can contain them;
-   - assert with tolerances derived from the data's precision;
-   - where it helps, compare against a higher-precision reference: `double` for `float` code, or `decimal` or exact rational arithmetic for `double` code.
-2. **Example tests** when a property would only restate the code, or for one known regression input. Keep each regression input as a named example next to the property that generalizes it.
-3. **Every member of a closed set gets classified.** When code depends on a fixed list (enum values such as annotation or location types, command and action types, hotkey actions, pen and barrel-button kinds, store event kinds), the test enumerates the whole set, with `Enum.GetValues` or by reflection, and fails for any member not placed in a named group. A new member then fails the test until someone decides where it belongs. `BarrelButtonBindingTests.FormatThenParse_RoundTrips` shows the enumeration; a classification test also asserts each member's group.
-4. **Documented guarantees are tested.** A doc comment that promises "never throws", "thread-safe", "all-or-nothing", "idempotent", "order-preserving", or a complexity bound needs a test that would fail if the promise broke: a property over hostile inputs (self-touching rings, crossing holes, near-degenerate polygons) for "never throws", concurrent callers for "thread-safe", a failing item for "all-or-nothing". If the promise is false and the code cannot keep it, fix the doc in the same commit.
-5. **Batch and boundary inputs.** A change to a method that takes a list (store `Add`, `GetObjectsByIDs` and `Save`, `ReviewChangeFeed.ApplyDeletes`, polygon, polyline and curve-fitting constructors over point lists, section range parsing) is tested with an empty list, a repeated item (including a repeated or closing point), a self-reference where the item can name itself (a link from a location to itself), one invalid item in an otherwise valid batch (the batch behaves as its contract says), and the largest size real use reaches (a full section's locations, a contour with thousands of vertices).
-
-For category 14 (test-only wakes), pick untested code from hotspots and shared libraries first. A test-only commit counts toward the six-commit publish only if it would have caught a real defect. Every new or changed test also goes through the Mutation check.
-
-## Baselines
-
-At launch and with each daily report, record three baselines. Do not fix a baseline failure unless one is the wake's chosen candidate.
-
-- **Tests.** Run every test project in scope once and record failing tests in `baselineFailures`. Re-run failures once; a test that passes on the re-run goes in `flaky`.
-- **Builds.** Build every solution that holds a Client-track project (`Clients/Viking.sln`, `Everything.sln`, `Clients/Viewer.sln`) and every shared library they reference, for every target framework each project declares (a net48 target catches APIs that only modern .NET has, such as `MinBy` or index-from-end). Record each failing project and framework, with its first error, in `buildBaseline`. A failure that predates the run is a category 13 candidate of its own, ranked above other work, because it hides every later break in that project.
-- **Warnings.** From the same builds, record the compiler warning count per project in `warningBaseline`.
-
-- **Dependency graph.** Rebuild `dependencyGraph` (see [categories.md](categories.md)) and run `VikingArchitectureTests` if it exists; a failing rule goes in `baselineFailures` like any other test.
-
-"Green" means no test failure outside `baselineFailures` and `flaky`, no build failure outside `buildBaseline`, and no project with more warnings than `warningBaseline`.
-
-## Mutation check
-
-When a wake adds or changes tests, run Stryker.NET (`dotnet stryker`, installed once as a global tool) from the covering test project, scoped to the changed production file with `--mutate`. Mutants on changed lines that survive must be killed by a stronger test, or listed in the commit message as equivalent with one line of reasoning. Run it only on a tree with no other uncommitted changes in that project. If the run passes about 15 minutes, stop it and record `mutation: not run (time)`. When Stryker cannot run or matches nothing (no test filter, a line-span filter that selects no mutants, mutants reported as compile errors), mutate by hand: apply each mutant to the changed lines, run the covering tests, revert, and list every mutant and its result in the commit message.
-
-The reviewer of a high-risk commit reruns the check, or at least the mutants on changed lines, without relying on the implementer's results. A mutant the implementer reported killed that survives is a gate violation: the reviewer adds the missing test in a follow-up commit.
-
-## Benchmarking performance changes
-
-Every performance change needs before and after numbers. Without them, do not commit it.
-
-1. Use BenchmarkDotNet in `Clients/VikingBenchmarks`. Create the project on first need (a console project multi-targeting `net48` and `net9.0`, referencing the projects under test; add it to the solutions that own those projects). Run on the runtime the production caller uses: `net48` for Viking code, `net9.0` for MonogameTestbed-only code, both for shared code. Release builds, `[MemoryDiagnoser]`, the old code as the baseline method in the same run; setup in `[GlobalSetup]`; no hand-written loops in benchmark bodies. If `[IterationSetup]` is unavoidable, each invocation must run at least 100 ms.
-2. Use realistic inputs: real fixtures such as test resources, `MorphologyMeshTest/DifficultCases`, captured annotation or volume data, and sizes seen in real volumes (thousands of locations, full-section tile sets, real contour vertex counts). Do not use tiny synthetic inputs that make a change look better than it is in practice.
-3. Run with `--statisticalTest 5%`. Accept only if the result is `Faster` and the time improves by at least 5%, or allocated bytes drop by at least 20%, with no regression on the other metric. Re-run a 5-10% result with `--iterationCount 30`; if it stays marginal, do not commit.
-4. Note in the ledger whether a build, test run, or other agent was loading the machine during the run. A result taken under load gets one re-run before acceptance.
-5. Keep each accepted benchmark in its benchmark project as a regression check. Put the before/after summary in the commit message and in the ledger.
-
-If a realistic benchmark needs a live server, a GPU frame loop, UI interaction, or more setup than fits one wake, do not edit. Write a proposal (see [categories.md](categories.md)) with the suspected cost, the evidence, and the benchmark that would prove it.
-
-## Before commit and commit
-
-Read the full diff once as a reviewer: callers still compile and behave the same, no comment lost, nothing outside scope or in Protected areas changed. Build the touched solutions and run the covering test projects, the mutation check, and for performance changes, the benchmark.
-
-Commit only when green. Stage only the files this wake changed, by path; never `git add -A` or `git add .`. If a file the candidate needs already has uncommitted edits the loop did not make, choose a different candidate so those edits never land in a loop commit. A new characterization test may be its own commit just before the change it protects; the pair counts as one change. The commit message states what improved, the category, and the line delta (and the benchmark summary for performance changes), and ends with the trailer `Improvement-Loop: <category number>` so later wakes can find loop commits. Generate the facts instead of typing them: take the line delta from `git diff --cached --shortstat` after staging, and add the trailer with `git commit --trailer "Improvement-Loop: <n>"` (plus the `Co-Authored-By` trailer the session requires) rather than writing it into the message body. Record the same shortstat in the ledger entry's `lineDelta`. On failure, revert and log it; the wake does not count toward publish.
+Trailers: `Improvement-Loop: <category>` (via `git commit --trailer`), plus the `Co-Authored-By` and
+`Claude-Session` lines the session requires.
 
 ## Publish
 
 Count only commits this loop creates, per program.
 
-- **Viking:** on the 6th commit, load and follow the `deploy-viking-test` skill, then set the Viking count to 0. Publish finishes before the next sleep is armed. The deploy-viking-test skill's announce goes to `#betatest` as `[Viking-Client]`, posted with the `vikingai` bot token in `d:\src\git\VikingSlackUsersAI\.cursor\mcp.json` (not the claude.ai Slack connector, which posts as the user).
-- **Weekends and University of Pittsburgh holidays** (New Year's Day, Martin Luther King's Birthday, Spring Holiday, Memorial Day, Juneteenth, Independence Day, Labor Day, Thanksgiving, the day after Thanksgiving, the day before Christmas, Christmas Day; not Columbus Day): at most one Viking release per calendar day (America/Los_Angeles). If one already went out that day, keep counting commits and hold the publish until the next day, even past the 6th commit.
-- **Other programs (MonogameTestbed):** no test-feed skill exists. On the 6th commit, tell the user once and reset that count.
+- **Viking:** on the 6th commit, load and follow the `deploy-viking-test` skill, then set the Viking count to 0.
+  Publish finishes before the next sleep is armed. The announce goes to `#betatest` as `[Viking-Client]`, posted with
+  the `vikingai` bot token in `d:\src\git\VikingSlackUsersAI\.cursor\mcp.json` (not the claude.ai Slack connector,
+  which posts as the user).
+- **Weekends and University of Pittsburgh holidays** (New Year's Day, Martin Luther King's Birthday, Spring Holiday,
+  Memorial Day, Juneteenth, Independence Day, Labor Day, Thanksgiving, the day after Thanksgiving, the day before
+  Christmas, Christmas Day; not Columbus Day): at most one Viking release per calendar day (America/Los_Angeles). If
+  one already went out that day, keep counting and hold the publish until the next day, even past the 6th commit.
+- **Other programs (MonogameTestbed):** no test-feed skill exists. On the 6th commit, tell the user once and reset that
+  count.

@@ -1,6 +1,6 @@
 # Where to look and what to look for
 
-Read by the scout. Protected areas are in [protected.md](protected.md); the rules a change must pass are in [gates.md](gates.md).
+Read by the scout. Protected areas are in [protected.md](protected.md); the rules a change must pass are in [core/gates-core.md](core/gates-core.md) with the client's deltas in [gates.md](gates.md). Section names cited below ("Bug fixes", "Math and precision", "Test coverage", "Complexity does not grow") are in both: the core holds the rule, gates.md the client's tools and examples.
 
 ## Where to look first
 
@@ -12,13 +12,13 @@ Prefer code that is both changed often and complex, not code that only looks unt
 
 Rank by churn times size. Within each category, search hotspots before the rest of the scope.
 
-With `hotspots`, rebuild `dependencyGraph`: one node per project in `Clients/Viking.sln` and every shared library it references, one edge per `ProjectReference`, and per project the root namespaces it declares and the other projects' namespaces it `using`s. A `using` of a namespace whose project is not referenced (reached through a transitive reference) is listed as an edge marked `transitive`. Store it as `{ nodes: [{ project, framework, namespaces }], edges: [{ from, to, kind }] }`.
+With `hotspots`, rebuild the architecture graph and its ledger summary `architecture` ([core/architecture.md](core/architecture.md); the client extractor is in [gates.md](gates.md) Architecture).
 
 With `hotspots`, rebuild `complexity`: for each of the top 20 hotspot files, every method over about 60 lines or nested deeper than three levels, as `{ file, method, lines, depth }`. The gate "Complexity does not grow" in [gates.md](gates.md) reads it, and category 9 works through it worst first.
 
 ## What to look for
 
-Each wake, pick the track (see SKILL.md Scope), then start at the track's category after `lastCategory` and search for an instance. Client wakes use 1-19; Architecture wakes use 20-21; Docs wakes use 24-26. If a category has none, move to the next. A wake is empty only after every category comes up empty.
+Each wake, pick the track (see SKILL.md Scope), then start at the track's category after `lastCategory` and search for an instance. Client wakes use 1-19; Architecture wakes use A1-A4 ([core/architecture.md](core/architecture.md)); Docs wakes use 24. If a category has none, move to the next. A wake is empty only after every category comes up empty.
 
 Refactoring:
 
@@ -54,16 +54,11 @@ Performance (hot paths first: per-frame rendering, per-annotation or per-vertex 
 18. **Loops and data access.** Repeated work inside loops, repeated dictionary lookups (`TryGetValue` instead of `ContainsKey` + indexer), multiple enumeration of `IEnumerable`, `foreach` over interfaces in hot paths, and bounds checks that can be hoisted.
 19. **Algorithm and data structure.** Quadratic scans that should be a hash set, sort, or spatial index (the existing R-tree), linear searches over sorted data, repeated recomputation that should be cached, and lock contention or blocking waits on async paths. Any other change that measurably reduces time or memory on a real path qualifies here.
 
-Architecture:
+Architecture: candidates A1-A4 in [core/architecture.md](core/architecture.md), with the client's extractor, rule project, starting layers and page in [gates.md](gates.md) Architecture. The first Architecture wake creates `Clients/VikingArchitectureTests` with only the rules that hold now; rules that would fail become decisions.
 
-20. **Dependency rule violations.** The rules live as tests in `Clients/VikingArchitectureTests`: NetArchTest (or ArchUnitNET), a test project that builds for `net48` and references the assemblies it checks. The first Architecture wake creates the project. It writes one rule per layer boundary the current `dependencyGraph` already keeps: for example, Geometry and VolumeModel reference no UI or MonoGame assembly, WebAnnotationModel references no WinForms or WPF, and no library references `Viking.exe`. Every rule must pass when committed. A rule the code breaks today goes to `decisions` as "add the rule and fix the N violations, or allow them", listing each violation; it is not committed as a failing or skipped test. After that, a candidate is one violation of a committed or decided rule, fixed by moving the code to the right side of the boundary or inverting the dependency through an interface the lower layer owns.
-21. **Architecture page drift.** `Documentation/source/Client/architecture.rst` (created by the first Architecture wake from the graph) names the layers, the projects in each, and the allowed references between them, with one diagram generated from `dependencyGraph`. A project, edge or layer the page and the graph disagree on is a candidate. Fix the page when the code is right; when the code broke a rule, that is category 20.
+Docs:
 
-Docs (readers and page types follow the Diátaxis model in [docs.md](docs.md): tutorial, how-to, reference, explanation):
-
-24. **Docs and consistency.** The checks in [docs.md](docs.md): docs that no longer match scripts, compose files, or settings; duplicate instructions; missing required docs; stale root-level summary files (propose).
-25. **A user-facing command or tool with no worked example.** A menu item, hotkey, command, dialog or export that the user docs do not show in use: what to click or press, on what, and what results. Add a how-to with a worked example on a real volume, and run it before committing.
-26. **A concept with no figure or screenshot.** A concept users must picture to work (registration and transforms, sections and adjacent sections, structure links, pen modes, overlapped locations) explained in text only. Add one figure or screenshot that shows it, generated or captured from the current build (the `wpf-offscreen-preview` skill for WPF controls), with a caption that says what to look at.
+24. **Docs and consistency.** The Docs-track candidates in [core/docs-standard.md](core/docs-standard.md) (1-11), then the client's 12-13 in [docs.md](docs.md) (a command with no worked example, a concept with no figure).
 
 ## Bug patterns
 

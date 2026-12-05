@@ -23,10 +23,16 @@ Files in this skill (each subagent reads only its own; see Each wake):
 - [scope.md](scope.md): tracks, repo and branch, builds, safety rules.
 - [protected.md](protected.md): areas the loop never edits.
 - [categories.md](categories.md): hotspots, the categories, proposals.
-- [gates.md](gates.md): what a change must pass; tests, benchmarks, commit, publish.
-- [docs.md](docs.md): code and user documentation standards.
+- [gates.md](gates.md): the client's tools, builds, traps and publish rules, on top of [core/gates-core.md](core/gates-core.md) (what every change must pass).
+- [docs.md](docs.md): the client's readers, page locations and terms, on top of [core/docs-standard.md](core/docs-standard.md).
 - [reports.md](reports.md): report format and learning from reverts.
-- [ledger.py](ledger.py): the only way to read or edit the ledger (see Ledger).
+- [core/architecture.md](core/architecture.md): the Architecture track (graph, rules, page, candidates A1-A4).
+- [core/decision-records.md](core/decision-records.md): how an answered decision becomes a record in the repo.
+- [core/ledger.py](core/ledger.py) with [ledger_schema.json](ledger_schema.json): the only way to read or edit the ledger (see Ledger).
+
+`core/` holds generated copies of `D:\src\git\agent-config\improve-loop-core`; never edit them. Change the canonical
+file there, then run `python -I D:/src/git/agent-config/improve-loop-core/sync_improve_loop_core.py --target viking-client`
+and commit `core/` (`--check` reports drift).
 
 ## Arguments
 
@@ -70,7 +76,7 @@ If a wake passes about 60 minutes of work without a candidate clearing the gates
 ## Launch
 
 1. Start the session in `d:\src\git\Viking-Net4.8` so this project skill loads. Scheduling uses the `ScheduleWakeup` tool, one wake at a time. Never create a repeating schedule.
-2. Create the reports folder, `.loop\ledger.json`, and `STEERING.md` if missing. Run Sync from the remote. Build `hotspots` and `complexity`, run the baselines (gates.md Baselines: tests, builds, warnings), then run one wake immediately.
+2. Create the reports folder, `.loop\ledger.json`, and `STEERING.md` if missing. Run Sync from the remote. Build `hotspots`, `complexity` and the architecture graph, run the baselines (core/gates-core.md Baselines: tests, builds, warnings, docs checks, architecture; builds and tools per gates.md), then run one wake immediately.
 3. Schedule the next wake with `ScheduleWakeup`: `delaySeconds` = Y in seconds (the tool clamps to 60-3600; for a longer Y, set `nextWakeAt` in the ledger and re-schedule silently, doing no work, until it is due), `noop` = true when the wake did nothing, a short `reason`, and this `prompt`:
 
     /viking-client-improve-loop wake deadline=<ISO-8601> interval=<Y>m
@@ -86,14 +92,14 @@ The main session only launches the subagents, talks to the user when needed, and
 2. Launch the subagents below one after another (Agent tool, `subagent_type: general-purpose`, foreground, `model` per Model routing). Give each the skill folder path, the ledger path, and only the steps it owns; the next subagent starts from the ledger, not from the previous one's transcript.
 
    0. **Sync** (scout, first; see Sync from the remote): write `lastSync` and `syncSkips`.
-   1. **Scout** (reads SKILL.md, scope.md, protected.md, categories.md, the ledger, `STEERING.md`; plus docs.md on Docs wakes; reports.md and gates.md Baselines only when a report or baseline is due):
+   1. **Scout** (reads SKILL.md, scope.md, protected.md, categories.md, `core/ledger.py <ledger> brief`, `STEERING.md`; plus docs.md and core/docs-standard.md on Docs wakes, core/architecture.md and gates.md Architecture on Architecture wakes; reports.md and core/gates-core.md Baselines with gates.md Builds only when a report or baseline is due):
       - reads `STEERING.md` first; on `pause` it ends the wake right after Sync, with no report, hotspot rebuild, baseline, or candidate;
-      - reads the ledger;
+      - reads the ledger; an answered decision listed in `answeredWithoutRecord` is the wake's candidate before any other work;
       - stops on `stop`, the deadline, or `emptyWakes` reaching 3, writing the `final` report;
       - when 24 hours have passed since `lastReportAt` (or `startedAt`), writes the `daily` report, rebuilds `hotspots` and `complexity`, re-runs the baselines, and checks for reworked commits;
       - otherwise picks one candidate and writes it to `candidate`: track, category, files, a one-paragraph plan, and a risk level (`low` or `high`, per Model routing). It edits no production code. A protected or unbenchmarkable candidate becomes a proposal or decision, and the wake ends.
-   2. **Implement** (reads SKILL.md Scope and Time box, scope.md, protected.md, gates.md, docs.md, the ledger): run the candidate through the gates, tests, mutation check, and benchmark when needed; commit if green; publish if due; clear `candidate`; write the ledger. If the candidate is riskier than scouted, stop without committing and set risk to `high` for the next wake.
-   3. **Review (high risk only)** (reads protected.md, gates.md, the commit's diff): a fresh subagent given only the diff, protected.md, and gates.md (not the author's reasoning) reviews the commit against the gates and reruns the commit's mutation check itself (gates.md Mutation check); an implementer claim the reviewer cannot reproduce counts as a gate violation. On a gate violation or likely defect, fix in a follow-up commit, or revert when a fix is not clear. Record the outcome on the commit's ledger entry.
+   2. **Implement** (reads SKILL.md Scope and Time box, scope.md, protected.md, core/gates-core.md, gates.md, core/docs-standard.md, docs.md, the ledger; plus core/architecture.md on Architecture wakes and core/decision-records.md when acting on an answered decision): run the candidate through the gates, tests, mutation check, and benchmark when needed; commit if green; publish if due; clear `candidate`; write the ledger. If the candidate is riskier than scouted, stop without committing and set risk to `high` for the next wake.
+   3. **Review (high risk only)** (reads protected.md, core/gates-core.md, gates.md, the commit's diff): a fresh subagent given only the diff, protected.md, and the two gates files (not the author's reasoning) reviews the commit against the gates and reruns the commit's mutation check itself (gates.md Mutation check); an implementer claim the reviewer cannot reproduce counts as a gate violation. On a gate violation or likely defect, fix in a follow-up commit, or revert when a fix is not clear. Record the outcome on the commit's ledger entry.
 
    Together the steps return only this block to the parent:
 
@@ -127,12 +133,7 @@ When a candidate needs the user's call (two reasonable designs, a behavior chang
 
 Record every answer with its source in `answerSource`: `chat <ISO date>` for an answer the user gave in chat, or `STEERING.md` for a steering line. Only the main session records chat answers, and only from the user's own words, never from a subagent's or peer session's report. An answer with no `answerSource` is not an answer: set it back to `null`, add an `answerNote` saying so, keep the decision open, and ask again in the next report.
 
-**Decisions become records.** The commit that acts on an answered decision also adds a short decision record in `Documentation/decisions/` (ADR style, one Markdown file per decision, named `NNNN-<kebab-title>.md` with the next free number). It holds:
-- **Context:** the problem and the evidence, in a few lines, with paths.
-- **Options:** the choices that were offered.
-- **Decision:** James's answer, quoted word for word, with its `answerSource`.
-- **Consequences:** what changed, the commit sha, and what is now true or no longer possible.
-Record the file path in the decision's ledger entry (`record`). A decision answered "keep" or "leave as is" still gets a record, so the question is not asked again.
+**Decisions become records.** The wake that acts on an answered decision writes its record per [core/decision-records.md](core/decision-records.md), in `Documentation/source/decisions/` ([docs.md](docs.md)), and sets the decision's `record`. An answer of "keep" or "leave as is" gets a record too.
 
 ## Ledger
 
@@ -149,8 +150,10 @@ Record the file path in the decision's ledger entry (`record`). A decision answe
                 "benchmark": "", "mutation": "", "risk": "", "models": {}, "review": "" }],
   "countsSincePublish": { "Viking": 0, "MonogameTestbed": 0, "Other": 0 }, "publishes": [],
   "rejected": [], "deferred": [], "proposals": [],
-  "decisions": [{ "id": "", "question": "", "options": [], "askedAt": "", "answer": null, "answerSource": null }],
-  "buildBaseline": [], "warningBaseline": {}, "complexity": [], "dependencyGraph": {},
+  "decisions": [{ "id": "", "question": "", "options": [], "askedAt": "", "answer": null, "answerSource": null, "record": null }],
+  "buildBaseline": [], "warningBaseline": {}, "docsBaseline": [], "complexity": [],
+  "architecture": { "graphAt": "", "nodes": 0, "edges": 0, "cycles": [], "rules": 0,
+                    "violations": [], "pageMismatches": [], "proposedRules": [] },
   "reworked": [], "mirrorPending": [],
   "lastSync": {}, "syncSkips": [], "modelSubstitutions": [],
   "lastReportAt": null, "reports": []
@@ -161,7 +164,7 @@ This loop starts a fresh ledger here. The old shared ledger in `Automatic Improv
 
 - It has a UTF-8 BOM: read with `utf-8-sig` and write it back with a BOM.
 - PowerShell-written fields may be wrapped as `{"value":[...]}` (seen on `hotspots`). Unwrap on read and write the flat shape shown above.
-- Never hand-edit the large file, and do not write ad-hoc read-modify-write code for it. Use [ledger.py](ledger.py) in this folder, run with `python -I`: `get`, `set`, `append`, `incr`, `update KEY FIELD=VALUE {json}` (merge into matching list entries, for example a commit by `sha` or a decision by `id`) and `remove KEY FIELD=VALUE`. It unwraps `{"value":...}`, keeps the BOM and line endings, copies the old file to `ledger.json.bak`, and writes a temp file then renames; `update` and `remove` fail when nothing matches. `ledger.json.corrupt.bak` and `repair_ledger.py` in `.loop` show what a bad write cost before.
+- Never hand-edit the large file, and do not write ad-hoc read-modify-write code for it. Use [core/ledger.py](core/ledger.py), run with `python -I`: `brief` (compact wake state, STEERING.md directives, `answeredWithoutRecord`), `keys`, `get`, `set`, `append`, `incr`, `update KEY FIELD=VALUE {json}` (merge into matching list entries, for example a commit by `sha` or a decision by `id`), `upsert`, `remove KEY FIELD=VALUE` and `unset`. Keys may be dotted (`countsSincePublish.Viking`). Pass JSON as `@path` to a file in the scratchpad, or `-` for stdin, rather than quoting it on a PowerShell command line. It unwraps `{"value":...}`, keeps the BOM and line endings, copies the old file to `ledger.json.bak`, and writes a temp file then renames; `update` and `remove` fail when nothing matches. Its known keys are in [ledger_schema.json](ledger_schema.json); add a new top-level key there in the same commit that starts using it. `ledger.json.corrupt.bak` and `repair_ledger.py` in `.loop` show what a bad write cost before.
 
 ## Model routing
 
