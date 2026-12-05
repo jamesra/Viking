@@ -97,6 +97,11 @@ namespace Viking
             // Velopack hooks, take the single-instance pipes or show UI, so it is handled before everything else.
             if (ExitStallDump.TryRunHelper(args))
                 return;
+#if DEBUG
+            // The Debug UI hang watchdog relaunches Viking.exe the same way to read the frozen process's stacks.
+            if (UiHangWatchdog.TryRunHelper(args))
+                return;
+#endif
 
             // Velopack must run first to handle setup/uninstall/update hooks
             // Note: Velopack version 0.0.1298 doesn't have OnFirstRun/OnAfterUpdate hooks
@@ -255,6 +260,9 @@ namespace Viking
                 VikingSingleInstance.StopListening();
             }
 
+#if DEBUG
+            UiHangWatchdog.Start();
+#endif
             Application.Run(context);
 
             VikingSingleInstance.StopListening();
