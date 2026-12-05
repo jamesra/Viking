@@ -29,7 +29,7 @@ dotnet test GeometryTests/GeometryTests.csproj
 
 Tests that call live services (the WCF and OData graph tests in `AnnotationVizLibTests`, the controller tests in
 `Servers/DataExport.Tests`) carry `[TestCategory("IntegrationTest")]`, and those projects skip that category by
-default. Run them with `dotnet test <project> --filter TestCategory=IntegrationTest`. `Clients/MonogameTestbed` (a net9.0 graphics test harness) is mid-migration and does not currently build.
+default. Run them with `dotnet test <project> --filter TestCategory=IntegrationTest`.
 
 ## Where things are
 
@@ -39,8 +39,7 @@ default. Run them with `dotnet test <project> --filter TestCategory=IntegrationT
 | `Clients/Viking/NGVV` | `VikingCore`: the main viewer, tile and volume UI |
 | `Clients/WebAnnotationModel`, `Clients/WebAnnotationViewModels` | Annotation model and view models |
 | `Clients/VolumeModel`, `Clients/VolumeModelTests` | Volume definition and its tests |
-| `Clients/MonogameTestbed` | Graphics and geometry test harness |
-| `Geometry`, `Geometry.Core`, `MorphologyMesh` | Geometry primitives, curve fitting, and meshing shared by client and servers |
+| `Geometry`, `Geometry.Core` | Geometry primitives and curve fitting shared by client and servers |
 | `gRPC_Protos` | The only home of `.proto` files |
 | `Servers` | Annotation, identity, segmentation, and OData services |
 | `Documentation` | Sphinx source for the user and developer documentation |
