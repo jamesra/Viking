@@ -1,35 +1,54 @@
-# Documentation: consistent, solid, short
+# Documentation: Viking server deltas
 
-Read by the implementer on every wake that edits code, scripts, or docs, and by the scout on Docs wakes.
+Read by the implementer on every wake that edits code, scripts, or docs, and by the scout on Docs wakes, after
+[core/docs-standard.md](core/docs-standard.md) (the Diátaxis reader model, the rules for every page, the Docs-track
+candidates). This file adds what is specific to Viking; where the two disagree, this file wins.
 
 ## Code documentation
 
-- C#: load the `csharp-xml-docs` skill. Python: load the `python-comments` skill. PowerShell: comment-based help (`.SYNOPSIS`, `.DESCRIPTION`, `.PARAMETER`, `.EXAMPLE`) on every script and exported function. SQL: a header comment on each stored procedure, function, and view stating purpose, parameters, and callers.
-- A changed signature, parameter, return value, or behavior updates its doc comment in the same commit. A stale comment is a bug.
-- Keep comments that state a contract, threading rule, or edge case. Do not add comments that restate the next line.
+C#: load the `csharp-xml-docs` skill. Python: load the `python-comments` skill. PowerShell: comment-based help
+(`.SYNOPSIS`, `.DESCRIPTION`, `.PARAMETER`, `.EXAMPLE`) on every script and exported function. SQL: a header comment on
+each stored procedure, function, and view stating purpose, parameters, and callers.
 
-## User documentation
+## Readers and where pages live
 
-Readers are lab members who run Viking and operators who deploy a database. Keep it task-first:
+Readers are lab members who run Viking and operators who deploy a database or server.
 
-- **Where:** `README.md` per repo (what it is, how to build, where things are); `Servers/AnnotationDatabase/config-template/README.md` (database setup); `Servers/GrpcAnnotationService/config-template/README.md` (service setup and deploy); `Documentation/` for guides. Add a file only when none of these fits.
-- **Shape:** one purpose per page. A one-line summary, numbered steps with copy-paste commands, then a short troubleshooting table of real errors. No history, no design essays, nothing the code or `--help` already says.
-- **Length:** a how-to fits one or two screens. If a page grows, split by task or cut.
-- **One source of truth.** Link instead of copying. A command, port, path, or setting appears in one place only.
-- **Verified.** Run every documented command or script against the test stack before committing. A step that fails is fixed in the same commit.
-- **Consistent terms.** "WCF client", "gRPC client", "annotation database", and "gRPC annotation service" mean one thing each everywhere.
-- **Current.** A change to a script, compose file, proto, setting, or schema that users see updates the doc that names it in the same commit. Remove docs for removed features.
-- **No hand-kept counts.** Do not write numbers a command can produce, such as test counts, matrix tallies or line counts. Give the command, or generate the number in the file from the data it summarizes. A count that must stay goes next to the data it counts, so both change in one edit.
+| Kind | Where |
+|------|-------|
+| Tutorial | `Documentation/source/Client/` (annotators), `Documentation/source/deployment/` (a first deploy end to end) |
+| How-to | `Documentation/source/deployment/` (one task per page); `Servers/AnnotationDatabase/config-template/README.md` (database setup); `Servers/GrpcAnnotationService/config-template/README.md` (service setup and deploy) |
+| Reference | `Documentation/source/server/`, `Documentation/source/developerdocs/grpc/` (RPCs, ports, settings); `README.md` per project (what it is, how to build, where things are) |
+| Explanation | `Documentation/source/server/architecture.rst` (the C4 architecture page, [scope.md](scope.md) Architecture); `Documentation/source/decisions/` (decision records) |
 
-## Consistency checks (Docs track)
+Add a file only when none of these fits. Index pages (`toctree.rst`, `index.rst`) say which kind each linked page is.
 
-The scout looks for:
+## Terms
 
-1. Docs whose commands, paths, ports, env names, or script parameters no longer match the files they describe.
-2. The same instructions in two places (merge them; link the second).
-3. Stale summary files at a repo root (`*-SUMMARY.md`, `*.plan.md`, `UpgradeLog*.htm`): propose archiving or deleting them as a decision; do not delete them directly.
-4. Public types, members, scripts, and SQL objects in changed areas that lack the docs above.
-5. README claims about WCF or gRPC status that disagree with `PARITY.md`.
-6. Hand-kept counts (see "No hand-kept counts"): replace them with the command or generate them, rather than updating the number.
+"WCF client", "gRPC client", "annotation database", "gRPC annotation service", "section correction service",
+"Identity server" and "segmentation server" mean one thing each everywhere.
 
-A docs change is structural when it removes a mismatch, removes duplication, or fills a missing required doc. Rewording alone does not count.
+## Decision records
+
+`Documentation/source/decisions/NNNN-short-slug.rst`, listed in `Documentation/source/decisions/index.rst` (create both
+on first need and link the index from `Documentation/source/index.rst`), per
+[core/decision-records.md](core/decision-records.md).
+
+## Doc checks
+
+Run from `Documentation/` (Sphinx; extensions in `source/conf.py`):
+
+- **Build:** `python -m sphinx -b html -W --keep-going source build/html` on the changed pages: no new warning.
+- **Links:** `python -m sphinx -b linkcheck source build/linkcheck`; record failures in `docsBaseline`. Links into
+  hosts the workstation cannot reach (Pitt VLAN) are recorded once as unreachable, not as failures.
+- **Doctest:** `sphinx.ext.doctest` is not enabled; Python samples are checked by running them. Enabling it is a
+  candidate when a page gains runnable Python.
+- **Commands:** run documented commands against the throwaway stack ([gates.md](gates.md) Server, SQL, and gRPC-client
+  changes). Commands that need a production host are marked in the page as not checked by the loop.
+
+## Viking-specific checks (Docs track)
+
+In addition to the core list:
+
+- README claims about WCF or gRPC status that disagree with `PARITY.md`.
+- Ports, env names and compose service names in docs that differ from the compose files and `deploy/` scripts.

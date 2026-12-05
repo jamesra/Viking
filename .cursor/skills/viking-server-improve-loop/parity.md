@@ -15,7 +15,7 @@ A `missing` or `partial` row is a candidate. Implement it in the gRPC client (an
 
 ## Behavior parity tests
 
-Run the same test body against both clients through the shared interfaces, with the same data in the throwaway database. A parity test fails if the two clients return different objects, order, or errors. Prefer property tests (see Test coverage in [gates.md](gates.md)); keep generators with the tests.
+Run the same test body against both clients through the shared interfaces, with the same data in the throwaway database. A parity test fails if the two clients return different objects, order, or errors. Prefer property tests (see Test coverage in [core/gates-core.md](core/gates-core.md)); keep generators with the tests.
 
 ## Performance parity benchmarks
 
