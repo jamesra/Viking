@@ -972,7 +972,9 @@ namespace WebAnnotationModel
                 List<DateTime> listQueryTimes = [.. LastQueryForSection.Values];
                 listQueryTimes.Sort();
 
-                int indexOfCutoff = LastQueryForSection.Values.Count - (LoadedSectionLimit + 1);
+                // Index the snapshot by its own count: sections added by a concurrent load after the
+                // snapshot would push a fresh count past its end (or the cutoff one entry too late).
+                int indexOfCutoff = listQueryTimes.Count - (LoadedSectionLimit + 1);
                 if (indexOfCutoff >= 0)
                 {
 

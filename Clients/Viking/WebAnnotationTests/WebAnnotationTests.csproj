@@ -170,6 +170,7 @@
     <Compile Include="Commands\SegmentationCaptureEncoderTests.cs" />
     <Compile Include="RegionRefreshTimingTests.cs" />
     <Compile Include="SectionLocationPollPolicyTests.cs" />
+    <Compile Include="SectionEvictionPolicyTests.cs" />
     <Compile Include="SectionLoadCheckTests.cs" />
     <Compile Include="FlagFeedbackAnimationTests.cs" />
     <Compile Include="ReviewChangeFeedTests.cs" />
