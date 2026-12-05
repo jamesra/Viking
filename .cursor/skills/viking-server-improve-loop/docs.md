@@ -30,9 +30,8 @@ Add a file only when none of these fits. Index pages (`toctree.rst`, `index.rst`
 
 ## Decision records
 
-`Documentation/source/decisions/NNNN-short-slug.rst`, listed in `Documentation/source/decisions/index.rst` (create both
-on first need and link the index from `Documentation/source/index.rst`), per
-[core/decision-records.md](core/decision-records.md).
+`Documentation/source/decisions/NNNN-short-slug.md` (MyST), with the glob-toctree `index.md`, per
+[core/decision-records.md](core/decision-records.md). Link the index from `Documentation/source/index.rst`.
 
 ## Doc checks
 

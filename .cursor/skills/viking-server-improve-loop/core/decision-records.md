@@ -20,9 +20,19 @@ repo, so the reason outlives the run (Nygard, "Documenting Architecture Decision
 
 ## Where and how
 
-The loop's `docs.md` names the folder and file format (for example `Documentation/source/decisions/` as `.rst`, or
-`docs/decisions/` as `.md`). Files are numbered in order, `NNNN-short-slug`, and an index page lists them with their
-status. Records are Explanation pages in the Diátaxis split.
+One folder per repo, inside its Sphinx source root, so the merged documentation site includes the records as they are:
+
+| Repo | Folder |
+|------|--------|
+| Viking (`dev`) | `Documentation/source/decisions/` |
+| Viking-Net4.8 (`Net4.8`) | `Documentation/source/decisions/` |
+| nornir (`dev`) | `docs/decisions/` |
+| Sam2Trainer (`master`) | `docs/decisions/` (once it has a Sphinx tree) |
+
+Records are Markdown (MyST), `NNNN-short-slug.md`, numbered in order. The folder's `index.md` holds a glob toctree
+(`:glob:` over `[0-9]*`), so no one keeps a hand-written list; create it with the first record, and link it from the
+site's root toctree. If the repo's Sphinx `conf.py` does not load `myst_parser` yet, adding it is part of the first
+record's commit. Records are Explanation pages in the Diátaxis split.
 
 Each record is about one screen:
 
