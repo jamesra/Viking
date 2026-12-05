@@ -105,7 +105,9 @@ wake's chosen candidate.
   a test that passes on the re-run goes in `flaky`.
 - **Builds.** Every build the loop's `gates.md` names; record each failing project and target, with its first error,
   in `buildBaseline`. A failure that predates the run is a candidate of its own, ranked above other work.
-- **Warnings.** Warning or lint counts per project in `warningBaseline`.
+- **Warnings.** Warning or lint counts per project in `warningBaseline`. A loop whose tools count per file (ruff,
+  pyright, radon) may record per-file counts instead, under the keys its `gates.md` names; the gates "No new
+  warnings" and "Complexity does not grow" then read those keys.
 - **Docs checks.** The executable doc checks below; record failures in `docsBaseline`.
 - **Architecture.** Rebuild the dependency graph and run the rule check ([architecture.md](architecture.md)); record
   violations in `architecture.violations`.
@@ -158,7 +160,9 @@ stash. If a file the candidate needs already has uncommitted edits the loop did 
 new characterization test may be its own commit just before the change it protects; the pair counts as one change.
 The message states what improved, the category and the line delta (plus the benchmark summary for performance
 changes). Generate the facts: the line delta from `git diff --cached --shortstat` after staging, and the trailer with
-`git commit --trailer "Improvement-Loop: <category>"` (plus the trailers the session requires). Record the shortstat in
+`git commit --trailer "Improvement-Loop: <category>"` (plus the trailers the session requires). A category is a
+number or an Architecture id (`A1`-`A4`); anything that reads the trailers (reports, reworked-commit checks) treats it
+as a string. Record the shortstat in
 the ledger entry's `lineDelta`. On failure, revert and log it; the wake does not count toward publish.
 
 ## Decisions
