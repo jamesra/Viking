@@ -36,6 +36,7 @@ Documentation/source/Client/versionhistory.rst.
 <!-- Volume.RecordStosChainFailures (called from CreateVolumeTransforms) extends StosLoadFailed from a failed section to every section below it in the registration tree (RC1/RC2 chained groups such as 0003-0002_grid_16.stos), so VolumeViewModel.GetDefaultSectionToVolumeTransform is null for them. Their drawn transform is unchanged: it maps into the failed section's space, which is drawn by identity. Decision D-FaultedStosLoad, user, 2026-12-05: keep the abort when a .stos load throws; fix the chained gap. -->
 * **Switching the volume or section transform cancels an annotation you are still drawing.** Its points were placed under the old registration, so it ends as if you pressed **Esc**. Changing the channel does not cancel it.
 <!-- SectionViewerControl.CancelCommandOnTransformChange (OnVolumeTransformChanged, OnSectionTransformChanged) calls Command.CancelCommand (now public) when ShouldCancelOnTransformChange: old != new transform and a non-default, not yet deactivated command. OnSectionPropertyChanged (ActiveChannel, ChannelInfoArray) does not cancel. Decision D-CancelCommandOnTransformChange, user, 2026-12-05. -->
+<!-- Reverted 1.2.156's GrpcTrust (Windows roots added to Grpc.Core's roots.pem), user, 2026-12-05: gRPC channels use bare SslCredentials again. Pitt works through its server-side cross-cert (Viking dev eb5b2e5f), so users see no change; no user bullet. -->
 
 ## 1.2.156 — 2026-12-04 (Viking Test, unsigned)
 
