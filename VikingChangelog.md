@@ -11,7 +11,7 @@ Notes for whoever updates this file. Comments like this one are not shown in Vik
   changes, rename the unreleased heading to the new version; when a version ships, replace "not yet released" with the date
   and channel, for example "2026-10-26 (Viking Test, unsigned)".
 
-Committed application version: 1.2.156.0. Last Viking Test build: 1.2.155 (2026-12-03).
+Committed application version: 1.2.157.0. Last Viking Test build: 1.2.155 (2026-12-03).
 1.2.70, 1.2.75 and 1.2.143 were intermediate bumps and have no section of their own (1.2.143's change is listed under 1.2.144). Neither do the builds between 1.2.78 and 1.2.109;
 their changes are listed under 1.2.109. Builds 1.2.128 and 1.2.129 are listed under 1.2.129 (it went out as Viking Test
 and as a signed release on 2026-10-27). Viking Test builds 1.2.130 to 1.2.136 were folded into the 1.2.136 release on
@@ -29,6 +29,11 @@ Some Velopack builds skipped patch numbers in a single bump (for example 1.2.48 
 version recorded in Clients/Viking/Viking/Viking.csproj when that work shipped. Older 1.1.x notes live in
 Documentation/source/Client/versionhistory.rst.
 -->
+
+## 1.2.157 — not yet released
+
+* **Fix: a missing section transform no longer misplaces saves on the sections after it.** When a section transform (.stos) could not be loaded, only that section refused saves. The sections registered through it were shown with a transform to that section alone and could still be saved and refreshed by **Update Volume Positions**, which wrote wrong volume positions. Those sections now refuse saves as well, and the **Transforms Missing** warning lists every section that cannot be saved. Reopening the volume usually loads the transform.
+<!-- Volume.RecordStosChainFailures (called from CreateVolumeTransforms) extends StosLoadFailed from a failed section to every section below it in the registration tree (RC1/RC2 chained groups such as 0003-0002_grid_16.stos), so VolumeViewModel.GetDefaultSectionToVolumeTransform is null for them. Their drawn transform is unchanged: it maps into the failed section's space, which is drawn by identity. Decision D-FaultedStosLoad, user, 2026-12-05: keep the abort when a .stos load throws; fix the chained gap. -->
 
 ## 1.2.156 — 2026-12-04 (Viking Test, unsigned)
 
