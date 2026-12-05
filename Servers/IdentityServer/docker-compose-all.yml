@@ -80,7 +80,7 @@ services:
       # Remote debugging port (single port for all services). Loopback unless overridden.
       - "${REMOTE_DEBUG_HOST_BIND:-127.0.0.1}:${REMOTE_DEBUG_PORT:-4024}:${REMOTE_DEBUG_CONTAINER_PORT:-4024}"
     environment:
-      - ASPNETCORE_ENVIRONMENT=${ASPNETCORE_ENVIRONMENT:-Development}
+      - ASPNETCORE_ENVIRONMENT=${ASPNETCORE_ENVIRONMENT:-Production}
       - HOSTING_ENVIRONMENT=${HOSTING_ENVIRONMENT:-Docker}
       - ASPNETCORE_URLS=https://+:4001;https://+:5001;https://+:6001
       # Database connections

@@ -62,7 +62,7 @@ Checks::
    openssl s_client -connect <host>:443 -servername annotation.<domain> </dev/null | openssl x509 -noout -subject
 
 Documentation site (viking-docs)
-===============================
+================================
 
 The ``viking-docs`` stack (``Servers/docs/``) serves the documentation site on the bare domain. Its nginx
 terminates TLS on port 8450 with the shared certificate (``/certs/<TLS_CERT_NAME>/``) and is reached
