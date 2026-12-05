@@ -7,6 +7,8 @@
     <RootNamespace>LocalBookmarksTests</RootNamespace>
     <AssemblyName>LocalBookmarksTests</AssemblyName>
     <IsPacked>false</IsPacked>
+    <!-- LocalBookmarks is built x86 in Viking.sln (MonoGame WindowsDX); an AnyCPU test then runs in the x64 testhost and cannot load it. -->
+    <PlatformTarget>x86</PlatformTarget>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\LocalBookmarks\LocalBookmarks.csproj" />
