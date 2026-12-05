@@ -18,7 +18,7 @@ Readers are lab members who run Viking to trace cells and their connections, and
 | Tutorial, how-to, reference, explanation | Sphinx docs in `Documentation/source/` (`Client/` for the viewer) |
 | What it is, how to build | `README.md` |
 | User-visible changes | `VikingChangelog.md` (the `user-changelog` rule) |
-| Decision records | `Documentation/source/decisions/NNNN-short-slug.rst`, indexed by `Documentation/source/decisions/index.rst` ([core/decision-records.md](core/decision-records.md)) |
+| Decision records | `Documentation/source/decisions/NNNN-short-slug.md` (MyST Markdown), listed by a glob toctree in `Documentation/source/decisions/index.md` ([core/decision-records.md](core/decision-records.md)); the first record's commit adds `myst_parser` to `Documentation/source/conf.py` if it is missing |
 | Architecture page | `Documentation/source/Client/architecture.rst` ([core/architecture.md](core/architecture.md)) |
 
 Reference pages for hotkeys and mouse or pen help come from their `KeyBinding` tables and `HelpEntry` lists (the
