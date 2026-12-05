@@ -10,6 +10,7 @@ Each wake works one track. The scout rotates tracks as well as categories (see [
 |-------|---------------|-------|----------------|
 | **Client** (WCF) | `d:\src\git\Viking-Net4.8` / `Net4.8` | `Clients/Viking`, `Clients/MonogameTestbed`, shared client libraries those compile, `Clients/VikingBenchmarks` | Viking (net48), MonogameTestbed (net9.0), covering test projects |
 | **Docs** | `d:\src\git\Viking-Net4.8` / `Net4.8` | see [docs.md](docs.md) | documented commands actually run |
+| **Architecture** | `d:\src\git\Viking-Net4.8` / `Net4.8` | the projects in `Clients/Viking.sln` and the shared libraries they reference; `Clients/VikingArchitectureTests`; `Documentation/source/Client/architecture.rst` | `VikingArchitectureTests` (net48), graph rebuilt from the `.csproj` files |
 
 ## Rules
 

@@ -16,6 +16,8 @@ Read by the implementer and the reviewer. Protected areas are in [protected.md](
 - **Complexity does not grow.** In a file listed in `complexity`, no changed method ends longer than about 60 lines or nested deeper than three levels unless it already was, and an already-over method does not get worse. The gate never requires a split: a method may grow by a few lines when the only way to keep it under the limit is a split that neither removes a copy nor reads more easily (see category 9). Refresh that file's entries in `complexity` after the commit.
 - **Builds everywhere it is used.** Shared-library edits build Viking (.NET Framework 4.8) and MonogameTestbed (.NET 9). `Span<T>` and `ArrayPool<T>` on .NET 4.8 need `System.Memory`/`System.Buffers`; do not add a package only to save a few allocations.
 - **Documentation.** Follow [docs.md](docs.md) (read it once per wake before writing docs): API docs on new or changed code, and any user doc that names a changed script, setting, port, or behavior is updated in the same commit.
+- **Architecture rules hold.** Once `Clients/VikingArchitectureTests` exists, it is green after every change, whatever the track. A change that adds a `ProjectReference` or a cross-project `using` updates `dependencyGraph`; one that adds a layer or an allowed edge updates `Documentation/source/Client/architecture.rst` in the same commit.
+- **Docs are executable where they can be.** A doc change that names a command, script parameter, path, setting, hotkey or menu path is checked by running or resolving it, not by reading it: run the command (or `--help` for a destructive one), check the path exists in the tree, grep the setting or hotkey in its `KeyBinding` table or settings class, and build the Sphinx docs (`Documentation/make.bat html`) with no new warnings when an `.rst` file changed. A check that can run repeatedly (a path or hotkey named in a doc) is better as a test than as a one-off.
 
 If no candidate passes, revert and add `{ path, category, reason }` to `rejected`. Skip rejected paths later unless the code around them changed.
 
@@ -86,6 +88,8 @@ At launch and with each daily report, record three baselines. Do not fix a basel
 - **Tests.** Run every test project in scope once and record failing tests in `baselineFailures`. Re-run failures once; a test that passes on the re-run goes in `flaky`.
 - **Builds.** Build every solution that holds a Client-track project (`Clients/Viking.sln`, `Everything.sln`, `Clients/Viewer.sln`) and every shared library they reference, for every target framework each project declares (a net48 target catches APIs that only modern .NET has, such as `MinBy` or index-from-end). Record each failing project and framework, with its first error, in `buildBaseline`. A failure that predates the run is a category 13 candidate of its own, ranked above other work, because it hides every later break in that project.
 - **Warnings.** From the same builds, record the compiler warning count per project in `warningBaseline`.
+
+- **Dependency graph.** Rebuild `dependencyGraph` (see [categories.md](categories.md)) and run `VikingArchitectureTests` if it exists; a failing rule goes in `baselineFailures` like any other test.
 
 "Green" means no test failure outside `baselineFailures` and `flaky`, no build failure outside `buildBaseline`, and no project with more warnings than `warningBaseline`.
 

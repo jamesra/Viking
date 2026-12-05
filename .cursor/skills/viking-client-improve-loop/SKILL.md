@@ -53,7 +53,7 @@ Keep the parent transcript thin:
 
 One repo, one branch: `d:\src\git\Viking-Net4.8` on `Net4.8`, edited through the tracks in [scope.md](scope.md). The scout picks the track as well as the category, rotating so no track starves; `STEERING.md` `focus:` wins.
 
-Priority when several tracks have candidates: a bug likely in real use, then docs mismatches, then the rest.
+Priority when several tracks have candidates: a bug likely in real use, then an architecture rule violation, then docs mismatches, then the rest.
 
 ## Sync from the remote
 
@@ -127,6 +127,13 @@ When a candidate needs the user's call (two reasonable designs, a behavior chang
 
 Record every answer with its source in `answerSource`: `chat <ISO date>` for an answer the user gave in chat, or `STEERING.md` for a steering line. Only the main session records chat answers, and only from the user's own words, never from a subagent's or peer session's report. An answer with no `answerSource` is not an answer: set it back to `null`, add an `answerNote` saying so, keep the decision open, and ask again in the next report.
 
+**Decisions become records.** The commit that acts on an answered decision also adds a short decision record in `Documentation/decisions/` (ADR style, one Markdown file per decision, named `NNNN-<kebab-title>.md` with the next free number). It holds:
+- **Context:** the problem and the evidence, in a few lines, with paths.
+- **Options:** the choices that were offered.
+- **Decision:** James's answer, quoted word for word, with its `answerSource`.
+- **Consequences:** what changed, the commit sha, and what is now true or no longer possible.
+Record the file path in the decision's ledger entry (`record`). A decision answered "keep" or "leave as is" still gets a record, so the question is not asked again.
+
 ## Ledger
 
 `d:\src\git\VikingSlackUsersAI\Automatic Improvement Reports\Client\.loop\ledger.json`, shared by every fresh subagent. Read it at the start of each wake; write it before the wake ends.
@@ -143,7 +150,7 @@ Record every answer with its source in `answerSource`: `chat <ISO date>` for an 
   "countsSincePublish": { "Viking": 0, "MonogameTestbed": 0, "Other": 0 }, "publishes": [],
   "rejected": [], "deferred": [], "proposals": [],
   "decisions": [{ "id": "", "question": "", "options": [], "askedAt": "", "answer": null, "answerSource": null }],
-  "buildBaseline": [], "warningBaseline": {}, "complexity": [],
+  "buildBaseline": [], "warningBaseline": {}, "complexity": [], "dependencyGraph": {},
   "reworked": [], "mirrorPending": [],
   "lastSync": {}, "syncSkips": [], "modelSubstitutions": [],
   "lastReportAt": null, "reports": []

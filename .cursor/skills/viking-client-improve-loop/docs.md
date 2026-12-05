@@ -13,6 +13,7 @@ Read by the implementer on every wake that edits code, scripts, or docs, and by 
 Readers are lab members who run Viking. Keep it task-first:
 
 - **Where:** `README.md` (what it is, how to build, where things are); `Documentation/` for guides; `VikingChangelog.md` for user-visible changes. Add a file only when none of these fits.
+- **Page type (Diátaxis):** each page is one of four kinds and says which by its shape: a **tutorial** (a first session that teaches by doing, e.g. trace one cell across sections), a **how-to** (steps for one task a user already wants), **reference** (hotkeys, menus, settings, generated from their tables where possible), or an **explanation** (why something works the way it does, such as registration or adjacent sections). Do not mix kinds on one page; link between them.
 - **Shape:** one purpose per page. A one-line summary, numbered steps with copy-paste commands, then a short troubleshooting table of real errors. No history, no design essays, nothing the code or `--help` already says.
 - **Length:** a how-to fits one or two screens. If a page grows, split by task or cut.
 - **One source of truth.** Link instead of copying. A command, port, path, or setting appears in one place only.
@@ -31,4 +32,4 @@ The scout looks for:
 4. Public types, members, scripts, and SQL objects in changed areas that lack the docs above.
 5. Hand-kept counts (see "No hand-kept counts"): replace them with the command or generate them, rather than updating the number.
 
-A docs change is structural when it removes a mismatch, removes duplication, or fills a missing required doc. Rewording alone does not count.
+A docs change is structural when it removes a mismatch, removes duplication, fills a missing required doc, or adds a verified worked example or a figure (categories 25 and 26 in [categories.md](categories.md)). Rewording alone does not count.
