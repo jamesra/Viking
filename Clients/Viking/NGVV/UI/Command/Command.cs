@@ -744,9 +744,11 @@ namespace Viking.UI.Commands
         #endregion
 
         /// <summary>
-        /// If this method is overrriden the implementation should call the baseimplemen
+        /// Ends the command as Escape does: clears the command queue and the selection, then deactivates the command so
+        /// the viewer falls back to the default command. Public so the viewer can cancel a command whose input no longer
+        /// applies (a volume or section transform change).
         /// </summary>
-        protected void CancelCommand()
+        public void CancelCommand()
         {
             //On escape kill the current command, and any active queues
             this.Parent.CommandQueue.ClearQueue();

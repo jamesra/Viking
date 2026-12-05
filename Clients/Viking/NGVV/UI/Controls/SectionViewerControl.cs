@@ -3541,18 +3541,43 @@ namespace Viking.UI.Controls
 
         private void OnVolumeTransformChanged(object sender, TransformChangedEventArgs e)
         {
-            //TODO: Cancel the active command
+            CancelCommandOnTransformChange(e);
             UpdateCorrectionShim();
             this.Invalidate();
         }
 
-        private void OnSectionTransformChanged(object sender, TransformChangedEventArgs e) =>
-            //TODO: Cancel the active command
+        private void OnSectionTransformChanged(object sender, TransformChangedEventArgs e)
+        {
+            CancelCommandOnTransformChange(e);
             this.Invalidate();
+        }
 
+        /// <summary>
+        /// A command's points were placed under the old registration, so a transform change ends it as Escape would and
+        /// the default command takes over (decision D-CancelCommandOnTransformChange, user, 2026-12-05).
+        /// </summary>
+        private void CancelCommandOnTransformChange(TransformChangedEventArgs e)
+        {
+            if (ShouldCancelOnTransformChange(CurrentCommand, e))
+            {
+                Trace.WriteLine($"Transform changed from '{e.OldTransform}' to '{e.NewTransform}': cancelling {CurrentCommand!.GetType().Name}", "Command");
+                CurrentCommand.CancelCommand();
+            }
+        }
+
+        /// <summary>
+        /// True when the transform really changed and a non-default command is still running.
+        /// </summary>
+        internal static bool ShouldCancelOnTransformChange(Command? current, TransformChangedEventArgs e) =>
+            current is not null and not DefaultCommand
+            && !current.Deactivated
+            && !string.Equals(e.OldTransform, e.NewTransform, StringComparison.Ordinal);
+
+        /// <summary>
+        /// Fires for ActiveChannel and ChannelInfoArray, which change only what is drawn, so the command keeps running.
+        /// </summary>
         private void OnSectionPropertyChanged(object sender, PropertyChangedEventArgs e)
         {
-            //TODO: Cancel the active command
             System.Diagnostics.Trace.WriteLine($"SectionViewerControl: Property '{e.PropertyName}' changed, invalidating", "SectionViewerControl");
             if (e.PropertyName == nameof(SectionViewModel.ActiveChannel))
                 UpdateContrastWindow();
