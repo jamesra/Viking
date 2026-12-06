@@ -201,6 +201,7 @@
     <Compile Include="StructureTypeManagerClosePromptTests.cs" />
     <Compile Include="StructureDeletePromptTests.cs" />
     <Compile Include="StructureExtendedPropertiesPageTests.cs" />
+    <Compile Include="ParentStructureRuleTests.cs" />
     <Compile Include="StructureLinkRefusalTests.cs" />
   </ItemGroup>
   <ItemGroup>

@@ -19,4 +19,5 @@ refuses a link to itself, a link that already exists, and any link between a str
 check walks both parent chains). From 1.2.157 the Link command draws a red line with the reason and repeats it on
 release; older clients refuse silently, so a user may only report that "it won't link". The usual cause of "this one won't link" is a child created under the
 wrong parent (e.g. a glial adjacency placed from the synapse's location, so the synapse is its parent); the fix is to
-change the child's parent.
+change the child's parent (from 1.2.157: right-click one of its annotations, **Change Parent...**; the parent's type must
+be the child type's parent type or an ancestor of it, `UI/ParentStructureRule.cs`).

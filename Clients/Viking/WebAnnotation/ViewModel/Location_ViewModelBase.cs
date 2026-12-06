@@ -298,6 +298,31 @@ namespace WebAnnotation.ViewModel
             return menu;
         }
 
+        /// <summary>
+        /// "Change Parent..." for a structure that has a parent or whose type needs one: starts
+        /// <see cref="UI.Commands.LinkStructureToParentCommand"/> in Change Parent mode, which saves the new parent (review
+        /// q000901, James, 2026-12-06). Before, a wrong parent could only be fixed by deleting the structure.
+        /// </summary>
+        protected ContextMenuStrip _AddChangeParentMenu(ContextMenuStrip menu)
+        {
+            StructureObj? structure = modelObj.Parent;
+            if (structure is null || (!structure.ParentID.HasValue && structure.Type?.ParentID is null))
+                return menu;
+
+            ToolStripMenuItem menuChangeParent = new("Change Parent...")
+            {
+                ToolTipText = "Pick another structure as this structure's parent. Its locations, links and notes are kept."
+            };
+            menuChangeParent.Click += (_, _) =>
+            {
+                Viking.UI.Controls.SectionViewerControl? viewer = AnnotationOverlay.CurrentOverlay?.Parent;
+                if (viewer is not null)
+                    viewer.CommandQueue.EnqueueCommand(new UI.Commands.LinkStructureToParentCommand(viewer, structure, modelObj, reparent: true));
+            };
+            menu.Items.Add(menuChangeParent);
+            return menu;
+        }
+
         protected ContextMenuStrip _AddOpenInSbfsemToolsMenu(ContextMenuStrip menu)
         {
             long? cellId = SbfsemToolsLauncher.GetRootStructureIdForLocation(modelObj);
@@ -390,6 +415,7 @@ namespace WebAnnotation.ViewModel
                 menu.Items.Add(propertiesItem);
 
                 _AddCopyLocationIDMenu(menu);
+                _AddChangeParentMenu(menu);
                 _AddOpenInSbfsemToolsMenu(menu);
                 _AddTerminalOffEdgeMenus(menu);
                 _AddConvertShapeMenus(menu);

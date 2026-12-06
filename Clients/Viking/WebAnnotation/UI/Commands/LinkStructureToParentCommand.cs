@@ -36,7 +36,24 @@ namespace WebAnnotation.UI.Commands
         private Microsoft.Xna.Framework.Color linecolor;
         private CurveLabel? labelView = null;
 
+        /// <summary>
+        /// True for Change Parent on a saved structure: choosing saves the new parent at once. False when the structure is
+        /// new and its creator saves it.
+        /// </summary>
+        private readonly bool reparent;
+
+        /// <summary>
+        /// The location under the mouse whose structure cannot be the parent, and why (<see cref="ParentStructureRule"/>);
+        /// the line to it is drawn red with the reason beside it.
+        /// </summary>
+        private LocationObj? refusedParent;
+        private string? refusal;
+        private LabelView? refusalLabel;
+
+        private static readonly Microsoft.Xna.Framework.Color RefusedLineColor = new(255, 0, 64, 128);
+
         public Viking.Common.HelpEntry[] Help => [
+            Viking.Common.HelpEntry.Text("Only a structure of the right type can be the parent; a red line shows why another cannot"),
             Viking.Common.HelpEntry.For(Viking.Common.HelpInput.LeftDrag, "Set annotation's parent structure", where: "release over parent structure annotation"),
             Viking.Common.HelpEntry.For(Viking.Common.HelpInput.PenContact, "Set annotation's parent structure", where: "on parent structure annotation"),
             .. KeyHelp];
@@ -66,6 +83,16 @@ namespace WebAnnotation.UI.Commands
 
             locView = AnnotationViewFactory.Create(putativeLoc, parent.Section.ActiveSectionToVolumeTransform);
 
+        }
+
+        /// <summary>Change Parent: picks a new parent for the saved <paramref name="structure"/> and saves it.</summary>
+        public LinkStructureToParentCommand(Viking.UI.Controls.SectionViewerControl parent,
+                                               StructureObj structure,
+                                               LocationObj location,
+                                               bool reparent)
+            : this(parent, structure, location)
+        {
+            this.reparent = reparent;
         }
 
         protected LocationCanvasView NearestLocationToMouse(Geometry.Vector2 WorldPos)
@@ -143,7 +170,28 @@ namespace WebAnnotation.UI.Commands
         {
             Geometry.Vector2 WorldPos = Parent.ScreenToWorld(X, Y);
             LocationCanvasView nearest = NearestLocationToMouse(WorldPos);
-            nearestParent = nearest != null ? Store.Locations[nearest.ID] : null;
+            SetCandidate(nearest != null ? Store.Locations[nearest.ID] : null);
+        }
+
+        /// <summary>Sets <see cref="nearestParent"/> when its structure may be the parent, else <see cref="refusedParent"/> and <see cref="refusal"/>.</summary>
+        private void SetCandidate(LocationObj? candidate)
+        {
+            nearestParent = null;
+            refusedParent = null;
+            refusal = null;
+            if (candidate?.Parent is not StructureObj candidateStruct)
+                return;
+
+            string? why = ParentStructureRule.Refusal(putativeStruct, candidateStruct);
+            if (why is null)
+            {
+                nearestParent = candidate;
+            }
+            else
+            {
+                refusedParent = candidate;
+                refusal = why;
+            }
         }
 
         protected bool HandleInputSelection(int X, int Y)
@@ -157,10 +205,46 @@ namespace WebAnnotation.UI.Commands
                 return false;
             }
 
-            putativeStruct.Parent = loc.Parent.modelObj;
+            SetCandidate(Store.Locations[loc.ID]);
+            if (nearestParent?.Parent is not StructureObj newParent)
+            {
+                // Refused: say why and let the user choose again.
+                if (refusal is not null)
+                    MessageBox.Show(Parent, "That structure cannot be the parent: " + refusal + ".", "Parent refused", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return false;
+            }
+
+            if (reparent)
+            {
+                Deactivated = true;
+                if (putativeStruct.ParentID != newParent.ID)
+                    SaveNewParent(newParent);
+                return true;
+            }
+
+            putativeStruct.Parent = newParent;
 
             Deactivated = true;
             return true;
+        }
+
+        /// <summary>Change Parent: sets and saves the new parent, telling the user when the server does not confirm it.</summary>
+        private void SaveNewParent(StructureObj newParent)
+        {
+            long? oldParentID = putativeStruct.ParentID;
+            putativeStruct.Parent = newParent;
+            try
+            {
+                Store.Structures.Save();
+                System.Diagnostics.Trace.WriteLine($"Structure {putativeStruct.ID}: parent changed from {oldParentID} to {newParent.ID}", "WebAnnotation");
+            }
+            catch (System.Exception ex) when (ex is System.ServiceModel.CommunicationException || ex is System.TimeoutException)
+            {
+                MessageBox.Show(Parent,
+                    $"The server did not confirm the new parent of structure {putativeStruct.ID}, so it was probably not changed (it was #{oldParentID}).\n\n" +
+                    "Check your network connection and that you may edit this structure, then try again.\n\n" + $"Details:\n{ex}",
+                    "Parent not changed", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
         }
 
         public override void OnDraw(GraphicsDevice graphicsDevice, VikingXNA.Scene scene, BasicEffect basicEffect)
@@ -180,10 +264,10 @@ namespace WebAnnotation.UI.Commands
             }
 
             Geometry.Vector2 target;
-            if (nearestParent != null)
+            if ((nearestParent ?? refusedParent) is LocationObj snapTo)
             {
                 //Snap the line to a nearby target if it exists
-                target = nearestParent.VolumeCenter();
+                target = snapTo.VolumeCenter();
             }
             else
             {
@@ -191,7 +275,8 @@ namespace WebAnnotation.UI.Commands
                 target = oldWorldPosition;
             }
 
-            LineView line = new(transformedPos, target, 16.0, Microsoft.Xna.Framework.Color.White, LineStyle.Tubular);
+            bool refused = refusedParent is not null && refusal is not null;
+            LineView line = new(transformedPos, target, 16.0, refused ? RefusedLineColor : Microsoft.Xna.Framework.Color.White, LineStyle.Tubular);
 
             RoundLineManager lineManager = VikingXNAGraphics.DeviceEffectsStore<LumaOverlayRoundLineManager>.TryGet(graphicsDevice);
             if (lineManager is null)
@@ -201,7 +286,7 @@ namespace WebAnnotation.UI.Commands
 
             if (labelView is null)
             {
-                labelView = new CurveLabel("Select Parent Structure", new Geometry.Vector2[] { transformedPos, target }, Microsoft.Xna.Framework.Color.Black, false, lineWidth: line.LineWidth, numInterpolations: 0);
+                labelView = new CurveLabel(reparent ? "Select New Parent" : "Select Parent Structure",new Geometry.Vector2[] { transformedPos, target }, Microsoft.Xna.Framework.Color.Black, false, lineWidth: line.LineWidth, numInterpolations: 0);
             }
             else
             {
@@ -211,6 +296,16 @@ namespace WebAnnotation.UI.Commands
             labelView.Draw(graphicsDevice, scene.ViewProj, Parent.spriteBatch, Parent.fontArial, Parent.CurveManager);
 
             LineView.Draw(graphicsDevice, scene, lineManager, [line]);
+
+            if (refused)
+            {
+                // Beside the refused parent, in screen-sized text, where the user is looking.
+                refusalLabel ??= new LabelView("", Geometry.Vector2.Zero, Microsoft.Xna.Framework.Color.White, Alignment.CenterCenter, Anchor.CenterCenter, scaleFontWithScene: true);
+                refusalLabel.Text = "Cannot be the parent: " + refusal;
+                refusalLabel.FontSize = 16 * scene.Camera.Downsample;
+                refusalLabel.Position = new Geometry.Vector2(target.X, target.Y - (24 * scene.Camera.Downsample));
+                LabelView.Draw(Parent.spriteBatch, Parent.fontArial, scene, [refusalLabel]);
+            }
 
             base.OnDraw(graphicsDevice, scene, basicEffect);
         }
