@@ -82,7 +82,7 @@ Menu commands
 * Help → Version Info shows the About box, Help → Change Log shows what changed in each Viking version, and Help → Viking Homepage opens the project web site in your browser
 * Bookmarks can be used (see below)
 * Section → Channel lists the section's channels; Section → Setup Channels... sets the volume's default channels
-* Section → Contrast... opens the contrast editor for the noise-crushed channel on screen (greyed out for other channels). It shows the channel's histogram with **Black point**, **White point** and **Gamma** sliders. **Auto** clips the darkest and brightest 0.1% of pixels and sets the gamma that puts the median pixel at mid grey. **Reset to volume range** returns to the display range stored in the volume. Changes apply as you drag and are saved for that section and channel on this computer only
+* Section → Contrast... opens the contrast editor for the noise-crushed channel on screen (greyed out for other channels). It shows the channel's histogram with **Black point**, **White point** and **Gamma** sliders. The **Auto** box beside **Gamma** keeps the gamma that puts the median pixel at mid grey. The **Auto** button at the bottom forgets the saved setting for the section and returns to the default window (the darkest and brightest 0.1% of pixels clipped). Changes apply as you drag and are saved for that section and channel on this computer only
 
 Channels
 ========
@@ -90,6 +90,6 @@ Channels
 There are two levels at which channel information is stored, volumes and sections. Default channel information is specified in the VolumeXML file. Section channel information overrides volume channel information. When drawing a section Viking first checks to see if the section specifies which channels should be used. If no channel information is present it then defaults to the volume channel setup. If no channel information is specified at all Viking defaults to displaying greyscale images.
 
 Changing channel setup 
-To override channels for a section right-click section number from the list on the left side. Select Properties from the drop down menu. One of the property page tabs be labeled channels. Select Default and click OK. The image should go to grayscale. Then you can switch channels by selecting Section → Channel from the drop down menu at the top menu bar.
+To override channels for a section right-click section number from the list on the left side. Select Properties from the drop down menu. One of the property page tabs be labeled channels. Under Display mode select Greyscale and click OK. The image should go to grayscale. Then you can switch channels by selecting Section → Channel from the drop down menu at the top menu bar.
 
 .. _install the software on a PC: https://websvc.codepharm.net/Software/Viking/Viking-win-Setup.exe
