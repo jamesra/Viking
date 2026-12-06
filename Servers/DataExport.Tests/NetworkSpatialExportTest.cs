@@ -51,6 +51,26 @@ public class NetworkSpatialExportTest
         Assert.AreEqual(JsonValueKind.Null, gcToBc.GetProperty("TotalSourceArea").ValueKind);
         Assert.AreEqual(JsonValueKind.Null, gcToBc.GetProperty("MinZ").ValueKind);
         Assert.AreEqual(3, gcToBc.GetProperty("TotalTargetArea").GetDouble());
+
+        // Target child 204 has no cache row: the target side is printed as null too, not left out.
+        Assert.AreEqual(JsonValueKind.Null, Edge(json, 3, 2).GetProperty("TotalTargetArea").ValueKind);
+    }
+
+    [TestMethod]
+    public async Task PostExports_PrintCachedMeasurementsLikeGet()
+    {
+        await using FakeNetworkODataServer server = await FakeNetworkODataServer.StartAsync();
+
+        using JsonDocument json = JsonDocument.Parse(await ReadExportAsync(CreateController(server).PostJSON()));
+        Assert.AreEqual(100.5, Node(json, 1).GetProperty("Area").GetDouble());
+        Assert.AreEqual(30, Edge(json, 1, 2).GetProperty("TotalSourceArea").GetDouble());
+
+        XDocument gml = XDocument.Parse(await ReadExportAsync(CreateController(server).PostGML()));
+        Assert.IsTrue(gml.Descendants().Any(e => e.Name.LocalName == "edge" && Data(e, "TotalSourceArea") == "30"));
+
+        string tlp = await ReadExportAsync(CreateController(server).PostTLP());
+        StringAssert.Contains(tlp, "\"TotalSourceArea\"");
+        StringAssert.Contains(tlp, "\"100.5\"");
     }
 
     [TestMethod]
@@ -61,8 +81,8 @@ public class NetworkSpatialExportTest
         await ReadExportAsync(CreateController(server).GetJSON());
 
         Assert.AreEqual(2, server.SpatialRequests, "one NetworkSpatialData and one NetworkEdgeSpatialData request");
-        StringAssert.Contains(server.LastSpatialSelect, "Area");
-        Assert.IsFalse(server.LastSpatialSelect!.Contains("ConvexHull"), server.LastSpatialSelect);
+        // Every column the export prints, and no geometry column: a column left out of $select would arrive as 0.
+        Assert.AreEqual("ID,Area,Volume,MaxDimension,MinZ,MaxZ", server.LastSpatialSelect);
     }
 
     [TestMethod]
@@ -92,7 +112,9 @@ public class NetworkSpatialExportTest
         XElement minZ = keys.Single(k => (string)k.Attribute("id")! == "MinZ");
         Assert.AreEqual("all", (string)minZ.Attribute("for")!);
         Assert.AreEqual("double", (string)minZ.Attribute("attr.type")!);
-        Assert.AreEqual("double", (string)keys.Single(k => (string)k.Attribute("id")! == "TotalSourceArea").Attribute("attr.type")!);
+        foreach (string name in new[] { "Area", "Volume", "MaxZ", "TotalSourceArea", "TotalTargetArea" })
+            Assert.AreEqual("double", (string)keys.Single(k => (string)k.Attribute("id")! == name).Attribute("attr.type")!, name);
+        Assert.AreEqual("int", (string)keys.Single(k => (string)k.Attribute("id")! == "MaxDimension").Attribute("attr.type")!);
 
         XElement bc = gml.Descendants(ns + "node").Single(n => Data(n, "Label")!.StartsWith("BC"));
         Assert.AreEqual("100.5", Data(bc, "Area"));

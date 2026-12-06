@@ -16,7 +16,7 @@ namespace DataExport.Tests;
 /// Cells: 1 "BC" and 2 "GC" have spatial cache rows; 3 "AC" has none. Edge 1 to 2 has three ribbon links,
 /// 101-&gt;201, 101-&gt;202 and 102-&gt;201, so source child 101 takes part twice. Edge 3 to 1 has one link,
 /// 301-&gt;103, and source child 301 has no cache row. Edge 2 to 1 has links 203-&gt;105 and 204-&gt;105; of its
-/// source children only 203 has a cache row.
+/// source children only 203 has a cache row. Edge 3 to 2 has one link, 301-&gt;204; neither child has a cache row.
 /// </remarks>
 internal sealed class FakeNetworkODataServer : IAsyncDisposable
 {
@@ -34,7 +34,7 @@ internal sealed class FakeNetworkODataServer : IAsyncDisposable
         .Select(c => $$"""{"ID":{{c.Id}},"TypeID":{{RibbonTypeId}},"ParentID":{{c.Parent}},"Label":null}""")];
 
     private static readonly string[] Links =
-    [.. new (long Source, long Target)[] { (101, 201), (101, 202), (102, 201), (301, 103), (203, 105), (204, 105) }
+    [.. new (long Source, long Target)[] { (101, 201), (101, 202), (102, 201), (301, 103), (203, 105), (204, 105), (301, 204) }
         .Select(l => $$"""{"SourceID":{{l.Source}},"TargetID":{{l.Target}},"Bidirectional":false}""")];
 
     private static readonly string[] CellCaches =

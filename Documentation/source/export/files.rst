@@ -211,7 +211,13 @@ Neuron connectivity network
    with no annotations yet), that side's total is unknown rather than a partial sum, and is printed the
    same way as a missing node value.  MinZ and MaxZ span the source-side children and are unknown when
    TotalSourceArea is.
-   
+
+   A non-directional edge (gap junction, adherens) holds the links drawn in either direction between
+   its two cells.  Its "source" children are the source ends of those links and can lie on either cell,
+   so TotalSourceArea and TotalTargetArea follow the direction each link was drawn, not
+   SourceStructureID and TargetStructureID.  For a total per cell, sum the areas of the children in
+   LinkedStructures by their parent structure.
+
 	* **Directional** - True if the connection is a one-way path, i.e. synapses.  False if the connection is two way, i.e. gap junctions.
 	* **EdgeType** - The type of connection, synapse, ribbon, gap junction, etc...
 	* **IsLoop** - True if the edge connects between two annotations on the same structure.
