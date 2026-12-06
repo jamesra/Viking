@@ -33,6 +33,7 @@ warned about on stderr.
 import io
 import json
 import os
+import re
 import shutil
 import sys
 import time
@@ -108,10 +109,14 @@ def resolve(data: dict[str, Any], key: str) -> tuple[dict[str, Any], str]:
 
 
 def matches(entry: Any, selector: str) -> bool:
-    """True when ``entry`` has every ``FIELD=VALUE`` in comma-separated ``selector`` (compared as text)."""
+    """True when ``entry`` has every ``FIELD=VALUE`` in comma-separated ``selector`` (compared as text).
+
+    A comma separates clauses only when a ``FIELD=`` follows it, so a value may contain commas
+    (``summary=a, b``). A value that itself contains ``, word=`` cannot be selected this way.
+    """
     if not isinstance(entry, dict):
         return False
-    for clause in selector.split(","):
+    for clause in re.split(r",(?=[A-Za-z_][\w.]*=)", selector):
         field, _, value = clause.partition("=")
         actual = entry.get(field)
         if not (actual is None if value == "null" else str(actual) == value):
