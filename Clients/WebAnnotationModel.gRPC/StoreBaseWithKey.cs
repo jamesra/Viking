@@ -201,7 +201,8 @@ namespace WebAnnotationModel.gRPC
         /// <summary>
         /// Marks <paramref name="obj"/> DELETE, drops its key from the cache and, when something was cached, queues
         /// <paramref name="obj"/> for Save and raises the Remove notification for the cached instance. The object is
-        /// marked even when nothing was cached, and it is the one queued even when the cache held another instance.
+        /// marked even when nothing was cached, and it is the one queued even when the cache held another instance
+        /// (it replaces an edit that instance had queued).
         /// </summary>
         /// <returns>The cached instance that was removed, or null when the key was not cached.</returns>
         private async Task<OBJECT> MarkDeletedAndRemove(OBJECT obj)
@@ -212,7 +213,8 @@ namespace WebAnnotationModel.gRPC
             OBJECT deleted_obj = InternalDelete(obj.ID);
             if (deleted_obj != default)
             {
-                ChangedObjects.TryAdd(obj.ID, obj);
+                // Not TryAdd: an edit the cached instance had queued under this key must not keep the delete out.
+                ChangedObjects[obj.ID] = obj;
                 await CallOnCollectionChangedForDelete(deleted_obj).ConfigureAwait(false);
             }
 

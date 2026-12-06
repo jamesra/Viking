@@ -250,6 +250,25 @@ namespace WebAnnotationModel.gRPC.Tests
             Assert.That(_removedNotified, Is.EqualTo(new object[] { cached }));
         }
 
+        /// <summary>
+        /// The cached instance already has an unsaved edit queued under the key. The delete must replace it: Save
+        /// would otherwise send the edit of a location that has left the views and never delete it.
+        /// </summary>
+        [Test]
+        public async Task RemoveObject_OfOtherInstance_WhenCachedInstanceHasQueuedEdit_QueuesTheDeleteInstead()
+        {
+            var cached = Loaded(5);
+            cached.DBAction = DBACTION.UPDATE;
+            Assert.That(_changed[5L], Is.SameAs(cached), "the test needs the cached instance's edit queued");
+            var stale = new LocationObj(5, 2) { DBAction = DBACTION.NONE };
+
+            await _locations.Remove(stale);
+
+            Assert.That(_changed.Count, Is.EqualTo(1));
+            Assert.That(_changed[5L], Is.SameAs(stale));
+            Assert.That(_changed[5L].DBAction, Is.EqualTo(DBACTION.DELETE));
+        }
+
         [Test]
         public async Task RemoveObject_OfUncachedLocation_ReturnsFalseAndRaisesNoNotification()
         {
