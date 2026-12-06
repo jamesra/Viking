@@ -64,39 +64,37 @@ namespace WebAnnotation.View
             }
         }
 
-        protected void ContextMenu_OnFlip(object sender, EventArgs e)
+        protected void ContextMenu_OnFlip(object sender, EventArgs e) =>
+            ReplaceLink(new StructureLinkObj(TargetID, SourceID, Bidirectional), "flipped");
+
+        protected void ContextMenu_OnBidirectional(object sender, EventArgs e) =>
+            ReplaceLink(new StructureLinkObj(SourceID, TargetID, !Bidirectional), Bidirectional ? "made one-way" : "made bidirectional");
+
+        /// <summary>
+        /// Changes the link by deleting it and creating <paramref name="newLink"/>: two server calls, not one change. When
+        /// the second fails the link is gone, and the message says so and asks the user to draw it again (James's answer to
+        /// review question q000902, 2026-12-06: fix the message only, no rollback).
+        /// </summary>
+        private void ReplaceLink(StructureLinkObj newLink, string change)
         {
+            bool deleted = false;
             Store.StructureLinks.Remove(modelObj);
             try
             {
                 Store.StructureLinks.Save();
-
-                StructureLinkObj newLink = new(TargetID, SourceID, Bidirectional);
+                deleted = true;
                 Store.StructureLinks.Create(newLink);
-                //              this.modelObj = newLink;
-                //CreateView(newLink);
             }
-            catch (System.ServiceModel.FaultException ex)
+            catch (Exception ex) when (ex is System.ServiceModel.CommunicationException || ex is TimeoutException)
             {
-                AnnotationOverlay.ShowFaultExceptionMsgBox(ex);
-            }
-        }
-
-        protected void ContextMenu_OnBidirectional(object sender, EventArgs e)
-        {
-            Store.StructureLinks.Remove(modelObj);
-            try
-            {
-                Store.StructureLinks.Save();
-
-                StructureLinkObj newLink = new(SourceID, TargetID, !Bidirectional);
-                Store.StructureLinks.Create(newLink);
-                //              this.modelObj = newLink;
-                //CreateView(newLink);
-            }
-            catch (System.ServiceModel.FaultException ex)
-            {
-                AnnotationOverlay.ShowFaultExceptionMsgBox(ex);
+                string what = deleted
+                    ? $"The link from structure {SourceID} to {TargetID} was deleted, but the server did not confirm the new link, so it was probably not created.\n\n" +
+                      "Check whether the link is still shown. If it is not, draw it again."
+                    : $"The server did not confirm the change, so the link from structure {SourceID} to {TargetID} was probably not {change}.\n\n" +
+                      "Check your network connection, then try again.";
+                MessageBox.Show(
+                    what + "\n\nIf it fails again, press Ctrl+C to copy this message and send it to the Viking developers.\n\n" + $"Details:\n{ex}",
+                    deleted ? "Link deleted, not re-created" : "Link not changed", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
