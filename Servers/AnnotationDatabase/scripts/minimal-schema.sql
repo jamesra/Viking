@@ -232,7 +232,8 @@ BEGIN
 END
 GO
 
--- Simplified DeepDeleteStructure (full SSDT version also clears children/links).
+-- DeepDeleteStructure: the structure and every structure below it (DBVersion 106), with their locations and links;
+-- logs DeletedLocations and DeletedLocationLinks itself.
 -- Required by StructureService.Update delete path. Recreate so AnnotationTest picks
 -- up DeletedLocations logging even if an older lean proc already exists.
 IF OBJECT_ID(N'dbo.DeepDeleteStructure', N'P') IS NOT NULL
@@ -249,9 +250,16 @@ BEGIN
     IF OBJECT_ID(''tempdb..#StructuresToDelete'') IS NOT NULL
         DROP TABLE #StructuresToDelete;
 
-    SELECT ID INTO #StructuresToDelete
-    FROM dbo.Structure
-    WHERE ID = @DeleteID OR ParentID = @DeleteID;
+    CREATE TABLE #StructuresToDelete (ID bigint NOT NULL PRIMARY KEY);
+
+    INSERT INTO #StructuresToDelete (ID) SELECT ID FROM dbo.Structure WHERE ID = @DeleteID;
+
+    -- One level per pass; the NOT EXISTS skips IDs already collected, so a ParentID cycle ends.
+    WHILE @@ROWCOUNT > 0
+        INSERT INTO #StructuresToDelete (ID)
+        SELECT S.ID FROM dbo.Structure S
+        WHERE S.ParentID IN (SELECT ID FROM #StructuresToDelete)
+          AND NOT EXISTS (SELECT 1 FROM #StructuresToDelete D WHERE D.ID = S.ID);
 
     INSERT INTO dbo.DeletedLocationLinks (A, B, AZ, BZ)
     SELECT LL.A, LL.B, LA.Z, LB.Z
@@ -279,8 +287,7 @@ BEGIN
     WHERE SourceID IN (SELECT ID FROM #StructuresToDelete)
        OR TargetID IN (SELECT ID FROM #StructuresToDelete);
 
-    DELETE FROM dbo.Structure WHERE ParentID = @DeleteID;
-    DELETE FROM dbo.Structure WHERE ID = @DeleteID;
+    DELETE FROM dbo.Structure WHERE ID IN (SELECT ID FROM #StructuresToDelete);
 
     IF OBJECT_ID(''tempdb..#StructuresToDelete'') IS NOT NULL
         DROP TABLE #StructuresToDelete;

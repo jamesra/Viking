@@ -76,6 +76,28 @@ namespace ConnectomeDataModelCoreTests
         }
 
         /// <summary>
+        /// DeepDeleteStructure takes every structure below the deleted one (DBVersion 106), so an edited grandchild is
+        /// gone too and its edit is forgotten instead of failing the save.
+        /// </summary>
+        [Fact]
+        public async Task EditingAGrandchildThenDeletingItsGrandparentCommitsTheDelete()
+        {
+            var store = new FakeStructureDatabase();
+            store.AddStructure(1);
+            store.AddStructure(2, parentId: 1);
+            store.AddStructure(3, parentId: 2);
+            using var db = NewContext(store);
+            Track(db, store, 3);
+
+            var response = await NewService(db).Update(Request(Update(3), Delete(1)), new TestCallContext());
+
+            Assert.Equal(new[] { (true, 0L), (true, 1L) }, response.Results.Select(r => (r.Success, r.DeletedId)).ToArray());
+            Assert.Empty(store.Saved);
+            Assert.Empty(store.Rows);
+            Assert.True(store.Committed);
+        }
+
+        /// <summary>
         /// A move under a parent the batch also deletes is still an edit of a structure a later row deletes, so it keeps
         /// its Success: the missing-parent failure applies only to a structure that survives the batch's deletes.
         /// </summary>
@@ -689,7 +711,7 @@ namespace ConnectomeDataModelCoreTests
         /// Stands in for the Structure table. Opening the connection is suppressed; commands and the transaction
         /// are fakes. A Structure query returns each stored row whose ID is among its parameter values, in the columns
         /// its SELECT list names (columns other than ID and ParentID hold fixed values).
-        /// DeepDeleteStructure removes the structure and its children, as the procedure does. SaveChanges is
+        /// DeepDeleteStructure removes the structure and every structure below it, as the procedure does. SaveChanges is
         /// suppressed and records the structures it would update; an update or delete of one whose row is gone fails
         /// the save with <see cref="DbUpdateConcurrencyException"/>, as EF does when SQL Server reports no rows affected.
         /// An insert or update whose ParentID row is gone fails the save with <see cref="DbUpdateException"/>, as
@@ -757,10 +779,17 @@ namespace ConnectomeDataModelCoreTests
                 if (!command.CommandText.Contains("[DeepDeleteStructure]", StringComparison.Ordinal))
                     throw new InvalidOperationException($"Unexpected command: {command.CommandText}");
 
-                var id = (long)command.Parameters["DeleteID"].Value;
-                foreach (var child in Rows.Where(r => r.Value == id).Select(r => r.Key).ToArray())
-                    Rows.Remove(child);
-                Rows.Remove(id);
+                var gone = new HashSet<long> { (long)command.Parameters["DeleteID"].Value };
+                bool added;
+                do
+                {
+                    var below = Rows.Where(r => r.Value.HasValue && gone.Contains(r.Value.Value)).Select(r => r.Key).ToArray();
+                    added = false;
+                    foreach (var child in below)
+                        added |= gone.Add(child);
+                } while (added);
+                foreach (var id in gone)
+                    Rows.Remove(id);
                 return ValueTask.FromResult(InterceptionResult<int>.SuppressWithResult(-1));
             }
 

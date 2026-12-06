@@ -10491,5 +10491,79 @@ END
 		      N'Fix ufnStructureVolume units to nm^3 and recompute StructureSpatialCache.Volume' ,getDate(),User_ID())
 	 COMMIT TRANSACTION onehundredfive
 	end
+	if(not(exists(select (1) from DBVersion where DBVersionID = 106)))
+	begin
+     print N'DeepDeleteStructure deletes every structure below the deleted one, not only its children'
+	 BEGIN TRANSACTION onehundredsix
+
+	 /*DeepDeleteStructure (DBVersion 74) collected the structure and its direct children only, so deleting a
+	   structure whose child had a child of its own failed on FK_Structure_Structure and deleted nothing. RC1 and
+	   RC2 hold such chains. The procedure now collects every structure below the deleted one, one level per pass,
+	   skipping IDs it already holds so a ParentID cycle ends, and deletes them in one statement.*/
+	 EXEC('ALTER PROCEDURE [dbo].[DeepDeleteStructure]
+		@DeleteID bigint
+		AS
+		BEGIN
+		-- SET NOCOUNT ON added to prevent extra result sets from
+		-- interfering with SELECT statements.
+		SET NOCOUNT ON;
+
+		if OBJECT_ID(''tempdb..#StructuresToDelete'') is not null
+		BEGIN
+			DROP Table #StructuresToDelete
+		END
+
+		create table #StructuresToDelete (ID bigint NOT NULL PRIMARY KEY)
+
+		insert into #StructuresToDelete (ID) select ID from Structure where ID = @DeleteID
+
+		-- Add the next level down until a pass finds none. The NOT EXISTS skips structures already collected, so a
+		-- ParentID cycle ends.
+		while @@ROWCOUNT > 0
+		BEGIN
+			insert into #StructuresToDelete (ID)
+			select S.ID from Structure S
+			where S.ParentID in (Select ID From #StructuresToDelete)
+			  and not exists (select 1 from #StructuresToDelete D where D.ID = S.ID)
+		END
+
+		delete from LocationLink
+		where A in
+		(
+		Select ID from Location
+		where ParentID in (Select ID From #StructuresToDelete) )
+
+		delete from LocationLink
+		where B in
+		(
+		Select ID from Location where ParentID in (Select ID From #StructuresToDelete) )
+
+		delete from Location
+		where ParentID in (Select ID From #StructuresToDelete)
+
+		delete from StructureLink where SourceID in (Select ID From #StructuresToDelete) or TargetID in (Select ID From #StructuresToDelete)
+
+		-- One statement: FK_Structure_Structure is checked once all the rows are gone, so the order inside the
+		-- chain does not matter.
+		delete from Structure
+		where ID in (Select ID From #StructuresToDelete)
+
+		if OBJECT_ID(''tempdb..#StructuresToDelete'') is not null
+		BEGIN
+			DROP Table #StructuresToDelete
+		END
+	END
+	 ')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	INSERT INTO DBVersion values (106,
+		      N'DeepDeleteStructure deletes every structure below the deleted one, not only its children' ,getDate(),User_ID())
+	 COMMIT TRANSACTION onehundredsix
+	end
 		   
 COMMIT TRANSACTION main

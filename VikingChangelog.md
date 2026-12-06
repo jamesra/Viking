@@ -19,6 +19,8 @@ gained from about 2026-10-20 on. Earlier changes are not listed.
 
 ## 1.2.111 — not yet released
 
+* **Fix: deleting a cell with nested annotations.** Deleting a structure whose child structure has children of its own (for example a cell with a structure placed on one of its synapses) failed and left everything in place. The delete now removes the whole tree below the structure. This takes effect once the volume's annotation database has been updated.
+<!-- Server: DBVersion 106 rewrites dbo.DeepDeleteStructure to collect every descendant (was one level; FK_Structure_Structure failed). RC1 holds 13 such grandchild structures, RC2 6 (counted 2026-12-06). Not deployed by the loop. -->
 * **Links follow the permitted link rules.** Linking two structures now works only when their structure types are allowed to link, as listed for each type in the structure type manager (**F7**). Otherwise Viking shows the server's message naming both types, and no link is made. Links made before this change stay. Ask someone who manages structure types to add a missing pair.
 <!-- Server: gRPC StructureService.CreateStructureLink and UpdateLinks (inserts) refuse with FailedPrecondition when no PermittedStructureLink row allows the type pair; decision record 0004. -->
 <!-- Server (reaches users through the IIS deploy, not this client): OData /<volume>/OData/PermittedStructureLinks answered 404 because the EDM set had no controller; it now lists the permitted type pairs (SourceTypeID, TargetTypeID, Bidirectional), read-only, with $filter/$count, the composite key and SourceType/TargetType navigation. -->
