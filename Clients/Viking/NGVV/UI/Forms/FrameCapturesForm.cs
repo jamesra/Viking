@@ -13,6 +13,7 @@ namespace Viking.UI.Forms
         public Rectangle Rect;
         public double downsample;
         public bool IncludeOverlay;
+        public Viking.Common.CaptureScaleBarOptions ScaleBar;
     }
 
     public partial class FrameCapturesForm : Form
@@ -117,7 +118,7 @@ namespace Viking.UI.Forms
                     string Filename = Prefix + (FirstFrameNum + row.Index).ToString() + ".png";
                     FrameCapture? frame = ParseFrameRow(cells, checkIncludeOverlays.Checked, System.IO.Path.Combine(Path, Filename));
                     if (frame.HasValue)
-                        listFrames.Add(frame.Value);
+                        listFrames.Add(frame.Value with { ScaleBar = SelectedScaleBar });
                 }
                 catch (Exception ex)
                 {
@@ -181,6 +182,11 @@ namespace Viking.UI.Forms
         /// <returns>The frame, or <c>null</c> when every cell is blank (the grid's new-row placeholder or an empty row).</returns>
         /// <exception cref="FormatException">X, Y, or Z is blank while another cell is not, or a cell is not a number.</exception>
         /// <remarks>Width and height default to 512 and downsample to 1 when their cells are null, empty, or white space.</remarks>
+        /// <summary>Where each frame's scale bar goes, from the two Scale bar check boxes.</summary>
+        private Viking.Common.CaptureScaleBarOptions SelectedScaleBar =>
+            (checkScaleBar.Checked ? Viking.Common.CaptureScaleBarOptions.OnImage : Viking.Common.CaptureScaleBarOptions.None)
+            | (checkScaleBarFile.Checked ? Viking.Common.CaptureScaleBarOptions.SeparateFile : Viking.Common.CaptureScaleBarOptions.None);
+
         internal static FrameCapture? ParseFrameRow(IReadOnlyList<object?> cells, bool includeOverlay, string filename)
         {
             static bool IsBlank(object? value) => value is null || (value is string s && string.IsNullOrWhiteSpace(s));

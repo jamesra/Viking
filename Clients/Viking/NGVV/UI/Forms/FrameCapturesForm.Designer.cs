@@ -50,6 +50,8 @@
             this.label1 = new System.Windows.Forms.Label();
             this.numStartFrame = new System.Windows.Forms.NumericUpDown();
             this.checkIncludeOverlays = new System.Windows.Forms.CheckBox();
+            this.checkScaleBar = new System.Windows.Forms.CheckBox();
+            this.checkScaleBarFile = new System.Windows.Forms.CheckBox();
             this.textPath = new System.Windows.Forms.TextBox();
             this.textPrefix = new System.Windows.Forms.TextBox();
             this.labelExistingFiles = new System.Windows.Forms.Label();
@@ -154,7 +156,7 @@
             // 
             // btnExport
             // 
-            this.btnExport.Location = new System.Drawing.Point(12, 334);
+            this.btnExport.Location = new System.Drawing.Point(12, 382);
             this.btnExport.Name = "btnExport";
             this.btnExport.Size = new System.Drawing.Size(75, 23);
             this.btnExport.TabIndex = 11;
@@ -183,7 +185,7 @@
             // btnCancel
             // 
             this.btnCancel.DialogResult = System.Windows.Forms.DialogResult.Cancel;
-            this.btnCancel.Location = new System.Drawing.Point(286, 333);
+            this.btnCancel.Location = new System.Drawing.Point(286, 381);
             this.btnCancel.Name = "btnCancel";
             this.btnCancel.Size = new System.Drawing.Size(75, 23);
             this.btnCancel.TabIndex = 13;
@@ -225,6 +227,30 @@
             this.checkIncludeOverlays.Text = "Include Overlays";
             this.checkIncludeOverlays.UseVisualStyleBackColor = true;
             // 
+            // checkScaleBar
+            // 
+            this.checkScaleBar.AutoSize = true;
+            this.checkScaleBar.Checked = global::Viking.Properties.Settings.Default.ExportFramesScaleBar;
+            this.checkScaleBar.DataBindings.Add(new System.Windows.Forms.Binding("Checked", global::Viking.Properties.Settings.Default, "ExportFramesScaleBar", true, System.Windows.Forms.DataSourceUpdateMode.OnPropertyChanged));
+            this.checkScaleBar.Location = new System.Drawing.Point(12, 300);
+            this.checkScaleBar.Name = "checkScaleBar";
+            this.checkScaleBar.Size = new System.Drawing.Size(200, 17);
+            this.checkScaleBar.TabIndex = 18;
+            this.checkScaleBar.Text = "Scale bar (bottom-right image)";
+            this.checkScaleBar.UseVisualStyleBackColor = true;
+            // 
+            // checkScaleBarFile
+            // 
+            this.checkScaleBarFile.AutoSize = true;
+            this.checkScaleBarFile.Checked = global::Viking.Properties.Settings.Default.ExportFramesScaleBarFile;
+            this.checkScaleBarFile.DataBindings.Add(new System.Windows.Forms.Binding("Checked", global::Viking.Properties.Settings.Default, "ExportFramesScaleBarFile", true, System.Windows.Forms.DataSourceUpdateMode.OnPropertyChanged));
+            this.checkScaleBarFile.Location = new System.Drawing.Point(12, 323);
+            this.checkScaleBarFile.Name = "checkScaleBarFile";
+            this.checkScaleBarFile.Size = new System.Drawing.Size(240, 17);
+            this.checkScaleBarFile.TabIndex = 19;
+            this.checkScaleBarFile.Text = "Scale bar as a separate transparent file";
+            this.checkScaleBarFile.UseVisualStyleBackColor = true;
+            // 
             // textPath
             // 
             this.textPath.DataBindings.Add(new System.Windows.Forms.Binding("Text", global::Viking.Properties.Settings.Default, "LastFrameCaptureExportDirectory", true, System.Windows.Forms.DataSourceUpdateMode.OnPropertyChanged));
@@ -246,7 +272,7 @@
             // labelExistingFiles
             // 
             this.labelExistingFiles.AutoSize = true;
-            this.labelExistingFiles.Location = new System.Drawing.Point(12, 300);
+            this.labelExistingFiles.Location = new System.Drawing.Point(12, 348);
             this.labelExistingFiles.MaximumSize = new System.Drawing.Size(349, 0);
             this.labelExistingFiles.Name = "labelExistingFiles";
             this.labelExistingFiles.Size = new System.Drawing.Size(349, 26);
@@ -257,9 +283,11 @@
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.ClientSize = new System.Drawing.Size(373, 368);
+            this.ClientSize = new System.Drawing.Size(373, 416);
             this.Controls.Add(this.labelExistingFiles);
             this.Controls.Add(this.checkIncludeOverlays);
+            this.Controls.Add(this.checkScaleBar);
+            this.Controls.Add(this.checkScaleBarFile);
             this.Controls.Add(this.numStartFrame);
             this.Controls.Add(this.label1);
             this.Controls.Add(this.btnCancel);
@@ -301,6 +329,8 @@
         private System.Windows.Forms.DataGridViewTextBoxColumn colImageHeight;
         private System.Windows.Forms.DataGridViewTextBoxColumn colDownSample;
         private System.Windows.Forms.CheckBox checkIncludeOverlays;
+        private System.Windows.Forms.CheckBox checkScaleBar;
+        private System.Windows.Forms.CheckBox checkScaleBarFile;
         private System.Windows.Forms.Label labelExistingFiles;
     }
 }

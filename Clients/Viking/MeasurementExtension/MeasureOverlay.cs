@@ -58,39 +58,20 @@ namespace MeasurementExtension
             if (!Measurement.Properties.Settings.Default.ShowScaleBar || Parent is null || !Global.ScaleKnown)
                 return;
 
+            // Captured figures get one bar for the whole image (CaptureScaleBar), not one per tile.
+            if (!Parent.DrawScaleBarOverlay)
+                return;
+
             double ViewWidthInPixels = scene.VisibleWorldBounds.Width;
-            if (!TryGetViewWidthInUnits(ViewWidthInPixels, Global.UnitsPerPixel, out double ViewWidthInUnits))
-                return;
-
-            LengthMeasurement ApproximateViewBarWidth = new(Global.UnitOfMeasure, ViewWidthInUnits * MeasureBarWidthScreenTargetFraction);
-            LengthMeasurement AdjustedApproximateViewBarWidth = LengthMeasurement.ConvertToReadableUnits(Global.UnitOfMeasure, ViewWidthInUnits * MeasureBarWidthScreenTargetFraction);
-
-            if (!ScaleBarLayout.TryRoundReadableLengthToBarDistance(AdjustedApproximateViewBarWidth.Length, out double MeasureBarDistance))
-                return;
-
-            LengthMeasurement FinalBarWidth = new(AdjustedApproximateViewBarWidth.Units, MeasureBarDistance);
-            FinalBarWidth = FinalBarWidth.ConvertTo(Global.PixelWidth.Units);
-            //Determine how large our scale bar is in screen pixels
-            double BarWidthInPixels = FinalBarWidth / Global.PixelWidth;
-            while (BarWidthInPixels / ViewWidthInPixels < MeasureBarWidthScreenMinimumFraction)
-            {
-                FinalBarWidth *= 2;
-                BarWidthInPixels = FinalBarWidth / Global.PixelWidth;
-            }
-
             double BarHeightInPixels = (VikingXNAGraphics.Global.DefaultFont.LineSpacing * Parent.Downsample) / 3;
             double FontSize = BarHeightInPixels * 0.9;
 
             // The label's size follows the font, not the view, so in a narrow view (or below DS 1) the bar could be shorter
-            // than its own label (Docs RC, DS 0.7 in a 640-pixel frame). Lengthen it as the minimum-fraction rule does.
-            string LabelText = LengthMeasurement.ConvertToReadableUnits(FinalBarWidth).ToString();
-            while (BarWidthInPixels < LabelWidthInPixels(LabelText, FontSize) * LabelToBarMinimumRatio &&
-                   BarWidthInPixels * 2 <= ViewWidthInPixels * MeasureBarWidthScreenMaximumFraction)
-            {
-                FinalBarWidth *= 2;
-                BarWidthInPixels = FinalBarWidth / Global.PixelWidth;
-                LabelText = LengthMeasurement.ConvertToReadableUnits(FinalBarWidth).ToString();
-            }
+            // than its own label (Docs RC, DS 0.7 in a 640-pixel frame); TryChooseBar lengthens it as the minimum-fraction rule does.
+            if (!ScaleBarLayout.TryChooseBar(ViewWidthInPixels, Global.UnitsPerPixel, Global.UnitOfMeasure,
+                    text => LabelWidthInPixels(text, FontSize), MeasureBarWidthScreenTargetFraction, MeasureBarWidthScreenMinimumFraction,
+                    MeasureBarWidthScreenMaximumFraction, LabelToBarMinimumRatio, out _, out double BarWidthInPixels, out string LabelText))
+                return;
 
             Geometry.Vector2 CornerOffset = new(scene.VisibleWorldBounds.Width * CornerOffsetFractions.X, scene.VisibleWorldBounds.Height * CornerOffsetFractions.Y);
 

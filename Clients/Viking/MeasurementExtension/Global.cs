@@ -46,6 +46,8 @@ namespace MeasurementExtension
             if (volume is null)
                 return false;
 
+            Viking.UI.State.CaptureScaleBar = CaptureScaleBar.Create;
+
             if (GetScaleFromXML(volume.VolumeElement))
                 return true;
 

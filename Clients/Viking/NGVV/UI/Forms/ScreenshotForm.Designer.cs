@@ -50,6 +50,8 @@
             this.checkUseViewerDownsample = new System.Windows.Forms.CheckBox();
             this.textFilename = new System.Windows.Forms.TextBox();
             this.checkOverlays = new System.Windows.Forms.CheckBox();
+            this.checkScaleBar = new System.Windows.Forms.CheckBox();
+            this.checkScaleBarFile = new System.Windows.Forms.CheckBox();
             this.labelExistingFiles = new System.Windows.Forms.Label();
             this.groupPosition.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.numHeight)).BeginInit();
@@ -183,7 +185,7 @@
             // labelDownsample
             // 
             this.labelDownsample.AutoSize = true;
-            this.labelDownsample.Location = new System.Drawing.Point(21, 403);
+            this.labelDownsample.Location = new System.Drawing.Point(21, 473);
             this.labelDownsample.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             this.labelDownsample.Name = "labelDownsample";
             this.labelDownsample.Size = new System.Drawing.Size(155, 20);
@@ -192,7 +194,7 @@
             // 
             // numDownsample
             // 
-            this.numDownsample.Location = new System.Drawing.Point(186, 400);
+            this.numDownsample.Location = new System.Drawing.Point(186, 470);
             this.numDownsample.Margin = new System.Windows.Forms.Padding(4, 5, 4, 5);
             this.numDownsample.Maximum = new decimal(new int[] {
             65536,
@@ -217,7 +219,7 @@
             // labelDimensions
             // 
             this.labelDimensions.AutoSize = true;
-            this.labelDimensions.Location = new System.Drawing.Point(184, 423);
+            this.labelDimensions.Location = new System.Drawing.Point(184, 493);
             this.labelDimensions.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             this.labelDimensions.Name = "labelDimensions";
             this.labelDimensions.Size = new System.Drawing.Size(0, 20);
@@ -226,7 +228,7 @@
             // btnOK
             // 
             this.btnOK.DialogResult = System.Windows.Forms.DialogResult.OK;
-            this.btnOK.Location = new System.Drawing.Point(33, 520);
+            this.btnOK.Location = new System.Drawing.Point(33, 590);
             this.btnOK.Margin = new System.Windows.Forms.Padding(4, 5, 4, 5);
             this.btnOK.Name = "btnOK";
             this.btnOK.Size = new System.Drawing.Size(148, 37);
@@ -238,7 +240,7 @@
             // btnCancel
             // 
             this.btnCancel.DialogResult = System.Windows.Forms.DialogResult.Cancel;
-            this.btnCancel.Location = new System.Drawing.Point(206, 520);
+            this.btnCancel.Location = new System.Drawing.Point(206, 590);
             this.btnCancel.Margin = new System.Windows.Forms.Padding(4, 5, 4, 5);
             this.btnCancel.Name = "btnCancel";
             this.btnCancel.Size = new System.Drawing.Size(148, 38);
@@ -295,7 +297,7 @@
             this.checkUseViewerDownsample.Checked = global::Viking.Properties.Settings.Default.LastScreenshotUseViewersDownsampleLevel;
             this.checkUseViewerDownsample.CheckState = System.Windows.Forms.CheckState.Checked;
             this.checkUseViewerDownsample.DataBindings.Add(new System.Windows.Forms.Binding("Checked", global::Viking.Properties.Settings.Default, "LastScreenshotUseViewersDownsampleLevel", true, System.Windows.Forms.DataSourceUpdateMode.OnPropertyChanged));
-            this.checkUseViewerDownsample.Location = new System.Drawing.Point(22, 366);
+            this.checkUseViewerDownsample.Location = new System.Drawing.Point(22, 436);
             this.checkUseViewerDownsample.Margin = new System.Windows.Forms.Padding(4, 5, 4, 5);
             this.checkUseViewerDownsample.Name = "checkUseViewerDownsample";
             this.checkUseViewerDownsample.Size = new System.Drawing.Size(321, 24);
@@ -327,10 +329,36 @@
             this.checkOverlays.Text = "Include overlays:";
             this.checkOverlays.UseVisualStyleBackColor = true;
             // 
+            // checkScaleBar
+            // 
+            this.checkScaleBar.AutoSize = true;
+            this.checkScaleBar.Checked = global::Viking.Properties.Settings.Default.LastScreenshotScaleBar;
+            this.checkScaleBar.DataBindings.Add(new System.Windows.Forms.Binding("Checked", global::Viking.Properties.Settings.Default, "LastScreenshotScaleBar", true, System.Windows.Forms.DataSourceUpdateMode.OnPropertyChanged));
+            this.checkScaleBar.Location = new System.Drawing.Point(22, 358);
+            this.checkScaleBar.Margin = new System.Windows.Forms.Padding(4, 5, 4, 5);
+            this.checkScaleBar.Name = "checkScaleBar";
+            this.checkScaleBar.Size = new System.Drawing.Size(300, 24);
+            this.checkScaleBar.TabIndex = 22;
+            this.checkScaleBar.Text = "Scale bar (bottom-right image)";
+            this.checkScaleBar.UseVisualStyleBackColor = true;
+            // 
+            // checkScaleBarFile
+            // 
+            this.checkScaleBarFile.AutoSize = true;
+            this.checkScaleBarFile.Checked = global::Viking.Properties.Settings.Default.LastScreenshotScaleBarFile;
+            this.checkScaleBarFile.DataBindings.Add(new System.Windows.Forms.Binding("Checked", global::Viking.Properties.Settings.Default, "LastScreenshotScaleBarFile", true, System.Windows.Forms.DataSourceUpdateMode.OnPropertyChanged));
+            this.checkScaleBarFile.Location = new System.Drawing.Point(22, 393);
+            this.checkScaleBarFile.Margin = new System.Windows.Forms.Padding(4, 5, 4, 5);
+            this.checkScaleBarFile.Name = "checkScaleBarFile";
+            this.checkScaleBarFile.Size = new System.Drawing.Size(330, 24);
+            this.checkScaleBarFile.TabIndex = 23;
+            this.checkScaleBarFile.Text = "Scale bar as a separate transparent file";
+            this.checkScaleBarFile.UseVisualStyleBackColor = true;
+            // 
             // labelExistingFiles
             // 
             this.labelExistingFiles.AutoSize = true;
-            this.labelExistingFiles.Location = new System.Drawing.Point(22, 450);
+            this.labelExistingFiles.Location = new System.Drawing.Point(22, 520);
             this.labelExistingFiles.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             this.labelExistingFiles.MaximumSize = new System.Drawing.Size(336, 0);
             this.labelExistingFiles.Name = "labelExistingFiles";
@@ -343,7 +371,7 @@
             this.AutoScaleDimensions = new System.Drawing.SizeF(9F, 20F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.CancelButton = this.btnCancel;
-            this.ClientSize = new System.Drawing.Size(380, 578);
+            this.ClientSize = new System.Drawing.Size(380, 648);
             this.Controls.Add(this.labelExistingFiles);
             this.Controls.Add(this.textFolder);
             this.Controls.Add(this.labelFolder);
@@ -352,6 +380,8 @@
             this.Controls.Add(this.textFilename);
             this.Controls.Add(this.labelFilename);
             this.Controls.Add(this.checkOverlays);
+            this.Controls.Add(this.checkScaleBar);
+            this.Controls.Add(this.checkScaleBarFile);
             this.Controls.Add(this.btnCancel);
             this.Controls.Add(this.btnOK);
             this.Controls.Add(this.labelDimensions);
@@ -392,6 +422,8 @@
         private System.Windows.Forms.Button btnOK;
         private System.Windows.Forms.Button btnCancel;
         private System.Windows.Forms.CheckBox checkOverlays;
+        private System.Windows.Forms.CheckBox checkScaleBar;
+        private System.Windows.Forms.CheckBox checkScaleBarFile;
         private System.Windows.Forms.Label labelFilename;
         private System.Windows.Forms.TextBox textFilename;
         private System.Windows.Forms.Button btnBrowse;
