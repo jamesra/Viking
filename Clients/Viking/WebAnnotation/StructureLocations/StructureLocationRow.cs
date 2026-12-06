@@ -65,7 +65,7 @@ namespace WebAnnotation.StructureLocations
         [Column("Last Editor")]
         public string Username { get; }
 
-        [Column("Modified")]
+        [Column("Modified (UTC)")]
         public DateTime LastModified { get; }
 
         /// <summary>The stored volume position cache, shown as a value only (never used to draw or navigate).</summary>

@@ -82,6 +82,13 @@ namespace Viking.Common
                 }
             }
 
+            // Dates and other comparable values sort by value: a DateTime's text sorts by month first (Docs RC, 2026-12-06).
+            if (SubA.Tag is IComparable comparableA && SubB.Tag is not null && SubA.Tag.GetType() == SubB.Tag.GetType())
+            {
+                int byValue = comparableA.CompareTo(SubB.Tag);
+                return AscendingSort ? byValue : -byValue;
+            }
+
             string TextA;
             string TextB;
 
@@ -96,10 +103,49 @@ namespace Viking.Common
                 TextB = SubB.Text;
             }
 
-            if (AscendingSort)
-                return TextA.CompareTo(TextB);
-            else
-                return TextB.CompareTo(TextA);
+            int byText = NaturalCompare(TextA, TextB);
+            return AscendingSort ? byText : -byText;
+        }
+
+        /// <summary>
+        /// Compares text with runs of digits compared as numbers, so "Cell 9" sorts before "Cell 10" and IDs in names sort
+        /// numerically; other characters compare as <see cref="string.CompareTo(string)"/> does.
+        /// </summary>
+        public static int NaturalCompare(string? a, string? b)
+        {
+            if (ReferenceEquals(a, b))
+                return 0;
+            if (a is null)
+                return -1;
+            if (b is null)
+                return 1;
+
+            int i = 0, j = 0;
+            while (i < a.Length && j < b.Length)
+            {
+                if (char.IsDigit(a[i]) && char.IsDigit(b[j]))
+                {
+                    int startA = i, startB = j;
+                    while (i < a.Length && char.IsDigit(a[i])) i++;
+                    while (j < b.Length && char.IsDigit(b[j])) j++;
+                    string runA = a.Substring(startA, i - startA).TrimStart('0');
+                    string runB = b.Substring(startB, j - startB).TrimStart('0');
+                    if (runA.Length != runB.Length)
+                        return runA.Length.CompareTo(runB.Length);
+                    int digits = string.CompareOrdinal(runA, runB);
+                    if (digits != 0)
+                        return digits;
+                    continue;
+                }
+
+                int c = string.Compare(a, i, b, j, 1, StringComparison.CurrentCulture);
+                if (c != 0)
+                    return c;
+                i++;
+                j++;
+            }
+
+            return (a.Length - i).CompareTo(b.Length - j);
         }
     }
 }
