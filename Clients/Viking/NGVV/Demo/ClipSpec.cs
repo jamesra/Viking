@@ -83,7 +83,22 @@ namespace Viking.Demo
         }
     }
 
-    public enum ClipOp { Open, Section, Pan, Zoom, Hold, Caption, Overlays, Channel, Contrast, Segment }
+    public enum ClipOp { Open, Section, Pan, Zoom, Hold, Caption, Overlays, Channel, Contrast, Segment, Ui }
+
+    /// <summary>The dialogs a <c>ui</c> step can show.</summary>
+    public static class ClipDialogs
+    {
+        /// <summary>Ctrl+G: go to X, Y, Z and downsample.</summary>
+        public const string GotoLocation = "goto_location";
+
+        /// <summary>F11: go to a structure ID.</summary>
+        public const string GotoStructure = "goto_structure";
+
+        /// <summary>F12: go to a location ID.</summary>
+        public const string GotoLocationId = "goto_location_id";
+
+        public static readonly string[] All = [GotoLocation, GotoStructure, GotoLocationId];
+    }
 
     /// <summary>One step of a <see cref="ClipSpec"/>; which fields are set depends on <see cref="Op"/>.</summary>
     public sealed class ClipStep
@@ -116,7 +131,7 @@ namespace Viking.Demo
         /// <summary>pan, zoom, hold: frames to write; segment: frames the proposal is held (its "hold").</summary>
         public int Frames { get; private set; }
 
-        /// <summary>caption: text in force from this step on; empty clears it.</summary>
+        /// <summary>caption: text in force from this step on; empty clears it. ui: the text typed into the dialog.</summary>
         public string? Text { get; private set; }
 
         /// <summary>overlays: true draws annotations and the other overlays (the default), false hides them.</summary>
@@ -150,6 +165,12 @@ namespace Viking.Demo
 
         /// <summary>segment: brush strokes painted after the disc, in order.</summary>
         public IReadOnlyList<ClipStroke> Strokes { get; private set; } = [];
+
+        /// <summary>ui: one of <see cref="ClipDialogs"/>.</summary>
+        public string? Dialog { get; private set; }
+
+        /// <summary>ui: frames over which <see cref="Text"/> is typed, one more character group per frame, or null to show it whole.</summary>
+        public int? TypeFrames { get; private set; }
 
         /// <summary>segment: frames showing the paint alone before it is sent, or null to send at once.</summary>
         public int? PaintFrames { get; private set; }
@@ -253,8 +274,19 @@ namespace Viking.Demo
                     step.PaintFrames = o["paint_frames"] is JToken pf && pf.Type != JTokenType.Null ? FrameCount(o, index, "paint_frames") : null;
                     step.AcceptFrames = o["accept_hold"] is JToken ah && ah.Type != JTokenType.Null ? FrameCount(o, index, "accept_hold") : null;
                     break;
+                case "ui":
+                    step.Op = ClipOp.Ui;
+                    step.Dialog = ((string?)o["dialog"])?.Trim().ToLowerInvariant();
+                    if (step.Dialog is null || Array.IndexOf(ClipDialogs.All, step.Dialog) < 0)
+                        throw new FormatException($"Step {index} (ui): \"dialog\" must be one of {string.Join(", ", ClipDialogs.All)}.");
+                    if (o["text"] is not JToken text || text.Type != JTokenType.String)
+                        throw new FormatException($"Step {index} (ui): \"text\" must be the text typed into the dialog.");
+                    step.Text = (string)text!;
+                    step.Frames = FrameCount(o, index, "hold");
+                    step.TypeFrames = o["type_frames"] is JToken tf && tf.Type != JTokenType.Null ? FrameCount(o, index, "type_frames") : null;
+                    break;
                 default:
-                    throw new FormatException($"Step {index}: unknown op \"{op}\" (open, section, pan, zoom, hold, caption, overlays, channel, contrast, segment).");
+                    throw new FormatException($"Step {index}: unknown op \"{op}\" (open, section, pan, zoom, hold, caption, overlays, channel, contrast, segment, ui).");
             }
 
             return step;

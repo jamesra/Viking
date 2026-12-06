@@ -36,6 +36,26 @@ namespace Viking.UI.Forms
             InitializeComponent();
         }
 
+        /// <summary>
+        /// Record mode: fills X, Y, Z and downsample from <paramref name="text"/> in reading order, as a paste does, with
+        /// invariant separators; fields past the numbers given are left empty (the text is being typed).
+        /// </summary>
+        internal void FillForRecording(string text)
+        {
+            NumericTextBox[] fields = { textX, textY, textZ, textDownsample };
+
+            // The fields are bound to the user's last position in Settings; a clip must neither show nor change it.
+            foreach (NumericTextBox field in fields)
+                field.DataBindings.Clear();
+            IReadOnlyList<string> numbers = ParseNumbers(text, NumberFormatInfo.InvariantInfo, fields.Length);
+            for (int i = 0; i < fields.Length; i++)
+            {
+                fields[i].Text = i < numbers.Count ? numbers[i] : "";
+                fields[i].SelectionStart = fields[i].Text.Length; // typed text ends at the caret, not selected
+                fields[i].SelectionLength = 0;
+            }
+        }
+
         private void GoToLocationForm_KeyDown(object sender, KeyEventArgs e)
         {
             if ((e.Control && e.KeyCode == Keys.V) ||

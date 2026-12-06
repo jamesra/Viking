@@ -157,6 +157,10 @@ namespace Viking.Demo
                     await SegmentAsync(step, token);
                     break;
 
+                case ClipOp.Ui:
+                    await DialogAsync(step, token);
+                    break;
+
                 case ClipOp.Zoom:
                     double from = Math.Log(_viewer.Downsample);
                     double to = Math.Log(step.Downsample!.Value);
@@ -205,6 +209,87 @@ namespace Viking.Demo
             {
                 RecordingOverrides.DrawActiveCommand = false;
             }
+        }
+
+        /// <summary>
+        /// Draws the step's dialog over the view, placed where Viking puts it (F11 at the viewer's top right, F12 at its
+        /// bottom right, Ctrl+G centred), with the text typed over <see cref="ClipStep.TypeFrames"/> and then held for
+        /// <see cref="ClipStep.Frames"/>. The dialog is the real one, shown off screen and captured; nothing is opened.
+        /// </summary>
+        private async Task DialogAsync(ClipStep step, CancellationToken token)
+        {
+            string text = step.Text ?? "";
+            List<string> typed = [];
+            if (step.TypeFrames is int typeFrames)
+            {
+                for (int i = 1; i <= typeFrames; i++)
+                    typed.Add(text.Substring(0, (int)Math.Ceiling(text.Length * (double)i / typeFrames)));
+            }
+            typed.Add(text);
+
+            string viewPath = await RenderFrameAsync(step, token);
+            byte[] view = File.ReadAllBytes(viewPath);
+            string? path = viewPath;
+            foreach (string shown in typed)
+            {
+                using System.Drawing.Bitmap dialog = await CaptureDialogAsync(step, shown);
+                path ??= NextFramePath();
+                WriteWithDialog(view, dialog, step.Dialog!, path);
+                path = null;
+            }
+
+            string last = Path.Combine(_framesDir, string.Format(CultureInfo.InvariantCulture, "frame_{0:D6}.png", _frameCount));
+            for (int i = 1; i < step.Frames; i++)
+                File.Copy(last, NextFramePath(), overwrite: true);
+        }
+
+        private static async Task<System.Drawing.Bitmap> CaptureDialogAsync(ClipStep step, string text)
+        {
+            if (step.Dialog != ClipDialogs.GotoLocation)
+            {
+                var capture = State.CaptureDialogForRecording
+                    ?? throw new ClipStepException(step, "the annotation extension did not load, so its dialogs cannot be shown");
+                return await capture(step.Dialog!, text);
+            }
+
+            System.Drawing.Point offScreen = WindowCapture.OffScreen;
+            using UI.Forms.GoToLocationForm form = new()
+            {
+                StartPosition = System.Windows.Forms.FormStartPosition.Manual,
+                Location = offScreen,
+                ShowInTaskbar = false,
+            };
+            form.FillForRecording(text); // unbinds the fields from the user's settings before Show would bind them
+            form.Show();
+            form.FillForRecording(text); // again: Show focuses X and selects its text
+            form.Refresh();
+            await Task.Delay(100);
+            try
+            {
+                return WindowCapture.Capture(form.Handle);
+            }
+            finally
+            {
+                form.Close();
+            }
+        }
+
+        /// <summary>Writes <paramref name="view"/> (a frame's PNG) with <paramref name="dialog"/> drawn where Viking shows it.</summary>
+        private static void WriteWithDialog(byte[] view, System.Drawing.Bitmap dialog, string dialogName, string path)
+        {
+            using MemoryStream stream = new(view);
+            using System.Drawing.Bitmap frame = new(stream);
+            int x = dialogName == ClipDialogs.GotoLocation ? (frame.Width - dialog.Width) / 2 : frame.Width - dialog.Width;
+            int y = dialogName switch
+            {
+                ClipDialogs.GotoStructure => 0,
+                ClipDialogs.GotoLocationId => frame.Height - dialog.Height,
+                _ => (frame.Height - dialog.Height) / 2,
+            };
+
+            using (System.Drawing.Graphics g = System.Drawing.Graphics.FromImage(frame))
+                g.DrawImage(dialog, x, y, dialog.Width, dialog.Height);
+            frame.Save(path, System.Drawing.Imaging.ImageFormat.Png);
         }
 
         /// <summary>Renders one frame of the view as it is and copies it until <paramref name="frames"/> are written.</summary>

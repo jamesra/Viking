@@ -311,5 +311,12 @@ namespace Viking.UI
         /// </summary>
         public static Func<Demo.SegmentationDemoRequest, Demo.ISegmentationDemo>? SegmentForRecording { get; set; }
 
+        /// <summary>
+        /// Registered by WebAnnotation for the clip recorder's <c>ui</c> step: shows the F11 (<c>goto_structure</c>) or F12
+        /// (<c>goto_location_id</c>) dialog off screen with the text typed in, and returns a capture of it, title bar
+        /// included. Nothing is looked up or opened. UI thread.
+        /// </summary>
+        public static Func<string, string, System.Threading.Tasks.Task<System.Drawing.Bitmap>>? CaptureDialogForRecording { get; set; }
+
     }
 }

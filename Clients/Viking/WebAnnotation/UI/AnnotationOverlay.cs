@@ -212,6 +212,7 @@ namespace WebAnnotation
             Viking.UI.State.SegmentForRecording = request => CurrentOverlay?.Parent is Viking.UI.Controls.SectionViewerControl viewer
                 ? WebAnnotation.UI.Commands.Segmentation.SegmentationDemo.Start(viewer, request)
                 : throw new InvalidOperationException("there is no open section viewer");
+            Viking.UI.State.CaptureDialogForRecording = WebAnnotation.UI.Forms.GoToDialogCapture.CaptureAsync;
         }
 
         /// <summary>

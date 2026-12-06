@@ -110,6 +110,18 @@ namespace VikingTests
         }
 
         [TestMethod]
+        public void UiReadsDialogTextHoldAndTypeFrames()
+        {
+            ClipSpec clip = ClipSpec.Parse("{" + Volume + ", \"steps\": [" +
+                "{\"op\": \"ui\", \"dialog\": \"GOTO_STRUCTURE\", \"text\": \"180\", \"hold\": 24, \"type_frames\": 6}," +
+                "{\"op\": \"ui\", \"dialog\": \"goto_location\", \"text\": \"58204, 58122, 181, 4\", \"hold\": 1}]}");
+
+            Assert.AreEqual((ClipOp.Ui, "goto_structure", "180", 24, (int?)6),
+                (clip.Steps[0].Op, clip.Steps[0].Dialog, clip.Steps[0].Text, clip.Steps[0].Frames, clip.Steps[0].TypeFrames));
+            Assert.IsNull(clip.Steps[1].TypeFrames);
+        }
+
+        [TestMethod]
         public void SegmentWithOnlyAPointIsADiscWithNoExtras()
         {
             ClipStep step = ClipSpec.Parse("{" + Volume + ", \"steps\": [{\"op\": \"segment\", \"endpoint\": \"s:1\", \"x\": 0, \"y\": 0, \"hold\": 1}]}").Steps[0];
@@ -121,6 +133,8 @@ namespace VikingTests
         }
 
         [DataTestMethod]
+        [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"ui\", \"dialog\": \"find\", \"text\": \"1\", \"hold\": 1}]}", "\"dialog\"")]
+        [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"ui\", \"dialog\": \"goto_structure\", \"hold\": 1}]}", "\"text\"")]
         [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"segment\", \"endpoint\": \"s:1\", \"hold\": 1}]}", "foreground stroke")]
         [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"segment\", \"endpoint\": \"s:1\", \"hold\": 1, \"strokes\": [{\"points\": [[1, 2]], \"background\": true}]}]}", "foreground stroke")]
         [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"segment\", \"endpoint\": \"s:1\", \"hold\": 1, \"strokes\": [{\"points\": [[1]]}]}]}", "[x, y]")]
