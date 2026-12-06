@@ -48,6 +48,40 @@ public class MotifExportBoundsTest
         Assert.AreEqual(10, graph.Nodes["BC"].StructureCount);
     }
 
+    /// <summary>
+    /// StructureLinks pages at 16,384 and RC1 has about 33,000 links: reading only the first page dropped about half
+    /// the connections of a whole-volume export without an error. Links and types are read to their last page.
+    /// </summary>
+    [TestMethod]
+    public async Task FromODataAsync_ReadsEveryPageOfLinksAndTypes()
+    {
+        await using FakeMotifODataServer server = await FakeMotifODataServer.StartAsync(LinkCount);
+        server.StructureLinksPageSize = 300;
+        server.StructureTypesPageSize = 1;
+
+        MotifGraph graph = await ODataMotifFactory.FromODataAsync(server.ServiceRoot);
+
+        MotifEdge edge = graph.Edges.Keys.Single();
+        Assert.AreEqual("BC -> GC via Ribbon Synapse", edge.ToString());
+        Assert.AreEqual(LinkCount, edge.SourceConnectionCount);
+        Assert.AreEqual(10, edge.SourceCellCount);
+        Assert.AreEqual(10, edge.TargetCellCount);
+    }
+
+    [TestMethod]
+    public async Task FromODataAsync_StopsPromptlyWhenCancelledWhileFollowingALinksNextLink()
+    {
+        await using FakeMotifODataServer server = await FakeMotifODataServer.StartAsync(LinkCount);
+        server.StructureLinksPageSize = 300;
+        server.StructureLinksNextPageDelay = Timeout.InfiniteTimeSpan;
+        using CancellationTokenSource cancel = new(TimeSpan.FromMilliseconds(500));
+
+        Task<MotifGraph> export = ODataMotifFactory.FromODataAsync(server.ServiceRoot, cancel.Token);
+
+        Assert.AreSame(export, await Task.WhenAny(export, Task.Delay(Patience)), "the export ignored cancellation");
+        await Assert.ThrowsExceptionAsync<TaskCanceledException>(() => export);
+    }
+
     [TestMethod]
     public async Task FromODataAsync_StopsPromptlyWhenCancelled()
     {

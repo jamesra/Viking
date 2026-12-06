@@ -41,6 +41,18 @@ internal sealed class FakeMotifODataServer : IAsyncDisposable
     /// <summary>Most structures per Structures answer; a longer answer ends with an @odata.nextLink.</summary>
     public int StructuresPageSize { get; set; } = int.MaxValue;
 
+    /// <summary>Most links per StructureLinks answer; a longer answer ends with an @odata.nextLink (16,384 on RC1).</summary>
+    public int StructureLinksPageSize { get; set; } = int.MaxValue;
+
+    /// <summary>Delay before each StructureLinks answer to a nextLink; <see cref="Timeout.InfiniteTimeSpan"/> never answers.</summary>
+    public TimeSpan StructureLinksNextPageDelay { get; set; } = TimeSpan.Zero;
+
+    /// <summary>
+    /// Most types per StructureTypes answer; a longer answer ends with an @odata.nextLink. The ribbon type is the
+    /// last of two types, so a page size of 1 puts it on the second page.
+    /// </summary>
+    public int StructureTypesPageSize { get; set; } = int.MaxValue;
+
     /// <summary>The service root to hand to the OData client.</summary>
     public Uri ServiceRoot { get; private set; } = null!;
 
@@ -74,10 +86,12 @@ internal sealed class FakeMotifODataServer : IAsyncDisposable
         builder.Logging.ClearProviders();
         WebApplication app = builder.Build();
         FakeMotifODataServer server = new(app, linkCount);
-        app.MapGet("/OData/StructureTypes", ctx => server.WriteSetAsync(ctx, "StructureTypes",
-            [$$"""{"ID":{{RibbonTypeId}},"Name":"Ribbon Synapse","Code":"R"}"""]));
-        app.MapGet("/OData/StructureLinks", ctx => server.WriteSetAsync(ctx, "StructureLinks",
-            Enumerable.Range(0, server._linkCount).Select(k => $$"""{"SourceID":{{SourceId(k)}},"TargetID":{{TargetId(k)}},"Bidirectional":false}""")));
+        app.MapGet("/OData/StructureTypes", ctx => server.WritePagedSetAsync(ctx, "StructureTypes", server.StructureTypesPageSize,
+            TimeSpan.Zero,
+            ["""{"ID":1,"Name":"Cell","Code":"C"}""", $$"""{"ID":{{RibbonTypeId}},"Name":"Ribbon Synapse","Code":"R"}"""]));
+        app.MapGet("/OData/StructureLinks", ctx => server.WritePagedSetAsync(ctx, "StructureLinks", server.StructureLinksPageSize,
+            server.StructureLinksNextPageDelay,
+            [.. Enumerable.Range(0, server._linkCount).Select(k => $$"""{"SourceID":{{SourceId(k)}},"TargetID":{{TargetId(k)}},"Bidirectional":false}""")]));
         app.MapGet("/OData/Structures", server.WriteStructuresAsync);
         await app.StartAsync();
         string address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
@@ -114,6 +128,26 @@ internal sealed class FakeMotifODataServer : IAsyncDisposable
         {
             Interlocked.Decrement(ref _inFlight);
         }
+    }
+
+    /// <summary>
+    /// Answers one page of an unfiltered entity set, <paramref name="pageSize"/> entities from the $skiptoken on,
+    /// with an @odata.nextLink while more remain; a request for a later page waits <paramref name="nextPageDelay"/>.
+    /// </summary>
+    private async Task WritePagedSetAsync(HttpContext ctx, string set, int pageSize, TimeSpan nextPageDelay, List<string> entities)
+    {
+        int skip = int.TryParse(ctx.Request.Query["$skiptoken"], out int token) ? token : 0;
+        try
+        {
+            if (skip > 0 && nextPageDelay != TimeSpan.Zero)
+                await Task.Delay(nextPageDelay, ctx.RequestAborted);
+        }
+        catch (OperationCanceledException)
+        {
+            return; // The client gave up; nothing to answer.
+        }
+        string? nextLink = entities.Count - skip > pageSize ? $"{ServiceRoot}{set}?$skiptoken={skip + pageSize}" : null;
+        await WriteSetAsync(ctx, set, entities.Skip(skip).Take(pageSize), nextLink);
     }
 
     private async Task WriteSetAsync(HttpContext ctx, string set, IEnumerable<string> entities, string? nextLink = null)

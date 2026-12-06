@@ -239,7 +239,7 @@ namespace AnnotationVizLib.OData
                         // Enumerable.Contains spelled out: C# 14 binds batch.Contains to the span overload, which the
                         // OData query translator rejects.
                         var query = (DataServiceQuery<Structure>)container.Structures.Where(s => Enumerable.Contains(batch, s.ID));
-                        return await ExecuteAllPagesAsync(container, query, cancellationToken);
+                        return await query.GetAllPagesToListAsync(cancellationToken);
                     }
                     finally
                     {
@@ -253,31 +253,6 @@ namespace AnnotationVizLib.OData
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 throw new InvalidOperationException($"Failed to load structures: {ex.Message}", ex);
-            }
-        }
-
-        /// <summary>
-        /// Runs <paramref name="query"/> asynchronously and returns every entity, following the nextLink until the
-        /// service stops issuing one.
-        /// </summary>
-        /// <remarks>
-        /// The OData client checks the token only before it sends, so <c>WaitAsync</c> stops the wait on a request that
-        /// never answers; the abandoned request holds no thread and ends at the HTTP client's own timeout.
-        /// </remarks>
-        private static async Task<List<T>> ExecuteAllPagesAsync<T>(
-            Container container,
-            DataServiceQuery<T> query,
-            CancellationToken cancellationToken)
-        {
-            List<T> all = [];
-            var response = (QueryOperationResponse<T>)await query.ExecuteAsync(cancellationToken).WaitAsync(cancellationToken);
-            while (true)
-            {
-                all.AddRange(response);
-                DataServiceQueryContinuation<T> next = response.GetContinuation();
-                if (next is null)
-                    return all;
-                response = (QueryOperationResponse<T>)await container.ExecuteAsync(next, cancellationToken).WaitAsync(cancellationToken);
             }
         }
 
