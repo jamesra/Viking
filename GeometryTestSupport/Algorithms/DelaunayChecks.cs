@@ -127,6 +127,31 @@ namespace GeometryTests.Algorithms
                 return spec_prop;
 
             }).Check(configuration);
+
+            /*
+            Prop.ForAll<ConstrainedDelaunayModel>((model) =>
+            {
+                var model_configuration = Configuration.VerboseThrowOnFailure;
+                model_configuration.MaxNbOfTest = 1;
+                model_configuration.QuietOnSuccess = false;
+                model_configuration.StartSize = model.ConstraintEdges.Count / 2; //Set the number of edges so the correct number of Commands are generated
+
+                new ConstrainedDelaunaySpec(model).ToProperty().Check(model_configuration);
+            }).Check(configuration);
+            */
+            //Prop.ForAll<ushort, ushort>((nVerts, nEdges) => new ConstrainedDelaunaySpec(nVerts, nEdges).ToProperty().QuickCheckThrowOnFailure()).QuickCheckThrowOnFailure();
+            //Prop.ForAll<ushort>((nVerts) => new ConstrainedDelaunaySpec(nVerts, nVerts / 2).ToProperty().QuickCheck()).Check(configuration);
+            //Prop.ForAll<TriangulationMesh<Vertex2D>>((mesh) => new ConstrainedDelaunaySpec(mesh).ToProperty().QuickCheck()).Check(configuration);
+            //Prop.ForAll<ushort>((nVerts) => new ConstrainedDelaunaySpec(nVerts, nVerts / 2).ToProperty().QuickCheckThrowOnFailure()).QuickCheckThrowOnFailure();
+            //Prop.ForAll<ushort, ushort>((nVerts, nEdges) => new ConstrainedDelaunaySpec(nVerts < nEdges ? nEdges : nVerts, nEdges < nVerts ? nEdges : nVerts)).QuickCheck();
+            //Prop.ForAll<ushort, ushort>((nVerts,nEdges) => ).QuickCheck();
+            /*
+            Prop.ForAll<Vector2[],int[]>((mesh, edges) => SplitFunc(mesh, edges.Distinct().ToArray())
+                .When( IsValidConstrainedDelaunayInput(points, edges))
+                .Classify(AllPointsColinear(points), "Colinear"))
+                .Check(new Configuration { Replay = FsCheck.Random.StdGen.NewStdGen(1279530810, 296702734), Runner = Config.QuickThrowOnFailure.Runner });
+            */
+            //new ConstrainedDelaunaySpec(16, 16 / 2).ToProperty().Check(new Configuration { Replay = FsCheck.Random.StdGen.NewStdGen(1616214556, 296703506), Runner = Config.QuickThrowOnFailure.Runner });
         }
 
         public static bool[] MeshEdgeFaceCount(IReadOnlyMesh<IVertex> mesh, IReadOnlyList<IEdgeKey> edges, int nFaces) => [.. edges.Select(e => mesh.Contains(e) && mesh[e].Faces.Count == nFaces)];
