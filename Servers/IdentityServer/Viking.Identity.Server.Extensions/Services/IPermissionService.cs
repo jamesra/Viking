@@ -22,6 +22,11 @@ namespace Viking.Identity.Server.Extensions.Services
         /// or just <paramref name="resourceTypeId"/> (empty list when the type does not exist). No per-user data.
         /// </summary>
         Task<List<ResourceTypeInfo>> GetResourceTypeCatalogAsync(string resourceTypeId = null);
+        /// <summary>
+        /// Every group the user belongs to, directly or through nested groups (flattened, each group once), ordered by
+        /// name then id. The virtual Anonymous membership is left out.
+        /// </summary>
+        Task<List<UserGroupMembership>> GetUserGroupsAsync(string userId);
         Task<List<UserResourcePermissions>> GetUserPermissionsAsync(string userId);
         Task<List<string>> GetUserResourcePermissionsAsync(string userId, string resourceId);
         Task<Dictionary<long, UserResourcePermissions>> GetUserAccessibleAnnotationContextsAsync(string userId);

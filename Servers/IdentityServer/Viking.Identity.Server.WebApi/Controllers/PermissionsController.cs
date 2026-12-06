@@ -52,6 +52,21 @@ namespace Viking.Identity.Server.WebApi.ApiControllers
         }
 
         /// <summary>
+        /// The caller's groups, as <c>[{ id, name, direct }]</c>: every group the caller belongs to, either assigned
+        /// directly (<c>direct</c> true) or reached through groups nested in other groups (<c>direct</c> false). Nesting
+        /// is flattened, so each group appears once. Clients key on <c>id</c> because group names are not unique.
+        /// The virtual Anonymous group is left out. The review site uses it to address questions to groups.
+        /// </summary>
+        [HttpGet("CurrentUserGroups")]
+        public async Task<ActionResult<List<UserGroupMembership>>> CurrentUserGroups()
+        {
+            var user = await GetAuthenticatedUserAsync();
+            if (user == null)
+                return Unauthorized();
+            return await _permissionService.GetUserGroupsAsync(user.Id);
+        }
+
+        /// <summary>
         /// The permission catalog: every resource type with the permissions it defines (<c>permissionId</c>,
         /// <c>description</c>). Clients read permission names here instead of hardcoding them. Not user specific.
         /// </summary>

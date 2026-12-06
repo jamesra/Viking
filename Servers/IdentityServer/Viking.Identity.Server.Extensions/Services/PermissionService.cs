@@ -71,6 +71,23 @@ namespace Viking.Identity.Server.Extensions.Services
             return resourceMap.ToDictionary(r => r.Id, r => r);
         }
 
+        public async Task<List<UserGroupMembership>> GetUserGroupsAsync(string userId)
+        {
+            var directIds = (await _context.UserToGroupAssignments
+                    .Where(a => a.UserId == userId)
+                    .Select(a => a.GroupId)
+                    .ToListAsync())
+                .ToHashSet();
+
+            // RecursiveMemberOfGroups adds Anonymous as a virtual group for every user; it is not a real membership.
+            return (await _context.RecursiveMemberOfGroups(userId))
+                .Where(g => g != null && g.Id != Special.Groups.Anonymous.Id)
+                .DistinctBy(g => g.Id)
+                .ByName()
+                .Select(g => new UserGroupMembership { Id = g.Id, Name = g.Name, Direct = directIds.Contains(g.Id) })
+                .ToList();
+        }
+
         public async Task<List<ResourceTypeInfo>> GetResourceTypeCatalogAsync(string resourceTypeId = null)
         {
             var types = await _context.ResourceTypes

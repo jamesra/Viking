@@ -182,6 +182,7 @@ Request                                       Result
 ============================================  ==========================================================
 ``GET /Permissions/CurrentUser``              The signed-in user name, as a JSON string
 ``GET /Permissions/CurrentUserId``            The user's identifier, as a JSON string
+``GET /Permissions/CurrentUserGroups``        The user's groups, nesting flattened: ``[{id, name, direct}]``
 ``GET /Permissions/AccessibleVolumes``        Every volume the user may access, keyed by volume id
 ``GET /Permissions/resource/{volume}``        The user's permissions on one volume
 ``GET /Permissions/type/AnnotationServer``    The annotation databases the user holds grants on (see below)

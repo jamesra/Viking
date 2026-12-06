@@ -439,20 +439,13 @@ namespace Viking.Identity.Data
         /// <returns></returns>
         public static async Task<IEnumerable<Group>> RecursiveMemberOfGroups(this ApplicationDbContext context, string userId)
         {
-            var GroupAssignments = await context.UserToGroupAssignments
-                .Include(uga => uga.Group).ThenInclude(uga => uga.MemberOfGroups)
-                .Where(uga => uga.UserId == userId).ToListAsync();
+            var Results = await context.UserToGroupAssignments
+                .Where(uga => uga.UserId == userId)
+                .Select(uga => uga.Group)
+                .ToListAsync();
 
-            var Results = GroupAssignments.Select(dmg => dmg.Group).ToList();
-
-            //Recursivly add any groups our direct groups are a member of
-
-            var recursiveResults = GroupAssignments.SelectMany(ga => ga.Group.MemberOfGroups.Select(mog => context.RecursiveMemberOfGroups(mog.ContainerGroupId))).ToList();
-
-            await Task.WhenAll(recursiveResults);
-
-            var rr = recursiveResults.SelectMany(rr => rr.Result);
-            Results.AddRange(rr);
+            // Add every group our direct groups are nested in, at any depth
+            Results.AddRange(await context.ContainerGroupsAsync(Results.Select(g => g.Id)));
 
             // Every user is considered a member of the Anonymous group (virtual membership)
             var anonymousGroup = await context.Group.FindAsync(Special.Groups.Anonymous.Id);
@@ -495,20 +488,8 @@ namespace Viking.Identity.Data
         /// <param name="includePassedGroup">True if the passed GroupId should appear in the result set, false if it should not.  Default true</param>
         /// <returns></returns>
         public static async Task<List<Group>> RecursiveMemberOfGroups(this ApplicationDbContext context, long groupId, bool includePassedGroup = true)
-        { 
-            var GroupAssignments = await context.GroupToGroupAssignments
-                .Include(gga => gga.Container).ThenInclude(ggam => ggam.MemberOfGroups)
-                .Where(gga => gga.MemberGroupId == groupId)
-                .ToListAsync();
-
-            var Results = GroupAssignments.Select(dmg => dmg.Container).ToList();
-
-            var recursiveResults = GroupAssignments.SelectMany(ga => ga.Container.MemberOfGroups.Select(mog => context.RecursiveMemberOfGroups(mog.ContainerGroupId, false))).ToList();
-              
-            await Task.WhenAll(recursiveResults);
-
-            var rr = recursiveResults.SelectMany(rr => rr.Result).ToList();
-            Results.AddRange(rr);
+        {
+            var Results = await context.ContainerGroupsAsync(new[] { groupId });
 
             if (includePassedGroup)
                 Results.Insert(0, await context.Group.FindAsync(groupId));
@@ -524,24 +505,39 @@ namespace Viking.Identity.Data
         /// <returns></returns>
         public static async Task<List<Group>> RecursiveMemberOfGroups(this ApplicationDbContext context, IEnumerable<long> groupIds, bool includePassedGroups = true)
         {
-            var GroupAssignments = await context.GroupToGroupAssignments
-                .Include(gga => gga.Container).ThenInclude(ggam => ggam.MemberOfGroups)
-                .Where(gga => groupIds.Contains(gga.MemberGroupId))
-                .ToListAsync();
-
-            var Results = GroupAssignments.Select(dmg => dmg.Container).ToList();
-
-            var recursiveResults = GroupAssignments.SelectMany(ga => ga.Container.MemberOfGroups.Select(mog => context.RecursiveMemberOfGroups(mog.ContainerGroupId, false))).ToList();
-
-            await Task.WhenAll(recursiveResults);
-
-            var rr = recursiveResults.SelectMany(rr => rr.Result).ToList();
-            Results.AddRange(rr);
+            var Results = await context.ContainerGroupsAsync(groupIds);
 
             if (includePassedGroups)
                 Results.AddRange(context.Group.Where(g => groupIds.Contains(g.Id)));
 
             return Results;
+        }
+
+        /// <summary>
+        /// Every group the passed groups are nested in, at any depth, each once, one query per level. A nesting cycle
+        /// ends the walk; the passed groups themselves are never returned.
+        /// </summary>
+        private static async Task<List<Group>> ContainerGroupsAsync(this ApplicationDbContext context, IEnumerable<long> groupIds)
+        {
+            var seen = new HashSet<long>(groupIds);
+            var frontier = seen.ToList();
+            var results = new List<Group>();
+            while (frontier.Count > 0)
+            {
+                var containers = await context.GroupToGroupAssignments
+                    .Where(gga => frontier.Contains(gga.MemberGroupId))
+                    .Select(gga => gga.Container)
+                    .ToListAsync();
+
+                frontier = new List<long>();
+                foreach (var container in containers.Where(c => seen.Add(c.Id)))
+                {
+                    results.Add(container);
+                    frontier.Add(container.Id);
+                }
+            }
+
+            return results;
         }
 
         /// <summary>
