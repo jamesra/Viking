@@ -138,12 +138,8 @@ Deprecated settings
 ===================
 
 The old per-service renewers (``identity-certbot-renewer``, ``segmentation-certbot-renewer``,
-``section-correction-certbot-renewer``) and their ``*-letsencrypt`` volumes are gone. Their
-variables are still read when the new name is empty, with a warning in the renewer log:
-``LETSENCRYPT_EMAIL`` → ``TLS_EMAIL``; ``LETSENCRYPT_PRIMARY_DOMAIN`` + ``LETSENCRYPT_ADDITIONAL_DOMAINS``
-→ ``TLS_HOSTNAMES``; ``CERTBOT_AUTH_METHOD`` → ``TLS_MODE`` (``webroot`` = ``letsencrypt``);
-``CERTBOT_STAGING``, ``CERTBOT_RENEW_INTERVAL_HOURS``, ``CERTBOT_KEY_TYPE``, ``CERTBOT_CERT_NAME``;
-``ACME_SERVER``, ``ACME_EAB_KID``, ``ACME_EAB_HMAC_KEY``; ``CERTBOT_RESTART_CONTAINER`` (use the
-label); and in manual mode ``SSL_CERT_PATH``/``SSL_KEY_PATH`` (copied into ``Certs/<name>/``).
+``section-correction-certbot-renewer``) and their ``*-letsencrypt`` volumes are gone, and so are their
+variable names (``LETSENCRYPT_*``, ``CERTBOT_*``, ``ACME_*``, ``SSL_CERT_PATH``/``SSL_KEY_PATH``): set the
+``TLS_*`` names, and label each TLS service ``viking.tls-reload`` instead of naming it.
 
 This page replaces ``Documentation/IdentityServer-cert-renewal.md``.

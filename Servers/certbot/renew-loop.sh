@@ -21,8 +21,6 @@
 #   renew-loop.sh --once           issue/renew once, publish, exit nonzero on failure (stack.ps1 certs ...)
 #   renew-loop.sh --publish-only   publish the current lineage (or re-derive manual files) and exit
 #
-# Old variable names (LETSENCRYPT_*, CERTBOT_*, ACME_*, SSL_CERT_PATH/SSL_KEY_PATH) are still read
-# when the TLS_* name is unset, with a deprecation warning.
 set -uo pipefail
 
 RUN_MODE="loop"
@@ -34,41 +32,6 @@ case "${1:-}" in
 esac
 
 log() { echo "[viking-certs] $*"; }
-
-# fallback NEW OLD: when NEW is empty and OLD is set, copy OLD into NEW and warn.
-fallback() {
-  local new="$1" old="$2"
-  if [ -z "${!new:-}" ] && [ -n "${!old:-}" ]; then
-    log "WARNING: ${old} is deprecated; set ${new} instead."
-    printf -v "${new}" '%s' "${!old}"
-  fi
-}
-
-fallback TLS_EMAIL LETSENCRYPT_EMAIL
-fallback TLS_RENEW_INTERVAL_HOURS CERTBOT_RENEW_INTERVAL_HOURS
-fallback TLS_ACME_SERVER ACME_SERVER
-fallback TLS_EAB_KID ACME_EAB_KID
-fallback TLS_EAB_HMAC_KEY ACME_EAB_HMAC_KEY
-fallback TLS_EAB_HMAC_KEY_FILE ACME_EAB_HMAC_KEY_FILE
-fallback TLS_STAGING CERTBOT_STAGING
-fallback TLS_KEY_TYPE CERTBOT_KEY_TYPE
-fallback TLS_CERT_NAME CERTBOT_CERT_NAME
-fallback TLS_CERT_NAME LETSENCRYPT_PRIMARY_DOMAIN
-
-# Old renewers named the mode by its certbot authenticator.
-if [ -z "${TLS_MODE:-}" ] && [ -n "${CERTBOT_AUTH_METHOD:-}" ]; then
-  log "WARNING: CERTBOT_AUTH_METHOD is deprecated; set TLS_MODE instead."
-  case "${CERTBOT_AUTH_METHOD}" in
-    webroot) TLS_MODE="letsencrypt" ;;
-    *) TLS_MODE="${CERTBOT_AUTH_METHOD}" ;;
-  esac
-fi
-
-# Old renewers listed names as primary + additional.
-if [ -z "${TLS_HOSTNAMES:-}" ] && [ -n "${LETSENCRYPT_PRIMARY_DOMAIN:-}" ]; then
-  log "WARNING: LETSENCRYPT_PRIMARY_DOMAIN/LETSENCRYPT_ADDITIONAL_DOMAINS are deprecated; set TLS_HOSTNAMES instead."
-  TLS_HOSTNAMES="${LETSENCRYPT_PRIMARY_DOMAIN}${LETSENCRYPT_ADDITIONAL_DOMAINS:+,${LETSENCRYPT_ADDITIONAL_DOMAINS}}"
-fi
 
 # Default TLS_HOSTNAMES: every non-empty VIKING_HOSTNAME_* in the environment (compose passes them all).
 if [ -z "${TLS_HOSTNAMES:-}" ]; then
@@ -240,27 +203,16 @@ content_hash() {
   cat "$1/fullchain.pem" "$1/privkey.pem" 2>/dev/null | sha256sum | awk '{print $1}'
 }
 
-# Restarts every running container labelled ${TLS_RELOAD_LABEL}=true (and, for old env files, the
-# names in CERTBOT_RESTART_CONTAINER). Without the Docker socket it only logs.
+# Restarts every running container labelled ${TLS_RELOAD_LABEL}=true. Without the Docker socket it only
+# logs.
 restart_labelled() {
   if [ ! -S /var/run/docker.sock ]; then
     log "No Docker socket at /var/run/docker.sock; restart the TLS services yourself."
     return 0
   fi
-  local self ids id name legacy
+  local self ids id name
   self="$(hostname)"
   ids="$(docker ps -q --filter "label=${TLS_RELOAD_LABEL}=true" 2>/dev/null || true)"
-  legacy="${CERTBOT_RESTART_CONTAINER:-${IDENTITY_CONTAINER_NAME:-}}"
-  if [ -n "${legacy}" ]; then
-    log "WARNING: CERTBOT_RESTART_CONTAINER/IDENTITY_CONTAINER_NAME are deprecated; label the service ${TLS_RELOAD_LABEL}: \"true\" instead."
-    IFS=',' read -ra names <<< "${legacy}"
-    for name in "${names[@]}"; do
-      name="$(echo "${name}" | xargs)"
-      [ -n "${name}" ] || continue
-      ids="${ids} $(docker ps -q --filter "label=com.docker.compose.service=${name}" 2>/dev/null || true)"
-      ids="${ids} $(docker ps -q --filter "name=^/?${name}$" 2>/dev/null || true)"
-    done
-  fi
   ids="$(echo "${ids}" | tr ' ' '\n' | awk 'NF && !seen[$0]++')"
   if [ -z "${ids}" ]; then
     log "No running container carries ${TLS_RELOAD_LABEL}=true; nothing to restart."
@@ -317,13 +269,6 @@ publish_lineage() {
 # Returns 0 when the PEMs changed since the last run, 2 when unchanged, 1 when they are missing.
 publish_manual() {
   mkdir -p "${OUT_DIR}"
-  # Old env files pointed SSL_CERT_PATH/SSL_KEY_PATH at PEMs elsewhere in this container.
-  if [ -n "${SSL_CERT_PATH:-}" ] && [ -n "${SSL_KEY_PATH:-}" ] && [ -f "${SSL_CERT_PATH}" ] && [ -f "${SSL_KEY_PATH}" ] \
-     && [ "${SSL_CERT_PATH}" != "${OUT_DIR}/fullchain.pem" ]; then
-    log "WARNING: SSL_CERT_PATH/SSL_KEY_PATH are deprecated; put the PEMs in ${OUT_DIR}/ instead. Copying them there."
-    cp -L "${SSL_CERT_PATH}" "${OUT_DIR}/fullchain.pem"
-    cp -L "${SSL_KEY_PATH}" "${OUT_DIR}/privkey.pem"
-  fi
   if [ ! -f "${OUT_DIR}/fullchain.pem" ] || [ ! -f "${OUT_DIR}/privkey.pem" ]; then
     log "manual mode: waiting for ${OUT_DIR}/fullchain.pem and privkey.pem (stack.ps1 certs manual)."
     return 1
