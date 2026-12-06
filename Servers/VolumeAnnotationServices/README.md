@@ -77,7 +77,7 @@ docker run -d `
   --name viking-annotation-services `
   -p 8080:80 `
   -p 8443:443 `
-  -e "ConnectionStrings__ConnectomeEntities=YOUR_CONNECTION_STRING" `
+  -v "C:\path\to\odata\Web.config:C:\inetpub\wwwroot\odata\Web.config:ro" `
   viking-annotation-services:latest
 ```
 
@@ -98,17 +98,14 @@ Once running, services are available at:
 
 ### Database Connection (Required)
 
-Both services require a SQL Server database connection. Configure via:
+This image is untested (2026-12-06). OData connects to SQL Server; DataExport reads OData by URL.
 
-**Environment Variable** (recommended):
-```yaml
-environment:
-  - ConnectionStrings__ConnectomeEntities=metadata=res://*/;provider=System.Data.SqlClient;provider connection string="data source=YOUR_SERVER;initial catalog=YOUR_DB;User ID=YOUR_USER;Password=YOUR_PASSWORD;..."
-```
-
-**Configuration Files**:
-- `/inetpub/wwwroot/odata/Web.config`
-- `/inetpub/wwwroot/dataexport/appsettings.json`
+- **OData** (net48) reads its connection string only from `/inetpub/wwwroot/odata/Web.config`, which the image
+  copies from `Servers/ConnectomeODataV4/Web.config.docker` (integrated security to `localhost`). A
+  `ConnectionStrings__ConnectomeEntities` environment variable has **no effect**: the Web.config has no
+  configuration builders. Mount or bake in a Web.config with your connection string (a SQL login).
+- **DataExport** (net9.0) takes `AppSettings__VolumeURL`, `AppSettings__ODataURL` and `AppSettings__AnnotationURL`
+  as environment variables, or `/inetpub/wwwroot/dataexport/appsettings.json`.
 
 ### Identity Server (Optional)
 
