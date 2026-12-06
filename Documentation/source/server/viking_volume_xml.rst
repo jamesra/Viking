@@ -198,5 +198,5 @@ Channel
    :Channel: The name of the channel, either a pyramid or tileset, to load, or "Selected" for user selected channel
    :Color: Color to use when displaying channel, specify as a web color i.e. #00ff00
 
-.. _snippet of VikingXML: http://codepharm.net/Rabbit/Volume.VikingXML
+.. _snippet of VikingXML: https://storage2.connectomes.pitt.edu/RC1_Crush/SliceToVolume.VikingXML
 .. _XML Schema Definition for VikingXML: https://github.com/jamesra/Viking/blob/dev/VikingXML.xsd

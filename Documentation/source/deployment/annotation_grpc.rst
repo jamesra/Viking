@@ -98,7 +98,7 @@ Local test stack
 ``Servers/GrpcAnnotationService/scripts/Start-AnnotationTestStack.ps1 [-Build]`` starts the test stack on the dev box.
 Run it before each test run; every run starts from the same data:
 
-#. The DevTest Identity container (``identity-devtest``, https://host.docker.internal:5020).
+#. The DevTest Identity container (``identity-devtest``, ``https://host.docker.internal:5020``).
 #. ``annotation-sql`` (profile ``local-sql``): the local SQL Server container ``viking-annotation-sql`` on port 1433,
    sa password from ``D:\Docker\Builds\AnnotationSql\.env`` (created from
    ``Servers/AnnotationDatabase/config-template/build/env-template.txt``).
@@ -113,7 +113,7 @@ Run it before each test run; every run starts from the same data:
    introspection client. A ``-GrpcEnvFile`` of your own must name the same server and database, or the script refuses
    to start.
 
-The test stack's gRPC service listens on its own port, https://localhost:5019, which no volume is given. Its
+The test stack's gRPC service listens on its own port, ``https://localhost:5019``, which no volume is given. Its
 ``docker-compose.test-identity.yml`` override sets ``TestStack__Enabled=true``, so the service answers
 ``GET /test-stack`` with ``{"testStack": true, "database": "<name>"}``; a production service maps no such route.
 The integration tests (``Clients/WebAnnotationModel.gRPC.Tests``, ``gRPC_Tests``) read that marker before their first

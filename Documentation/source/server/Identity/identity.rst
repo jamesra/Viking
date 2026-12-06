@@ -3,7 +3,7 @@
 Identity Service
 ----------------
 
-Viking uses the Apache licensed `Identity Manager`_ and `Identity Server`_ projects to manage users, roles, and claims.
+Viking uses the Apache licensed `Identity Manager`_ and IdentityServer3 projects to manage users, roles, and claims.
 
 .. image::  IdentityServerOverview.png 
    :alt: Diagram of the Identity server connected to its identity database, optional OAuth2 providers, the Identity Manager site, Viking and other clients.
@@ -28,9 +28,9 @@ Configuration
 =============
 
 Application settings
-   - **AuthorityUri** - The Uri of the identity service.  Example: https://localhost:8080/IdentityDebug/ids
-   - **RedirectUri** - The Uri to use when authenticating clients for implicit flow. Example: https://localhost:8080/IdentityDebug/idm
-   - **IdentityManagerUri**  - The Uri of the identity manager. Example: https://localhost:8080/IdentityDebug/idm
+   - **AuthorityUri** - The Uri of the identity service.  Example: ``https://localhost:8080/IdentityDebug/ids``
+   - **RedirectUri** - The Uri to use when authenticating clients for implicit flow. Example: ``https://localhost:8080/IdentityDebug/idm``
+   - **IdentityManagerUri**  - The Uri of the identity manager. Example: ``https://localhost:8080/IdentityDebug/idm``
    - **X509SerialNumber** - The serial number of the certificate we should sign our tokens with from the machine's root store.  Application identity must have sufficient rights to read the private key.
    - **EmbeddedX509Password** - If Identity server is compiled to embed the certificate this is the password to open the embedded certificate
    - **VikingClientSecret** - Client secret we expect for Authorization code flow from the Viking client.  The client must send this secret, hashed with SHA256, to interact with Identity Server.
@@ -51,4 +51,3 @@ Troubleshooting
    
 
 .. _Identity Manager: https://github.com/IdentityManager/IdentityManager
-.. _Identity Server:  https://github.com/IdentityServer/IdentityServer3      
