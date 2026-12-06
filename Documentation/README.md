@@ -1,6 +1,6 @@
 # Viking documentation
 
-Sphinx source for the Viking user, export, developer, server and deployment guides (`source/index.rst` is the front page). `IdentityServer-cert-renewal.md` is a stand-alone guide that Sphinx does not build.
+Sphinx source for the Viking user, export, developer, server and deployment guides (`source/index.rst` is the front page).
 
 ## Build the HTML
 

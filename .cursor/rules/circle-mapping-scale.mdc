@@ -1,6 +1,6 @@
 ---
 description: Circle annotations - take the centre from X,Y / VolumeX,VolumeY, and carry the radius between mosaic and volume space with a scale estimated from the mapped centre and rim points, never by copying it.
-globs: Clients/VolumeModel/**,Viking.Annotation.Mapping/**,SqlGeometryAnnotationExtensions/**,Annotation.Geometry/**,Viking.Annotation.Geometry/**,Clients/Viking/WebAnnotation/**,Clients/WebAnnotationModel*/**,Clients/VikingAU/**,Servers/ConnectomeDataModelCore/**,Servers/GrpcSectionCorrectionService/**,AnnotationVizLib/**
+globs: Clients/VolumeModel/**,Viking.Annotation.Mapping/**,SqlGeometryAnnotationExtensions/**,Annotation.Geometry/**,Viking.Annotation.Geometry/**,Clients/Viking/WebAnnotation/**,Clients/WebAnnotationModel*/**,Clients/VikingAU/**,AnnotationVizLib/**
 alwaysApply: false
 ---
 # Circle annotations across mosaic and volume space

@@ -8,8 +8,6 @@ paths:
   - "Clients/Viking/WebAnnotation/**"
   - "Clients/WebAnnotationModel*/**"
   - "Clients/VikingAU/**"
-  - "Servers/ConnectomeDataModelCore/**"
-  - "Servers/GrpcSectionCorrectionService/**"
   - "AnnotationVizLib/**"
 ---
 

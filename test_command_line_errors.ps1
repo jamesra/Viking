@@ -3,8 +3,7 @@
 Runs each command line program with bad arguments to show its parse-error output.
 
 .DESCRIPTION
-Runs the Debug builds of Neo4JGenerator and VikingAU (both net9.0) from the
-repository root. A program whose exe is missing is reported and skipped. MeasureDistance is not
+Runs the Debug build of VikingAU (net9.0) from the repository root. A program whose exe is missing is reported and skipped. MeasureDistance is not
 run: it does not currently build (see CommandLineErrorHandling.md). Each program should print the
 parse errors, then the usage text, and exit with code 1.
 
@@ -14,9 +13,7 @@ parse errors, then the usage text, and exit with code 1.
 $root = $PSScriptRoot
 
 $tests = @(
-    @{ Name = 'Neo4JGenerator (missing required --Neo4JDatabase)'; Exe = 'Servers\Neo4JGenerator\bin\Debug\net9.0\Neo4JGenerator.exe'; Args = @() },
-    @{ Name = 'Neo4JGenerator (unknown option)';                    Exe = 'Servers\Neo4JGenerator\bin\Debug\net9.0\Neo4JGenerator.exe'; Args = @('--invalid-option') },
-    @{ Name = 'VikingAU (unknown option)';                          Exe = 'Clients\VikingAU\bin\Debug\net9.0\VikingAU.exe';             Args = @('--invalid-option') }
+    @{ Name = 'VikingAU (unknown option)'; Exe = 'Clients\VikingAU\bin\Debug\net9.0\VikingAU.exe'; Args = @('--invalid-option') }
 )
 
 Write-Host "Testing Command Line Error Handling" -ForegroundColor Green

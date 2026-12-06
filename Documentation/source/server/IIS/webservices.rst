@@ -34,8 +34,8 @@ This step is only required if you will be writing to your own annotation web ser
                        
 After getting the Server components solution to build these projects should be published to the deployment directory:
    * **Annotation Service** This project has to be manually built as both Release and Debug and deployed to the relevant diretory.
-   * **ConnectomeOpenData** Publish both the Production and Test configuration
-   * **DataExport** Publish both the Production and Test configuration
+   * **ConnectomeODataV4** (built from the Viking repository) Publish both the Production and Test configuration
+   * **DataExport** (built from the Viking repository) Publish both the Production and Test configuration
 
 We prefer to upgrade all of our services with a single copy.  To accomplish this we copy the deployment directory to a folder outside of IIS.  The volumes in IIS will all point to this directory as a virtual directory.  When we update the binaries here all volumes will be upgraded.
 
@@ -87,7 +87,7 @@ For each web service add a new application to the volume application.
 
 The standard application names for each C# project:
    * **Annotation Service** → Annotation
-   * **ConnectomeOpenData** → OData
+   * **ConnectomeODataV4** → OData
    * **DataExport** → Export
    * Append "Test" to the above names when pointing to debug binaries, ex: *ODataTest*
   

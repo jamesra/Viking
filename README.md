@@ -27,9 +27,8 @@ dotnet test GeometryTests/GeometryTests.csproj
 
 `GeometryTests` takes a minute or two per target framework.
 
-Tests that call live services (the WCF and OData graph tests in `AnnotationVizLibTests`, the controller tests in
-`Servers/DataExport.Tests`) carry `[TestCategory("IntegrationTest")]`, and those projects skip that category by
-default. Run them with `dotnet test <project> --filter TestCategory=IntegrationTest`.
+Tests that call live services (the WCF and OData graph tests in `AnnotationVizLibTests`) carry
+`[TestCategory("IntegrationTest")]`, and those projects skip that category by default. Run them with `dotnet test <project> --filter TestCategory=IntegrationTest`.
 
 ## Where things are
 
@@ -41,12 +40,11 @@ default. Run them with `dotnet test <project> --filter TestCategory=IntegrationT
 | `Clients/VolumeModel`, `Clients/VolumeModelTests` | Volume definition and its tests |
 | `Geometry`, `Geometry.Core` | Geometry primitives and curve fitting shared by client and servers |
 | `gRPC_Protos` | The only home of `.proto` files |
-| `Servers` | Annotation, identity, segmentation, and OData services |
+| `Servers` | The WCF annotation service and its data model and SQL scripts (other servers live in the Viking repo, segmentation in Sam2Trainer) |
 | `Documentation` | Sphinx source for the user and developer documentation |
-| `Scripts` | Docker validation and DLL-sharing helper scripts |
+| `Scripts` | DLL-sharing helper scripts |
 
 ## More documentation
 
 - User-visible changes: [VikingChangelog.md](VikingChangelog.md)
 - Using Viking: [Documentation/source/Client/useage.rst](Documentation/source/Client/useage.rst)
-- Renewing the identity server certificate: [Documentation/IdentityServer-cert-renewal.md](Documentation/IdentityServer-cert-renewal.md)

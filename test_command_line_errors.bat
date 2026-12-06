@@ -8,18 +8,6 @@ echo Testing Command Line Error Handling
 echo ===================================
 
 echo.
-echo Testing Neo4JGenerator with missing required argument:
-echo ------------------------------------------------------
-"%ROOT%Servers\Neo4JGenerator\bin\Debug\net9.0\Neo4JGenerator.exe"
-echo Exit code: %ERRORLEVEL% (expected 1)
-
-echo.
-echo Testing Neo4JGenerator with an unknown option:
-echo ----------------------------------------------
-"%ROOT%Servers\Neo4JGenerator\bin\Debug\net9.0\Neo4JGenerator.exe" --invalid-option
-echo Exit code: %ERRORLEVEL% (expected 1)
-
-echo.
 echo Testing VikingAU with an unknown option:
 echo ----------------------------------------
 "%ROOT%Clients\VikingAU\bin\Debug\net9.0\VikingAU.exe" --invalid-option
