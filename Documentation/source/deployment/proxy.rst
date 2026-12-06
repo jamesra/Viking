@@ -76,8 +76,8 @@ the proxy's landing page (``Servers/docs/placeholder/``).
 #. In ``Run/viking-proxy/viking-proxy.run.env`` set ``VIKING_UPSTREAM_LANDING=viking-docs:8450``, then
    ``stack.ps1 restart viking-proxy``. Leave ``VIKING_UPSTREAM_DEFAULT`` on the landing page
    (``127.0.0.1:8444``): the Pitt load balancers re-encrypt to the proxy without SNI and over HTTP/1.1
-   only, so those connections arrive as unknown names, and pointing the default elsewhere (including at
-   ``viking-docs``) breaks host-based gRPC routing and gets every load-balancer connection refused.
+   only, so their connections arrive with no name and take the default; with any other default every
+   load-balancer connection is refused.
 #. Check: ``openssl s_client -connect <host>:443 -servername <domain> </dev/null`` shows the
    certificate, and ``curl -sI https://<domain>/`` returns 200.
 
