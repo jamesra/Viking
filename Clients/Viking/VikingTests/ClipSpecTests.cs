@@ -122,6 +122,16 @@ namespace VikingTests
         }
 
         [TestMethod]
+        public void TransformReadsANameOrNone()
+        {
+            ClipSpec clip = ClipSpec.Parse("{" + Volume + ", \"steps\": [" +
+                "{\"op\": \"transform\", \"name\": \" SliceToVolumeLinear1 \"}, {\"op\": \"transform\", \"name\": null}]}");
+
+            Assert.AreEqual((ClipOp.Transform, "SliceToVolumeLinear1"), (clip.Steps[0].Op, clip.Steps[0].TransformName));
+            Assert.IsNull(clip.Steps[1].TransformName);
+        }
+
+        [TestMethod]
         public void AutopolyReadsHoldAndOptionalAccept()
         {
             ClipSpec clip = ClipSpec.Parse("{" + Volume + ", \"steps\": [" +
@@ -174,6 +184,8 @@ namespace VikingTests
         [DataTestMethod]
         [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"autopoly\", \"endpoint\": \"https://seg\", \"hold\": 1, \"accept\": 5}]}", "\"accept_hold\"")]
         [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"autopoly\", \"hold\": 1}]}", "\"endpoint\"")]
+        [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"transform\"}]}", "\"name\"")]
+        [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"transform\", \"name\": 3}]}", "\"name\"")]
         [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"resegment\", \"location_id\": 1, \"edit_hold\": 1, \"hold\": 1}]}", "\"endpoint\"")]
         [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"resegment\", \"endpoint\": \"https://seg\", \"edit_hold\": 1, \"hold\": 1}]}", "\"location_id\"")]
         [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"resegment\", \"endpoint\": \"https://seg\", \"location_id\": 1, \"hold\": 1}]}", "\"edit_hold\"")]

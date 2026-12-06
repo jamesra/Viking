@@ -83,7 +83,7 @@ namespace Viking.Demo
         }
     }
 
-    public enum ClipOp { Open, Section, Pan, Zoom, Hold, Caption, Overlays, Channel, Contrast, Segment, Ui, Pen, Resegment, Autopoly }
+    public enum ClipOp { Open, Section, Pan, Zoom, Hold, Caption, Overlays, Channel, Contrast, Segment, Ui, Pen, Resegment, Autopoly, Transform }
 
     /// <summary>The dialogs a <c>ui</c> step can show.</summary>
     public static class ClipDialogs
@@ -179,6 +179,9 @@ namespace Viking.Demo
         /// <summary>pen: frames over which the stroke is drawn (<see cref="Frames"/> is the buttons' hold).</summary>
         public int StrokeFrames { get; private set; }
 
+        /// <summary>transform: the volume transform (a StosGroup name), or null for none.</summary>
+        public string? TransformName { get; private set; }
+
         /// <summary>ui: one of <see cref="ClipDialogs"/>.</summary>
         public string? Dialog { get; private set; }
 
@@ -260,6 +263,14 @@ namespace Viking.Demo
                     string? channel = ((string?)name)?.Trim();
                     step.Channel = string.IsNullOrEmpty(channel) ? null : channel;
                     break;
+                case "transform":
+                    step.Op = ClipOp.Transform;
+                    JToken? transformName = o["name"];
+                    if (transformName is null || (transformName.Type != JTokenType.String && transformName.Type != JTokenType.Null))
+                        throw new FormatException($"Step {index} (transform): \"name\" must be a volume transform name, or null for none (each section in its own mosaic coordinates).");
+                    string? transform = ((string?)transformName)?.Trim();
+                    step.TransformName = string.IsNullOrEmpty(transform) ? null : transform;
+                    break;
                 case "contrast":
                     step.Op = ClipOp.Contrast;
                     if (o["auto"] is JToken auto && auto.Type == JTokenType.Boolean && (bool)auto)
@@ -335,7 +346,7 @@ namespace Viking.Demo
                     step.TypeFrames = o["type_frames"] is JToken tf && tf.Type != JTokenType.Null ? FrameCount(o, index, "type_frames") : null;
                     break;
                 default:
-                    throw new FormatException($"Step {index}: unknown op \"{op}\" (open, section, pan, zoom, hold, caption, overlays, channel, contrast, segment, ui, pen, resegment, autopoly).");
+                    throw new FormatException($"Step {index}: unknown op \"{op}\" (open, section, pan, zoom, hold, caption, overlays, channel, contrast, segment, ui, pen, resegment, autopoly, transform).");
             }
 
             return step;

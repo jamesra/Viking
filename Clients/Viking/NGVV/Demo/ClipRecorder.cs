@@ -139,6 +139,14 @@ namespace Viking.Demo
                     RecordingOverrides.Channels = [new VolumeModel.ChannelInfo { ChannelName = step.Channel, SectionSource = VolumeModel.ChannelInfo.SectionInfo.SELECTED }];
                     break;
 
+                case ClipOp.Transform:
+                    // As the viewer's volume-transform menu does; the camera keeps its coordinates, so follow with an open.
+                    string[] transforms = State.volume.TransformNames;
+                    if (step.TransformName is string transformName && Array.IndexOf(transforms, transformName) < 0)
+                        throw new ClipStepException(step, $"the volume has no transform \"{transformName}\" (it has {string.Join(", ", transforms)}; null is none)");
+                    State.volume.ActiveVolumeTransform = step.TransformName;
+                    break;
+
                 case ClipOp.Contrast:
                     // Codes span only the export's crush range (a few bits on RC1), so the log names it for the clip's author.
                     foreach (var crushed in _viewer.Section.section.CrushedChannels)
