@@ -27,8 +27,13 @@ namespace ConnectomeODataV4
             // var cors = new System.Web.Http.Cors.EnableCorsAttribute("*", "*", "*");
             // config.EnableCors(cors);
 
-            // Enable detailed error messages in development only
-            // config.IncludeErrorDetailPolicy = IncludeErrorDetailPolicy.Always;
+#if !DEBUG
+            // The public volume apps run the Release build: never send exception messages or stack traces (OData
+            // innererror) to clients. Set here, not in Web.Release.config: the IIS deploy copies only bin\, and each
+            // server keeps its own Web.config, so a config transform never reaches production. The Debug build (the
+            // *Test apps) keeps the default policy.
+            config.IncludeErrorDetailPolicy = IncludeErrorDetailPolicy.Never;
+#endif
 
             // Web API routes 
             config.MapHttpAttributeRoutes();
