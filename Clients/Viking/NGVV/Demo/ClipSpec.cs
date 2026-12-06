@@ -176,6 +176,12 @@ namespace Viking.Demo
         /// <summary>pen: frames the highlighted <see cref="Choose"/> is shown.</summary>
         public int ChooseFrames { get; private set; }
 
+        /// <summary>pen: run <see cref="Choose"/> and keep the edited outline in memory for later steps (never saved).</summary>
+        public bool Keep { get; private set; }
+
+        /// <summary>pen: frames showing the kept outline once the choice has run.</summary>
+        public int KeepFrames { get; private set; }
+
         /// <summary>pen: frames over which the stroke is drawn (<see cref="Frames"/> is the buttons' hold).</summary>
         public int StrokeFrames { get; private set; }
 
@@ -333,6 +339,16 @@ namespace Viking.Demo
                     step.Choose = string.IsNullOrEmpty(choose) ? null : choose;
                     if (step.Choose is not null)
                         step.ChooseFrames = FrameCount(o, index, "choose_hold");
+                    if (o["keep"] is JToken keep && keep.Type != JTokenType.Null)
+                    {
+                        if (keep.Type != JTokenType.Boolean)
+                            throw new FormatException($"Step {index} (pen): \"keep\" must be true or false.");
+                        step.Keep = (bool)keep;
+                        if (step.Keep && step.Choose is null)
+                            throw new FormatException($"Step {index} (pen): \"keep\" needs \"choose\" (the choice to run).");
+                        if (step.Keep)
+                            step.KeepFrames = FrameCount(o, index, "keep_hold");
+                    }
                     break;
                 case "ui":
                     step.Op = ClipOp.Ui;

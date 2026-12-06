@@ -55,6 +55,13 @@ namespace WebAnnotation.UI.Commands
                 throw new InvalidOperationException($"no choice is captioned \"{label}\"; the choices are: {string.Join("; ", shown.ChoicesForDemo)}");
         }
 
+        public void Keep()
+        {
+            if (!WebAnnotationModel.RecordingWrites.KeepInMemory)
+                throw new InvalidOperationException("keep needs record mode's in-memory saves, which are off");
+            (choices ?? throw new InvalidOperationException("the stroke is not finished")).ExecuteForDemo();
+        }
+
         public void Dispose()
         {
             if (disposed)

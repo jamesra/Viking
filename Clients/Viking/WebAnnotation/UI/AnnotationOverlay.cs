@@ -209,6 +209,9 @@ namespace WebAnnotation
                 return true;
             };
             Viking.UI.State.ProposeAnnotationLocation = locId => CurrentOverlay?.ProposeLocation(locId);
+            // A recording never writes to the server: edits a clip keeps stay in memory, and creating or deleting fails the step.
+            if (Viking.UI.State.DemoMode)
+                WebAnnotationModel.RecordingWrites.KeepInMemory = true;
             Viking.UI.State.SegmentForRecording = request => CurrentOverlay?.Parent is Viking.UI.Controls.SectionViewerControl viewer
                 ? WebAnnotation.UI.Commands.Segmentation.SegmentationDemo.Start(viewer, request)
                 : throw new InvalidOperationException("there is no open section viewer");

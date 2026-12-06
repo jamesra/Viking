@@ -1076,6 +1076,9 @@ namespace WebAnnotationModel
             if (changedObjects.Count == 0)
                 return true;
 
+            if (RecordingWrites.KeepInMemory)
+                return KeepUpdatesInMemory(changedObjects);
+
             List<WCFOBJECT> changedDBObj = new(changedObjects.Count);
             KEY[] keys;
 
@@ -1167,6 +1170,35 @@ namespace WebAnnotationModel
 
             //CallOnAllUpdatesCompleted(new OnAllUpdatesCompletedEventArgs(output.ToArray()));
 
+            return true;
+        }
+
+        /// <summary>
+        /// <see cref="RecordingWrites.KeepInMemory"/>: the updates stay in memory as if saved (clean, change events raised);
+        /// nothing reaches the server. Any insert or delete is put back unsaved and throws.
+        /// </summary>
+        private bool KeepUpdatesInMemory(List<OBJECT> changedObjects)
+        {
+            if (changedObjects.Any(obj => obj.DBAction != DBACTION.UPDATE))
+            {
+                RestoreChangedObjects(changedObjects);
+                throw new InvalidOperationException("Record mode keeps only edits of existing objects in memory; this step would create or delete one.");
+            }
+
+            List<OBJECT> updated = [];
+            foreach (OBJECT obj in changedObjects)
+            {
+                obj.GetData().DBAction = DBACTION.NONE;
+                updated.Add(obj);
+            }
+
+            Trace.WriteLine($"Record mode: kept {updated.Count} updated object(s) in memory, not saved", "WebAnnotation");
+            CallOnCollectionChanged(new ChangeInventory<OBJECT>(0)
+            {
+                OldObjectsReplaced = updated,
+                NewObjectReplacements = updated,
+                UpdatedObjects = updated,
+            });
             return true;
         }
 

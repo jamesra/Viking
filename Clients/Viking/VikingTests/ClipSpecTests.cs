@@ -168,6 +168,15 @@ namespace VikingTests
             Assert.AreEqual((ClipOp.Pen, 30, 24, "Cut hole", 12), (pen.Op, pen.StrokeFrames, pen.Frames, pen.Choose, pen.ChooseFrames));
             CollectionAssert.AreEqual(new[] { (1.0, 2.0), (3.0, 4.0), (5.0, 6.5) }, pen.PenPoints.ToArray());
             Assert.IsNull(clip.Steps[1].Choose);
+            Assert.IsFalse(pen.Keep);
+        }
+
+        [TestMethod]
+        public void PenKeepNeedsAChoiceAndAHold()
+        {
+            ClipSpec clip = ClipSpec.Parse("{" + Volume + ", \"steps\": [" +
+                "{\"op\": \"pen\", \"points\": [[1, 2], [3, 4]], \"frames\": 1, \"hold\": 1, \"choose\": \"Replace boundary\", \"choose_hold\": 2, \"keep\": true, \"keep_hold\": 5}]}");
+            Assert.AreEqual((true, 5), (clip.Steps[0].Keep, clip.Steps[0].KeepFrames));
         }
 
         [TestMethod]
@@ -184,6 +193,8 @@ namespace VikingTests
         [DataTestMethod]
         [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"autopoly\", \"endpoint\": \"https://seg\", \"hold\": 1, \"accept\": 5}]}", "\"accept_hold\"")]
         [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"autopoly\", \"hold\": 1}]}", "\"endpoint\"")]
+        [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"pen\", \"points\": [[1, 2], [3, 4]], \"frames\": 1, \"hold\": 1, \"keep\": true}]}", "needs \"choose\"")]
+        [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"pen\", \"points\": [[1, 2], [3, 4]], \"frames\": 1, \"hold\": 1, \"choose\": \"x\", \"choose_hold\": 1, \"keep\": true}]}", "\"keep_hold\"")]
         [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"transform\"}]}", "\"name\"")]
         [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"transform\", \"name\": 3}]}", "\"name\"")]
         [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"resegment\", \"location_id\": 1, \"edit_hold\": 1, \"hold\": 1}]}", "\"endpoint\"")]

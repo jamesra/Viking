@@ -335,6 +335,11 @@ namespace Viking.Demo
                 {
                     pen.Highlight(label);
                     await HoldFramesAsync(step, step.ChooseFrames, token);
+                    if (step.Keep)
+                    {
+                        pen.Keep();
+                        await HoldFramesAsync(step, step.KeepFrames, token);
+                    }
                 }
             }
             finally

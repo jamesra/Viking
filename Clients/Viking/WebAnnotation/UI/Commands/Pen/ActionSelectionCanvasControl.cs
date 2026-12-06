@@ -706,6 +706,22 @@ namespace WebAnnotation.UI.Commands
             return true;
         }
 
+        /// <summary>
+        /// Record mode: runs the choice <see cref="HighlightForDemo"/> picked, as clicking it does, and ends the command. Only a
+        /// change of an existing outline (Replace boundary, Replace line, Cut hole, Fill part of hole) may run: the clip recorder
+        /// keeps its save in memory (<see cref="WebAnnotationModel.RecordingWrites"/>), and anything that creates or removes an
+        /// annotation is refused.
+        /// </summary>
+        internal void ExecuteForDemo()
+        {
+            IAction action = demoHighlight ?? throw new InvalidOperationException("choose a choice before keeping it");
+            if (action is not (Change2DContourAction or Change1DContourAction or CutHoleAction))
+                throw new InvalidOperationException($"\"{OneLine(LabelFor(action))}\" cannot be kept: only Replace boundary, Replace line, Cut hole and Fill part of hole edit an outline in place");
+            action.Execute();
+            Deactivated = true;
+            Parent.Invalidate();
+        }
+
         /// <summary>Record mode: the choice <see cref="HighlightForDemo"/> picked, drawn with the hover glow; null otherwise.</summary>
         private IAction? demoHighlight;
 
