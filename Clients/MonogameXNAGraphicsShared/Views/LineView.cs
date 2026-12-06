@@ -114,7 +114,7 @@ namespace VikingXNAGraphics
                                  renderGroup.Key.width / 2.0f,
                                  renderGroup.Key.color,
                                  scene.ViewProj,
-                                 (float)(DateTime.UtcNow.Millisecond / 1000.0),
+                                 VikingXNAGraphics.AnimationClock.Phase,
                                  renderGroup.Key.style.Name());
             }
         }
@@ -139,7 +139,7 @@ namespace VikingXNAGraphics
                                  renderGroup.Key.width / 2.0f,
                                  renderGroup.Key.color,
                                  scene.ViewProj,
-                                 (float)(DateTime.UtcNow.Millisecond / 1000.0),
+                                 VikingXNAGraphics.AnimationClock.Phase,
                                  renderGroup.Key.style.Name());
             }
         }
@@ -160,7 +160,7 @@ namespace VikingXNAGraphics
                               this.LineWidth / 2.0f,
                               color,
                               scene.ViewProj,
-                              (float)(DateTime.UtcNow.Millisecond / 1000.0),
+                              VikingXNAGraphics.AnimationClock.Phase,
                               this.Style.Name());
         }
     }

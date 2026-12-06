@@ -161,6 +161,10 @@ namespace Viking.Demo
                 Trace.WriteLine($"[ClipRecorder] frame {_frameCount + 1}: not every visible tile of section {z} has a texture");
             await WaitForViewAsync(step, z, token);
 
+            // Animated lines take their phase from the frame's time in the clip, not the wall clock, so runs match and the
+            // animation plays at its on-screen speed. A hold's copies keep the phase of its one rendered frame.
+            VikingXNAGraphics.AnimationClock.FixedSeconds = _frameCount / (double)_clip.Fps;
+
             Vector2 lookAt = camera.LookAt;
             RenderTarget2D? target = await _viewer.RenderSceneToTexture(scene, lookAt.X, lookAt.Y, z,
                 showOverlays: true, asyncTextureLoad: false, token);

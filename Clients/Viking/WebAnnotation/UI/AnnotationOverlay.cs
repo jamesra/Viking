@@ -2953,9 +2953,18 @@ break;
         }
 
         /// <summary>
-        /// <see cref="Viking.UI.ViewReadiness"/> check (UI thread): the current section's annotations in view have arrived.
-        /// True when overlays are hidden or there is no view yet to load for; false while the section's region queries
-        /// are unfinished or its load is queued or running. Adjacent sections are not checked.
+        /// Section views that have had a region load since <see cref="IsCurrentViewLoaded"/> first saw them. A view rebuilt
+        /// after the cache dropped it starts empty while the store's region cells are already queried, so "queries
+        /// complete" alone would pass it with nothing to draw.
+        /// </summary>
+        private readonly System.Runtime.CompilerServices.ConditionalWeakTable<SectionAnnotationsView, object> _readinessLoadedViews = new();
+
+        /// <summary>
+        /// <see cref="Viking.UI.ViewReadiness"/> check (UI thread): the annotations in view have arrived for the current
+        /// section and for the adjacent sections drawn with it (its view's <c>SectionAbove</c> and <c>SectionBelow</c>, which
+        /// the current section's load fills). False while that load is queued or running, until one has run for the current
+        /// view, or while any of the three sections' region queries for the scene are unfinished (then a load is requested).
+        /// True when overlays are hidden or there is no view to load for.
         /// </summary>
         private bool IsCurrentViewLoaded()
         {
@@ -2963,8 +2972,7 @@ break;
                 return true;
 
             int section = _Parent.Section.Number;
-            SectionAnnotationsView sectionView = GetOrCreateAnnotationsForSection(section);
-            if (sectionView is null)
+            if (GetOrCreateAnnotationsForSection(section) is not SectionAnnotationsView sectionView)
                 return true;
 
             lock (_sectionAnnotationLoadLock)
@@ -2973,13 +2981,43 @@ break;
                     return false;
             }
 
-            Geometry.Rectangle? mosaicBounds = Parent.Scene.VisibleWorldBounds.ApproximateVisibleMosaicBounds(sectionView.mapper);
-            if (Store.LocationsByRegion.AreRegionQueriesComplete(mosaicBounds, Parent.Scene.ScreenPixelSizeInVolume, section))
-                return true;
+            if (!_readinessLoadedViews.TryGetValue(sectionView, out _))
+            {
+                _readinessLoadedViews.Add(sectionView, null);
+                RequestSectionAnnotationsLoad(section);
+                return false;
+            }
 
-            // Nothing queued but the region is not complete: ask for it, as the post-section-change check does.
+            if (AreRegionQueriesComplete(sectionView)
+                && (sectionView.SectionAbove is null || AreRegionQueriesComplete(sectionView.SectionAbove))
+                && (sectionView.SectionBelow is null || AreRegionQueriesComplete(sectionView.SectionBelow)))
+            {
+                // Every section's locations are in the store now; join links whose ends arrived on different threads.
+                int joined = sectionView.AddMissingLocationLinks();
+                if (joined > 0)
+                {
+                    Trace.WriteLine($"[ViewReadiness] Joined {joined} missed location links on section {section}");
+                    WebAnnotation.View.AnnotationActivity.Touch();
+                    return false;
+                }
+
+                // Replies are applied to the views on worker threads after the region counts as answered.
+                return WebAnnotation.View.AnnotationActivity.QuietFor(ReadinessQuietSpell);
+            }
+
+            // Nothing queued but a region is not complete: ask for it, as the post-section-change check does.
             RequestSectionAnnotationsLoad(section);
             return false;
+        }
+
+        /// <summary>How long no annotation may arrive or change before <see cref="IsCurrentViewLoaded"/> calls the view loaded.</summary>
+        private static readonly TimeSpan ReadinessQuietSpell = TimeSpan.FromMilliseconds(500);
+
+        /// <summary>Whether every region cell <paramref name="view"/>'s section needs for the scene has been answered.</summary>
+        private bool AreRegionQueriesComplete(SectionAnnotationsViewBase view)
+        {
+            Geometry.Rectangle? mosaicBounds = Parent.Scene.VisibleWorldBounds.ApproximateVisibleMosaicBounds(view.mapper);
+            return Store.LocationsByRegion.AreRegionQueriesComplete(mosaicBounds, Parent.Scene.ScreenPixelSizeInVolume, view.SectionNumber);
         }
 
         protected void OnAnnotationChanged(object sender, EventArgs e) =>
@@ -3096,6 +3134,7 @@ break;
         /// <param name="e"></param>
         protected void OnLocationCollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
         {
+            WebAnnotation.View.AnnotationActivity.Touch();
             PushReviewFeedDeletes(e);
             PushReviewFeedLocalUpserts(e);
 
@@ -3148,6 +3187,7 @@ break;
         /// <param name="e"></param>
         protected void OnLocationLinksCollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
         {
+            WebAnnotation.View.AnnotationActivity.Touch();
             InvalidateParent();
             SortedSet<int> changedSections = ChangedSectionsInLocationLinkCollection(e);
             foreach (int section in changedSections)
@@ -3349,7 +3389,8 @@ break;
                     {
                         try
                         {
-                            _ = Task.Factory.StartNew(() => Store.Locations.FreeExcessSections(Global.NumSectionsInMemory, Global.NumSectionsLoading), sectionToken);
+                            int[] onScreen = [.. GetVisibleSectionNumbersForLocationPoll()];
+                            _ = Task.Factory.StartNew(() => Store.Locations.FreeExcessSections(Global.NumSectionsInMemory, Global.NumSectionsLoading, onScreen), sectionToken);
                         }
                         catch (OperationCanceledException) { }
                     }

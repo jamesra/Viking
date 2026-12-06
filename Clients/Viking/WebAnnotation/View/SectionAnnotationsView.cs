@@ -101,7 +101,16 @@ namespace WebAnnotation.ViewModel
         /// <summary>A region load's callback: adds what it brought, then asks for a redraw to show it.</summary>
         protected void AddLocationsFromRegionLoad(IEnumerable<LocationObj> locations)
         {
-            AddLocationsInLocalCache(locations);
+            AnnotationActivity.Touch();
+            try
+            {
+                AddLocationsInLocalCache(locations);
+            }
+            finally
+            {
+                AnnotationActivity.Touch();
+            }
+
             RequestRedraw();
         }
     }
@@ -632,6 +641,46 @@ namespace WebAnnotation.ViewModel
             return Store.Locations.GetObjectsByIDs(LocationIDs, false);
         }
 
+        /// <summary>
+        /// Joins links this section missed: a link is made only when both ends are in the store, and when the two ends
+        /// arrive in replies handled on different threads, each can miss the other. The adjacent end then draws as a full
+        /// outline instead of its up/down marker. Returns how many links were joined. UI thread or any thread.
+        /// </summary>
+        public int AddMissingLocationLinks()
+        {
+            List<LocationObj> missing = [];
+            foreach (LocationObj loc in Store.Locations.GetLocalObjectsForSection(SectionNumber).Values)
+            {
+                if (!LocationViews.ContainsKey(loc.ID))
+                    continue;
+
+                foreach (long linkedID in loc.LinksCopy)
+                {
+                    if (!SectionLocationLinks.Contains(new LocationLinkKey(loc.ID, linkedID))
+                        && Store.Locations.TryGetValue(linkedID, out LocationObj _))
+                    {
+                        missing.Add(loc);
+                        break;
+                    }
+                }
+            }
+
+            if (missing.Count == 0)
+                return 0;
+
+            int MissingCount() => missing.Sum(loc => loc.LinksCopy.Count(id => !SectionLocationLinks.Contains(new LocationLinkKey(loc.ID, id))));
+            int before = MissingCount();
+            SectionLocationLinks.AddLocationLinks(missing);
+            int joined = before - MissingCount();
+            if (joined > 0)
+            {
+                AddOverlappedLocations(missing);
+                RequestRedraw();
+            }
+
+            return joined;
+        }
+
         private void AddLocationBatch(IEnumerable<LocationObj> locations)
         {
             AddLocations(locations);
@@ -650,7 +699,10 @@ namespace WebAnnotation.ViewModel
             IEnumerable<LocationObj> locsOnOurSectionOrLinkedByInputLocations = locsOnOurSection.Union(locsLinkedByInputLocations);
 
             RemoveOverlappedLocations(locsOnOurSectionOrLinkedByInputLocations);
-            SectionLocationLinks.RemoveLocationLinks(locsOnOurSection);
+            // Every removed location's links, not only those on this section: when an adjacent section's annotations were
+            // evicted, its links to this section stayed known, so when they loaded again the links were not rebuilt and
+            // the adjacent ends drew as full outlines over their cells, whose labels turned orange (no links).
+            SectionLocationLinks.RemoveLocationLinks(locations);
 
             SectionStructureLinks.RemoveStructureLinks(locsOnOurSection);
             RemoveLocations(locations);
@@ -1270,6 +1322,9 @@ namespace WebAnnotation.ViewModel
             if (e is System.Collections.Specialized.NotifyCollectionChangedEventArgs CollectionChangeArgs)
             {
                 Type senderType = sender.GetType();
+                if (senderType == typeof(StructureStore) || senderType == typeof(StructureLinkStore))
+                    AnnotationActivity.Touch();
+
                 if (senderType == typeof(StructureStore))
                 {
                     OnStructuresStoreChanged(sender, CollectionChangeArgs);

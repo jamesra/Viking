@@ -34,6 +34,9 @@ namespace WebAnnotation.ViewModel
 
         public void AddLocationLinks(IEnumerable<LocationObj> locations) => locations.ForEach(loc => AddLocationLinks(loc, true));
 
+        /// <summary>Whether the link <paramref name="key"/> is drawn by this section.</summary>
+        public bool Contains(LocationLinkKey key) => KnownLinks.Contains(key);
+
         public void RemoveLocationLinks(IEnumerable<LocationObj> locations) => locations.ForEach(loc => RemoveLocationLinks(loc, true));
 
         public void AddLocationLinks(IEnumerable<LocationLinkKey> links) => links.ForEach(link => AddLocationLink(link, true));

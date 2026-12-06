@@ -480,7 +480,7 @@ LineGeometryCommandBase.OnCommandSuccess success_callback) : Viking.UI.Commands.
 
                 CurveView.Draw(graphicsDevice, scene,
                                Parent.LumaOverlayCurveManager, basicEffect,
-                               Parent.AnnotationOverlayEffect, DateTime.UtcNow.Millisecond / 1000.0f,
+                               Parent.AnnotationOverlayEffect, VikingXNAGraphics.AnimationClock.Phase,
                                [curveView]);
             }
             else

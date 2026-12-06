@@ -69,6 +69,23 @@ namespace WebAnnotationTests
         }
 
         /// <summary>
+        /// Regression: a section on screen (current or adjacent) whose regions were loaded long ago has the oldest query
+        /// time; it was evicted while drawn, and its links to the current section vanished from the view.
+        /// </summary>
+        [TestMethod]
+        public void FreeExcessSections_KeepsSectionsOnScreen()
+        {
+            var (store, lastQuery) = CreateBareStore();
+            DateTime start = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            for (int i = 0; i < 12; i++)
+                lastQuery[i] = start.AddSeconds(i);
+
+            store.FreeExcessSections(10, 10, [0, 5]);
+
+            CollectionAssert.AreEqual(new long[] { 0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 }, lastQuery.Keys.OrderBy(k => k).ToArray());
+        }
+
+        /// <summary>
         /// Regression: the cutoff index was computed from a second read of the dictionary's count, so
         /// sections added between the snapshot and that read threw <see cref="ArgumentOutOfRangeException"/>
         /// (or evicted one section too many). Before the fix this run hit the exception dozens of times.

@@ -256,6 +256,7 @@ namespace WebAnnotationModel
         protected List<LocationLinkObj> InternalDelete(IEnumerable<LocationObj> delObjs)
         {
             List<LocationLinkKey> links = [];
+            List<LocationLinkKey> evictedLinks = [];
             foreach (LocationObj obj in delObjs)
             {
                 if (obj is null)
@@ -263,11 +264,16 @@ namespace WebAnnotationModel
 
                 foreach (long linkID in obj.LinksCopy)
                 {
-                    links.Add(new LocationLinkKey(obj.ID, linkID));
+                    (obj.Evicted ? evictedLinks : links).Add(new LocationLinkKey(obj.ID, linkID));
                 }
             }
 
-            return InternalDelete(links.ToArray());
+            // An evicted location's links leave the store with it, but the location at the other end keeps them: they
+            // still exist, and dropping them made its link count depend on which sections were cached (a cell's label
+            // turned orange, "unverified terminal", after a section two away was evicted).
+            List<LocationLinkObj> deleted = base.InternalDelete(evictedLinks.ToArray());
+            deleted.AddRange(InternalDelete(links.ToArray()));
+            return deleted;
         }
 
         #endregion

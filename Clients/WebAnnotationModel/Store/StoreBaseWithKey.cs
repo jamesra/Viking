@@ -943,7 +943,12 @@ namespace WebAnnotationModel
         /// </summary>
         /// <param name="LoadedSectionLimit">Number of loaded sections we want in memory</param>
         /// <param name="LoadingSectionLimit">Number of sections we want to be actively loading</param>
-        public virtual void FreeExcessSections(int LoadedSectionLimit, int LoadingSectionLimit)
+        /// <param name="keepSections">
+        /// Sections on screen (the current one and the adjacent ones drawn with it), never evicted: a section whose regions
+        /// were already loaded is not queried again, so its last query time can be the oldest while it is drawn, and evicting
+        /// it dropped its annotations and its links to the current section from the view.
+        /// </param>
+        public virtual void FreeExcessSections(int LoadedSectionLimit, int LoadingSectionLimit, IReadOnlyCollection<int> keepSections = null)
         {
             if (OutstandingSectionQueries.Count > LoadingSectionLimit)
             {
@@ -992,6 +997,10 @@ namespace WebAnnotationModel
 
                         //If it has an outstanding query it lives
                         if (OutstandingSectionQueries.ContainsKey(SectionNumber))
+                            continue;
+
+                        //If it is on screen it lives
+                        if (keepSections != null && keepSections.Contains(SectionNumber))
                             continue;
 
                         //OK, remove the loaded annotations

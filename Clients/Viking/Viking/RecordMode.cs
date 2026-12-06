@@ -13,14 +13,21 @@ namespace Viking
 {
     /// <summary>
     /// <c>Viking.exe --demo --record clip.json --out dir</c>: records a documentation clip with no sign-in and no window on
-    /// screen (<see cref="ClipRecorder"/>). Exit codes: 0 done, 2 bad arguments or clip, 3 the volume or a step failed;
-    /// the reason goes to standard error and to <c>dir\error.txt</c>.
+    /// screen (<see cref="ClipRecorder"/>). Exit codes: 0 done, 2 bad arguments or clip, 3 the volume or a step failed,
+    /// 4 another recording is running; the reason goes to standard error and to <c>dir\error.txt</c>.
     /// </summary>
     internal sealed class RecordMode
     {
         public const int ExitOk = 0;
         public const int ExitBadClip = 2;
         public const int ExitStepFailed = 3;
+        public const int ExitBusy = 4;
+
+        /// <summary>
+        /// Held for the whole recording. Two record-mode Vikings share the local tile and annotation caches and spoiled each
+        /// other's frames (a camera jump, a frame never written), so a second one exits with <see cref="ExitBusy"/>.
+        /// </summary>
+        private static Mutex? _recordingLock;
 
         public ClipSpec Clip { get; }
         public string OutDir { get; }
@@ -68,6 +75,21 @@ namespace Viking
                 Fail(null, ExitBadClip, "Usage: Viking.exe --demo --record <clip.json> --out <dir>");
 
             outDir = Path.GetFullPath(outDir!);
+
+            _recordingLock = new Mutex(false, @"Local\Viking.RecordMode");
+            bool locked;
+            try
+            {
+                locked = _recordingLock.WaitOne(0);
+            }
+            catch (AbandonedMutexException)
+            {
+                locked = true; // the previous recorder ended without releasing it
+            }
+
+            if (!locked)
+                Fail(outDir, ExitBusy, "Another record-mode Viking is running on this computer; run one recording at a time.");
+
             ClipSpec clip;
             try
             {

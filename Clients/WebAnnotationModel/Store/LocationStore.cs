@@ -374,6 +374,9 @@ namespace WebAnnotationModel
             if (!success)
                 return true;
 
+            foreach (LocationObj evicted in sectionLocations.Values)
+                evicted.Evicted = true;
+
             ICollection<LocationObj> deleted_list = InternalDelete([.. sectionLocations.Values]);
 
             CallOnCollectionChangedForDelete(deleted_list);

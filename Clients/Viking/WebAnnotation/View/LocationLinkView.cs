@@ -1087,7 +1087,7 @@ namespace WebAnnotation.ViewModel
 
             if (!lineManager.SupportsPinched)
             {
-                float fallbackTime = (float)(DateTime.UtcNow.Millisecond / 1000.0);
+                float fallbackTime = VikingXNAGraphics.AnimationClock.Phase;
                 foreach (IGrouping<(Color Color, double Width), LocationLinkView> group in links.GroupBy(l =>
                     (lineManager.UseHSLColor ? DrawnColor(l).ConvertToHCL() : DrawnColor(l), l.LineWidth)))
                 {
@@ -1104,7 +1104,7 @@ namespace WebAnnotation.ViewModel
             double waistRadius = Global.AnnotationSettings.LocationLinkWaistPixels / 2.0 * scene.Camera.Downsample;
             LastDrawnWaistRadius = waistRadius;
             bool drawCaps = Global.AnnotationSettings.LocationLinkDrawUnderMarkers;
-            float time = (float)(DateTime.UtcNow.Millisecond / 1000.0);
+            float time = VikingXNAGraphics.AnimationClock.Phase;
 
             foreach (IGrouping<(Color Color, float WaistOpacity), LocationLinkView> group in links.GroupBy(l =>
                 (lineManager.UseHSLColor ? DrawnColor(l).ConvertToHCL() : DrawnColor(l), DrawnWaistOpacity(l))))

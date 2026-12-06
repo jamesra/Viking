@@ -150,7 +150,9 @@ namespace Viking
 
             SectionViewerForm SectionViewer = SectionViewerForm.Show(DefaultSection);
 
-            bool UseDefaultPosition = true;
+            // A clip recording places the view itself; the centring below finishes later on its own and moved the camera
+            // in the middle of a clip (a whole-section view after a step, or the wrong cell after a zoom).
+            bool UseDefaultPosition = !UI.State.DemoMode;
 
             //Check if we have startup arguments to send us to a specific location
             if (UI.State.StartupArguments != null)

@@ -582,6 +582,12 @@ namespace WebAnnotationModel
         }
 
         /// <summary>
+        /// Set when the store drops this location to free memory (its section is evicted), not because it was deleted.
+        /// Its links still exist on the server, so the locations they join keep them (<see cref="LocationLinkStore"/>).
+        /// </summary>
+        internal volatile bool Evicted;
+
+        /// <summary>
         /// Allows LocationLinkStore to adjust the client after a link is created
         /// </summary>
         /// <param name="ID"></param>

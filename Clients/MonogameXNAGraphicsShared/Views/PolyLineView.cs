@@ -334,7 +334,7 @@ namespace VikingXNAGraphics
                                  (float)(only.LineWidth / 2.0),
                                  UseHSLColor ? only._HSLColor : only.Color,
                                  scene.ViewProj,
-                                 (float)(System.DateTime.UtcNow.Millisecond / 1000.0),
+                                 VikingXNAGraphics.AnimationClock.Phase,
                                  only.Style.Name());
                 }
 
@@ -356,7 +356,7 @@ namespace VikingXNAGraphics
                              (float)(renderGroup.Key.width / 2.0),
                              renderGroup.Key.color,
                              scene.ViewProj,
-                             (float)(System.DateTime.UtcNow.Millisecond / 1000.0),
+                             VikingXNAGraphics.AnimationClock.Phase,
                              renderGroup.Key.style.Name());
             }
 

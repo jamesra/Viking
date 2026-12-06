@@ -314,7 +314,7 @@ namespace VikingXNAGraphics
             Draw(device,
                  scene,
                  Overlay,
-                 DateTime.Now.Millisecond / 1000.0f,
+                 VikingXNAGraphics.AnimationClock.Phase,
                  [.. items.Select(i => i as CurveView).Where(i => i != null)]);
         }
 
@@ -323,7 +323,7 @@ namespace VikingXNAGraphics
             Draw(device,
                  scene,
                  Overlay,
-                 DateTime.Now.Millisecond / 1000.0f,
+                 VikingXNAGraphics.AnimationClock.Phase,
                  [this]);
         }
     }

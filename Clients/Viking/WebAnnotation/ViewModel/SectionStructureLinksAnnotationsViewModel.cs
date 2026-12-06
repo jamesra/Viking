@@ -26,10 +26,12 @@ namespace WebAnnotation.ViewModel
 
         /// <summary>
         /// Return all the line segments visible in the passed bounds. A link removed on another thread leaves the
-        /// spatial index after the dictionary, so a key it returns can already be gone; those are skipped.
+        /// spatial index after the dictionary, so a key it returns can already be gone; those are skipped. Sorted by key:
+        /// links are translucent and overlap, so their colours blend by draw order, and the index returns them in the
+        /// order they happened to load.
         /// </summary>
         /// <param name="scene">The scene whose visible world bounds are queried.</param>
-        public List<StructureLinkViewModelBase> VisibleStructureLinks(VikingXNA.Scene scene) => [.. StructureLinks.ValuesForKeys(StructureLinksSearch.Intersects(scene.VisibleWorldBounds.ToRTreeRect(PrimarySection.SectionNumber)))
+        public List<StructureLinkViewModelBase> VisibleStructureLinks(VikingXNA.Scene scene) => [.. StructureLinks.ValuesForKeys(StructureLinksSearch.Intersects(scene.VisibleWorldBounds.ToRTreeRect(PrimarySection.SectionNumber)).OrderBy(key => key))
             .Where(sl => sl.IsVisible(scene))];
 
         internal void AddStructureLinks(IEnumerable<LocationObj> locations)
