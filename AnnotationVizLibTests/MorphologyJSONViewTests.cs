@@ -182,7 +182,7 @@ namespace AnnotationVizLibTests
                 "POLYGON(({0} {1}, {2} {1}, {2} {3}, {0} {3}, {0} {1}))", cx - 50, cy - 50, cx + 50, cy + 50)
         };
 
-        sealed class TestLocation : ILocationReadOnly
+        internal sealed class TestLocation : ILocationReadOnly
         {
             public ulong ID { get; init; }
             public ulong ParentID { get; init; }

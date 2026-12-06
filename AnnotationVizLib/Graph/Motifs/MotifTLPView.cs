@@ -1,5 +1,7 @@
 using Viking.AnnotationServiceTypes.Interfaces;
+using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 
@@ -38,7 +40,7 @@ namespace AnnotationVizLib
             {
                 if (!NodeAttribs.ContainsKey(attrib) && !TLPAttributes.AttributesExcludedFromTLP.Contains(attrib))
                 {
-                    NodeAttribs.Add(attrib, node.Attributes[attrib].ToString());
+                    NodeAttribs.Add(attrib, Convert.ToString(node.Attributes[attrib], CultureInfo.InvariantCulture));
                 }
             }
 
@@ -69,7 +71,7 @@ namespace AnnotationVizLib
             {
                 if (!EdgeAttribs.ContainsKey(attrib) && !TLPAttributes.AttributesExcludedFromTLP.Contains(attrib))
                 {
-                    EdgeAttribs.Add(attrib, edge.Attributes[attrib].ToString());
+                    EdgeAttribs.Add(attrib, Convert.ToString(edge.Attributes[attrib], CultureInfo.InvariantCulture));
                 }
             }
 

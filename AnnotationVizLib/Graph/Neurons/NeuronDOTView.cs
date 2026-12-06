@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace AnnotationVizLib
 {
@@ -106,10 +107,10 @@ namespace AnnotationVizLib
             //tempEdge.edgeAttributes.Add("samehead", TypeName); 
             //DotEdge.Attributes.Add("arrowhead", arrowhead);
             //DotEdge.Attributes.Add("arrowtail", arrowtail);
-            DotEdge.Attributes.Add("arrowsize", arrowsize.ToString());
+            DotEdge.Attributes.Add("arrowsize", arrowsize.ToString(CultureInfo.InvariantCulture));
             DotEdge.Attributes.Add("w", edge.Weight.ToString());
             //tempEdge.edgeAttributes.Add("weight", edge.Strength.ToString());
-            DotEdge.Attributes.Add("penwidth", pensize.ToString());
+            DotEdge.Attributes.Add("penwidth", pensize.ToString(CultureInfo.InvariantCulture));
             DotEdge.Attributes.Add("tooltip", tooltip.Length > 250 ? tooltip.Substring(0, 250) : tooltip);
 
             //If the edge is bidirectional clone it, reverse the direction, and make it invisible to help directional layout algorithms.

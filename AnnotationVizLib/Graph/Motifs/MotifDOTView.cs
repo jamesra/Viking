@@ -1,6 +1,7 @@
 ﻿using Viking.AnnotationServiceTypes.Interfaces;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace AnnotationVizLib
 {
@@ -121,7 +122,7 @@ namespace AnnotationVizLib
             //tempEdge.edgeAttributes.Add("samehead", TypeName); 
             //DotEdge.Attributes.Add("arrowhead", arrowhead);
             //DotEdge.Attributes.Add("arrowtail", arrowtail);
-            DotEdge.Attributes.Add("arrowsize", arrowsize.ToString());
+            DotEdge.Attributes.Add("arrowsize", arrowsize.ToString(CultureInfo.InvariantCulture));
 
             //tempEdge.edgeAttributes.Add("weight", edge.Strength.ToString());
             //DotEdge.Attributes.Add("penwidth", pensize.ToString());
@@ -160,8 +161,8 @@ namespace AnnotationVizLib
             DotEdge.Attributes.Add("tooltip", toolTipStr);
 
 
-            DotEdge.Attributes.Add("penwidth", Weight.ToString());
-            DotEdge.Attributes.Add("weight", (Weight * Weight).ToString());
+            DotEdge.Attributes.Add("penwidth", Weight.ToString(CultureInfo.InvariantCulture));
+            DotEdge.Attributes.Add("weight", (Weight * Weight).ToString(CultureInfo.InvariantCulture));
 
             //If the edge is bidirectional clone it, reverse the direction, and make it invisible to help directional layout algorithms.
             if (DotEdge.Attributes.ContainsKey("dir") && DotEdge.Attributes["dir"] == "both")
