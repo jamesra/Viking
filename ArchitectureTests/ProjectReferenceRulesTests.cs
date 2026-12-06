@@ -122,6 +122,25 @@ public sealed class ProjectReferenceRulesTests
         }
     }
 
+    [TestMethod]
+    [DataRow("gRPC_Protos/Viking.gRPC.csproj", true)]
+    [DataRow("Servers/Libs/EntityFrameworkExtras/EntityFrameworkExtras.csproj", true)]
+    [DataRow("Servers/docs/Docs.csproj", true)]
+    // Windows resolves a reference whatever its case, so the allowance must too.
+    [DataRow("servers/libs/EntityFrameworkExtras/EntityFrameworkExtras.csproj", true)]
+    // Only the named folders: not their parents, not siblings that share the start of the name, not a path
+    // that leaves the repo.
+    [DataRow("Servers/DataExport/DataExport.csproj", false)]
+    [DataRow("Clients/Common/Common.csproj", false)]
+    [DataRow("Servers/LibsOther/Other.csproj", false)]
+    [DataRow("gRPC_ProtosOther/Other.csproj", false)]
+    [DataRow("../Servers/Libs/Other/Other.csproj", false)]
+    public void IsExternal_OnlyTheExternalFolders(string path, bool expected)
+    {
+        // Guards ProjectReferences_AllResolve: a wider external list would let dead references through unseen.
+        Assert.AreEqual(expected, ProjectGraph.IsExternal(path), path);
+    }
+
     /// <summary>
     /// References whose target is neither a project in the graph nor an existing file in an external folder
     /// (<see cref="ProjectGraph.IsExternal"/>).
