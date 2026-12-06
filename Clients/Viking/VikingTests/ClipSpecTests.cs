@@ -45,6 +45,15 @@ namespace VikingTests
             ClipSpec clip = ClipSpec.Parse("{" + Volume + ", \"steps\": [{\"op\": \"hold\", \"frames\": 1}]}");
 
             Assert.AreEqual((30, 1280, 720), (clip.Fps, clip.Width, clip.Height));
+            Assert.IsNull(clip.PosterFrame);
+        }
+
+        [TestMethod]
+        public void PosterFrameIsRead()
+        {
+            ClipSpec clip = ClipSpec.Parse("{" + Volume + ", \"poster_frame\": 12, \"steps\": [{\"op\": \"hold\", \"frames\": 20}]}");
+
+            Assert.AreEqual(12, clip.PosterFrame);
         }
 
         [TestMethod]
@@ -95,6 +104,7 @@ namespace VikingTests
         [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"hold\", \"frames\": 0}]}", "\"frames\"")]
         [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"section\", \"delta\": 0}]}", "\"delta\"")]
         [DataRow("{" + Volume + ", \"width\": -5, \"steps\": [{\"op\": \"hold\", \"frames\": 1}]}", "\"width\"")]
+        [DataRow("{" + Volume + ", \"poster_frame\": 0, \"steps\": [{\"op\": \"hold\", \"frames\": 1}]}", "\"poster_frame\"")]
         [DataRow("not json", "not valid JSON")]
         public void ABadClipNamesTheProblem(string json, string expected)
         {

@@ -20,6 +20,10 @@ namespace Viking.Demo
         public int Fps { get; private set; } = 30;
         public int Width { get; private set; } = 1280;
         public int Height { get; private set; } = 720;
+
+        /// <summary>The frame (1 = the first) copied to <c>poster.png</c> next to <c>frames</c>, or null for none.</summary>
+        public int? PosterFrame { get; private set; }
+
         public IReadOnlyList<ClipStep> Steps { get; private set; } = [];
 
         /// <summary>Reads a clip; throws <see cref="FormatException"/> naming the field that is wrong.</summary>
@@ -42,6 +46,7 @@ namespace Viking.Demo
                 Fps = PositiveInt(root, "fps", 30),
                 Width = PositiveInt(root, "width", 1280),
                 Height = PositiveInt(root, "height", 720),
+                PosterFrame = root["poster_frame"] is JToken poster && poster.Type != JTokenType.Null ? PositiveInt(root, "poster_frame", 1) : null,
             };
 
             if (!Uri.TryCreate(clip.VolumeUrl, UriKind.Absolute, out Uri? volume)

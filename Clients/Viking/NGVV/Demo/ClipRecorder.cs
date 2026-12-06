@@ -71,6 +71,13 @@ namespace Viking.Demo
             }
 
             File.WriteAllText(Path.Combine(_outDir, "steps.json"), JsonConvert.SerializeObject(_steps, Formatting.Indented));
+
+            if (_clip.PosterFrame is int poster)
+            {
+                if (poster > _frameCount)
+                    throw new FormatException($"\"poster_frame\" is {poster}, but the clip has only {_frameCount} frames.");
+                File.Copy(FramePath(poster), Path.Combine(_outDir, "poster.png"), overwrite: true);
+            }
         }
 
         private async Task RunStepAsync(ClipStep step, CancellationToken token)
@@ -282,8 +289,11 @@ namespace Viking.Demo
         private string NextFramePath()
         {
             _frameCount++;
-            return Path.Combine(_framesDir, string.Format(CultureInfo.InvariantCulture, "frame_{0:D6}.png", _frameCount));
+            return FramePath(_frameCount);
         }
+
+        private string FramePath(int frame) =>
+            Path.Combine(_framesDir, string.Format(CultureInfo.InvariantCulture, "frame_{0:D6}.png", frame));
 
         private sealed class StepRecord(int step, string op, int frame, string? caption)
         {
