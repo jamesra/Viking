@@ -244,10 +244,12 @@ namespace Viking.UI.Commands
         protected IReadOnlyList<KeyBinding> DefaultKeyTable => _defaultKeyTable ??= new KeyBinding[]
         {
             KeyBinding.Do(HelpEntry.For(HelpInput.Escape, "Cancel command"), _ => CancelCommand()),
-            KeyBinding.Do(new HelpEntry("Step up/down a section", HelpModifiers.None, [HelpInput.Plus, HelpInput.Minus]),
-                e => StepSections(e.KeyCode, 1)),
-            KeyBinding.Do(new HelpEntry("Step up/down ten sections", HelpModifiers.Shift, [HelpInput.Plus, HelpInput.Minus]),
-                e => StepSections(e.KeyCode, 10)),
+            // One row per key and direction, so the help and the shortcuts page read clearly (Docs RC, 2026-12-06).
+            // Plus and Minus include the number pad's keys (HelpInputKeys).
+            KeyBinding.Do(HelpEntry.For(HelpInput.Plus, "Step up a section"), e => StepSections(e.KeyCode, 1)),
+            KeyBinding.Do(HelpEntry.For(HelpInput.Minus, "Step down a section"), e => StepSections(e.KeyCode, 1)),
+            KeyBinding.Do(HelpEntry.For(HelpInput.Plus, "Step up ten sections", HelpModifiers.Shift), e => StepSections(e.KeyCode, 10)),
+            KeyBinding.Do(HelpEntry.For(HelpInput.Minus, "Step down ten sections", HelpModifiers.Shift), e => StepSections(e.KeyCode, 10)),
             KeyBinding.Do(new HelpEntry("Change magnification", HelpModifiers.None, [HelpInput.PageUp, HelpInput.PageDown]),
                 e => { StepCameraDistance(HelpInputKeys.Matches(HelpInput.PageUp, e.KeyCode) ? 1 : -1); Parent.Invalidate(); }),
             KeyBinding.Do(HelpEntry.For(HelpInput.Arrows, "Move view"), e => PanByArrowKey(e.KeyCode)),

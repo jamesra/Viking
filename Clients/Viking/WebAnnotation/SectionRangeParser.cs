@@ -145,7 +145,7 @@ namespace WebAnnotation
                 var requested = new List<long>(present);
                 requested.AddRange(missing);
                 requested.Sort();
-                interpretation = $"{FormatCanonical(requested)}: {present.Count} sections in this volume will be updated.";
+                interpretation = $"{FormatCanonical(requested)}: {present.Count} of these sections are in this volume.";
             }
 
             return new VolumeSectionSelection(present, missing, interpretation);

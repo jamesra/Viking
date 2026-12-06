@@ -143,7 +143,10 @@ namespace Viking.ViewModels
 
         public static LabelView[] CreateLabels(MappingVector2[] map_points)
         {
-            LabelView[] labels = new LabelView[(map_points.Length + 1) * 2];
+            // Each point's number twice: above its control point and below its mapped point. (A "Control Points"/"Mapped
+            // Points" legend used to be written into slots n and n+1, over point n/2's labels, at world (15,15) where nobody
+            // saw it; Docs RC, 2026-12-06.)
+            LabelView[] labels = new LabelView[map_points.Length * 2];
 
             for (int i = 0; i < map_points.Length; i++)
             {
@@ -153,14 +156,6 @@ namespace Viking.ViewModels
                 labels[i * 2] = control_label;
                 labels[(i * 2) + 1] = mapped_label;
             }
-
-            if (!labels.Any())
-                return labels;
-
-            var lineHeight = labels[0].font.LineSpacing;
-
-            labels[map_points.Length] = new LabelView("Control Points", new Geometry.Vector2(15, 15), anchor: Anchor.CenterLeft, scaleFontWithScene: false); ;
-            labels[map_points.Length + 1] = new LabelView("Mapped Points", new Geometry.Vector2(15, 15 + (lineHeight * 2.15)), anchor: Anchor.CenterLeft, scaleFontWithScene: false); ;
 
             return labels;
         }

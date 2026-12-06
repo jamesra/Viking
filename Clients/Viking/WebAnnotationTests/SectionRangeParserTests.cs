@@ -125,7 +125,7 @@ namespace WebAnnotationTests
             Assert.IsTrue(selection.CanStart);
             CollectionAssert.AreEqual(new long[] { 1, 3, 4 }, (System.Collections.ICollection)selection.Present);
             CollectionAssert.AreEqual(new long[] { 9 }, (System.Collections.ICollection)selection.Missing);
-            Assert.AreEqual("1, 3-4, 9: 3 sections in this volume will be updated.", selection.Interpretation);
+            Assert.AreEqual("1, 3-4, 9: 3 of these sections are in this volume.", selection.Interpretation);
         }
 
         [TestMethod]
@@ -149,7 +149,7 @@ namespace WebAnnotationTests
             Assert.IsTrue(selection.CanStart);
             CollectionAssert.AreEqual(new long[] { 1, 2, 3, 5, 8, 9, 10, 21 }, (System.Collections.ICollection)selection.Present);
             CollectionAssert.AreEqual(new long[] { 4, 6, 7, 20, 22 }, (System.Collections.ICollection)selection.Missing);
-            Assert.AreEqual("1-10, 20-22: 8 sections in this volume will be updated.", selection.Interpretation);
+            Assert.AreEqual("1-10, 20-22: 8 of these sections are in this volume.", selection.Interpretation);
         }
 
         [TestMethod]

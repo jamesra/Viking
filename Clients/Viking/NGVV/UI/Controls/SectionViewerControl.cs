@@ -1796,7 +1796,9 @@ namespace Viking.UI.Controls
             KeyBinding.Do(HelpEntry.For(HelpInput.C, "Copy the view as an image", HelpModifiers.Ctrl | HelpModifiers.Shift), e => { _ = CopyViewToClipboardAsync(); }),
             KeyBinding.Do(HelpEntry.For(HelpInput.Space, "Hide annotations while held"), _ => { SetOverlayVisiblity(false, true); Invalidate(); }),
             KeyBinding.Do(HelpEntry.For(HelpInput.Space, "Show only annotations while held", HelpModifiers.Ctrl), _ => { SetOverlayVisiblity(true, true); Invalidate(); }),
-            KeyBinding.Do(new HelpEntry("Brighten/darken quantized sections", HelpModifiers.Ctrl | HelpModifiers.Shift, [HelpInput.Plus, HelpInput.Minus]),
+            KeyBinding.Do(HelpEntry.For(HelpInput.Plus, "Brighten quantized sections one step (x1.19, up to 16x)", HelpModifiers.Ctrl | HelpModifiers.Shift),
+                e => AdjustCrushContrast(e.KeyCode)),
+            KeyBinding.Do(HelpEntry.For(HelpInput.Minus, "Darken quantized sections one step (/1.19, down to 1/4)", HelpModifiers.Ctrl | HelpModifiers.Shift),
                 e => AdjustCrushContrast(e.KeyCode)),
             KeyBinding.Do(HelpEntry.For(HelpInput.D0, "Reset quantized section brightness", HelpModifiers.Ctrl | HelpModifiers.Shift),
                 e => AdjustCrushContrast(e.KeyCode)),
@@ -2864,11 +2866,11 @@ namespace Viking.UI.Controls
 
                     string ChannelName = ChannelToDraw(channel, this.Section);
 
-                    //Find the mapping to use
+                    //Find the mapping to use: the mosaic chosen under Section > Channel, as every other draw path uses
                     MappingBase mapping = this.Section.VolumeViewModel.GetTileMapping(Volume.ActiveVolumeTransform,
                                                                     sectionToDraw.Number,
                                                                     ChannelName,
-                                                                    Section.DefaultPyramidTransform);
+                                                                    this.CurrentTransform);
 
                     if (mapping is null)
                         continue;
@@ -3408,7 +3410,8 @@ namespace Viking.UI.Controls
 
             foreach (string t in Section.ImagePyramids.Keys.ToArray())
             {
-                ToolStripMenuItem menuItem = new(t);
+                // With two or more mosaics the item opens a submenu of them; with one or none it is chosen directly.
+                ToolStripMenuItem menuItem = Section.PyramidTransformNames.Count < 2 ? new(t, null, OnSectionPyramidClick) : new(t);
                 if (t == CurrentTransform)
                     menuItem.Checked = true;
 
@@ -3465,6 +3468,19 @@ namespace Viking.UI.Controls
             CurrentChannel = menuSectionPyramid.Text;
             CurrentTransform = menuItem.Text;
             UI.State.CurrentMode = menuSectionPyramid.Text;
+
+            this.Refresh();
+        }
+
+        /// <summary>Chooses a pyramid that has only its default mosaic (no submenu to pick one from).</summary>
+        private void OnSectionPyramidClick(object sender, EventArgs e)
+        {
+            if (sender is not ToolStripMenuItem menuItem)
+                return;
+
+            CurrentChannel = menuItem.Text;
+            CurrentTransform = Section.PyramidTransformNames.FirstOrDefault() ?? Section.DefaultPyramidTransform;
+            UI.State.CurrentMode = menuItem.Text;
 
             this.Refresh();
         }
