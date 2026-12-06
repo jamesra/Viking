@@ -203,7 +203,7 @@ public class NetworkControllerTest
         try
         {
             IActionResult result = await controller.PostDot();
-            Assert.IsTrue(result is RedirectResult);
+            ExportAssert.SentFile(result);
         }
         catch (Exception ex)
         {
@@ -240,7 +240,7 @@ public class NetworkControllerTest
         try
         {
             IActionResult result = await controller.PostTLP();
-            Assert.IsTrue(result is RedirectResult);
+            ExportAssert.SentFile(result);
         }
         catch (Exception ex)
         {
@@ -277,7 +277,7 @@ public class NetworkControllerTest
         try
         {
             IActionResult result = await controller.PostGML();
-            Assert.IsTrue(result is RedirectResult);
+            ExportAssert.SentFile(result);
         }
         catch (Exception ex)
         {
@@ -310,7 +310,7 @@ public class NetworkControllerTest
         try
         {
             IActionResult result = await controller.PostJSON();
-            Assert.IsTrue(result is RedirectResult);
+            ExportAssert.SentFile(result);
         }
         catch (Exception ex)
         {
@@ -583,10 +583,7 @@ public class NetworkControllerTest
             IActionResult result = await controller.PostDot();
 
             // Assert
-            Assert.IsTrue(result is RedirectResult);
-            RedirectResult? redirectResult = result as RedirectResult;
-            Assert.IsNotNull(redirectResult);
-            Assert.IsTrue(redirectResult.Url.Contains("/Output/"));
+            ExportAssert.SentFile(result);
         }
         catch (TypeInitializationException ex)
         {
@@ -635,10 +632,7 @@ public class NetworkControllerTest
             IActionResult result = await controller.PostTLP();
 
             // Assert
-            Assert.IsTrue(result is RedirectResult);
-            RedirectResult? redirectResult = result as RedirectResult;
-            Assert.IsNotNull(redirectResult);
-            Assert.IsTrue(redirectResult.Url.Contains("/Output/"));
+            ExportAssert.SentFile(result);
         }
         catch (TypeInitializationException ex)
         {
@@ -687,10 +681,7 @@ public class NetworkControllerTest
             IActionResult result = await controller.PostGML();
 
             // Assert
-            Assert.IsTrue(result is RedirectResult);
-            RedirectResult? redirectResult = result as RedirectResult;
-            Assert.IsNotNull(redirectResult);
-            Assert.IsTrue(redirectResult.Url.Contains("/Output/"));
+            ExportAssert.SentFile(result);
         }
         catch (TypeInitializationException ex)
         {
@@ -735,10 +726,7 @@ public class NetworkControllerTest
             IActionResult result = await controller.PostJSON();
 
             // Assert
-            Assert.IsTrue(result is RedirectResult);
-            RedirectResult? redirectResult = result as RedirectResult;
-            Assert.IsNotNull(redirectResult);
-            Assert.IsTrue(redirectResult.Url.Contains("/Output/"));
+            ExportAssert.SentFile(result);
         }
         catch (TypeInitializationException ex)
         {
