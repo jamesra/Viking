@@ -88,6 +88,29 @@ namespace WebAnnotationModel.gRPC.Tests
             Assert.That(obj.Attributes.Select(a => a.Name), Is.EqualTo(new[] { "Bipolar" }));
         }
 
+        /// <summary>
+        /// Apply leaves the property page open with the tags it handed in. A value typed into one of them afterwards
+        /// must not reach the structure until the next OK or Apply, which must then see it as an edit.
+        /// </summary>
+        [Test]
+        public async Task HandedInTagsChangedAfterwards_AreNotTheStructuresTags()
+        {
+            StructureObj obj = await Loaded(new ObjAttribute("Rod", "2"));
+            ObjAttribute[] pageTags = Copy(obj.Attributes);
+            pageTags[0].Value = "3";
+            await obj.EditAttributes(pageTags);
+            obj.DBAction = DBACTION.NONE;
+
+            pageTags[0].Value = "4";
+
+            Assert.That(obj.Attributes.Single().Value, Is.EqualTo("3"));
+
+            await obj.EditAttributes(pageTags);
+
+            Assert.That(obj.DBAction, Is.EqualTo(DBACTION.UPDATE));
+            Assert.That(obj.Attributes.Single().Value, Is.EqualTo("4"));
+        }
+
         /// <summary>A later tag with a name already in the list is dropped, as tag adds are; the rest is compared.</summary>
         [Test]
         public async Task DuplicateName_KeepsTheFirst()

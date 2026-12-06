@@ -69,7 +69,9 @@ namespace WebAnnotationModel
         /// <summary>
         /// Replaces the attributes with the passed set unless they would serialize to the same XML, which is what the
         /// server stores. Like <see cref="ConcurrentObservableSet{T}.AddAsync"/>, a later attribute with a name already
-        /// in the set is dropped. Compare and replace run under one lock.
+        /// in the set is dropped. Compare and replace run under one lock. The set stores copies: the caller (a property
+        /// page that stays open after Apply) may go on changing the Value of the attributes it passed, and that must
+        /// not change this set or hide the change from the next compare.
         /// </summary>
         /// <returns>True if the attributes changed.</returns>
         public async Task<bool> ReplaceIfDifferentAsync(IEnumerable<ObjAttribute> attribs)
@@ -78,7 +80,7 @@ namespace WebAnnotationModel
             foreach (ObjAttribute a in attribs)
             {
                 if (!replacement.Contains(a))
-                    replacement.Add(a);
+                    replacement.Add(new ObjAttribute(a.Name, a.Value));
             }
 
             try
