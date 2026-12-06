@@ -1395,7 +1395,7 @@ namespace WebAnnotation
                 Properties.Settings.Default.PolygonOpacityWithParent = 0.33f;
                 Properties.Settings.Default.CircleOpacityParentless = 0.5f;
                 Properties.Settings.Default.CircleOpacityWithParent = 1.0f;
-                Properties.Settings.Default.SegmentationPointRadius = 5.0;
+                Properties.Settings.Default.SegmentationPointRadius = 8.0;
                 Properties.Settings.Default.SegmentationHoleDropFraction = 0.03;
                 Properties.Settings.Default.SegmentationEdgeCleanupRadius = 8;
                 Properties.Settings.Default.SegmentationMaskThreshold = DEFAULT_SEGMENTATION_MASK_THRESHOLD;
@@ -1425,12 +1425,12 @@ namespace WebAnnotation
                 Properties.Settings.Default.AutoPolygonizeOverlayPrompts = false;
                 Properties.Settings.Default.AutoPolygonizeOverlayPromptsUserSet = false;
                 Properties.Settings.Default.AutoPolygonizeHideSegmentationRings = false;
-                Properties.Settings.Default.PolygonPointRadius = 6.0;
+                Properties.Settings.Default.PolygonPointRadius = 10.0;
                 Properties.Settings.Default.PolygonPointOpacity = 0.75;
                 Properties.Settings.Default.HidePolygonPointsInPenMode = true;
                 Properties.Settings.Default.BarrelButton = Viking.UI.BarrelButtonBinding.Format(Viking.UI.BarrelButtonKind.Barrel);
                 Viking.UI.BarrelButtonBinding.Current = Viking.UI.BarrelButtonKind.Barrel;
-                Properties.Settings.Default.SmallestRenderedSize = 0.5;
+                Properties.Settings.Default.SmallestRenderedSize = 1.0;
                 Properties.Settings.Default.Save();
                 OnSettingsChanged();
                 if (segmentationRequestSettingsChanged)

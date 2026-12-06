@@ -56,12 +56,12 @@ namespace Viking.UI.WPF.Forms
         /// <summary>
         /// Default opacity value
         /// </summary>
-        public const double DefaultOpacity = 0.7;
+        public const double DefaultOpacity = 1.0;
 
         /// <summary>
         /// Default minimum opacity for non-center section numbers (0 to 0.8)
         /// </summary>
-        public const double DefaultMinOpacityNonCenter = 0.5;
+        public const double DefaultMinOpacityNonCenter = 0.3;
         public const double MaxMinOpacityNonCenter = 0.8;
 
         /// <summary>
@@ -99,7 +99,7 @@ namespace Viking.UI.WPF.Forms
         public const int DefaultMinTexturesToLoadFromQueue = 3;
         public const int MinMinTexturesToLoadFromQueue = 1;
         public const int MaxMinTexturesToLoadFromQueue = 100;
-        public const int DefaultVisibleTileSortIntervalMs = 1000;
+        public const int DefaultVisibleTileSortIntervalMs = 500;
         public const int MinVisibleTileSortIntervalMs = 200;
         public const int MaxVisibleTileSortIntervalMs = 10000;
         /// <summary>
