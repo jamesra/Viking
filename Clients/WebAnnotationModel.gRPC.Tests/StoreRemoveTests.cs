@@ -269,8 +269,12 @@ namespace WebAnnotationModel.gRPC.Tests
             Assert.That(_changed[5L].DBAction, Is.EqualTo(DBACTION.DELETE));
         }
 
+        /// <summary>
+        /// The location left the cache (its section was unloaded) while a window or tool kept its instance. Deleting it
+        /// must still queue the delete for Save, for that location only, and raise no Remove notification carrying null.
+        /// </summary>
         [Test]
-        public async Task RemoveObject_OfUncachedLocation_ReturnsFalseAndRaisesNoNotification()
+        public async Task RemoveObject_OfUncachedLocation_QueuesOnlyItsDeleteAndRaisesNoNotification()
         {
             var other = Loaded(5);
             var uncached = new LocationObj(6, 2) { DBAction = DBACTION.NONE };
@@ -281,8 +285,30 @@ namespace WebAnnotationModel.gRPC.Tests
             Assert.That(uncached.DBAction, Is.EqualTo(DBACTION.DELETE));
             Assert.That(other.DBAction, Is.EqualTo(DBACTION.NONE));
             Assert.That(_locations.Contains(5L), Is.True);
-            Assert.That(_changed, Is.Empty);
+            Assert.That(_locations.Contains(6L), Is.False, "the delete must not put the location back in the cache");
+            Assert.That(_changed.Keys, Is.EqualTo(new[] { 6L }), "the delete must be queued for Save, and nothing else");
+            Assert.That(_changed[6L], Is.SameAs(uncached));
             Assert.That(_removedNotified, Is.Empty, "a Remove notification must not carry null");
+        }
+
+        /// <summary>
+        /// An unsaved edit of the location stays queued after the location leaves the cache. A delete through another
+        /// instance must replace it, or Save sends the edit and never deletes the location.
+        /// </summary>
+        [Test]
+        public async Task RemoveObject_OfUncachedLocation_WithAnEditStillQueued_QueuesTheDeleteInstead()
+        {
+            var edited = Loaded(6);
+            edited.DBAction = DBACTION.UPDATE;
+            ((IStoreEditor<long, LocationObj>)_locations).TryRemoveObject(6L);
+            Assert.That(_changed[6L], Is.SameAs(edited), "the test needs the evicted instance's edit still queued");
+            var stale = new LocationObj(6, 2) { DBAction = DBACTION.NONE };
+
+            await _locations.Remove(stale);
+
+            Assert.That(_changed.Count, Is.EqualTo(1));
+            Assert.That(_changed[6L], Is.SameAs(stale));
+            Assert.That(_changed[6L].DBAction, Is.EqualTo(DBACTION.DELETE));
         }
     }
 }

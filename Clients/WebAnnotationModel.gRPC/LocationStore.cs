@@ -317,6 +317,22 @@ namespace WebAnnotationModel.gRPC
             return created_location;
         }
 
+        /// <summary>
+        /// Deletes the location <paramref name="obj"/> names through the keyed store's <c>Remove(OBJECT)</c>. When its
+        /// location is no longer cached (a window or tool kept the instance after the section was unloaded), the delete
+        /// is still queued for Save under <paramref name="obj"/>'s ID, with no Remove notification. Structures keep the
+        /// base behaviour (nothing queued when uncached), since a structure delete removes its whole subtree.
+        /// </summary>
+        /// <returns>False when the location was not cached; its delete is queued either way.</returns>
+        public override async Task<bool> Remove(LocationObj obj)
+        {
+            bool removed = await base.Remove(obj).ConfigureAwait(false);
+            if (!removed)
+                ChangedObjects[obj.ID] = obj;
+
+            return removed;
+        }
+
         #region Add/Update/Remove
 
         /// <summary>
