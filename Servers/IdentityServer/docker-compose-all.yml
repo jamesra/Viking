@@ -126,10 +126,10 @@ services:
       # (Run/_host/secrets/secrets.env), which every stack's environment merges, under the same name.
       # sbfsem-tools is a third-party client: empty leaves it unregistered.
       - VIKING_SBFSEM_TOOLS_CLIENT_SECRET=${VIKING_SBFSEM_TOOLS_CLIENT_SECRET:-}
-      - VIKING_CORRECTIONS_CLIENT_SECRET=${VIKING_CORRECTIONS_CLIENT_SECRET:?set by stack.ps1 secrets new viking-identity}
-      - VIKING_SEGMENTATION_CLIENT_SECRET=${VIKING_SEGMENTATION_CLIENT_SECRET:?set by stack.ps1 secrets new viking-identity}
-      - VIKING_GALLERY_TEM_CLIENT_SECRET=${VIKING_GALLERY_TEM_CLIENT_SECRET:?set by stack.ps1 secrets new viking-identity}
-      - VIKING_GALLERY_SEM_CLIENT_SECRET=${VIKING_GALLERY_SEM_CLIENT_SECRET:?set by stack.ps1 secrets new viking-identity}
+      - VIKING_CORRECTIONS_CLIENT_SECRET=${VIKING_CORRECTIONS_CLIENT_SECRET:-}
+      - VIKING_SEGMENTATION_CLIENT_SECRET=${VIKING_SEGMENTATION_CLIENT_SECRET:-}
+      - VIKING_GALLERY_TEM_CLIENT_SECRET=${VIKING_GALLERY_TEM_CLIENT_SECRET:-}
+      - VIKING_GALLERY_SEM_CLIENT_SECRET=${VIKING_GALLERY_SEM_CLIENT_SECRET:-}
       # Port configuration for applications
       - IDENTITY_WEBAPI_HTTPS_PORT=${IDENTITY_WEBAPI_HTTPS_PORT:-6001}
       - IDENTITY_MANAGEMENT_HTTPS_PORT=${IDENTITY_MANAGEMENT_HTTPS_PORT:-4001}

@@ -17,8 +17,9 @@ Path                                                      Content
 ``Run/viking-identity/viking-identity.run.env``           SQL, client secrets, ports (``example.viking-identity.run.env``).
                                                           Also the container environment.
 ``Run/_host/secrets/secrets.env``                         ``VIKING_<CLIENT>_CLIENT_SECRET`` of the clients other
-                                                          stacks use (``stack.ps1 secrets new viking-identity``);
-                                                          the consumer reads the same name.
+                                                          stacks use; the consumer reads the same name. Empty =
+                                                          client not served; generate one with
+                                                          ``stack.ps1 secrets new viking-identity <KEY>``.
 ``Run/viking-identity/secrets/secrets.json``              SMTP (``Email`` section; ``example.secrets.json``). Loaded
                                                           last by the management site, so it overrides everything.
 ``Run/viking-identity/secrets/Duende_License.key``        Duende license.
