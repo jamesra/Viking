@@ -37,7 +37,8 @@ narrowing through `Vector2`/`Vector3` and mixed `float`/`double` arithmetic.
 
 - **Property tests:** FsCheck (already referenced by `MonogameTestbed`, `GeometryTests`, `MorphologyMeshTest`; add the
   package to another test project when it needs one). Keep custom generators for domain types (polygons, transforms,
-  section ranges) in the test project for reuse.
+  section ranges) in the test project for reuse; generators or checks an application also uses go in
+  `GeometryTestSupport` (decision 0007), never a ProjectReference from an application to a test project.
 - **Closed sets:** `GrpcChannelDefaultsTests.RetryPolicy_CoversEveryReadRpcAndNoMutation` is the model; enumerate RPCs
   from the generated descriptors, enums with `Enum.GetValues`.
 - **Mutation:** Stryker.NET (`dotnet stryker`, a global tool) from the covering test project, `--mutate` scoped to the
