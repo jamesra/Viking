@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Xna.Framework;
@@ -93,9 +94,7 @@ namespace Viking.Demo
                     break;
 
                 case ClipOp.Hold:
-                    string held = await RenderFrameAsync(step, token);
-                    for (int i = 1; i < step.Frames; i++)
-                        File.Copy(held, NextFramePath(), overwrite: true);
+                    await HoldFramesAsync(step, step.Frames, token);
                     break;
 
                 case ClipOp.Section:
@@ -171,9 +170,10 @@ namespace Viking.Demo
         }
 
         /// <summary>
-        /// Starts Viking's paint-brush segmentation with a disc painted at the step's point, waits for the server's outline,
-        /// writes it for <see cref="ClipStep.Frames"/> frames, then cancels the command. Nothing is saved, so no sign-in or
-        /// write access is needed.
+        /// Starts Viking's paint-brush segmentation with the step's disc and strokes painted, shows the paint alone for
+        /// <see cref="ClipStep.PaintFrames"/>, sends it and shows the server's outline for <see cref="ClipStep.Frames"/>, then
+        /// the accepted outline for <see cref="ClipStep.AcceptFrames"/>, and cancels. Nothing is saved, so no sign-in or write
+        /// access is needed.
         /// </summary>
         private async Task SegmentAsync(ClipStep step, CancellationToken token)
         {
@@ -181,30 +181,38 @@ namespace Viking.Demo
                 ?? throw new ClipStepException(step, "segmentation is not available (the annotation extension did not load)");
             double radius = step.Radius ?? 20 * _viewer.Downsample;
 
-            IDisposable proposal;
+            List<SegmentationDemoStroke> strokes = [];
+            if (step.HasDisc)
+                strokes.Add(new SegmentationDemoStroke([new Geometry.Vector2(step.X, step.Y)], radius, Background: false));
+            foreach (ClipStroke stroke in step.Strokes)
+                strokes.Add(new SegmentationDemoStroke([.. stroke.Points.Select(p => new Geometry.Vector2(p.X, p.Y))], stroke.Radius ?? radius, stroke.Background));
+
+            using ISegmentationDemo demo = segment(new SegmentationDemoRequest(step.Endpoint!, step.Model, strokes, step.TlsName));
+            RecordingOverrides.DrawActiveCommand = true;
             try
             {
-                proposal = await segment(new SegmentationDemoRequest(step.Endpoint!, step.Model, step.X, step.Y, radius, step.TlsName), token);
+                if (step.PaintFrames is int paintFrames)
+                    await HoldFramesAsync(step, paintFrames, token);
+                await demo.SendAsync(token);
+                await HoldFramesAsync(step, step.Frames, token);
+                if (step.AcceptFrames is int acceptFrames)
+                {
+                    demo.ShowAccepted();
+                    await HoldFramesAsync(step, acceptFrames, token);
+                }
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            finally
             {
-                throw new ClipStepException(step, ex.Message, ex);
+                RecordingOverrides.DrawActiveCommand = false;
             }
+        }
 
-            using (proposal)
-            {
-                RecordingOverrides.DrawActiveCommand = true;
-                try
-                {
-                    string held = await RenderFrameAsync(step, token);
-                    for (int i = 1; i < step.Frames; i++)
-                        File.Copy(held, NextFramePath(), overwrite: true);
-                }
-                finally
-                {
-                    RecordingOverrides.DrawActiveCommand = false;
-                }
-            }
+        /// <summary>Renders one frame of the view as it is and copies it until <paramref name="frames"/> are written.</summary>
+        private async Task HoldFramesAsync(ClipStep step, int frames, CancellationToken token)
+        {
+            string held = await RenderFrameAsync(step, token);
+            for (int i = 1; i < frames; i++)
+                File.Copy(held, NextFramePath(), overwrite: true);
         }
 
         private void Open(ClipStep step)

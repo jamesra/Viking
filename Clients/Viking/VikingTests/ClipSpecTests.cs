@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Viking.Demo;
 
@@ -91,7 +92,39 @@ namespace VikingTests
             Assert.AreEqual(("v5", 60.0, "segmentation.codepharm.net"), (clip.Steps[1].Model, clip.Steps[1].Radius!.Value, clip.Steps[1].TlsName));
         }
 
+        [TestMethod]
+        public void SegmentReadsStrokesPaintFramesAndAcceptHold()
+        {
+            ClipSpec clip = ClipSpec.Parse("{" + Volume + ", \"steps\": [" +
+                "{\"op\": \"segment\", \"endpoint\": \"seg:1\", \"hold\": 24, \"paint_frames\": 12, \"accept_hold\": 36, \"radius\": 30, \"strokes\": [" +
+                "{\"points\": [[10, 20], [30, 40.5]]}," +
+                "{\"points\": [[50, 60]], \"background\": true, \"radius\": 80}]}]}");
+
+            ClipStep step = clip.Steps[0];
+            Assert.IsFalse(step.HasDisc);
+            Assert.AreEqual((24, 12, 36), (step.Frames, step.PaintFrames!.Value, step.AcceptFrames!.Value));
+            Assert.AreEqual(2, step.Strokes.Count);
+            CollectionAssert.AreEqual(new[] { (10.0, 20.0), (30.0, 40.5) }, step.Strokes[0].Points.ToArray());
+            Assert.AreEqual((false, (double?)null), (step.Strokes[0].Background, step.Strokes[0].Radius));
+            Assert.AreEqual((true, (double?)80), (step.Strokes[1].Background, step.Strokes[1].Radius));
+        }
+
+        [TestMethod]
+        public void SegmentWithOnlyAPointIsADiscWithNoExtras()
+        {
+            ClipStep step = ClipSpec.Parse("{" + Volume + ", \"steps\": [{\"op\": \"segment\", \"endpoint\": \"s:1\", \"x\": 0, \"y\": 0, \"hold\": 1}]}").Steps[0];
+
+            Assert.IsTrue(step.HasDisc);
+            Assert.AreEqual(0, step.Strokes.Count);
+            Assert.IsNull(step.PaintFrames);
+            Assert.IsNull(step.AcceptFrames);
+        }
+
         [DataTestMethod]
+        [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"segment\", \"endpoint\": \"s:1\", \"hold\": 1}]}", "foreground stroke")]
+        [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"segment\", \"endpoint\": \"s:1\", \"hold\": 1, \"strokes\": [{\"points\": [[1, 2]], \"background\": true}]}]}", "foreground stroke")]
+        [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"segment\", \"endpoint\": \"s:1\", \"hold\": 1, \"strokes\": [{\"points\": [[1]]}]}]}", "[x, y]")]
+        [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"segment\", \"endpoint\": \"s:1\", \"x\": 1, \"y\": 2, \"hold\": 1, \"accept_hold\": 0}]}", "\"accept_hold\"")]
         [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"segment\", \"x\": 1, \"y\": 2, \"hold\": 1}]}", "\"endpoint\"")]
         [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"segment\", \"endpoint\": \"s:1\", \"x\": 1, \"y\": 2}]}", "\"hold\"")]
         [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"overlays\"}]}", "\"show\"")]

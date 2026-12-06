@@ -225,11 +225,49 @@ namespace WebAnnotation.UI.Commands.Segmentation
             if (seedMask is not null)
                 seeded += canvas.Fill(seedMask, PaintCanvas.Foreground);
 
+            if (HoldsPaintForDemo)
+                return;
             if (seeded > 0)
                 SubmitPaint();
             else
                 EndPendingPreview("nothing to send");
         }
+
+        /// <summary>
+        /// Record mode (<see cref="SegmentationDemo"/>): the command starts without sending, so a clip can show the paint
+        /// (<see cref="PaintForDemo"/>) before <see cref="SubmitForDemo"/> sends it.
+        /// </summary>
+        internal bool HoldsPaintForDemo { get; init; }
+
+        /// <summary>
+        /// Record mode: paints a stroke through <paramref name="points"/> (one point paints a disc) with a brush of
+        /// <paramref name="radiusWorld"/> volume pixels, as the mouse would. Returns the pixels changed. UI thread, after activation.
+        /// </summary>
+        internal int PaintForDemo(IReadOnlyList<GVector2> points, double radiusWorld, bool background)
+        {
+            if (canvas is null || points.Count == 0)
+                return 0;
+
+            PaintMode strokeMode = background ? PaintMode.Background : PaintMode.Foreground;
+            int changed = 0;
+            GVector2 previous = points[0];
+            foreach (GVector2 point in points)
+            {
+                EnsureCanvasCovers(previous, point);
+                changed += PaintBrush.Apply(canvas, strokeMode, previous, point, radiusWorld);
+                previous = point;
+            }
+
+            Parent.Invalidate();
+            return changed;
+        }
+
+        /// <summary>Record mode: sends the paint, as the pause after the last stroke would.</summary>
+        internal void SubmitForDemo() => SubmitPaint();
+
+        /// <summary>Record mode: the polygon Enter would accept and the filled view shown for it, or null when there is no result.</summary>
+        internal (Geometry.Polygon Polygon, SolidPolygonView? View)? AcceptedForDemo() =>
+            BestPolygon() is Geometry.Polygon polygon ? (polygon, ResultViewFor(polygon)) : null;
 
         /// <inheritdoc />
         protected override void OnDeactivate()

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -144,6 +145,18 @@ namespace Viking.Demo
         /// <summary>segment: radius in volume pixels of the disc painted at <see cref="X"/>, <see cref="Y"/>; null is 20 screen pixels.</summary>
         public double? Radius { get; private set; }
 
+        /// <summary>segment: true when the step paints a disc at <see cref="X"/>, <see cref="Y"/> (before its <see cref="Strokes"/>).</summary>
+        public bool HasDisc { get; private set; }
+
+        /// <summary>segment: brush strokes painted after the disc, in order.</summary>
+        public IReadOnlyList<ClipStroke> Strokes { get; private set; } = [];
+
+        /// <summary>segment: frames showing the paint alone before it is sent, or null to send at once.</summary>
+        public int? PaintFrames { get; private set; }
+
+        /// <summary>segment: frames showing the accepted outline after the proposal's <see cref="Frames"/>, or null to stop at the proposal.</summary>
+        public int? AcceptFrames { get; private set; }
+
         internal static ClipStep Parse(JObject o, int index)
         {
             string op = ((string?)o["op"] ?? "").Trim().ToLowerInvariant();
@@ -225,10 +238,20 @@ namespace Viking.Demo
                     step.Model = string.IsNullOrEmpty(model) ? null : model;
                     string? tlsName = ((string?)o["tls_name"])?.Trim();
                     step.TlsName = string.IsNullOrEmpty(tlsName) ? null : tlsName;
-                    step.X = Number(o, "x", index);
-                    step.Y = Number(o, "y", index);
+                    step.HasDisc = o["x"] is not null || o["y"] is not null;
+                    if (step.HasDisc)
+                    {
+                        step.X = Number(o, "x", index);
+                        step.Y = Number(o, "y", index);
+                    }
+
                     step.Radius = OptionalPositive(o, "radius", index);
+                    step.Strokes = ClipStroke.ParseList(o["strokes"], index);
+                    if (!step.HasDisc && !step.Strokes.Any(s => !s.Background))
+                        throw new FormatException($"Step {index} (segment): give \"x\" and \"y\" for a disc, or a foreground stroke in \"strokes\".");
                     step.Frames = FrameCount(o, index, "hold");
+                    step.PaintFrames = o["paint_frames"] is JToken pf && pf.Type != JTokenType.Null ? FrameCount(o, index, "paint_frames") : null;
+                    step.AcceptFrames = o["accept_hold"] is JToken ah && ah.Type != JTokenType.Null ? FrameCount(o, index, "accept_hold") : null;
                     break;
                 default:
                     throw new FormatException($"Step {index}: unknown op \"{op}\" (open, section, pan, zoom, hold, caption, overlays, channel, contrast, segment).");
@@ -253,6 +276,8 @@ namespace Viking.Demo
             return (long)t;
         }
 
+        internal static double? OptionalPositiveIn(JObject o, string name, int index) => OptionalPositive(o, name, index);
+
         private static double? OptionalPositive(JObject o, string name, int index)
         {
             JToken? t = o[name];
@@ -273,5 +298,56 @@ namespace Viking.Demo
         }
 
         public override string ToString() => string.Format(CultureInfo.InvariantCulture, "step {0} ({1})", Index, OpName);
+    }
+
+    /// <summary>One brush stroke of a <c>segment</c> step: <c>{"points": [[x, y], ...], "background": false, "radius": 40}</c>.</summary>
+    public sealed class ClipStroke
+    {
+        /// <summary>Volume pixels on the current section; one point paints a disc.</summary>
+        public IReadOnlyList<(double X, double Y)> Points { get; private set; } = [];
+
+        /// <summary>True paints background (red); false, the default, paints foreground (blue).</summary>
+        public bool Background { get; private set; }
+
+        /// <summary>Brush radius in volume pixels; null uses the step's radius.</summary>
+        public double? Radius { get; private set; }
+
+        internal static IReadOnlyList<ClipStroke> ParseList(JToken? token, int index)
+        {
+            if (token is null || token.Type == JTokenType.Null)
+                return [];
+            if (token is not JArray strokes)
+                throw new FormatException($"Step {index} (segment): \"strokes\" must be a list of strokes.");
+
+            List<ClipStroke> parsed = [];
+            foreach (JToken item in strokes)
+            {
+                string where = $"Step {index} (segment): stroke {parsed.Count}";
+                if (item is not JObject o || o["points"] is not JArray points || points.Count == 0)
+                    throw new FormatException($"{where} needs \"points\", a list of [x, y].");
+
+                ClipStroke stroke = new();
+                List<(double, double)> path = [];
+                foreach (JToken point in points)
+                {
+                    if (point is not JArray xy || xy.Count != 2 || !xy.All(v => v.Type is JTokenType.Integer or JTokenType.Float))
+                        throw new FormatException($"{where}: each point must be [x, y].");
+                    path.Add(((double)xy[0], (double)xy[1]));
+                }
+
+                stroke.Points = path;
+                if (o["background"] is JToken background && background.Type != JTokenType.Null)
+                {
+                    if (background.Type != JTokenType.Boolean)
+                        throw new FormatException($"{where}: \"background\" must be true or false.");
+                    stroke.Background = (bool)background;
+                }
+
+                stroke.Radius = ClipStep.OptionalPositiveIn(o, "radius", index);
+                parsed.Add(stroke);
+            }
+
+            return parsed;
+        }
     }
 }

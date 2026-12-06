@@ -306,11 +306,10 @@ namespace Viking.UI
 
         /// <summary>
         /// Registered by WebAnnotation for the clip recorder's <c>segment</c> step: on the open viewer, uses the segmentation
-        /// service at <see cref="Demo.SegmentationDemoRequest.Endpoint"/> for this run only, paints a disc at the point and waits
-        /// until the server's outline is shown (or throws with the reason). Disposing the result cancels the command; nothing
-        /// is ever saved.
+        /// service at <see cref="Demo.SegmentationDemoRequest.Endpoint"/> for this run only and starts the paint-brush command
+        /// with the request's strokes painted but not sent (see <see cref="Demo.ISegmentationDemo"/>). Nothing is ever saved.
         /// </summary>
-        public static Func<Demo.SegmentationDemoRequest, System.Threading.CancellationToken, System.Threading.Tasks.Task<IDisposable>>? SegmentForRecording { get; set; }
+        public static Func<Demo.SegmentationDemoRequest, Demo.ISegmentationDemo>? SegmentForRecording { get; set; }
 
     }
 }

@@ -478,6 +478,10 @@ namespace WebAnnotation.UI.Commands.Segmentation
         protected IReadOnlyList<Polygon> ResultPolygons =>
             [.. segmentPolygonViews.Select(view => view?.InputPolygon).OfType<Polygon>().OrderByDescending(polygon => polygon.Area)];
 
+        /// <summary>The filled view shown for <paramref name="polygon"/>, one of <see cref="ResultPolygons"/>, or null. UI thread only.</summary>
+        protected SolidPolygonView ResultViewFor(Polygon polygon) =>
+            segmentPolygonViews.FirstOrDefault(view => ReferenceEquals(view?.InputPolygon, polygon));
+
         /// <summary>Accepts <paramref name="polygon"/> as the result: the success callback runs and the command ends.</summary>
         protected void AcceptPolygon(Polygon polygon)
         {

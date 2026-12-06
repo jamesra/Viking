@@ -209,8 +209,8 @@ namespace WebAnnotation
                 return true;
             };
             Viking.UI.State.ProposeAnnotationLocation = locId => CurrentOverlay?.ProposeLocation(locId);
-            Viking.UI.State.SegmentForRecording = (request, token) => CurrentOverlay?.Parent is Viking.UI.Controls.SectionViewerControl viewer
-                ? WebAnnotation.UI.Commands.Segmentation.SegmentationDemo.StartAsync(viewer, request, token)
+            Viking.UI.State.SegmentForRecording = request => CurrentOverlay?.Parent is Viking.UI.Controls.SectionViewerControl viewer
+                ? WebAnnotation.UI.Commands.Segmentation.SegmentationDemo.Start(viewer, request)
                 : throw new InvalidOperationException("there is no open section viewer");
         }
 
