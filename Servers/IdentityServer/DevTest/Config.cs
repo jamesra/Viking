@@ -14,7 +14,7 @@ namespace DevTest
     {
         /// <summary>
         /// The one volume (annotation server) the test stack serves: the AnnotationTest database behind
-        /// https://localhost:5019 (Servers/GrpcAnnotationService/scripts/AnnotationTest.VikingXML). Viking scopes its
+        /// https://localhost:5019 (Servers/IdentityServer/DevTest/AnnotationTest.VikingXML). Viking scopes its
         /// volume token by this name ({name}.Read, .Annotate, .Review), so it must match the VikingXML Volume Name.
         /// </summary>
         public const string TestVolumeName = "AnnotationTest";

@@ -9,6 +9,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Served at /volumes/AnnotationTest.VikingXML (Controllers/PermissionsController.cs). -->
+    <Content Include="AnnotationTest.VikingXML" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Duende.IdentityServer" Version="7.3.1" />
   </ItemGroup>
 

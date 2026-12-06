@@ -4,7 +4,7 @@
 # ro.viking (the gRPC tests), grpc-annotation (the annotation service's introspection) and Viking (the Viking desktop
 # client and VikingAU, with their built-in default secret). It also answers the Identity WebApi's Permissions routes
 # under /webapi/Permissions (Controllers/PermissionsController.cs): full rights (Read, Annotate, Review) on the
-# AnnotationTest volume, which Servers/GrpcAnnotationService/scripts/AnnotationTest.VikingXML describes. HTTPS only (.cursor/rules/https-only-servers.mdc): container 443 -> host 5020 with a self-signed
+# AnnotationTest volume, which Servers/IdentityServer/DevTest/AnnotationTest.VikingXML describes. HTTPS only (.cursor/rules/https-only-servers.mdc): container 443 -> host 5020 with a self-signed
 # certificate made at start and kept in the identity-devtest-certs volume. The script copies it to
 # %TEMP%\viking-identity-test-stack.pem, which the gRPC tests pin, and the annotation test stack mounts the volume
 # (docker-compose.test-identity.yml) to trust it. Never use this server outside a test box.

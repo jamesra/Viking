@@ -10,8 +10,10 @@
     (.invalid, RFC 2606), so the view stays empty; the seed location (test-seed.sql) is at mosaic (100, 200) on it.
 
   The volume name is the scope name the DevTest server grants (Config.TestVolumeName): AnnotationTest.Read/Annotate/Review.
-  Viking:   enter https://host.docker.internal:5020/ as the Identity Server on the login window, then give this file's
-            path as the volume (or start Viking with -v and the path).
+  The DevTest server serves this file at https://host.docker.internal:5020/volumes/AnnotationTest.VikingXML and lists it
+  in /webapi/Permissions/UserAccessibleVolumeTree, so Viking's volume picker offers it.
+  Viking:   enter https://host.docker.internal:5020/ as the Identity Server on the login window and pick AnnotationTest
+            (or give this file's path as the volume, or start Viking with -v and the path).
   VikingAU: -v and this file's path, -u testuser, -p Testing123!, and the identity-server-url option set to
             https://host.docker.internal:5020/ (its default is the real Identity).
   Both need the two self-signed certificates the script saves trusted by Windows; the script's help says how.
