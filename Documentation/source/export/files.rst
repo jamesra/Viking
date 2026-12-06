@@ -65,10 +65,9 @@ Export directly from a URL
 
 .. http:get:: /( volume )/Export/( report )/( format )
 
-   A mistyped URL does not return 404.  The service answers **HTTP 200 with this
-   documentation page**, so a bad URL looks like a successful request that produced
-   unexpected content.  Check the response body if an export seems to return the wrong
-   thing.
+   A mistyped URL answers **HTTP 404**, and the body is this documentation page, so
+   you can see what the service expects.  Only the volume's ``/Export/`` root itself
+   answers 200 with the page.
 
    Paths are not case sensitive, so ``dot`` and ``DOT`` are equivalent.
 

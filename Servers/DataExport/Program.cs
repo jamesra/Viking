@@ -91,8 +91,16 @@ app.UseRouting();
 
 app.MapControllers();
 
-// Add static file fallback for index.html if needed
-app.MapFallbackToFile("index.html");
+// An unknown route (a mistyped /Network/csv) shows the instruction page, but with status 404 so a
+// client does not take it for a successful export. "/" never reaches here: UseDefaultFiles and
+// UseStaticFiles answer it with 200, relative to the PathBase when hosted under /RC1/Export/.
+app.MapFallback(async context =>
+{
+    var page = app.Environment.WebRootFileProvider.GetFileInfo("index.html");
+    context.Response.StatusCode = StatusCodes.Status404NotFound;
+    context.Response.ContentType = "text/html";
+    await context.Response.SendFileAsync(page);
+});
 
 app.Run();
 
