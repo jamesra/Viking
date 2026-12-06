@@ -12,6 +12,12 @@ namespace VikingXNAGraphics
         /// <summary>When set, the time in seconds the animation shows instead of the wall clock.</summary>
         public static double? FixedSeconds { get; set; }
 
+        /// <summary>
+        /// True while a clip is recorded: transitions that ease over wall-clock time (the section number strip) jump to
+        /// their end at once, so a frame never shows them half way.
+        /// </summary>
+        public static bool SnapTransitions { get; set; }
+
         /// <summary>The animation phase passed to the line and curve effects' <c>time</c> parameter.</summary>
         public static float Phase
         {

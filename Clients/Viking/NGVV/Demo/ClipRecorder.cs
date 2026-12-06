@@ -46,6 +46,7 @@ namespace Viking.Demo
         public async Task RunAsync(CancellationToken token)
         {
             Directory.CreateDirectory(_framesDir);
+            VikingXNAGraphics.AnimationClock.SnapTransitions = true; // the section strip showed a number half way after a jump
             foreach (ClipStep step in _clip.Steps)
             {
                 token.ThrowIfCancellationRequested();

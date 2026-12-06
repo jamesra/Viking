@@ -385,7 +385,7 @@ namespace VikingXNAGraphics
                 long nowTicks = Stopwatch.GetTimestamp();
                 double elapsedSeconds = (nowTicks - _trajectoryStartTicks) / (double)Stopwatch.Frequency;
                 double endTime = _trajectory[_trajectory.Count - 1].timeSeconds;
-                if (elapsedSeconds >= endTime)
+                if (elapsedSeconds >= endTime || AnimationClock.SnapTransitions)
                 {
                     AnimationController.SnapTo(AnimationController.TargetPosition);
                     _trajectory = null;
@@ -540,6 +540,14 @@ namespace VikingXNAGraphics
         private void PrecomputeTrajectory(double targetPositionInPixels)
         {
             ConfigurePid();
+            if (AnimationController != null && AnimationClock.SnapTransitions)
+            {
+                AnimationController.SetTarget(targetPositionInPixels);
+                AnimationController.SnapTo(targetPositionInPixels);
+                _trajectory = null;
+                return;
+            }
+
             if (AnimationController == null || _lastScreenHeight <= 0)
             {
                 AnimationController?.SetTarget(targetPositionInPixels);
