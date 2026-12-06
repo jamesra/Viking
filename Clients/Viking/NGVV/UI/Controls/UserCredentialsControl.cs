@@ -24,10 +24,9 @@ namespace Viking.UI.Controls
     {
         private static HttpClient CreateHttpClient()
         {
-            return new HttpClient(new HttpClientHandler()
-            {
-                ServerCertificateCustomValidationCallback = (message, cert, chain, errors) => true // Do not validate server certificate for now
-            })
+            // The default handler validates the server's certificate: this POST carries the user's password. The sign-in
+            // servers (identity.codepharm.net, connectomes.pitt.edu) have publicly trusted certificates.
+            return new HttpClient(new HttpClientHandler())
             {
                 Timeout = TimeSpan.FromSeconds(30) // Add timeout to prevent indefinite hanging
             };
