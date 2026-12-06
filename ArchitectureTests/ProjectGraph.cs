@@ -9,20 +9,30 @@ namespace Viking.ArchitectureTests;
 /// <param name="Document">The parsed .csproj.</param>
 public sealed record ProjectNode(string Path, XDocument Document)
 {
-    /// <summary>Package or assembly names whose reference marks a test project.</summary>
+    /// <summary>
+    /// Package or assembly names whose reference marks a test project: the test SDK, and each framework's
+    /// metapackage, framework package and runner adapter. Packages that only extend a framework
+    /// (<c>xunit.extensibility.core</c>, <c>xunit.assert</c>) are left out: a library may build on them.
+    /// </summary>
     private static readonly string[] TestFrameworks =
     [
-        "Microsoft.NET.Test.Sdk", "MSTest.TestFramework", "xunit", "NUnit",
+        "Microsoft.NET.Test.Sdk",
+        "MSTest", "MSTest.TestFramework", "MSTest.TestAdapter",
+        "xunit", "xunit.core", "xunit.v3", "xunit.runner.visualstudio",
+        "NUnit", "NUnit3TestAdapter",
+        "TUnit",
         "Microsoft.VisualStudio.QualityTools.UnitTestFramework",
     ];
 
     /// <summary>
-    /// A test project declares itself one (<c>IsTestProject</c>, the old <c>TestProjectType</c>) or references a test
-    /// framework. Names are not used: <c>MonogameTestbed</c> is an application, <c>SmtpTest</c> a console tool.
+    /// A test project declares itself one (<c>IsTestProject</c>, the old <c>TestProjectType</c>), is built with the
+    /// MSTest project SDK, or references a test framework. Names are not used: <c>MonogameTestbed</c> is an
+    /// application, <c>SmtpTest</c> a console tool.
     /// </summary>
     public bool IsTest =>
         Property("IsTestProject").Any(v => v.Equals("true", StringComparison.OrdinalIgnoreCase)) ||
         Property("TestProjectType").Any() ||
+        (Document.Root?.Attribute("Sdk")?.Value ?? "").StartsWith("MSTest.Sdk", StringComparison.OrdinalIgnoreCase) ||
         Items("PackageReference").Concat(Items("Reference"))
             .Select(i => i.Split(',')[0].Trim())
             .Any(name => TestFrameworks.Contains(name, StringComparer.OrdinalIgnoreCase));

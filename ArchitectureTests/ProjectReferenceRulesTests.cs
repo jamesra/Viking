@@ -93,6 +93,34 @@ public sealed class ProjectReferenceRulesTests
     }
 
     [TestMethod]
+    [DataRow("Microsoft.NET.Sdk", "Microsoft.NET.Test.Sdk", true)]
+    [DataRow("Microsoft.NET.Sdk", "MSTest.TestFramework", true)]
+    [DataRow("Microsoft.NET.Sdk", "MSTest.TestAdapter", true)]
+    // The metapackage and the project SDK that current MSTest templates use.
+    [DataRow("Microsoft.NET.Sdk", "MSTest", true)]
+    [DataRow("MSTest.Sdk/3.9.3", "FsCheck", true)]
+    [DataRow("Microsoft.NET.Sdk", "xunit", true)]
+    [DataRow("Microsoft.NET.Sdk", "xunit.core", true)]
+    [DataRow("Microsoft.NET.Sdk", "xunit.v3", true)]
+    [DataRow("Microsoft.NET.Sdk", "xunit.runner.visualstudio", true)]
+    [DataRow("Microsoft.NET.Sdk", "NUnit", true)]
+    [DataRow("Microsoft.NET.Sdk", "nunit3testadapter", true)]
+    [DataRow("Microsoft.NET.Sdk", "TUnit", true)]
+    // Not test frameworks: a generator library, a package that extends xunit, a name that only starts like one.
+    [DataRow("Microsoft.NET.Sdk", "FsCheck", false)]
+    [DataRow("Microsoft.NET.Sdk", "xunit.extensibility.core", false)]
+    [DataRow("Microsoft.NET.Sdk", "MSTestHelpers", false)]
+    public void IsTest_RecognisesEveryTestFrameworkPackage(string sdk, string package, bool expected)
+    {
+        // Guards ProductionProjects_NeverReferenceTestProjects and the library rule: a test project built on a
+        // package the classifier does not know counts as a library, and any project may then reference it.
+        var node = new ProjectNode("P/P.csproj", System.Xml.Linq.XDocument.Parse(
+            $"<Project Sdk=\"{sdk}\"><ItemGroup><PackageReference Include=\"{package}\" Version=\"1.0.0\" /></ItemGroup></Project>"));
+
+        Assert.AreEqual(expected, node.IsTest, $"Sdk {sdk}, package {package}");
+    }
+
+    [TestMethod]
     public void Projects_HaveNoReferenceCycles()
     {
         // Reason: a cycle makes the projects one unit that cannot be built, tested or layered apart.
