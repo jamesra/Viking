@@ -728,7 +728,7 @@ namespace AnnotationVizLib.OData
                     last = ex;
                     int delayMs = 500 * attempt * attempt;
                     Console.WriteLine($"OData transient failure (attempt {attempt}/{maxAttempts}), retry in {delayMs}ms: {ex.Message}");
-                    Thread.Sleep(delayMs);
+                    WaitForRetry(delayMs, cancellationToken);
                 }
             }
 
@@ -754,11 +754,23 @@ namespace AnnotationVizLib.OData
                     last = ex;
                     int delayMs = 500 * attempt * attempt;
                     Console.WriteLine($"OData continuation transient failure (attempt {attempt}/{maxAttempts}), retry in {delayMs}ms: {ex.Message}");
-                    Thread.Sleep(delayMs);
+                    WaitForRetry(delayMs, cancellationToken);
                 }
             }
 
             throw last ?? new InvalidOperationException("OData continuation failed with no exception");
+        }
+
+        /// <summary>
+        /// Waits out a retry backoff, but returns at once by throwing <see cref="OperationCanceledException"/> when
+        /// <paramref name="cancellationToken"/> is cancelled, so a disconnected export does not sit through the delay.
+        /// </summary>
+        /// <param name="delayMs">Backoff to wait.</param>
+        /// <param name="cancellationToken">Cancels the wait.</param>
+        public static void WaitForRetry(int delayMs, CancellationToken cancellationToken)
+        {
+            if (cancellationToken.WaitHandle.WaitOne(delayMs))
+                cancellationToken.ThrowIfCancellationRequested();
         }
 
         static bool IsTransientODataFailure(Exception ex)
