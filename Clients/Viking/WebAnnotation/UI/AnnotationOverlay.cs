@@ -216,7 +216,10 @@ namespace WebAnnotation
             Viking.UI.State.PenForRecording = origin => CurrentOverlay is AnnotationOverlay overlay && overlay.Parent is Viking.UI.Controls.SectionViewerControl viewer
                 ? WebAnnotation.UI.Commands.PenDemo.Start(overlay, viewer, origin)
                 : throw new InvalidOperationException("there is no open section viewer with annotations");
-            Viking.UI.State.ResegmentForRecording = (locationId, request) => CurrentOverlay?.Parent is Viking.UI.Controls.SectionViewerControl viewer
+            Viking.UI.State.AutoPolygonizeForRecording = request => CurrentOverlay is AnnotationOverlay overlay
+                ? overlay.StartAutoPolygonizeForDemo(request)
+                : throw new InvalidOperationException("there is no open section viewer with annotations");
+            Viking.UI.State.ResegmentForRecording =(locationId, request) => CurrentOverlay?.Parent is Viking.UI.Controls.SectionViewerControl viewer
                 ? WebAnnotation.UI.Commands.Segmentation.SegmentationDemo.StartResegment(viewer, locationId, request)
                 : throw new InvalidOperationException("there is no open section viewer");
         }
@@ -900,6 +903,13 @@ namespace WebAnnotation
             autoPolygonizeController ??= new AutoCirclePolygonizeController(_Parent, RequestCurrentSectionAnnotationsLoad, hiddenAnnotations);
             autoPolygonizeController.SetEnabled(enabled);
             AnnotationStatusChips.Refresh();
+        }
+
+        /// <summary>Record mode: the <c>autopoly</c> step on this overlay's controller.</summary>
+        internal UI.AutoPolygonize.AutoPolygonizeDemo StartAutoPolygonizeForDemo(Viking.Demo.SegmentationDemoRequest request)
+        {
+            autoPolygonizeController ??= new AutoCirclePolygonizeController(_Parent, RequestCurrentSectionAnnotationsLoad, hiddenAnnotations);
+            return new UI.AutoPolygonize.AutoPolygonizeDemo(_Parent, autoPolygonizeController, request);
         }
 
         /// <summary>

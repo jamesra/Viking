@@ -122,6 +122,18 @@ namespace VikingTests
         }
 
         [TestMethod]
+        public void AutopolyReadsHoldAndOptionalAccept()
+        {
+            ClipSpec clip = ClipSpec.Parse("{" + Volume + ", \"steps\": [" +
+                "{\"op\": \"autopoly\", \"endpoint\": \"https://seg\", \"model\": \"m\", \"hold\": 24, \"accept\": 99, \"accept_hold\": 12}," +
+                "{\"op\": \"autopoly\", \"endpoint\": \"https://seg\", \"hold\": 1}]}");
+
+            ClipStep full = clip.Steps[0];
+            Assert.AreEqual((ClipOp.Autopoly, 24, (long?)99, (int?)12, "m"), (full.Op, full.Frames, full.LocationId, full.AcceptFrames, full.Model));
+            Assert.AreEqual(((long?)null, (int?)null), (clip.Steps[1].LocationId, clip.Steps[1].AcceptFrames));
+        }
+
+        [TestMethod]
         public void ResegmentReadsLocationGrowthAndHolds()
         {
             ClipSpec clip = ClipSpec.Parse("{" + Volume + ", \"steps\": [" +
@@ -160,6 +172,8 @@ namespace VikingTests
         }
 
         [DataTestMethod]
+        [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"autopoly\", \"endpoint\": \"https://seg\", \"hold\": 1, \"accept\": 5}]}", "\"accept_hold\"")]
+        [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"autopoly\", \"hold\": 1}]}", "\"endpoint\"")]
         [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"resegment\", \"location_id\": 1, \"edit_hold\": 1, \"hold\": 1}]}", "\"endpoint\"")]
         [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"resegment\", \"endpoint\": \"https://seg\", \"edit_hold\": 1, \"hold\": 1}]}", "\"location_id\"")]
         [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"resegment\", \"endpoint\": \"https://seg\", \"location_id\": 1, \"hold\": 1}]}", "\"edit_hold\"")]

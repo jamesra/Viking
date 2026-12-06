@@ -169,6 +169,10 @@ namespace Viking.Demo
                     await ResegmentAsync(step, token);
                     break;
 
+                case ClipOp.Autopoly:
+                    await AutoPolygonizeAsync(step, token);
+                    break;
+
                 case ClipOp.Zoom:
                     double from = Math.Log(_viewer.Downsample);
                     double to = Math.Log(step.Downsample!.Value);
@@ -211,6 +215,37 @@ namespace Viking.Demo
                 {
                     demo.ShowAccepted();
                     await HoldFramesAsync(step, acceptFrames, token);
+                }
+            }
+            finally
+            {
+                RecordingOverrides.DrawActiveCommand = false;
+            }
+        }
+
+        /// <summary>
+        /// Auto Polygonize on the circles in view: one batch, then its proposals with their buttons for
+        /// <see cref="ClipStep.Frames"/>; with <c>accept</c>, that circle's proposal is replaced by the outline its check would
+        /// save for <see cref="ClipStep.AcceptFrames"/>. Nothing is saved; Auto Polygonize is left as the user had it.
+        /// </summary>
+        private async Task AutoPolygonizeAsync(ClipStep step, CancellationToken token)
+        {
+            var start = State.AutoPolygonizeForRecording
+                ?? throw new ClipStepException(step, "Auto Polygonize is not available (the annotation extension did not load)");
+            if (!_showOverlays)
+                throw new ClipStepException(step, "Auto Polygonize needs the annotations: turn overlays on before an autopoly step");
+
+            using IAutoPolygonizeDemo demo = start(new SegmentationDemoRequest(step.Endpoint!, step.Model, [], step.TlsName));
+            RecordingOverrides.DrawActiveCommand = true;
+            try
+            {
+                IReadOnlyList<long> proposed = await demo.RunAsync(token);
+                Trace.WriteLine($"[ClipRecorder] {step}: proposals for {string.Join(", ", proposed)}");
+                await HoldFramesAsync(step, step.Frames, token);
+                if (step.LocationId is long accept)
+                {
+                    demo.ShowAccepted(accept);
+                    await HoldFramesAsync(step, step.AcceptFrames!.Value, token);
                 }
             }
             finally

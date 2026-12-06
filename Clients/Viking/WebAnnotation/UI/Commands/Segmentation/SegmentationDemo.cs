@@ -79,7 +79,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
         /// Makes <paramref name="endpoint"/> this run's segmentation service without saving it to the user's settings;
         /// <paramref name="tlsName"/> is the certificate name to expect, for a local container address.
         /// </summary>
-        private static void UseEndpoint(string endpoint, string? tlsName)
+        internal static void UseEndpoint(string endpoint, string? tlsName)
         {
             bool tlsChanged = !string.Equals(Viking.Services.Grpc.GrpcChannelManager.TlsTargetNameOverride, tlsName, StringComparison.Ordinal);
             Viking.Services.Grpc.GrpcChannelManager.TlsTargetNameOverride = tlsName;
@@ -215,7 +215,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
         /// Draws an accepted outline as a new polygon annotation looks (filled, outlined), without saving anything and with
         /// no label, since no structure exists. Handles no input; only a clip shows it.
         /// </summary>
-        private sealed class AcceptedOutline : Viking.UI.Commands.Command
+        internal sealed class AcceptedOutline : Viking.UI.Commands.Command
         {
             private readonly SolidPolygonView fill;
             private readonly CurveView[] rings;

@@ -519,7 +519,7 @@ namespace WebAnnotation.UI.AutoPolygonize
         /// queued commands so proposal overlays do not fight those tools.
         /// </summary>
         private bool ShouldShowProposals =>
-            parent.CurrentCommand is null ||
+            parent.CurrentCommand is null or SegmentationDemo.AcceptedOutline ||
             (parent.CurrentCommand.GetType() == typeof(DefaultCommand) &&
              parent.CommandQueue.QueueDepth == 0);
 
@@ -1465,7 +1465,40 @@ namespace WebAnnotation.UI.AutoPolygonize
         /// </summary>
         private bool IsWithinAutoSegmentDownsample()
         {
-            return GetCurrentDownsample() <= Global.AnnotationSettings.AutoPolygonizeMaxDownsample;
+            return IgnoreMaxDownsampleForDemo || GetCurrentDownsample() <= Global.AnnotationSettings.AutoPolygonizeMaxDownsample;
+        }
+
+        /// <summary>Record mode: the clip's zoom decides, not the recording user's max-downsample preference.</summary>
+        internal bool IgnoreMaxDownsampleForDemo { get; set; }
+
+        /// <summary>Record mode: runs one batch on the view now, without the idle wait, and returns when it ends. UI thread.</summary>
+        internal Task RunBatchForDemoAsync() => RunBatchAsync();
+
+        /// <summary>Record mode: the proposals on the section in view, by circle.</summary>
+        internal IReadOnlyList<AutoPolygonizeProposal> ProposalsForDemo()
+        {
+            int section = parent.Section?.Number ?? int.MinValue;
+            lock (proposalLock)
+            {
+                return [.. proposals.Values.Distinct().Where(p => p.SectionNumber == section)];
+            }
+        }
+
+        /// <summary>
+        /// Record mode: the outline the check button would save for the proposal holding <paramref name="locationId"/>
+        /// (carved against the other cells as <see cref="Accept(AutoPolygonizeProposal, Polygon)"/> carves it), and removes
+        /// that proposal from the view. Nothing is saved. Null when there is no such proposal or nothing is left after carving.
+        /// </summary>
+        internal Polygon? AcceptedPolygonForDemo(long locationId)
+        {
+            if (!TryGetVisibleProposal(locationId, out AutoPolygonizeProposal proposal))
+                return null;
+
+            Vector2 keep = Store.Locations.GetObjectByID(proposal.LocationId, false)?.VolumeCenter() ?? proposal.Polygon.Centroid;
+            Polygon? carved = CarveAgainstExistingPolygons(proposal.Polygon, proposal.LocationIds, keep, proposal.ParentID, proposal.ForegroundPrompts);
+            RemoveProposal(proposal.LocationId);
+            parent.Invalidate();
+            return carved;
         }
 
         /// <summary>
@@ -1628,7 +1661,7 @@ namespace WebAnnotation.UI.AutoPolygonize
                 }
 
                 stepTimer.Restart();
-                localUploadSession = new SegmentationViewportSession(parent) { EnforceAutoDownsampleLimit = true };
+                localUploadSession = new SegmentationViewportSession(parent) { EnforceAutoDownsampleLimit = !IgnoreMaxDownsampleForDemo };
                 if (!localUploadSession.TryInitializeClient())
                 {
                     SegmentationDiag.Log("RunBatch abort: TryInitializeClient failed");
@@ -2030,7 +2063,7 @@ namespace WebAnnotation.UI.AutoPolygonize
         {
             (Rectangle liveBounds, double liveDownsample, Vector2? cursor) = await ReadLiveViewAsync().ConfigureAwait(false);
 
-            if (liveDownsample > Global.AnnotationSettings.AutoPolygonizeMaxDownsample)
+            if (!IgnoreMaxDownsampleForDemo && liveDownsample > Global.AnnotationSettings.AutoPolygonizeMaxDownsample)
                 return null;
 
             // Merge candidates go before anything the view or the cursor asks for, wherever they are.

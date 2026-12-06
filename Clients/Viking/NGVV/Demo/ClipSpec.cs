@@ -83,7 +83,7 @@ namespace Viking.Demo
         }
     }
 
-    public enum ClipOp { Open, Section, Pan, Zoom, Hold, Caption, Overlays, Channel, Contrast, Segment, Ui, Pen, Resegment }
+    public enum ClipOp { Open, Section, Pan, Zoom, Hold, Caption, Overlays, Channel, Contrast, Segment, Ui, Pen, Resegment, Autopoly }
 
     /// <summary>The dialogs a <c>ui</c> step can show.</summary>
     public static class ClipDialogs
@@ -107,7 +107,8 @@ namespace Viking.Demo
         public ClipOp Op { get; private set; }
         public string OpName { get; private set; } = "";
 
-        /// <summary>open: the location to go to, or null for <see cref="X"/>, <see cref="Y"/>, <see cref="Z"/>.</summary>
+        /// <summary>open: the location to go to, or null for <see cref="X"/>, <see cref="Y"/>, <see cref="Z"/>; resegment: the
+        /// polygon; autopoly: the circle whose proposal is accepted ("accept"), or null.</summary>
         public long? LocationId { get; private set; }
 
         /// <summary>open: volume pixels and section number; segment: the point painted, in volume pixels on the current section.</summary>
@@ -300,6 +301,16 @@ namespace Viking.Demo
                     step.Frames = FrameCount(o, index, "hold");
                     step.AcceptFrames = o["accept_hold"] is JToken rah && rah.Type != JTokenType.Null ? FrameCount(o, index, "accept_hold") : null;
                     break;
+                case "autopoly":
+                    step.Op = ClipOp.Autopoly;
+                    step.ParseService(o, index);
+                    step.Frames = FrameCount(o, index, "hold");
+                    if (o["accept"] is JToken accept && accept.Type != JTokenType.Null)
+                    {
+                        step.LocationId = Long(o, "accept", index);
+                        step.AcceptFrames = FrameCount(o, index, "accept_hold");
+                    }
+                    break;
                 case "pen":
                     step.Op = ClipOp.Pen;
                     step.PenPoints = ClipStroke.ParsePoints(o["points"], $"Step {index} (pen)");
@@ -324,7 +335,7 @@ namespace Viking.Demo
                     step.TypeFrames = o["type_frames"] is JToken tf && tf.Type != JTokenType.Null ? FrameCount(o, index, "type_frames") : null;
                     break;
                 default:
-                    throw new FormatException($"Step {index}: unknown op \"{op}\" (open, section, pan, zoom, hold, caption, overlays, channel, contrast, segment, ui, pen, resegment).");
+                    throw new FormatException($"Step {index}: unknown op \"{op}\" (open, section, pan, zoom, hold, caption, overlays, channel, contrast, segment, ui, pen, resegment, autopoly).");
             }
 
             return step;

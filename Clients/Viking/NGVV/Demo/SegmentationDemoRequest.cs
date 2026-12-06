@@ -37,6 +37,20 @@ namespace Viking.Demo
     }
 
     /// <summary>
+    /// Auto Polygonize started by <see cref="UI.State.AutoPolygonizeForRecording"/> on the circles in view, with the
+    /// request's segmentation service for this run only. Disposing restores the user's Auto Polygonize state. Nothing is
+    /// saved. UI thread.
+    /// </summary>
+    public interface IAutoPolygonizeDemo : System.IDisposable
+    {
+        /// <summary>Runs one batch on the view and waits for it; returns the circles that got a proposal (throws when none did).</summary>
+        Task<IReadOnlyList<long>> RunAsync(CancellationToken token);
+
+        /// <summary>Shows the outline the proposal's check would save for <paramref name="locationId"/>, without saving it.</summary>
+        void ShowAccepted(long locationId);
+    }
+
+    /// <summary>
     /// Resegment started by <see cref="UI.State.ResegmentForRecording"/>: the real mask edit on a location's polygon, then
     /// (after <see cref="AcceptEdit"/>) the paint command seeded with the edited mask, shown dimmed until
     /// <see cref="ISegmentationDemo.SendAsync"/>. Nothing is saved. UI thread.

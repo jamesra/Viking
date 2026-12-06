@@ -331,5 +331,12 @@ namespace Viking.UI
         /// </summary>
         public static Func<long, Demo.SegmentationDemoRequest, Demo.IResegmentDemo>? ResegmentForRecording { get; set; }
 
+        /// <summary>
+        /// Registered by WebAnnotation for the clip recorder's <c>autopoly</c> step: Auto Polygonize on the circles in view,
+        /// using the request's segmentation service for this run only (see <see cref="Demo.IAutoPolygonizeDemo"/>). The
+        /// request's strokes are not used. Nothing is ever saved.
+        /// </summary>
+        public static Func<Demo.SegmentationDemoRequest, Demo.IAutoPolygonizeDemo>? AutoPolygonizeForRecording { get; set; }
+
     }
 }
