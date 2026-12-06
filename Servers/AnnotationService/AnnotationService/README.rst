@@ -210,15 +210,14 @@ Deployment Scripts
 
 Use the provided deployment scripts:
 
-**Production Deployment**::
+**Production Deployment** (``Servers\AnnotationService\DeployProduction.cmd``; copies ``bin\Release\net48`` and keeps
+the target's ``web.config``)::
 
-    DeployProduction.cmd [target-path]
+    DeployProduction.cmd [SourceBin] [TargetBin]
 
-**Debug Deployment**::
+**Debug Deployment** (copies ``bin\Debug\net48`` and its ``web.config`` to ``<root>\WebServices\TextDebug``)::
 
-    DeployDebug.cmd [target-path]
-
-These scripts copy the compiled binaries and configuration to the target IIS directory.
+    DeployDebug.cmd <root>
 
 Docker Deployment
 =================

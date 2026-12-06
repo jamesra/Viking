@@ -174,13 +174,14 @@ Using Deployment Scripts
 From Visual Studio:
 
 1. Build the project in Release mode
-2. Run the deployment script::
+2. Run ``Servers\AnnotationService\DeployProduction.cmd`` (beside the project folder). It copies ``bin\Release\net48``
+   and never overwrites the target's ``web.config``::
 
-    DeployProduction.cmd \\YOUR-IIS-SERVER\c$\inetpub\wwwroot
+    DeployProduction.cmd "" \\YOUR-IIS-SERVER\c$\Services\Release\AnnotationService\bin
 
 Or manually copy files:
 
-1. Copy all files from ``bin\Release\`` to the IIS Annotation folder
+1. Copy all files from ``bin\Release\net48\`` to the IIS Annotation folder
 2. Ensure ``web.config`` is copied and configured
 3. Copy the ``SqlServerTypes`` folder with native DLLs
 
