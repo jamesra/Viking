@@ -186,11 +186,14 @@ namespace WebAnnotationModel.Objects
             return _Attributes.SetAttributes(attribs);
         }
 
-        /// <summary>Replaces the tags with the user's (the structure property page) and queues the structure for Save.</summary>
+        /// <summary>
+        /// Replaces the tags with the user's (the structure property page) and queues the structure for Save; tags that
+        /// would be stored the same as the current ones are not an edit, as in the WCF client.
+        /// </summary>
         public async Task EditAttributes(IEnumerable<ObjAttribute> attribs)
         {
-            await _Attributes.SetAttributes(attribs);
-            MarkLocalEdit(nameof(Attributes));
+            if (await _Attributes.ReplaceIfDifferentAsync(attribs))
+                MarkLocalEdit(nameof(Attributes));
         }
 
         /// <summary>

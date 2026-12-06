@@ -66,6 +66,39 @@ namespace WebAnnotationModel
                 await AddAsync(a).ConfigureAwait(false);
         }
 
+        /// <summary>
+        /// Replaces the attributes with the passed set unless they would serialize to the same XML, which is what the
+        /// server stores. Like <see cref="ConcurrentObservableSet{T}.AddAsync"/>, a later attribute with a name already
+        /// in the set is dropped. Compare and replace run under one lock.
+        /// </summary>
+        /// <returns>True if the attributes changed.</returns>
+        public async Task<bool> ReplaceIfDifferentAsync(IEnumerable<ObjAttribute> attribs)
+        {
+            List<ObjAttribute> replacement = new List<ObjAttribute>();
+            foreach (ObjAttribute a in attribs)
+            {
+                if (!replacement.Contains(a))
+                    replacement.Add(a);
+            }
+
+            try
+            {
+                await LinkLock.WaitAsync().ConfigureAwait(false);
+                if (Observable.ToXml() == replacement.ToXml())
+                    return false;
+
+                Observable.Clear();
+                foreach (ObjAttribute a in replacement)
+                    Observable.Add(a);
+
+                return true;
+            }
+            finally
+            {
+                LinkLock.Release();
+            }
+        }
+
         public async Task<bool> Contains(string tag)
         {
             try

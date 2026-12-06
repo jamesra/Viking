@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Linq;
 using System.Windows.Forms;
 using Viking.Common;
 using WebAnnotation.ViewModel;
@@ -34,7 +35,9 @@ namespace WebAnnotation.UI
             textLabel.Text = Obj.InfoLabel;
             linkType.Text = Obj.Type.Name;
 
-            ListTags = new BindingList<WebAnnotationModel.Objects.ObjAttribute>([.. Obj.Attributes]);
+            // Copies: the grid sets Value on its rows, so editing the model's own instances would change the structure
+            // before OK (and keep the change on Cancel), and EditAttributes could not tell an edit from no change.
+            ListTags = new BindingList<WebAnnotationModel.Objects.ObjAttribute>([.. Obj.Attributes.Select(a => new ObjAttribute(a.Name, a.Value))]);
 
             dataGridTags.DataSource = ListTags;
         }
