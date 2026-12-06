@@ -85,7 +85,6 @@ services:
       - ASPNETCORE_URLS=https://+:4001;https://+:5001;https://+:6001
       # Database connections
       - ConnectionStrings__IdentityConnection=Server=${SQL_SERVER_HOST},${SQL_SERVER_PORT:-1433};Database=${SQL_SERVER_IDENTITY_DB};Trusted_Connection=False;User ID=${SQL_SERVER_USER};Password=${SQL_SERVER_PASSWORD};MultipleActiveResultSets=true;TrustServerCertificate=True
-      - ConnectionStrings__ConfigConnection=Server=${SQL_SERVER_HOST},${SQL_SERVER_PORT:-1433};Database=${SQL_SERVER_CONFIG_DB};Trusted_Connection=False;User ID=${SQL_SERVER_USER};Password=${SQL_SERVER_PASSWORD};MultipleActiveResultSets=true;TrustServerCertificate=True
       - ConnectionStrings__PersistedGrantConnection=Server=${SQL_SERVER_HOST},${SQL_SERVER_PORT:-1433};Database=${SQL_SERVER_GRANTS_DB};Trusted_Connection=False;User ID=${SQL_SERVER_USER};Password=${SQL_SERVER_PASSWORD};MultipleActiveResultSets=true;TrustServerCertificate=True
       # TLS: the shared certificate published by viking-certs (the apps read the SSL section).
       - SSL__CertificatePath=/certs/${TLS_CERT_NAME:-${VIKING_DOMAIN:-viking}}/fullchain.pem
@@ -113,7 +112,6 @@ services:
       - SQL_SERVER_USER=${SQL_SERVER_USER}
       - SQL_SERVER_PASSWORD=${SQL_SERVER_PASSWORD}
       - SQL_SERVER_IDENTITY_DB=${SQL_SERVER_IDENTITY_DB}
-      - SQL_SERVER_CONFIG_DB=${SQL_SERVER_CONFIG_DB}
       - SQL_SERVER_GRANTS_DB=${SQL_SERVER_GRANTS_DB}
       # How long to wait for the DB VM after host reboot (seconds)
       - SQL_WAIT_TIMEOUT_SECONDS=${SQL_WAIT_TIMEOUT_SECONDS:-900}

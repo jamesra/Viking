@@ -125,7 +125,6 @@ docker run -d \
   -p 6001:6001 \
   -e ASPNETCORE_ENVIRONMENT=Development \
   -e ConnectionStrings__IdentityConnection="Server=your-db-server;Database=IdentityViking;User ID=your-user;Password=your-password;MultipleActiveResultSets=true;TrustServerCertificate=True" \
-  -e ConnectionStrings__ConfigConnection="Server=your-db-server;Database=IdentityConfig;User ID=your-user;Password=your-password;MultipleActiveResultSets=true;TrustServerCertificate=True" \
   -e ConnectionStrings__PersistedGrantConnection="Server=your-db-server;Database=IdentityPersistedGrants;User ID=your-user;Password=your-password;MultipleActiveResultSets=true;TrustServerCertificate=True" \
   identityserver-standalone:latest
 ```
@@ -164,7 +163,6 @@ Create a custom `appsettings.json` file and mount it:
 {
   "ConnectionStrings": {
     "PersistedGrantConnection": "Server=your-db-server;Database=IdentityPersistedGrants;User ID=your-user;Password=your-password;MultipleActiveResultSets=true;TrustServerCertificate=True",
-    "ConfigConnection": "Server=your-db-server;Database=IdentityConfig;User ID=your-user;Password=your-password;MultipleActiveResultSets=true;TrustServerCertificate=True",
     "IdentityConnection": "Server=your-db-server;Database=IdentityViking;User ID=your-user;Password=your-password;MultipleActiveResultSets=true;TrustServerCertificate=True"
   },
   "VikingIdentityServerOptions": {

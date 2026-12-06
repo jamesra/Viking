@@ -240,7 +240,6 @@ The connection strings are configured in ``appsettings.json``:
     {
       "ConnectionStrings": {
         "IdentityConnection": "Server=YourServer;Database=IdentityViking;Trusted_Connection=False;User ID=YourUser;Password=YourPassword;MultipleActiveResultSets=true;TrustServerCertificate=True",
-        "ConfigConnection": "Server=YourServer;Database=IdentityConfig;Trusted_Connection=False;User ID=YourUser;Password=YourPassword;MultipleActiveResultSets=true;TrustServerCertificate=True",
         "PersistedGrantConnection": "Server=YourServer;Database=IdentityPersistedGrants;Trusted_Connection=False;User ID=YourUser;Password=YourPassword;MultipleActiveResultSets=true;TrustServerCertificate=True"
       }
     }
@@ -457,7 +456,6 @@ The ``docker-compose-all.yml`` file provides a complete all-in-one deployment co
           - ASPNETCORE_URLS=https://+:4001;https://+:5001;https://+:6001
           # Database connections
           - ConnectionStrings__IdentityConnection=Server=${SQL_SERVER_HOST},${SQL_SERVER_PORT};Database=${SQL_SERVER_IDENTITY_DB};...
-          - ConnectionStrings__ConfigConnection=Server=${SQL_SERVER_HOST},${SQL_SERVER_PORT};Database=${SQL_SERVER_CONFIG_DB};...
           - ConnectionStrings__PersistedGrantConnection=Server=${SQL_SERVER_HOST},${SQL_SERVER_PORT};Database=${SQL_SERVER_GRANTS_DB};...
         volumes:
           # Configuration files for each service
@@ -566,7 +564,6 @@ The system uses environment files to configure Docker deployments. Create these 
     SQL_SERVER_USER=sa
     SQL_SERVER_PASSWORD=YourPassword123!
     SQL_SERVER_IDENTITY_DB=IdentityViking
-    SQL_SERVER_CONFIG_DB=IdentityConfig
     SQL_SERVER_GRANTS_DB=IdentityPersistedGrants
 
     # SSL Certificate Configuration

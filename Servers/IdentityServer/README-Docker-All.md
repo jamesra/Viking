@@ -70,7 +70,6 @@ SQL_SERVER_PORT=1433
 SQL_SERVER_USER=sa
 SQL_SERVER_PASSWORD=YourPassword123!
 SQL_SERVER_IDENTITY_DB=IdentityViking
-SQL_SERVER_CONFIG_DB=IdentityConfig
 SQL_SERVER_GRANTS_DB=IdentityPersistedGrants
 
 # SSL Certificate Paths (optional, PEM)

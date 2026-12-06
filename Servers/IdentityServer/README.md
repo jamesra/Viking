@@ -29,7 +29,6 @@ The following projects are configured to use user secrets:
 - **Required Secrets**:
   - `ConnectionStrings:IdentityConnection` - Database connection string with credentials
   - `ConnectionStrings:PersistedGrantConnection` - Persisted grants database connection string
-  - `ConnectionStrings:ConfigConnection` - Configuration database connection string
 
 ```bash
 cd IdentityServerStandalone
