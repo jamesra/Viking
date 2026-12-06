@@ -14,6 +14,9 @@ namespace Viking.UI.Forms
         public TileExportForm()
         {
             InitializeComponent();
+
+            // The saved default is the text "%UserProfile%", which the export used as a folder name. Show the real path.
+            textPath.Text = Environment.ExpandEnvironmentVariables(textPath.Text);
         }
 
         private void checkExportAll_CheckedChanged(object sender, EventArgs e)
@@ -24,7 +27,7 @@ namespace Viking.UI.Forms
 
         private void btnOK_Click(object sender, EventArgs e)
         {
-            ExportPath = textPath.Text;
+            ExportPath = Environment.ExpandEnvironmentVariables(textPath.Text);
             FirstSectionInExport = (int)numFirstSection.Value;
             LastSectionInExport = (int)numLastSection.Value;
             Downsample = (int)numDownsample.Value;

@@ -1307,7 +1307,7 @@ namespace Viking.UI.Controls
         /// Exports the volume-space rectangle <paramref name="MyRect"/> of section <paramref name="Z"/> as PNG tiles next to
         /// <paramref name="Filename"/>, rendered with <see cref="Viking.Common.FrameExportPlan"/>: one tile when the frame fits, otherwise a grid
         /// whose tile size is capped at 4096 pixels on HiDef devices and 2048 otherwise. Each tile file name appends the section, tile center,
-        /// and downsample to the base name. A tile whose file already exists is skipped, not re-rendered. At most two tiles render and
+        /// and downsample to the base name. A tile whose file already exists is rendered again and replaced. At most two tiles render and
         /// save at a time. Leaves the viewer on section <paramref name="Z"/>, as <see cref="RenderSceneToTexture"/> switches it per tile;
         /// the frame capture export, its caller, restores the viewed section once all frames are written.
         /// </summary>
@@ -1347,11 +1347,10 @@ namespace Viking.UI.Controls
                         string tile_filename = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(Filename),
                             $"{System.IO.Path.GetFileNameWithoutExtension(Filename)}_Z{Z}_X{X}_Y{Y}_W{Width}_H{Height}_DS{Downsample}.png");
 
-                        if (!System.IO.File.Exists(tile_filename))
-                        {
-                            listTasks.Add(RenderSceneToTexture(TileScene, (float)X, (float)Y, Z, IncludeOverlays, false, CancellationToken.None).ThenAsync(
-                                texture => texture.SaveAsync(tile_filename, System.Drawing.Imaging.ImageFormat.Png)));
-                        }
+                        // Always rendered: a file of the same name may hold an older picture (taken with overlays, or before
+                        // an edit), and its name does not record the overlay setting.
+                        listTasks.Add(RenderSceneToTexture(TileScene, (float)X, (float)Y, Z, IncludeOverlays, false, CancellationToken.None).ThenAsync(
+                            texture => texture.SaveAsync(tile_filename, System.Drawing.Imaging.ImageFormat.Png)));
 
                         await TaskChaining.DrainToAsync(listTasks, MaxActiveExports);
 

@@ -41,16 +41,11 @@ namespace Viking.UI.Forms
                 this.textPrefix.Text = "";
             }
 
-            if (String.IsNullOrEmpty(this.Path))
-            {
-                this.textPath.Text = System.Environment.CurrentDirectory;
-            }
-            else
-            {
-                this.textPath.Text = System.IO.Directory.Exists(this.Path) == false
-                    ? Environment.CurrentDirectory
-                    : Environment.ExpandEnvironmentVariables(Path);
-            }
+            // Pictures, as Capture Screen starts, until the user picks a folder. It was Viking's working folder (often its
+            // install folder), which a figure should not go into.
+            string picturesFolder = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
+            string? chosen = string.IsNullOrEmpty(this.Path) ? null : Environment.ExpandEnvironmentVariables(this.Path);
+            this.textPath.Text = chosen is not null && System.IO.Directory.Exists(chosen) ? chosen : picturesFolder;
         }
 
         private void FrameCapturesForm_KeyDown(object sender, KeyEventArgs e)
@@ -76,7 +71,7 @@ namespace Viking.UI.Forms
                 int iRow = 0;
                 for (iRow = iStartRow; iRow < iStartRow + lines.Length; iRow++)
                 {
-                    string[] parts = lines[iRow - iStartRow].Split(['\t']);
+                    object?[] parts = PastedRowCells(lines[iRow - iStartRow]);
                     int iWriteRow = iRow;
                     if (this.dataGridView.Rows.Count <= iRow)
                     {
@@ -85,7 +80,7 @@ namespace Viking.UI.Forms
 
                     for (int iCol = 0; iCol < parts.Length; iCol++)
                     {
-                        if (iCol < this.dataGridView.ColumnCount)
+                        if (iCol < this.dataGridView.ColumnCount && parts[iCol] is not null)
                             this.dataGridView.Rows[iWriteRow].Cells[iCol].Value = parts[iCol];
                     }
                 }
@@ -140,6 +135,41 @@ namespace Viking.UI.Forms
             this.Frames = [.. listFrames];
             this.DialogResult = DialogResult.OK;
             this.Close();
+        }
+
+        /// <summary>
+        /// The grid cells one pasted line fills, in column order (X, Y, Z, width, height, downsample); null leaves a cell as
+        /// it is. A tab-separated spreadsheet row fills the columns in order. A position copied with Ctrl+C
+        /// (<c>X: 1.0&lt;tab&gt;Y: 2.0&lt;tab&gt;Z: 3&lt;tab&gt;DS: 16.00</c>, <see cref="Viking.Common.Util.CoordinatesToCopyPaste"/>,
+        /// invariant numbers) fills X, Y, Z and downsample, so its DS does not land in the width column.
+        /// </summary>
+        internal static object?[] PastedRowCells(string line)
+        {
+            string[] parts = line.Split('\t');
+            if (!parts.Any(p => p.TrimStart().StartsWith("X:", StringComparison.OrdinalIgnoreCase)))
+                return parts;
+
+            object?[] cells = new object?[iDownsample + 1];
+            foreach (string part in parts)
+            {
+                int colon = part.IndexOf(':');
+                if (colon < 0)
+                    continue;
+
+                int column = part.Substring(0, colon).Trim().ToUpperInvariant() switch
+                {
+                    "X" => iX,
+                    "Y" => iY,
+                    "Z" => iZ,
+                    "DS" => iDownsample,
+                    _ => -1,
+                };
+                string value = part.Substring(colon + 1).Trim();
+                if (column >= 0 && double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double number))
+                    cells[column] = number;
+            }
+
+            return cells;
         }
 
         /// <summary>
