@@ -122,6 +122,19 @@ Each container has its own torch inductor and tile-embedding cache under
 one-shot ``segmentation-init`` creates the folders and gives them to the image's non-root user. On
 the Windows dev box, set ``SEGMENTATION_CACHE_DIR=D:/Docker/cache`` to keep the old model caches.
 
+The inductor and embedding folders can be deleted while the container is stopped; they refill. The
+embedding disk cache is off unless ``SEGMENTATION_EMBEDDING_CACHE_MAX_BYTES`` is a positive cap; while it
+is off, a server deletes the embedding folders earlier releases left at startup.
+
+The **segmentation-results store** is different: ``<SEGMENTATION_CACHE_DIR>/segmentation-results``
+(``SEGMENTATION_RESULTS_HOST``), one SQLite file per volume, shared by every model container of the
+host. Besides cached answers it holds the gallery's **manual traces**: outlines reviewers retraced, which
+exist nowhere else because the gallery cannot write to the annotation database. **Never delete this
+folder or its files.** Its size is capped per volume file (``SEGMENTATION_RESULTS_MAX_BYTES``, default
+16 GiB; ``SEGMENTATION_RESULTS_MAX_AGE_DAYS``, default none); eviction never removes manual traces or rows
+linked to a job. Keep it on local disk: SQLite locking over a network share is not safe. Details:
+Sam2Trainer ``SegmentationServer/README.md``.
+
 Local tilesets
 ==============
 
