@@ -5,13 +5,19 @@ using System.Text.Json;
 
 namespace AnnotationVizLib
 {
-    //A bag for the locations and links that describe a structures morphology
+    /// <summary>
+    /// A bag for the locations and links that describe a structure's morphology.
+    /// </summary>
+    /// <remarks>
+    /// Members are properties because System.Text.Json skips public fields; as fields every structure
+    /// serialized as <c>{}</c>. The property names are the JSON names the export documents.
+    /// </remarks>
     class JSONStructureMorphology
     {
-        public ulong StructureID;
-        public List<object> Nodes = [];
-        public List<object> Edges = [];
-        public List<JSONStructureMorphology> Children = [];
+        public ulong StructureID { get; set; }
+        public List<object> Nodes { get; } = [];
+        public List<object> Edges { get; } = [];
+        public List<JSONStructureMorphology> Children { get; } = [];
     }
 
     public class MorphologyJSONView
@@ -52,7 +58,7 @@ namespace AnnotationVizLib
                 JSONView.Nodes.Add(new
                 {
                     ID = node.Key,
-                    Shape = node.Location.Geometry().STAsText().ToString()
+                    Shape = node.Location.Geometry().STAsText().ToSqlString().Value
                 });
             }
 

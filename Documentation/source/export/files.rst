@@ -309,12 +309,50 @@ Morphology
       
          https://websvc.codepharm.net/RC1/Export/Morphology/tlp?ids=180;476&stick=1
          
+   **JSON layout:**
+
+      The JSON file (``Content-Type: application/json``) holds one entry per requested structure under
+      ``Morphology``.  Each entry has:
+
+      * **StructureID** - the structure's ID
+      * **Nodes** - one per annotation: **ID** (the location ID, a number) and **Shape** (the volume-space
+        shape as well-known text)
+      * **Edges** - one per link between annotations: **A** and **B**, the two location IDs, as strings
+      * **Children** - child structures (synapses, gap junctions, ...) in the same layout
+
+      A cell with two linked annotations and one child synapse:
+
+      .. code-block:: json
+
+         {
+           "Morphology": [
+             {
+               "StructureID": 10,
+               "Nodes": [
+                 { "ID": 1, "Shape": "POLYGON ((-50 -50, 50 -50, 50 50, -50 50, -50 -50))" },
+                 { "ID": 2, "Shape": "POLYGON ((-50 -50, 50 -50, 50 50, -50 50, -50 -50))" }
+               ],
+               "Edges": [ { "A": "1", "B": "2" } ],
+               "Children": [
+                 {
+                   "StructureID": 99,
+                   "Nodes": [ { "ID": 3, "Shape": "POLYGON ((-45 -45, 55 -45, 55 55, -45 55, -45 -45))" } ],
+                   "Edges": [],
+                   "Children": []
+                 }
+               ]
+             }
+           ]
+         }
+
+      This example is the output of ``MorphologyJSONViewTests`` in ``AnnotationVizLibTests`` (a synthetic
+      graph), reformatted; the service writes the same fields, indented.
+
 .. note::
 
-   Morphology **JSON** currently returns an empty envelope of the form
-   ``{"Morphology":[{}]}`` on every volume, one empty object per requested structure.
-   Use the TLP format until this is fixed.
-         
+   Before December 2026 Morphology **JSON** returned an empty object for every structure
+   (``{"Morphology":[{}]}``).  Servers deployed after the fix return the layout above.
+
 .. figure:: Morphology_Export1.png
       
 
