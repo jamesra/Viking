@@ -230,20 +230,28 @@ namespace Viking.UI.WPF.PropertyPages
             bool isAboveDefault = selectedAbove == defaultAbove;
             bool isBelowDefault = selectedBelow == defaultBelow;
 
+            // Change only the references: the same entry holds the section's channel set (Channels page), which a whole-entry
+            // remove or replace used to wipe (Docs RC, 2026-12-06).
+            if (!allSettings.TryGetValue(currentNumber, out SectionReferences sectionRefs))
+            {
+                sectionRefs = new SectionReferences();
+                allSettings[currentNumber] = sectionRefs;
+            }
+
             if (isAboveDefault && isBelowDefault)
             {
-                // Selections match defaults, remove from settings
-                allSettings.Remove(currentNumber);
+                sectionRefs.ReferenceAbove = null;
+                sectionRefs.ReferenceBelow = null;
             }
             else
             {
-                // Selections differ from defaults, persist them
-                allSettings[currentNumber] = new SectionReferences
-                {
-                    ReferenceAbove = selectedAbove,
-                    ReferenceBelow = selectedBelow
-                };
+                sectionRefs.ReferenceAbove = selectedAbove;
+                sectionRefs.ReferenceBelow = selectedBelow;
             }
+
+            // Remove the entry only when nothing in it differs from the defaults
+            if (sectionRefs.Channels is null && sectionRefs.ReferenceAbove is null && sectionRefs.ReferenceBelow is null)
+                allSettings.Remove(currentNumber);
 
             SectionReferenceSettings.SaveForVolume(volumeLocalDir, allSettings);
         }
