@@ -125,6 +125,16 @@
 	</PropertyGroup>
 
 	-->
+  <!-- The SDK stamps the HEAD commit into the product version (1.2.x+<sha>). A build from a tree with uncommitted
+       changes adds ".dirty", so the stamp never names a commit the binary was not built from (docs clip manifests). -->
+  <Target Name="MarkDirtySourceRevision" AfterTargets="InitializeSourceControlInformation" Condition="'$(SourceRevisionId)' != ''">
+    <Exec Command="git status --porcelain --untracked-files=no" WorkingDirectory="$(MSBuildProjectDirectory)" ConsoleToMSBuild="true" StandardOutputImportance="low" IgnoreExitCode="true">
+      <Output TaskParameter="ConsoleOutput" PropertyName="_VikingGitStatus" />
+    </Exec>
+    <PropertyGroup Condition="'$(_VikingGitStatus)' != ''">
+      <SourceRevisionId>$(SourceRevisionId).dirty</SourceRevisionId>
+    </PropertyGroup>
+  </Target>
   <!-- Post-build event to create debug output file -->
   <Target Name="CreateDebugOutputFile" AfterTargets="Build">
     <WriteLinesToFile File="$(OutputPath)debug_output.txt" Lines="Debug output will be captured here when Viking runs" Overwrite="true" />
