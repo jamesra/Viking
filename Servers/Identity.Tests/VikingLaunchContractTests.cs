@@ -68,6 +68,9 @@ namespace TestIdentityModel
         [InlineData(VikingOAuthClients.SbfsemTools, true)]
         [InlineData(VikingOAuthClients.GalleryTem, true)]
         [InlineData(VikingOAuthClients.GallerySem, true)]
+        [InlineData(VikingOAuthClients.ReviewKit, false)]
+        [InlineData(VikingOAuthClients.ReviewKitAgentWorkstation, false)]
+        [InlineData(VikingOAuthClients.ReviewKitAgentBuild2, false)]
         [InlineData("Viking", false)]
         [InlineData("correction", false)]
         public void OAuthTokenClient_OnlyTrustedWebClientsMintLaunchCodes(string clientId, bool allowed)

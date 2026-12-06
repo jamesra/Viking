@@ -40,6 +40,7 @@
     <ProjectReference Include="..\Identity.DataContext\Identity.DataContext.csproj" />
     <ProjectReference Include="..\Identity.Models\Identity.Models.csproj" />
     <ProjectReference Include="..\IdentityServer\Viking.Identity.Server.Extensions\Viking.Identity.Server.Extensions.csproj" />
+    <ProjectReference Include="..\IdentityServer\IdentityServerStandalone\IdentityServerStandalone.csproj" />
   </ItemGroup>
 
 </Project>

@@ -60,6 +60,34 @@ namespace Viking.Identity.Server
         /// <summary>Redirect URIs accepted for the sam2-gallery-sem authorization code flow.</summary>
         public string[] GallerySemRedirectUris { get; set; } = new[] { "https://sem.gallery.codepharm.net/callback" };
 
+        /// <summary>
+        /// Confidential secret for the "review-kit" browser client (the review site, authorization code flow with
+        /// PKCE). The client is not served when this secret is empty, nor when <see cref="ReviewKitRedirectUris"/>
+        /// is empty.
+        /// </summary>
+        public string ReviewKitClientSecret { get; set; } = string.Empty;
+
+        /// <summary>
+        /// Redirect URIs accepted for the review-kit authorization code flow. Empty by default; while it is empty
+        /// the review-kit client is not served, even with a secret.
+        /// </summary>
+        public string[] ReviewKitRedirectUris { get; set; } = Array.Empty<string>();
+
+        /// <summary>Post logout redirect URIs accepted for the review-kit client. Empty by default.</summary>
+        public string[] ReviewKitPostLogoutRedirectUris { get; set; } = Array.Empty<string>();
+
+        /// <summary>
+        /// Secret for the "review-kit-agent-workstation" client (client credentials, scope review.api only).
+        /// When empty the client is not served at all.
+        /// </summary>
+        public string ReviewKitAgentWorkstationSecret { get; set; } = string.Empty;
+
+        /// <summary>
+        /// Secret for the "review-kit-agent-build2" client (client credentials, scope review.api only).
+        /// When empty the client is not served at all.
+        /// </summary>
+        public string ReviewKitAgentBuild2Secret { get; set; } = string.Empty;
+
         /// <summary>Redirect URIs accepted for the sbfsem-tools authorization code flow.</summary>
         public string[] SbfsemToolsRedirectUris { get; set; } = new[]
         {
@@ -133,6 +161,9 @@ namespace Viking.Identity.Server
                 "segmentation" => (SegmentationServiceClientSecret, nameof(SegmentationServiceClientSecret)),
                 "sam2-gallery-tem" => (GalleryTemClientSecret, nameof(GalleryTemClientSecret)),
                 "sam2-gallery-sem" => (GallerySemClientSecret, nameof(GallerySemClientSecret)),
+                "review-kit" => (ReviewKitClientSecret, nameof(ReviewKitClientSecret)),
+                "review-kit-agent-workstation" => (ReviewKitAgentWorkstationSecret, nameof(ReviewKitAgentWorkstationSecret)),
+                "review-kit-agent-build2" => (ReviewKitAgentBuild2Secret, nameof(ReviewKitAgentBuild2Secret)),
                 _ => throw new InvalidOperationException($"Unknown OAuth client id '{clientId}'.")
             };
 

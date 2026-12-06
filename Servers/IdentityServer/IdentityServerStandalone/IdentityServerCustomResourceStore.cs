@@ -29,6 +29,15 @@ namespace Viking.Identity
         };
 
         /// <summary>
+        /// Scopes of the review site's API (<see cref="IdentityApiResources.ReviewKitApiResourceName"/>). Kept apart
+        /// from <see cref="StandardScopes"/>, which most clients receive: only the review-kit agent clients get these.
+        /// </summary>
+        internal static ApiScope[] ReviewKitScopes = new ApiScope[]
+        {
+            new ApiScope(IdentityApiResources.ReviewApiScope, "Review site API")
+        };
+
+        /// <summary>
         /// ApiResource name used for Permissions WebApi introspection (client_id at /connect/introspect).
         /// Must match <see cref="StandardResources"/>; must not be the OAuth client id "api".
         /// </summary>
@@ -63,6 +72,13 @@ namespace Viking.Identity
                     UserClaims = { JwtClaimTypes.Role, JwtClaimTypes.Id, JwtClaimTypes.Name},
                     ApiSecrets = { _Secret },
                     Scopes = options.ApiScopes.Select(s => s.Name).Append("Viking.Annotation").ToArray()
+                },
+                // No ApiSecrets: its tokens are JWTs the review site validates against the issuer's keys with
+                // audience review-kit-api, so it needs no introspection secret.
+                new ApiResource(IdentityApiResources.ReviewKitApiResourceName, "Review site API")
+                {
+                    UserClaims = { JwtClaimTypes.Role, JwtClaimTypes.Id, JwtClaimTypes.Name},
+                    Scopes = ReviewKitScopes.Select(s => s.Name).ToArray()
                 },
             };
         }
@@ -180,9 +196,9 @@ namespace Viking.Identity
             if (scopeNames == null) throw new ArgumentNullException(nameof(scopeNames));
 
             var scopeNameList = scopeNames.ToList();
-            var standard_scopes = StandardScopes.Where(s => scopeNameList.Contains(s.Name)).ToList();
+            var standard_scopes = StandardScopes.Concat(ReviewKitScopes).Where(s => scopeNameList.Contains(s.Name)).ToList();
 
-            var resource_scope = ParseScopeNames(scopeNameList)
+            var resource_scope = ParseScopeNames(scopeNameList.Where(n => !ReviewKitScopes.Any(r => r.Name == n)))
                 .Where(r => r.ResourceName != null && !string.Equals(r.ResourceName, "Viking", StringComparison.OrdinalIgnoreCase))
                 .ToList();
 
@@ -252,6 +268,7 @@ namespace Viking.Identity
 
             var ApiScopes = results.SelectMany(r => r.ApiScopes).ToList();
             ApiScopes.AddRange(StandardScopes);
+            ApiScopes.AddRange(ReviewKitScopes);
               
             return new Resources(StandardIdentityResources,
                 results.Select(r => r.ApiResource),

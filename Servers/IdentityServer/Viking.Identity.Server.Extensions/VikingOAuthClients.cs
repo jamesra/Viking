@@ -11,5 +11,14 @@ namespace Viking.Identity.Server
 
         /// <summary>SAM2 annotation gallery for SEM (sem.gallery.codepharm.net). May mint desktop launch codes.</summary>
         public const string GallerySem = "sam2-gallery-sem";
+
+        /// <summary>Review site browser client (authorization code + PKCE, openid profile). May not mint desktop launch codes.</summary>
+        public const string ReviewKit = "review-kit";
+
+        /// <summary>Review site agent on the workstation (client credentials, scope review.api only). May not mint desktop launch codes.</summary>
+        public const string ReviewKitAgentWorkstation = "review-kit-agent-workstation";
+
+        /// <summary>Review site agent on build2 (client credentials, scope review.api only). May not mint desktop launch codes.</summary>
+        public const string ReviewKitAgentBuild2 = "review-kit-agent-build2";
     }
 }

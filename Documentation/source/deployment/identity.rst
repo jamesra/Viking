@@ -73,6 +73,20 @@ Consumers that need the new URLs:
   There are no per-service names for them.
 * SAM2 gallery: OIDC authority ``https://<identity host>/``; its callback URIs are
   ``VikingIdentityServerOptions__GalleryTemRedirectUris__0`` / ``…Sem…`` in the identity run env.
+* Review site (review-kit): OIDC authority ``https://<identity host>/``. Three clients, each served
+  only when its secret (host ``secrets.env``) is set:
+
+  * ``review-kit``, browser login: authorization code with PKCE, client secret
+    ``VIKING_REVIEW_CLIENT_SECRET``, scopes ``openid profile``. Its callback has no default and the
+    client is not served until it is set:
+    ``VikingIdentityServerOptions__ReviewKitRedirectUris__0=https://review.codepharm.net/auth/callback``
+    and ``VikingIdentityServerOptions__ReviewKitPostLogoutRedirectUris__0=https://review.codepharm.net/``.
+  * ``review-kit-agent-workstation`` / ``review-kit-agent-build2``, agents: client credentials only,
+    secrets ``VIKING_REVIEW_AGENT_WORKSTATION_SECRET`` / ``VIKING_REVIEW_AGENT_BUILD2_SECRET``, scope
+    ``review.api`` only. Their access tokens are JWTs with audience ``review-kit-api`` (the
+    ApiResource carrying ``review.api``); validate them against the issuer's signing keys.
+
+  None of them may mint desktop launch codes.
 * VikingXML ``IdentityApi`` / ``Authentication``: ``https://<identity host>/``. Viking desktop clients
   derive the WebApi as ``/webapi/`` on the same host when the issuer is on port 443
   (``Viking.Common.IdentityEndpoints``); **clients built before this change** look for ``:6001``

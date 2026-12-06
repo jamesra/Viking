@@ -37,6 +37,13 @@ namespace Viking.Identity
         public const string GalleryTemClientId = "sam2-gallery-tem";
         public const string GallerySemClientId = "sam2-gallery-sem";
 
+        /// <summary>Client id of the review site's browser login (authorization code with PKCE, openid profile only).</summary>
+        public const string ReviewKitClientId = VikingOAuthClients.ReviewKit;
+
+        /// <summary>Client ids of the review site's agents: client credentials, scope review.api only.</summary>
+        public const string ReviewKitAgentWorkstationClientId = VikingOAuthClients.ReviewKitAgentWorkstation;
+        public const string ReviewKitAgentBuild2ClientId = VikingOAuthClients.ReviewKitAgentBuild2;
+
         ApplicationDbContext _context;
         IResourceStore _resourceStore;
         private readonly VikingIdentityServerOptions _options;
@@ -54,7 +61,9 @@ namespace Viking.Identity
         {
             if (clientId != "ro.viking" && clientId != "mvc" && clientId != "Viking" && clientId != "api" &&
                 clientId != SbfsemToolsClientId && clientId != CorrectionClientId && clientId != SegmentationClientId &&
-                clientId != GalleryTemClientId && clientId != GallerySemClientId)
+                clientId != GalleryTemClientId && clientId != GallerySemClientId &&
+                clientId != ReviewKitClientId && clientId != ReviewKitAgentWorkstationClientId &&
+                clientId != ReviewKitAgentBuild2ClientId)
                 return null;
 
             // GetClientSecret throws when a secret is unconfigured. For the third-party client that
@@ -69,12 +78,24 @@ namespace Viking.Identity
                 return null;
             if (clientId == GallerySemClientId && string.IsNullOrWhiteSpace(_options.GallerySemClientSecret))
                 return null;
+            // review-kit has no default redirect URI: without one it could not complete a login, so it is not served.
+            if (clientId == ReviewKitClientId &&
+                (string.IsNullOrWhiteSpace(_options.ReviewKitClientSecret) || !HasAny(_options.ReviewKitRedirectUris)))
+                return null;
+            if (clientId == ReviewKitAgentWorkstationClientId && string.IsNullOrWhiteSpace(_options.ReviewKitAgentWorkstationSecret))
+                return null;
+            if (clientId == ReviewKitAgentBuild2ClientId && string.IsNullOrWhiteSpace(_options.ReviewKitAgentBuild2Secret))
+                return null;
 
             // Rebuild AllowedScopes from the live resource store on every lookup so newly
             // created volumes (e.g. Yiu) are usable without restarting Identity Server.
             var allResources = await _resourceStore.GetAllResourcesAsync();
 
-            var scopes = allResources.ApiScopes.Where(s => s != null).Select(s => s.Name).ToList();
+            // review.api belongs to the review-kit agents alone.
+            var scopes = allResources.ApiScopes.Where(s => s != null)
+                .Select(s => s.Name)
+                .Except(IdentityServerCustomResourceStore.ReviewKitScopes.Select(s => s.Name))
+                .ToList();
 
             var readonlyScopes = new List<string>
             {
@@ -156,6 +177,41 @@ namespace Viking.Identity
                     AccessTokenType = AccessTokenType.Reference
                 };
             }
+            else if (clientId == ReviewKitClientId) /* Review site: browser login through its confidential backend */
+            {
+                return new Client
+                {
+                    ClientId = clientId,
+                    ClientName = "Review site (review-kit)",
+                    AllowedGrantTypes = new[] { GrantType.AuthorizationCode },
+                    RequirePkce = true,
+                    RequireConsent = false,
+                    ClientSecrets = { clientSecret },
+                    RedirectUris = _options.ReviewKitRedirectUris,
+                    PostLogoutRedirectUris = _options.ReviewKitPostLogoutRedirectUris ?? Array.Empty<string>(),
+                    // Sign-in only: no API scope, not even review.api (the agents hold that).
+                    AllowedScopes = new List<string>
+                    {
+                        IdentityServerConstants.StandardScopes.OpenId,
+                        IdentityServerConstants.StandardScopes.Profile
+                    },
+                    AccessTokenType = AccessTokenType.Reference
+                };
+            }
+            else if (clientId == ReviewKitAgentWorkstationClientId || clientId == ReviewKitAgentBuild2ClientId) /* Review site agents (machine to machine) */
+            {
+                return new Client
+                {
+                    ClientId = clientId,
+                    ClientName = clientId == ReviewKitAgentWorkstationClientId
+                        ? "Review site agent (workstation)"
+                        : "Review site agent (build2)",
+                    AllowedGrantTypes = GrantTypes.ClientCredentials,
+                    ClientSecrets = { clientSecret },
+                    // Exactly review.api: no identity scopes, no Viking.Annotation, no volume scopes.
+                    AllowedScopes = IdentityServerCustomResourceStore.ReviewKitScopes.Select(s => s.Name).ToList()
+                };
+            }
             else if (clientId == SbfsemToolsClientId) /* Third party web tool with a confidential backend */
             {
                 return new Client
@@ -205,5 +261,7 @@ namespace Viking.Identity
                 };
             }
         }
+
+        private static bool HasAny(string[] uris) => uris != null && uris.Any(u => !string.IsNullOrWhiteSpace(u));
     }
 }

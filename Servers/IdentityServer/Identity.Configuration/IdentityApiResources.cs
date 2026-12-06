@@ -10,5 +10,14 @@ namespace Viking.Identity.Server
         /// Must match the issuer ApiResource that lists scope Viking.Annotation; must not be OAuth client id "api".
         /// </summary>
         public const string PermissionsApiResourceName = "Viking.Annotation";
+
+        /// <summary>
+        /// ApiResource of the review site's API. Access tokens for <see cref="ReviewApiScope"/> carry it as their
+        /// audience (aud).
+        /// </summary>
+        public const string ReviewKitApiResourceName = "review-kit-api";
+
+        /// <summary>The only scope of <see cref="ReviewKitApiResourceName"/>; granted only to the review-kit agent clients.</summary>
+        public const string ReviewApiScope = "review.api";
     }
 }

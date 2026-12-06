@@ -24,6 +24,11 @@ docker-compose @a build *> $log    # stop here if it fails; the running containe
 docker-compose @a up -d *>> $log   # recreates identityserver-identity-all-services-1 only
 ```
 
+Every `${VIKING_*}` name in `IdentityServerStandalone/appsettings*.json` must be defined (an empty value is fine) in
+`.env.All.Docker`, or the server throws at startup on the unresolved name. Before rebuilding after a new client
+secret was added (e.g. `VIKING_REVIEW_CLIENT_SECRET`, `VIKING_REVIEW_AGENT_WORKSTATION_SECRET`,
+`VIKING_REVIEW_AGENT_BUILD2_SECRET`), check the file has the line.
+
 ## Check
 
 - For the first ~30 s HTTPS fails ("SSL connection could not be established") and health shows `starting`; that is
