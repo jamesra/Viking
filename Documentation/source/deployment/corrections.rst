@@ -66,5 +66,6 @@ Console menu (status and manual refresh)::
 (or all) with a progress bar. ``RebuildVolume`` is refused for any caller not on loopback, and only
 one rebuild runs at a time.
 
-TLS comes from ``viking-certs`` (label ``viking.tls-reload``); the old
-``section-correction-certbot-renewer`` and its Cloudflare DNS credentials are gone.
+In the stack, TLS comes from ``viking-certs`` (label ``viking.tls-reload``). The workstation's legacy deploy
+(``D:\Docker\Builds\SectionCorrectionService``) still runs its own ``section-correction-certbot-renewer`` with
+Cloudflare DNS credentials (see :doc:`tls`).

@@ -137,8 +137,10 @@ number (``serviceCertificate findValue``); update it when that service uses the 
 Deprecated settings
 ===================
 
-The old per-service renewers (``identity-certbot-renewer``, ``segmentation-certbot-renewer``,
-``section-correction-certbot-renewer``) and their ``*-letsencrypt`` volumes are gone, and so are their
+The stacks no longer have the old per-service renewers (``identity-certbot-renewer``, ``segmentation-certbot-renewer``,
+``section-correction-certbot-renewer``, ``annotation-gallery-certbot-renewer``) or their ``*-letsencrypt`` volumes.
+The workstation's legacy ``D:\Docker\Builds`` deploys still run all four, with Cloudflare credentials from
+``D:\Docker\Builds\cloudflare.ini``, until those services move to ``stack.ps1``. The stacks also dropped the old
 variable names (``LETSENCRYPT_*``, ``CERTBOT_*``, ``ACME_*``, ``SSL_CERT_PATH``/``SSL_KEY_PATH``): set the
 ``TLS_*`` names, and label each TLS service ``viking.tls-reload`` instead of naming it.
 
