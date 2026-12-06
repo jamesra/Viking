@@ -8,15 +8,20 @@ namespace Viking.Common
     /// VikingXML IdentityApi/Authentication often copies the public Identity host.
     /// Permissions live on the WebApi, not IdentityServerStandalone. Two layouts are supported:
     /// <list type="bullet">
-    /// <item>Port-per-app (legacy, e.g. identity.codepharm.net): issuer :5001, WebApi :6001, both HTTPS only (an http:// identity URL is upgraded to https).</item>
-    /// <item>Path-per-app behind viking-proxy on 443 (e.g. identity.connectomes.pitt.edu): issuer at /,
-    /// WebApi at /webapi/, management at /manage/.</item>
+    /// <item>Port-per-app (legacy, e.g. identity.codepharm.net): issuer :5001 (or http :5000), WebApi :6001, both HTTPS
+    /// only (an http:// identity URL is upgraded to https).</item>
+    /// <item>Path-per-app (viking-proxy on 443, e.g. identity.connectomes.pitt.edu, and the DevTest Identity of the local
+    /// test stack on :5020): issuer at /, WebApi at /webapi/ on the same host and port, management at /manage/.</item>
     /// </list>
-    /// An issuer URL on the scheme's default port (443/80) selects the path layout.
+    /// Only the legacy issuer ports select the port layout; every other port, the default one included, selects the path
+    /// layout. (Any explicit port used to select the port layout, so the pickers sent DevTest's token to :6001.)
     /// </summary>
     public static class IdentityEndpoints
     {
         public const int PermissionsApiHttpsPort = 6001;
+
+        /// <summary>The legacy port-per-app issuer ports: HTTPS 5001 and its old plain-HTTP twin 5000.</summary>
+        static bool IsLegacyIssuerPort(int port) => port == 5001 || port == 5000;
 
         /// <summary>WebApi path prefix when Identity is served on the default port through viking-proxy.</summary>
         public const string PermissionsApiPathBase = "/webapi/";
@@ -48,11 +53,11 @@ namespace Viking.Common
             if (identityServerUrl == null)
                 throw new ArgumentNullException(nameof(identityServerUrl));
 
-            if (identityServerUrl.IsDefaultPort)
+            if (!IsLegacyIssuerPort(identityServerUrl.Port))
             {
                 return new UriBuilder(identityServerUrl)
                 {
-                    Port = -1,
+                    Port = identityServerUrl.IsDefaultPort ? -1 : identityServerUrl.Port,
                     Path = PermissionsApiPathBase,
                     Query = string.Empty,
                     Fragment = string.Empty

@@ -142,6 +142,26 @@ namespace CommonTests
             Assert.AreEqual(6001, IdentityEndpoints.FromIdentityServer(new Uri("HTTPS://identity.codepharm.net:5001/")).Port);
         }
 
+        [DataTestMethod]
+        [DataRow("https://identity.codepharm.net:5001/", "https://identity.codepharm.net:6001/")]
+        [DataRow("http://identity.codepharm.net:5000/", "https://identity.codepharm.net:6001/")]
+        [DataRow("https://identity.connectomes.pitt.edu/", "https://identity.connectomes.pitt.edu/webapi/")]
+        [DataRow("https://host.docker.internal:5020/", "https://host.docker.internal:5020/webapi/")]
+        [DataRow("https://localhost:5020/connect/token", "https://localhost:5020/webapi/")]
+        public void FromIdentityServer_OnlyLegacyIssuerPortsUseTheWebApiPort(string issuer, string expected)
+        {
+            // The volume and segmentation pickers have no VikingXML, so this rule alone picks where the token goes:
+            // the local test stack's DevTest Identity (:5020) serves /webapi/ itself, and :6001 there is another server.
+            Assert.AreEqual(expected, IdentityEndpoints.FromIdentityServer(new Uri(issuer)).AbsoluteUri);
+        }
+
+        [TestMethod]
+        public void ResolvePermissionsApiUrl_DevTestXmlWebApiPath_Unchanged()
+        {
+            var xml = new Uri("https://host.docker.internal:5020/webapi/");
+            Assert.AreSame(xml, IdentityEndpoints.ResolvePermissionsApiUrl(xml, new Uri("https://host.docker.internal:5020/")));
+        }
+
         [TestMethod]
         public void FromIdentityServer_Null_Throws()
         {
