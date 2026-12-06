@@ -9,9 +9,9 @@ Consumer                Setting                                          Run env
 ======================  ===============================================  =====================================
 Identity                ``SQL_SERVER_HOST``, ``SQL_SERVER_PORT``,         ``viking-identity``
                         ``SQL_SERVER_USER``, ``SQL_SERVER_PASSWORD``,
-                        ``SQL_SERVER_IDENTITY_DB``, ``_CONFIG_DB``,
-                        ``_GRANTS_DB`` (compose builds the three
-                        connection strings)
+                        ``SQL_SERVER_IDENTITY_DB``,
+                        ``SQL_SERVER_GRANTS_DB`` (compose builds
+                        the two connection strings)
 gRPC annotation         ``ConnectionStrings__AnnotationConnection``      ``viking-annotation``
 Section correction      ``AnnotationConnections__<Database>``,            ``viking-corrections``
                         ``AnnotationConnectionTemplate`` (optional;

@@ -37,7 +37,7 @@ namespace WebAnnotationModel.gRPC.Tests
     /// <summary>
     /// Integration tests against identity (https :5020) + grpc-annotation-service (https :5019)
     /// + AnnotationTest SQL. Start with:
-    ///   Servers/GrpcAnnotationService/scripts/Start-AnnotationTestStack.ps1 -ApplySchema -Build
+    ///   Servers/GrpcAnnotationService/scripts/Start-AnnotationTestStack.ps1 -Build
     /// Credentials match Servers/IdentityServer/DevTest/Config.cs (testuser / Testing123! / ro.viking).
     /// </summary>
     public class Tests

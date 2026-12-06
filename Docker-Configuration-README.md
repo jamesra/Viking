@@ -11,7 +11,7 @@ normal way to run it.
   are documented once in
   [`Documentation/source/deployment/annotation_grpc.rst`](Documentation/source/deployment/annotation_grpc.rst).
   For local gRPC annotation plus a throwaway SQL container (integration tests), run
-  `Servers/GrpcAnnotationService/scripts/Start-AnnotationTestStack.ps1 -ApplySchema -Build`.
+  `Servers/GrpcAnnotationService/scripts/Start-AnnotationTestStack.ps1 -Build`.
 - **GrpcSectionCorrectionService** — included the same way; see its own `docker-compose.yml` and
   `Dockerfile` under `Servers/GrpcSectionCorrectionService`.
 - **SegmentationServer (SAM2)** — moved out of this repo to the Sam2Trainer repository on 2026-11-20

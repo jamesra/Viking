@@ -12,7 +12,7 @@ namespace WebAnnotationModel.gRPC.Tests
 {
     /// <summary>
     /// Store-level smoke against the Docker annotation stack via <see cref="IAnnotationStores"/>.
-    /// Requires Start-AnnotationTestStack.ps1 -ApplySchema.
+    /// Requires Servers/GrpcAnnotationService/scripts/Start-AnnotationTestStack.ps1 (it rebuilds AnnotationTest each run).
     /// </summary>
     [TestFixture]
     public class AnnotationStoresSmokeTests
