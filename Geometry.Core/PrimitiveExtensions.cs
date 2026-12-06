@@ -61,7 +61,7 @@ namespace Geometry
 
     public static class ArrayToStringExtensions
     {
-        public static string ToCSV(this double[] array, string delimiter = ", ", string format = "F2") => string.Join(delimiter, array.Select(v => v.ToString(format)));/*
+        public static string ToCSV(this double[] array, string delimiter = ", ", string format = "F2") => string.Join(delimiter, array.Select(v => v.ToString(format, System.Globalization.CultureInfo.InvariantCulture)));/*
             StringBuilder sb = new StringBuilder();
             for (int i = 0; i < array.Count(); i++)
             {
@@ -77,7 +77,7 @@ namespace Geometry
         {
             StringBuilder sb = new();
             sb.Append('[');
-            sb.Append(array.ToCSV(" "));
+            sb.Append(array.ToCSV(" ", format));
             sb.Append(']');
 
             return sb.ToString();
