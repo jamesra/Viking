@@ -95,7 +95,7 @@ namespace TestIdentityModel
         }
 
         [Fact]
-        public async Task ReviewKit_IsCodeFlowWithPkceAndSecret_OpenIdProfileOnly()
+        public async Task ReviewKit_IsCodeFlowWithPkceAndSecret_OpenIdProfileAndPermissionsApi()
         {
             var client = await Find(VikingOAuthClients.ReviewKit, Options());
             Assert.Equal(new[] { GrantType.AuthorizationCode }, client.AllowedGrantTypes);
@@ -103,7 +103,9 @@ namespace TestIdentityModel
             Assert.True(client.RequireClientSecret);
             Assert.Single(client.ClientSecrets);
             Assert.False(client.AllowOfflineAccess);
-            Assert.Equal(new[] { "openid", "profile" }, client.AllowedScopes.OrderBy(s => s));
+            // Viking.Annotation lets the site call GET /webapi/Permissions with the signed-in user's token.
+            Assert.Equal(new[] { IdentityApiResources.PermissionsApiResourceName, "openid", "profile" },
+                client.AllowedScopes.OrderBy(s => s, StringComparer.Ordinal));
         }
 
         [Theory]
