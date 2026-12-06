@@ -134,6 +134,23 @@ namespace ConnectomeODataV4.Tests
             Assert.IsFalse(response.IsSuccessStatusCode, response.StatusCode.ToString());
         }
 
+        /// <summary>The keyed row is read-only too: PUT, PATCH and DELETE are not routed to any action, and the row stays.</summary>
+        [TestMethod]
+        [DataRow("PUT")]
+        [DataRow("PATCH")]
+        [DataRow("DELETE")]
+        public void WriteVerbOnKeyedRowIsNotSupported(string verb)
+        {
+            const string url = "PermittedStructureLinks(SourceTypeID=1,TargetTypeID=34)";
+            using HttpRequestMessage request = new(new HttpMethod(verb), url);
+            if (verb != "DELETE")
+                request.Content = new StringContent("{\"Bidirectional\":true}", System.Text.Encoding.UTF8, "application/json");
+
+            using HttpResponseMessage response = _client.SendAsync(request).Result;
+            Assert.IsFalse(response.IsSuccessStatusCode, response.StatusCode.ToString());
+            Assert.IsFalse((bool)GetJson(url)["Bidirectional"]);
+        }
+
         /// <summary>Hands the controller a context whose PermittedStructureLink set is in memory.</summary>
         private sealed class FakeDbResolver(IEnumerable<PermittedStructureLink> rows) : IDependencyResolver
         {
