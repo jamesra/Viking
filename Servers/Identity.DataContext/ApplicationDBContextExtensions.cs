@@ -332,28 +332,33 @@ namespace Viking.Identity.Data
             return permissions.Select(p => p.PermissionId);
         }
 
+        /// <summary>
+        /// The users <see cref="IsUserPermitted"/> permits for this grant, site administrators aside: users granted it
+        /// directly, and every user in a granted group or in any group nested inside one, at any depth. A grant to
+        /// Anonymous permits every user, because every user is a virtual member of Anonymous.
+        /// </summary>
         public static async Task<IQueryable<ApplicationUser>> GetPermittedUsersAsync(this ApplicationDbContext context, long ResourceId, string PermissionId)
         {
-            var permitted_users = from user in context.Users
-                                  join permit in context.GrantedUserPermissions on user.Id equals permit.UserId
-                                  where permit.PermissionId == PermissionId && permit.ResourceId == ResourceId
-                                  select user;
+            var grantedGroupIds = await context.GrantedGroupPermissions
+                .Where(ggp => ggp.PermissionId == PermissionId && ggp.ResourceId == ResourceId)
+                .Select(ggp => ggp.GroupId)
+                .ToListAsync();
 
-            var permitted_groups = from ggp in context.GrantedGroupPermissions
-                                   where ggp.PermissionId == PermissionId && ggp.ResourceId == ResourceId
-                                   select ggp.GroupId;
+            if (grantedGroupIds.Contains(Special.Groups.Anonymous.Id))
+                return context.Users;
 
-            var recursive_permitted_groups = await context.RecursiveMemberOfGroups(permitted_groups, true);
+            var userIds = new HashSet<string>(await context.GrantedUserPermissions
+                .Where(gup => gup.PermissionId == PermissionId && gup.ResourceId == ResourceId)
+                .Select(gup => gup.UserId)
+                .ToListAsync());
 
-            var recursive_permitted_group_Ids = recursive_permitted_groups.Select(g => g.Id);
+            var groupIds = await context.GroupsAndNestedGroupIdsAsync(grantedGroupIds);
+            userIds.UnionWith(await context.UserToGroupAssignments
+                .Where(uga => groupIds.Contains(uga.GroupId))
+                .Select(uga => uga.UserId)
+                .ToListAsync());
 
-            var recursive_permitted_users = from u_to_g in context.UserToGroupAssignments
-                                            join g in context.Group on u_to_g.GroupId equals g.Id
-                                            join u in context.Users on u_to_g.UserId equals u.Id
-                                            where recursive_permitted_group_Ids.Contains(g.Id)
-                                            select u;
-
-            return permitted_users.Union(recursive_permitted_users).Distinct();
+            return context.Users.Where(u => userIds.Contains(u.Id));
         }
 
         public static IQueryable<ApplicationUser> GetPermittedUsers(this ApplicationDbContext context, long ResourceId, string PermissionId)
@@ -419,9 +424,10 @@ namespace Viking.Identity.Data
        public static async Task<Dictionary<long, List<ApplicationUser>>> GetOrganizationAdminMapAsync(this ApplicationDbContext context, string PermissionId)
        {
             Dictionary<long, List<ApplicationUser>> result = new Dictionary<long, List<ApplicationUser>>();
-           foreach(var org in context.OrgUnit)
+           // Materialize the ids first: each lookup runs its own queries, which cannot share an open reader.
+           foreach(var orgId in await context.OrgUnit.Select(o => o.Id).ToListAsync())
            {
-                result[org.Id] = await (await context.GetPermittedUsersAsync(org.Id, PermissionId)).ToListAsync();
+                result[orgId] = await (await context.GetPermittedUsersAsync(orgId, PermissionId)).ToListAsync();
            }
 
             return result;
@@ -538,6 +544,27 @@ namespace Viking.Identity.Data
             }
 
             return results;
+        }
+
+        /// <summary>
+        /// The passed groups and every group nested inside them, at any depth, each once, one query per level: the
+        /// downward counterpart of <see cref="ContainerGroupsAsync"/>. A nesting cycle ends the walk.
+        /// </summary>
+        private static async Task<HashSet<long>> GroupsAndNestedGroupIdsAsync(this ApplicationDbContext context, IEnumerable<long> groupIds)
+        {
+            var seen = new HashSet<long>(groupIds);
+            var frontier = seen.ToList();
+            while (frontier.Count > 0)
+            {
+                var members = await context.GroupToGroupAssignments
+                    .Where(gga => frontier.Contains(gga.ContainerGroupId))
+                    .Select(gga => gga.MemberGroupId)
+                    .ToListAsync();
+
+                frontier = members.Where(seen.Add).ToList();
+            }
+
+            return seen;
         }
 
         /// <summary>

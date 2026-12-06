@@ -79,7 +79,7 @@ namespace Viking.Identity.Server.WebManagement.Controllers
                 return Forbid();
             }
 
-            ViewBag.AccessManagers = (await _context.GetGroupAccessManagers(id.Value).Select(u => u.UserName).ToListAsync()).ByName(name => name).ToList();
+            ViewBag.AccessManagers = (await _context.GetGroupAccessManagers(id.Value).ToListAsync()).ByPerson().Select(u => u.UserName).ToList();
 
             return View(organization);
         }
