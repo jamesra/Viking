@@ -10436,5 +10436,60 @@ END
 		      N'Add udtParentChildLocationPairs and the nearest parent attach candidate procedures' ,getDate(),User_ID())
 	 COMMIT TRANSACTION onehundredfour
 	end
+
+	if(not(exists(select (1) from DBVersion where DBVersionID = 105)))
+	begin
+     print N'Fix ufnStructureVolume units to nm^3 and recompute StructureSpatialCache.Volume'
+	 BEGIN TRANSACTION onehundredfive
+
+	 /*ufnStructureVolume (DBVersion 56) multiplied the summed MosaicShape areas, which are in pixels^2, by
+	   XYScale() * ZScale() once, so StructureSpatialCache.Volume was XYScale() (2.176 on RC1) times too small to be
+	   nm^3. Pixels^2 to nm^2 takes XYScale() twice; the section thickness ZScale() then gives nm^3. The space stays
+	   MosaicShape, the same as ufnStructureArea. ufnStructureArea needs no change: STLength is in pixels, so
+	   XYScale() * ZScale() gives nm^2.
+	   The cache has no lazy rebuild: the UpdateStructureSpatialCache trigger refills a row only when one of the
+	   structure's locations changes. So the step recomputes Volume for every cache row with the fixed function, the
+	   same call the trigger makes; the other cache columns are untouched. A row with no locations left (the trigger
+	   leaves none, but a hand edit could) gets the column default 0 instead of NULL.*/
+	 EXEC('ALTER FUNCTION [dbo].[ufnStructureVolume]
+	(
+		@StructureID bigint
+	)
+	RETURNS float
+	AS
+	BEGIN
+		-- Volume of the structure in nm^3: the summed areas of its location shapes in mosaic space (pixels^2), times
+		-- the pixel area in nm^2 (XYScale squared), times the section thickness in nm (ZScale).
+		-- NULL when the structure has no locations.
+		declare @Volume float
+		declare @VolumeScalar float
+		set @VolumeScalar = dbo.XYScale() * dbo.XYScale() * dbo.ZScale()
+
+		select top 1 @Volume = sum(MosaicShape.STArea()) * @VolumeScalar from Location
+		where ParentID = @StructureID
+		group by ParentID
+
+		RETURN @Volume
+	END
+	 ')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 EXEC('UPDATE StructureSpatialCache SET Volume = ISNULL([dbo].ufnStructureVolume(ID), 0)')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	INSERT INTO DBVersion values (105,
+		      N'Fix ufnStructureVolume units to nm^3 and recompute StructureSpatialCache.Volume' ,getDate(),User_ID())
+	 COMMIT TRANSACTION onehundredfive
+	end
 		   
 COMMIT TRANSACTION main

@@ -201,7 +201,7 @@ Neuron connectivity network
 	* **MaxDimension** - Dimension of the annotations used to markup the structure.  1 for line annotations, 2 for circles/polygons
 	* **StructureURL** - Link to structure in OData server
 	* **Tags** - Tags users have added to the structure
-	* **Volume** - Volume of the structure in cubic nm
+	* **Volume** - Volume of the structure in cubic nm: the summed areas of its annotation shapes on each section, times the section thickness
 		
    **Neuron Edge Properties:**
 
