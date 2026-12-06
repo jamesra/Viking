@@ -222,48 +222,79 @@ namespace WebAnnotation.ViewModel
             return false;
         }
 
+        /// <summary>True if two structures can be joined with a structure link (<see cref="StructureLinkRefusal"/> is null).</summary>
+        public static bool IsValidStructureLinkTarget(StructureObj TargetObj, StructureObj OriginObj) =>
+            StructureLinkRefusal(TargetObj, OriginObj) is null;
+
         /// <summary>
-        /// Return true if two annotations can be joined with a structure link
+        /// Why <paramref name="TargetObj"/> and <paramref name="OriginObj"/> cannot be joined with a structure link, in words
+        /// for the user, or null when they can. Refused: a structure and itself, a pair already linked, and a structure and
+        /// one of its ancestors (both parent chains are walked; children of one parent may always link). The usual cause of
+        /// the last is a child placed under the wrong parent.
         /// </summary>
-        /// <param name="TargetObj"></param>
-        /// <param name="OriginObj"></param>
-        /// <returns></returns>
-        public static bool IsValidStructureLinkTarget(StructureObj TargetObj, StructureObj OriginObj)
+        public static string? StructureLinkRefusal(StructureObj? TargetObj, StructureObj? OriginObj)
         {
             if (TargetObj is null || OriginObj is null)
+                return "there is no structure to link to";
+
+            return Refusal(TargetObj, OriginObj);
+
+            string? Refusal(StructureObj? target, StructureObj? origin)
             {
-                return false;
+                if (target is null || origin is null)
+                    return "a parent structure is not loaded yet";
+
+                bool top = ReferenceEquals(target, TargetObj) && ReferenceEquals(origin, OriginObj);
+                if (target.ID == origin.ID)
+                {
+                    return top
+                        ? "a structure cannot be linked to itself"
+                        : $"#{target.ID} is a parent of the other structure, and a structure cannot be linked to its parents";
+                }
+
+                if (IsExistingLink(target, origin))
+                {
+                    return top
+                        ? "these structures are already linked"
+                        : $"#{target.ID} and #{origin.ID} are already linked, and one of them is a parent of a structure here";
+                }
+
+                // Children of one parent may always link.
+                if (target.ParentID == origin.ParentID)
+                    return null;
+
+                // Cannot link to higher levels in either parent chain.
+                if (origin.ParentID.HasValue && Refusal(target, origin.Parent) is string up)
+                    return up;
+
+                if (target.ParentID.HasValue && Refusal(target.Parent, origin) is string down)
+                    return down;
+
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Why the user cannot link <paramref name="target"/> to <paramref name="origin"/>, in words for the user, or null
+        /// when a location link (same structure) or a structure link (different structures) is allowed.
+        /// </summary>
+        public static string? LinkRefusal(LocationObj? target, LocationObj? origin)
+        {
+            if (target is null || origin is null)
+                return "there is no annotation to link to";
+            if (target.ID == origin.ID)
+                return "an annotation cannot be linked to itself";
+
+            if (target.ParentID == origin.ParentID)
+            {
+                if (LocationLinkView.IsValidLocationLinkTarget(target, origin))
+                    return null;
+                if (target.Z == origin.Z)
+                    return "both annotations belong to one structure on one section; link them across sections";
+                return "these annotations are already linked";
             }
 
-            //Cannot link a structure to itself
-            if (TargetObj.ID == OriginObj.ID)
-            {
-                return false;
-            }
-
-            if (IsExistingLink(TargetObj, OriginObj))
-            {
-                return false;
-            }
-
-            //Can link synapses with the same parent
-            if (TargetObj.ParentID == OriginObj.ParentID)
-            {
-                return true;
-            }
-
-            //Cannot link to higher levels in our parent heirarchy
-            if (OriginObj.ParentID.HasValue && !IsValidStructureLinkTarget(TargetObj, OriginObj.Parent))
-            {
-                return false;
-            }
-
-            if (TargetObj.ParentID.HasValue && !IsValidStructureLinkTarget(TargetObj.Parent, OriginObj))
-            {
-                return false;
-            }
-
-            return true;
+            return StructureLinkRefusal(target.Parent, origin.Parent);
         }
 
         public abstract bool IsVisible(Scene scene);

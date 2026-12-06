@@ -41,7 +41,17 @@ namespace WebAnnotation.UI.Commands
         /// </summary>
         private Geometry.Rectangle NearestTargetBoundingBox = default;
 
+        /// <summary>
+        /// The annotation under the mouse when the link to it is refused, and why (<see cref="StructureLinkViewModelBase.LinkRefusal"/>).
+        /// The line to it is drawn red with the reason beside it, and releasing over it says why (review q000900, James,
+        /// 2026-12-06: refusals used to look like empty space).
+        /// </summary>
+        private LocationObj? RefusedTarget = null;
+        private string? RefusalReason = null;
+        private LabelView? refusalLabel = null;
+
         public Viking.Common.HelpEntry[] Help => [
+            Viking.Common.HelpEntry.Text("A red line means that annotation cannot be linked; the reason is shown beside it"),
             Viking.Common.HelpEntry.For(Viking.Common.HelpInput.LeftDrag, "Link locations to indicate morphological connection",
                 where: "release over annotation from the same structure"),
             Viking.Common.HelpEntry.For(Viking.Common.HelpInput.LeftDrag,
@@ -139,6 +149,8 @@ namespace WebAnnotation.UI.Commands
         /// <returns></returns>
         private LocationObj? TrySetTarget(IViewLocation nearest, in Geometry.Rectangle targetBoundingRect)
         {
+            RefusedTarget = null;
+            RefusalReason = null;
             if (nearest != null)
             {
                 LocationObj nearest_target = Store.Locations[nearest.ID];
@@ -152,10 +164,9 @@ namespace WebAnnotation.UI.Commands
 
 
         /// <summary>
-        /// Returns the same object if it is a valid target to create a link against.  Otherwise NULL
+        /// Returns the same object if it is a valid target to create a link against. Otherwise null, and a refused target
+        /// is kept in <see cref="RefusedTarget"/> with its <see cref="RefusalReason"/>.
         /// </summary>
-        /// <param name="NearestTarget"></param>
-        /// <returns></returns>
         private LocationObj? TrySetTarget(LocationObj nearest_target)
         {
             if (nearest_target is null)
@@ -163,16 +174,14 @@ namespace WebAnnotation.UI.Commands
                 return null;
             }
 
-            if (LocationLinkView.IsValidLocationLinkTarget(nearest_target, OriginObj))
+            string? refusal = StructureLinkViewModelBase.LinkRefusal(nearest_target, OriginObj);
+            if (refusal is null)
             {
                 return nearest_target;
             }
 
-            if (StructureLinkViewModelBase.IsValidStructureLinkTarget(nearest_target, OriginObj))
-            {
-                return nearest_target;
-            }
-
+            RefusedTarget = nearest_target;
+            RefusalReason = refusal;
             return null;
         }
 
@@ -189,7 +198,14 @@ namespace WebAnnotation.UI.Commands
 
                 if (NearestTarget is null)
                 {
+                    string? refusal = RefusedTarget is null ? null : RefusalReason;
                     Deactivated = true;
+                    if (refusal is not null)
+                    {
+                        MessageBox.Show(Parent, "No link was made: " + refusal + ".", "Link refused",
+                            MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    }
+
                     return;
                 }
 
@@ -289,7 +305,7 @@ namespace WebAnnotation.UI.Commands
             }
 
             Vector3 target;
-            if (NearestTarget != null)
+            if (NearestTarget != null || RefusedTarget != null)
             {
                 //Snap the line to a nearby target if it exists
                 Geometry.Vector2 targetPos = NearestTargetBoundingBox.Center; //GetOriginForLocation(NearestTarget);
@@ -307,7 +323,14 @@ namespace WebAnnotation.UI.Commands
             double lineRadius = LineRadiusForLocationLink();
             bool UseLumaLineManager = false;
 
-            if (NearestTarget != null)
+            if (RefusedTarget != null)
+            {
+                lineColor = invalidTarget;
+                lineStyle = InvalidTargetStyle;
+                lineRadius = LineRadiusForLocationLink();
+                UseLumaLineManager = true;
+            }
+            else if (NearestTarget != null)
             {
                 if (LocationLinkView.IsValidLocationLinkTarget(NearestTarget, OriginObj))
                 {
@@ -346,6 +369,16 @@ namespace WebAnnotation.UI.Commands
                                     basicEffect.View * basicEffect.Projection,
                                     Time,
                                     lineStyle);
+
+            if (RefusedTarget != null && RefusalReason != null)
+            {
+                // Beside the target, in screen-sized text, so the reason is read where the user is looking.
+                refusalLabel ??= new LabelView("", Geometry.Vector2.Zero, Color.White, Alignment.CenterCenter, Anchor.CenterCenter, scaleFontWithScene: true);
+                refusalLabel.Text = "Cannot link: " + RefusalReason;
+                refusalLabel.FontSize = 16 * scene.Camera.Downsample;
+                refusalLabel.Position = new Geometry.Vector2(target.X, target.Y - (24 * scene.Camera.Downsample));
+                LabelView.Draw(Parent.spriteBatch, Parent.fontArial, scene, [refusalLabel]);
+            }
 
 
             base.OnDraw(graphicsDevice, scene, basicEffect);
