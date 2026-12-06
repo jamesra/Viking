@@ -193,7 +193,12 @@ namespace AnnotationVizLib
 
     public class NeuronGraph : Graph<long, NeuronNode, NeuronEdge>
     {
-
+        /// <summary>
+        /// The cell (node key) each linked child structure belongs to, filled by factories that read it. A
+        /// non-directional edge holds links drawn in either direction, so this map, not a link's direction, says
+        /// which of the edge's cells a child lies on. Empty when the factory did not record it.
+        /// </summary>
+        public readonly Dictionary<ulong, long> ChildParentIDs = [];
     }
 
 }

@@ -17,10 +17,13 @@ namespace DataExport.Tests;
 /// 101-&gt;201, 101-&gt;202 and 102-&gt;201, so source child 101 takes part twice. Edge 3 to 1 has one link,
 /// 301-&gt;103, and source child 301 has no cache row. Edge 2 to 1 has links 203-&gt;105 and 204-&gt;105; of its
 /// source children only 203 has a cache row. Edge 3 to 2 has one link, 301-&gt;204; neither child has a cache row.
+/// Edge 1 to 3 is a gap junction (non-directional) drawn both ways: 106-&gt;302 from cell 1, then 303-&gt;107 from
+/// cell 3, so its link sources lie on both cells. Edge 1 to 1 is a ribbon loop, 101-&gt;103.
 /// </remarks>
 internal sealed class FakeNetworkODataServer : IAsyncDisposable
 {
     public const long RibbonTypeId = 5;
+    public const long GapJunctionTypeId = 6;
 
     private static readonly string[] Cells =
     [
@@ -31,11 +34,15 @@ internal sealed class FakeNetworkODataServer : IAsyncDisposable
 
     private static readonly string[] Children =
     [.. new (long Id, long Parent)[] { (101, 1), (102, 1), (103, 1), (105, 1), (201, 2), (202, 2), (203, 2), (204, 2), (301, 3) }
-        .Select(c => $$"""{"ID":{{c.Id}},"TypeID":{{RibbonTypeId}},"ParentID":{{c.Parent}},"Label":null}""")];
+        .Select(c => $$"""{"ID":{{c.Id}},"TypeID":{{RibbonTypeId}},"ParentID":{{c.Parent}},"Label":null}"""),
+     .. new (long Id, long Parent)[] { (106, 1), (107, 1), (302, 3), (303, 3) }
+        .Select(c => $$"""{"ID":{{c.Id}},"TypeID":{{GapJunctionTypeId}},"ParentID":{{c.Parent}},"Label":null}""")];
 
     private static readonly string[] Links =
-    [.. new (long Source, long Target)[] { (101, 201), (101, 202), (102, 201), (301, 103), (203, 105), (204, 105), (301, 204) }
-        .Select(l => $$"""{"SourceID":{{l.Source}},"TargetID":{{l.Target}},"Bidirectional":false}""")];
+    [.. new (long Source, long Target)[] { (101, 201), (101, 202), (102, 201), (301, 103), (203, 105), (204, 105), (301, 204), (101, 103) }
+        .Select(l => $$"""{"SourceID":{{l.Source}},"TargetID":{{l.Target}},"Bidirectional":false}"""),
+     .. new (long Source, long Target)[] { (106, 302), (303, 107) }
+        .Select(l => $$"""{"SourceID":{{l.Source}},"TargetID":{{l.Target}},"Bidirectional":true}""")];
 
     private static readonly string[] CellCaches =
     [
@@ -52,6 +59,10 @@ internal sealed class FakeNetworkODataServer : IAsyncDisposable
         Cache(201, 1, 0, 2, 5, 7),
         Cache(202, 2, 0, 2, 3, 3),
         Cache(203, 7, 0, 2, 4, 4),
+        Cache(106, 1, 0, 2, 11, 11),
+        Cache(107, 2, 0, 2, 14, 14),
+        Cache(302, 10, 0, 2, 11, 11),
+        Cache(303, 20, 0, 2, 14, 14),
     ];
 
     private readonly WebApplication _app;
@@ -116,7 +127,7 @@ internal sealed class FakeNetworkODataServer : IAsyncDisposable
 
         (string set, string[] rows, int pageSize) = function switch
         {
-            "StructureTypes" => ("StructureTypes", ["""{"ID":1,"Name":"Cell","Code":"C"}""", $$"""{"ID":{{RibbonTypeId}},"Name":"Ribbon Synapse","Code":"R"}"""], int.MaxValue),
+            "StructureTypes" => ("StructureTypes", ["""{"ID":1,"Name":"Cell","Code":"C"}""", $$"""{"ID":{{RibbonTypeId}},"Name":"Ribbon Synapse","Code":"R"}""", $$"""{"ID":{{GapJunctionTypeId}},"Name":"Gap Junction","Code":"G"}"""], int.MaxValue),
             "Network" => ("Structures", Cells, int.MaxValue),
             "NetworkChildStructures" => ("Structures", Children, int.MaxValue),
             "NetworkLinks" => ("StructureLinks", Links, int.MaxValue),

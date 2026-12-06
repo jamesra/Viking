@@ -212,11 +212,12 @@ Neuron connectivity network
    same way as a missing node value.  MinZ and MaxZ span the source-side children and are unknown when
    TotalSourceArea is.
 
-   A non-directional edge (gap junction, adherens) holds the links drawn in either direction between
-   its two cells.  Its "source" children are the source ends of those links and can lie on either cell,
-   so TotalSourceArea and TotalTargetArea follow the direction each link was drawn, not
-   SourceStructureID and TargetStructureID.  For a total per cell, sum the areas of the children in
-   LinkedStructures by their parent structure.
+   The two sides are the edge's two cells: TotalSourceArea sums the children on the SourceStructureID
+   cell and TotalTargetArea those on the TargetStructureID cell.  This matters for a non-directional
+   edge (gap junction, adherens), which holds the links drawn in either direction between its two
+   cells: a link drawn from the target cell counts its source child on the target side.  LinkedStructures
+   still lists each link as it was drawn.  On a loop (both ends on one cell) the sides follow the
+   direction each link was drawn.
 
 	* **Directional** - True if the connection is a one-way path, i.e. synapses.  False if the connection is two way, i.e. gap junctions.
 	* **EdgeType** - The type of connection, synapse, ribbon, gap junction, etc...
@@ -224,8 +225,8 @@ Neuron connectivity network
 	* **LinkedStructures** - A list of the child structures linked in the database that define this edge.
 	* **MinZ** - Minimum section number an instance of this edge occurs upon.
 	* **MaxZ** - Maximum section number an instance of this edge occurs upon.
-	* **TotalSourceArea** - Total surface area of the source side of all linked source structures, i.e. Total area of all membrane patches.
-	* **TotalTargetArea** - Total surface area of the target side of all linked target structures, i.e. Total area of post-synaptic densities.
+	* **TotalSourceArea** - Total surface area of the linked child structures on the SourceStructureID cell, i.e. Total area of all membrane patches.
+	* **TotalTargetArea** - Total surface area of the linked child structures on the TargetStructureID cell, i.e. Total area of post-synaptic densities.
 		   
 .. figure::  Network_2014_11_25.png   
    :alt: Network export of a retinal volume drawn in a graph viewer: thousands of cells as nodes with curved, colour-coded links, dense at the centre and fanning out at the edges.

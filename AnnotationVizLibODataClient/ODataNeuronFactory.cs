@@ -338,6 +338,9 @@ namespace AnnotationVizLib.OData
                     new ODataStructureLinkAdapter(link),
                     sourceTypeName);
 
+                graph.ChildParentIDs[(ulong)linkSource.ID] = (long)linkSource.ParentID.Value;
+                graph.ChildParentIDs[(ulong)linkTarget.ID] = (long)linkTarget.ParentID.Value;
+
                 if (graph.Edges.TryGetValue(edge, out var existingEdge))
                 {
                     // Add link to existing edge

@@ -63,9 +63,12 @@ namespace AnnotationVizLib.OData
         /// <param name="cellCaches">Cache rows of the cells (graph nodes); rows for structures not in the graph are ignored.</param>
         /// <param name="childCaches">Cache rows of the linked child structures that define the edges.</param>
         /// <remarks>
-        /// An edge's TotalSourceArea sums the area of each distinct source child once, even when that child takes
-        /// part in several links of the edge; TotalTargetArea does the same for target children. MinZ and MaxZ span
-        /// the source children. A side with any child missing from <paramref name="childCaches"/> gets no value.
+        /// An edge's TotalSourceArea sums the area of each distinct child on the edge's source cell once, even when
+        /// that child takes part in several links of the edge; TotalTargetArea does the same for the children on the
+        /// target cell. MinZ and MaxZ span the source cell's children. The cell is read from
+        /// <see cref="NeuronGraph.ChildParentIDs"/>, so a non-directional edge's links drawn from the target cell
+        /// count on the right side; a loop, or a child the map lacks, falls back to the link's direction. A side with
+        /// any child missing from <paramref name="childCaches"/> gets no value.
         /// </remarks>
         public static void AppendSpatialData(
             NeuronGraph graph,
@@ -90,7 +93,9 @@ namespace AnnotationVizLib.OData
 
             foreach (NeuronEdge edge in graph.Edges.Values)
             {
-                StructureSpatialCache[] sources = CachesForAll(edge.SourceIDs, childByID);
+                (List<ulong> sourceCellIDs, List<ulong> targetCellIDs) = ChildIDsByCell(edge, graph.ChildParentIDs);
+
+                StructureSpatialCache[] sources = CachesForAll(sourceCellIDs, childByID);
                 if (sources is not null)
                 {
                     edge.TotalSourceArea = sources.Sum(c => c.Area);
@@ -98,10 +103,31 @@ namespace AnnotationVizLib.OData
                     edge.MaxZ = sources.Max(c => c.MaxZ);
                 }
 
-                StructureSpatialCache[] targets = CachesForAll(edge.TargetIDs, childByID);
+                StructureSpatialCache[] targets = CachesForAll(targetCellIDs, childByID);
                 if (targets is not null)
                     edge.TotalTargetArea = targets.Sum(c => c.Area);
             }
+        }
+
+        /// <summary>
+        /// Splits the children of the edge's links by the cell they lie on: the edge's SourceNodeKey cell or its
+        /// TargetNodeKey cell. A link whose source child lies on the target cell (a non-directional link drawn the
+        /// other way) is swapped; a loop, or a link whose source child has no recorded cell, keeps its direction.
+        /// </summary>
+        private static (List<ulong> SourceCell, List<ulong> TargetCell) ChildIDsByCell(NeuronEdge edge, IReadOnlyDictionary<ulong, long> childParentIDs)
+        {
+            List<ulong> sourceCell = [];
+            List<ulong> targetCell = [];
+            foreach (var link in edge.Links)
+            {
+                bool drawnFromTargetCell = !edge.IsLoop &&
+                                           childParentIDs.TryGetValue(link.SourceID, out long parent) &&
+                                           parent == edge.TargetNodeKey;
+                sourceCell.Add(drawnFromTargetCell ? link.TargetID : link.SourceID);
+                targetCell.Add(drawnFromTargetCell ? link.SourceID : link.TargetID);
+            }
+
+            return (sourceCell, targetCell);
         }
 
         /// <summary>

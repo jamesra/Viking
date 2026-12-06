@@ -57,6 +57,28 @@ public class NetworkSpatialExportTest
     }
 
     [TestMethod]
+    public async Task GetJSON_NonDirectionalEdgeTotalsAreaPerCellNotPerLinkDirection()
+    {
+        // D-NetworkEdgeAreaDirection (decision 0005): the gap junction 1-3 holds 106->302 drawn from cell 1 and
+        // 303->107 drawn from cell 3. Link-direction totals gave 21 (106 + 303) and 12 (302 + 107).
+        await using FakeNetworkODataServer server = await FakeNetworkODataServer.StartAsync();
+
+        using JsonDocument json = JsonDocument.Parse(await ReadExportAsync(CreateController(server).GetJSON()));
+
+        JsonElement gapJunction = Edge(json, 1, 3);
+        Assert.IsFalse(gapJunction.GetProperty("Directional").GetBoolean());
+        Assert.AreEqual(3, gapJunction.GetProperty("TotalSourceArea").GetDouble(), "106 + 107, the children on cell 1");
+        Assert.AreEqual(30, gapJunction.GetProperty("TotalTargetArea").GetDouble(), "302 + 303, the children on cell 3");
+        Assert.AreEqual(11, gapJunction.GetProperty("MinZ").GetDouble(), "Z range of cell 1's children");
+        Assert.AreEqual(14, gapJunction.GetProperty("MaxZ").GetDouble());
+
+        // A loop has one cell on both sides, so its sides keep the link direction: source 101, target 103.
+        JsonElement loop = Edge(json, 1, 1);
+        Assert.AreEqual(10, loop.GetProperty("TotalSourceArea").GetDouble());
+        Assert.AreEqual(4, loop.GetProperty("TotalTargetArea").GetDouble());
+    }
+
+    [TestMethod]
     public async Task PostExports_PrintCachedMeasurementsLikeGet()
     {
         await using FakeNetworkODataServer server = await FakeNetworkODataServer.StartAsync();
