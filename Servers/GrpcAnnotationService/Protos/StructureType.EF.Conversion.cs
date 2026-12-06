@@ -28,15 +28,6 @@ namespace gRPCAnnotationService.Protos
                 MarkupType = "Point",
                 HotKey = "\0",
             }; 
-
-            /*
-            converted.LocationLinkANavigations = src.Links.Where(l => l > src.Id)
-                                                                 .Select(x => new Viking.DataModel.Annotation.LocationLink() { A = src.Id, B = x })
-                                                                 .ToList();
-            converted.LocationLinkBNavigations = src.Links.Where(l => l < src.Id)
-                                                                 .Select(x => new Viking.DataModel.Annotation.LocationLink() { A = x, B = src.Id })
-                                                                 .ToList();
-            */
             return converted;
         }
 
@@ -68,9 +59,6 @@ namespace gRPCAnnotationService.Protos
 
         public static global::Viking.AnnotationServiceTypes.gRPC.V1.Protos.StructureType ToProtobufMessage(this Viking.DataModel.Annotation.StructureType src)
         {
-            //var compositeLinks = src.LocationLinkANavigations.ToList();
-            //compositeLinks.AddRange(src.LocationLinkBNavigations);
-
             var value = new global::Viking.AnnotationServiceTypes.gRPC.V1.Protos.StructureType
             {  
                 Id = src.Id,
@@ -90,8 +78,6 @@ namespace gRPCAnnotationService.Protos
 
             if(false == src.ParentId.HasValue)
                 value.ClearParentId();
-            
-            //value.Links.AddRange(compositeLinks.Select(ll => ll.A == src.Id ? ll.B : ll.A));
 
             return value;
         }

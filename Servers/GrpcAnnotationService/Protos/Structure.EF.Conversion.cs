@@ -24,24 +24,12 @@ namespace gRPCAnnotationService.Protos
                 Username = src.Username,
                 Tags = string.IsNullOrWhiteSpace(src.Attributes) ? null : src.Attributes,
             }; 
-
-            /*
-            converted.LocationLinkANavigations = src.Links.Where(l => l > src.Id)
-                                                                 .Select(x => new Viking.DataModel.Annotation.LocationLink() { A = src.Id, B = x })
-                                                                 .ToList();
-            converted.LocationLinkBNavigations = src.Links.Where(l => l < src.Id)
-                                                                 .Select(x => new Viking.DataModel.Annotation.LocationLink() { A = x, B = src.Id })
-                                                                 .ToList();
-            */
             return converted;
         }
 
 
         public static global::Viking.AnnotationServiceTypes.gRPC.V1.Protos.Structure ToProtobufMessage(this Viking.DataModel.Annotation.Structure src)
         {
-            //var compositeLinks = src.LocationLinkANavigations.ToList();
-            //compositeLinks.AddRange(src.LocationLinkBNavigations);
-
             var value = new global::Viking.AnnotationServiceTypes.gRPC.V1.Protos.Structure
             {  
                 Id = src.Id,
@@ -60,8 +48,6 @@ namespace gRPCAnnotationService.Protos
             // Proto3 optional: assigning 0 then clearing keeps HasParentId false for roots.
             if(false == src.ParentId.HasValue)
                 value.ClearParentId();
-            
-            //value.Links.AddRange(compositeLinks.Select(ll => ll.A == src.Id ? ll.B : ll.A));
 
             return value;
         }

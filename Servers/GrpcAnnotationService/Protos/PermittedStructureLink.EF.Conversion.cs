@@ -21,9 +21,6 @@
 
         public static global::Viking.AnnotationServiceTypes.gRPC.V1.Protos.PermittedStructureLink ToProtobufMessage(this Viking.DataModel.Annotation.PermittedStructureLink src)
         {
-            //var compositeLinks = src.LocationLinkANavigations.ToList();
-            //compositeLinks.AddRange(src.LocationLinkBNavigations);
-
             var value = new global::Viking.AnnotationServiceTypes.gRPC.V1.Protos.PermittedStructureLink
             {  
                 SourceTypeId = src.SourceTypeId,
