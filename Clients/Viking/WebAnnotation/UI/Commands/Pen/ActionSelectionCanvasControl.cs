@@ -312,10 +312,11 @@ namespace WebAnnotation.UI.Commands
                 case ChangeToPolylineAction toLine:
                     // The ID tells apart the buttons of a stroke that crosses several locations (Docs RC: "To line" twice).
                     return $"Convert\n{toLine.Location.ID}\nto line";
-                case LinkLocationAction:
-                    return "Link locations";
-                case LinkStructureAction:
-                    return "Link structures";
+                // Named, as "Convert <ID> to line" is, so two link choices from one stroke can be told apart.
+                case LinkLocationAction linkLocations:
+                    return $"Link\n{linkLocations.A.ID}\nand {linkLocations.B.ID}";
+                case LinkStructureAction linkStructures:
+                    return $"Link #{linkStructures.Link.SourceID}\n{(linkStructures.Bidirectional ? "and" : "to")}\n#{linkStructures.Link.TargetID}";
                 default:
                     return action.Type.ToString();
             }

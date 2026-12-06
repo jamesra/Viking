@@ -61,8 +61,12 @@ namespace WebAnnotation.UI.Actions
                     ? new StructureLinkKey(origin_struct_id, other_struct_id, false)
                     : new StructureLinkKey(origin_struct_id, other_struct_id, true);
 
-                //Add the link if it does not exist
-                if (false == Store.StructureLinks.Contains(link_candidate))
+                // Offer only what dragging a link would accept: no link to itself, none to an ancestor, and none where the
+                // pair is already linked in either direction or either way round (Docs RC: G 11942/G 11949, linked both
+                // ways, were offered a one-way link that the drag then refused).
+                StructureObj? origin_struct = Store.Structures.GetObjectByID(origin_struct_id, false);
+                StructureObj? other_struct = Store.Structures.GetObjectByID(other_struct_id, false);
+                if (ViewModel.StructureLinkViewModelBase.StructureLinkRefusal(other_struct, origin_struct) is null)
                 {
                     LinkStructureAction action = new(origin_loc, other_location, link_candidate.Bidirectional);
                     listActions.Add(action);

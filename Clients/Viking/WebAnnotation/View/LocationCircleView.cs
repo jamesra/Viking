@@ -199,10 +199,11 @@ namespace WebAnnotation.View
         {
             List<IAction> list = [];
 
-            if ((path.HasSelfIntersection && TypeCode.AllowsClosed2DShape()) ||
+            // A loop continues an outline or a circle on the adjacent section as a polygon here (most RC1 locations are
+            // circles; the help promises Linked location over the arrow, Docs RC 2026-12-06); an open stroke continues a line.
+            if ((path.HasSelfIntersection && (TypeCode.AllowsClosed2DShape() || TypeCode == Viking.AnnotationServiceTypes.Interfaces.LocationType.CIRCLE)) ||
                (path.HasSelfIntersection == false && TypeCode.AllowsOpen2DShape()))
             {
-                //Both are closed shapes, so allow continuing a linked annotation
                 IVolumeToSectionTransform Transform = WebAnnotation.AnnotationOverlay.CurrentOverlay.Parent.Section.ActiveSectionToVolumeTransform;
 
                 //TODO: Check our location links to make sure the shape does not intersect an existing annotation of the same structure on this section
