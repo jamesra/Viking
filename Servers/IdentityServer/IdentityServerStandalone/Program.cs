@@ -218,22 +218,7 @@ namespace Viking.Identity.Server.Standalone
             services.ConfigureSharedApplicationCookie();
             services.AddTransient<Microsoft.AspNetCore.Authentication.IClaimsTransformation, MapNameIdentifierToSubClaimsTransformation>();
 
-            string licenseKey = null;
-            var hostingEnv = configuration.GetValue<string>("HOSTING_ENVIRONMENT") ?? "Local";
-            if (hostingEnv == "Local")
-            { 
-                var licenseKeyPath = configuration.GetValue<string>("DUENDE_KEY_PATH");
-                if (licenseKeyPath != null)
-                { 
-                    try{
-                        licenseKey = File.ReadAllText(licenseKeyPath);
-                    }
-                    catch (IOException ex)
-                    {
-                        Log.Error(ex, "Failed to read license key from file. {LicenseKeyPath}", licenseKeyPath);
-                    }
-                }
-            }
+            string licenseKey = ReadDuendeLicenseKey(configuration.GetValue<string>("DUENDE_KEY_PATH"));
              
             var builder = services.AddIdentityServer(options =>
             {                
@@ -318,6 +303,42 @@ namespace Viking.Identity.Server.Standalone
         /// Developer signing credentials (tempkey.jwk) are allowed only for local Development-style
         /// hosts. Docker and Production must have a usable SSL signing certificate.
         /// </summary>
+        /// <summary>Where the Docker compose files mount the Duende license inside the container.</summary>
+        internal const string ContainerDuendeLicensePath = "/app/Duende_License.key";
+
+        /// <summary>
+        /// The Duende license text, from <c>DUENDE_KEY_PATH</c> when that file exists, else from
+        /// <see cref="ContainerDuendeLicensePath"/>; null (trial mode, logged) when neither does. In Docker,
+        /// <c>DUENDE_KEY_PATH</c> is the host path the compose file mounts from, so only the mount point is readable
+        /// there. The key used to be read only when HOSTING_ENVIRONMENT was Local, so containers ran unlicensed.
+        /// </summary>
+        internal static string ReadDuendeLicenseKey(string configuredPath)
+        {
+            foreach (var path in new[] { configuredPath, ContainerDuendeLicensePath })
+            {
+                if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+                    continue;
+                try
+                {
+                    var key = File.ReadAllText(path).Trim();
+                    if (key.Length > 0)
+                    {
+                        Log.Information("Duende license key read from {LicenseKeyPath}", path);
+                        return key;
+                    }
+                    Log.Warning("Duende license key file {LicenseKeyPath} is empty", path);
+                }
+                catch (IOException ex)
+                {
+                    Log.Error(ex, "Failed to read the Duende license key from {LicenseKeyPath}", path);
+                }
+            }
+
+            Log.Warning("No Duende license key found (DUENDE_KEY_PATH {ConfiguredPath}, {ContainerPath}); running in trial mode",
+                configuredPath ?? "(unset)", ContainerDuendeLicensePath);
+            return null;
+        }
+
         private static bool AllowDeveloperSigningCredential()
         {
             var hostingEnv = Environment.GetEnvironmentVariable("HOSTING_ENVIRONMENT") ?? "Local";
