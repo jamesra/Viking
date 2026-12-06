@@ -1958,24 +1958,22 @@ namespace Viking.UI.Controls
 #endif
                 }
 
-                ///This is a bad way to know if we are capturing a screenshot, but works for now
-                if (AsynchTextureLoad)
-                {
-                    if (CurrentCommand != null)
-                    {
-                        ++NextStencilValue;
-                        graphicsDevice.DepthStencilState = CreateDepthStateForOverlay(++NextStencilValue, true);
-                        VikingXNAGraphics.DeviceStateManager.SetDepthStencilValue(graphicsDevice, NextStencilValue);
-
-                        graphicsDevice.Clear(ClearOptions.DepthBuffer, Microsoft.Xna.Framework.Color.Black, 1, 0);
-
-                        // Do not catch InvalidOperationException here: SpriteBatch Begin/End mistakes must
-                        // surface. Swallowing them leaves Begin open and the next overlay draw fails obscurely.
-                        CurrentCommand.OnDraw(graphicsDevice, scene, basicEffect);
-                    }
-                }
-
                 //DrawXNAControls(scene);
+            }
+
+            // The active command is drawn on screen (AsynchTextureLoad is a bad way to know a capture is not being taken, but works
+            // for now), and in a clip frame while a segment step holds its proposal, even with the clip's overlays off.
+            if (CurrentCommand != null && ((ShowOverlays && AsynchTextureLoad) || Demo.RecordingOverrides.DrawActiveCommand))
+            {
+                ++NextStencilValue;
+                graphicsDevice.DepthStencilState = CreateDepthStateForOverlay(++NextStencilValue, true);
+                VikingXNAGraphics.DeviceStateManager.SetDepthStencilValue(graphicsDevice, NextStencilValue);
+
+                graphicsDevice.Clear(ClearOptions.DepthBuffer, Microsoft.Xna.Framework.Color.Black, 1, 0);
+
+                // Do not catch InvalidOperationException here: SpriteBatch Begin/End mistakes must
+                // surface. Swallowing them leaves Begin open and the next overlay draw fails obscurely.
+                CurrentCommand.OnDraw(graphicsDevice, scene, basicEffect);
             }
 
             // The section number is an overlay: hidden with the spacebar, and never drawn into a capture

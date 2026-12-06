@@ -304,5 +304,13 @@ namespace Viking.UI
         /// </summary>
         public static Action<long>? ProposeAnnotationLocation { get; set; }
 
+        /// <summary>
+        /// Registered by WebAnnotation for the clip recorder's <c>segment</c> step: on the open viewer, uses the segmentation
+        /// service at <see cref="Demo.SegmentationDemoRequest.Endpoint"/> for this run only, paints a disc at the point and waits
+        /// until the server's outline is shown (or throws with the reason). Disposing the result cancels the command; nothing
+        /// is ever saved.
+        /// </summary>
+        public static Func<Demo.SegmentationDemoRequest, System.Threading.CancellationToken, System.Threading.Tasks.Task<IDisposable>>? SegmentForRecording { get; set; }
+
     }
 }

@@ -66,7 +66,25 @@ namespace VikingTests
             Assert.IsNull(clip.Steps[5].Black);
         }
 
+        [TestMethod]
+        public void SegmentReadsEndpointPointModelRadiusAndHold()
+        {
+            ClipSpec clip = ClipSpec.Parse("{" + Volume + ", \"steps\": [" +
+                "{\"op\": \"segment\", \"endpoint\": \"https://seg.example:5001\", \"x\": 1200.5, \"y\": 3400, \"hold\": 48}," +
+                "{\"op\": \"segment\", \"endpoint\": \"seg:5001\", \"model\": \"v5\", \"tls_name\": \"segmentation.codepharm.net\", \"x\": 1, \"y\": 2, \"radius\": 60, \"hold\": 1}]}");
+
+            ClipStep first = clip.Steps[0];
+            Assert.AreEqual(ClipOp.Segment, first.Op);
+            Assert.AreEqual(("https://seg.example:5001", 1200.5, 3400.0, 48), (first.Endpoint, first.X, first.Y, first.Frames));
+            Assert.IsNull(first.Model);
+            Assert.IsNull(first.Radius, "no radius means 20 screen pixels, worked out when the step runs");
+            Assert.IsNull(first.TlsName);
+            Assert.AreEqual(("v5", 60.0, "segmentation.codepharm.net"), (clip.Steps[1].Model, clip.Steps[1].Radius!.Value, clip.Steps[1].TlsName));
+        }
+
         [DataTestMethod]
+        [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"segment\", \"x\": 1, \"y\": 2, \"hold\": 1}]}", "\"endpoint\"")]
+        [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"segment\", \"endpoint\": \"s:1\", \"x\": 1, \"y\": 2}]}", "\"hold\"")]
         [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"overlays\"}]}", "\"show\"")]
         [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"channel\"}]}", "\"name\"")]
         [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"contrast\", \"black\": 900, \"white\": 100}]}", "0 to 255")]

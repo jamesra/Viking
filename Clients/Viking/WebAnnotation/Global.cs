@@ -1758,7 +1758,8 @@ namespace WebAnnotation
 
             WebAnnotationModel.State.UserCredentials = Viking.UI.State.UserCredentials;
 
-            if (serviceProvider?.GetService<ApplicationSettings>() is ApplicationSettings applicationSettings)
+            // A recording (DemoMode) starts with empty settings; copying them would erase the user's saved service address.
+            if (!Viking.UI.State.DemoMode && serviceProvider?.GetService<ApplicationSettings>() is ApplicationSettings applicationSettings)
             {
                 AnnotationSettings.SegmentationServiceUrl = applicationSettings.SegmentationURL;
             }

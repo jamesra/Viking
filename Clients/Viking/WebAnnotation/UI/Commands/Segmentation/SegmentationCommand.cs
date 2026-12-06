@@ -175,6 +175,15 @@ namespace WebAnnotation.UI.Commands.Segmentation
 
         private bool PenButtonsIncludeSkip => placementFallback is not null;
 
+        /// <summary>
+        /// False hides the red X, the pen buttons and the brush outline, so only the prompt and the result are drawn. The clip
+        /// recorder's <c>segment</c> step sets it (<see cref="SegmentationDemo"/>).
+        /// </summary>
+        internal bool ShowControls { get; set; } = true;
+
+        /// <summary>Raised with <see cref="OnRequestSettled"/>'s argument, after it, on the UI thread.</summary>
+        internal event Action<bool>? RequestSettled;
+
         /// <summary>True for a command that offers the resubmit and clear-mask pen buttons (the paint command).</summary>
         protected virtual bool PenButtonsIncludePaintActions => false;
 
@@ -290,7 +299,10 @@ namespace WebAnnotation.UI.Commands.Segmentation
             Viking.UI.State.MainThreadDispatcher?.BeginInvoke(new Action(() =>
             {
                 if (!IsFinished)
+                {
                     OnRequestSettled(false);
+                    RequestSettled?.Invoke(false);
+                }
             }));
         }
 
@@ -1411,6 +1423,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
                 CreateDebugMaskOverlay(response);
 #endif
                 OnRequestSettled(true);
+                RequestSettled?.Invoke(true);
                 Parent.Invalidate();
             }).Task.ConfigureAwait(false);
         }
@@ -1677,13 +1690,13 @@ namespace WebAnnotation.UI.Commands.Segmentation
             foregroundPointsView?.Alpha = (float)(0.64 + foregroundPulse * 0.33); // Range: 0.0 to 1.0
             foregroundPointsView?.Draw(graphicsDevice, scene, OverlayStyle.Alpha);
 
-            if (ShowPenButtons && !placementFinished)
+            if (ShowControls && ShowPenButtons && !placementFinished)
             {
                 penButtons ??= new SegmentationPenButtons(Parent);
                 penButtons.Draw(graphicsDevice, scene, PenButtonsIncludeSkip, PenButtonsIncludePaintActions);
             }
 
-            if (!placementFinished)
+            if (ShowControls && !placementFinished)
             {
                 cancelButton ??= new PenCancelButton(Parent);
                 cancelButton.Draw(graphicsDevice, scene);

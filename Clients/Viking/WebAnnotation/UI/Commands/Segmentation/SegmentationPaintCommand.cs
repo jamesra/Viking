@@ -758,7 +758,8 @@ namespace WebAnnotation.UI.Commands.Segmentation
 
             DepthStencilState previousDepth = graphicsDevice.DepthStencilState;
             graphicsDevice.DepthStencilState = DepthStencilState.None;
-            BrushRing()?.Draw(graphicsDevice, scene, OverlayStyle.Alpha);
+            if (ShowControls)
+                BrushRing()?.Draw(graphicsDevice, scene, OverlayStyle.Alpha);
             graphicsDevice.DepthStencilState = previousDepth;
         }
         #endregion

@@ -147,6 +147,10 @@ namespace Viking.Demo
                         : null;
                     break;
 
+                case ClipOp.Segment:
+                    await SegmentAsync(step, token);
+                    break;
+
                 case ClipOp.Zoom:
                     double from = Math.Log(_viewer.Downsample);
                     double to = Math.Log(step.Downsample!.Value);
@@ -156,6 +160,43 @@ namespace Viking.Demo
                         await RenderFrameAsync(step, token);
                     }
                     break;
+            }
+        }
+
+        /// <summary>
+        /// Starts Viking's paint-brush segmentation with a disc painted at the step's point, waits for the server's outline,
+        /// writes it for <see cref="ClipStep.Frames"/> frames, then cancels the command. Nothing is saved, so no sign-in or
+        /// write access is needed.
+        /// </summary>
+        private async Task SegmentAsync(ClipStep step, CancellationToken token)
+        {
+            var segment = State.SegmentForRecording
+                ?? throw new ClipStepException(step, "segmentation is not available (the annotation extension did not load)");
+            double radius = step.Radius ?? 20 * _viewer.Downsample;
+
+            IDisposable proposal;
+            try
+            {
+                proposal = await segment(new SegmentationDemoRequest(step.Endpoint!, step.Model, step.X, step.Y, radius, step.TlsName), token);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                throw new ClipStepException(step, ex.Message, ex);
+            }
+
+            using (proposal)
+            {
+                RecordingOverrides.DrawActiveCommand = true;
+                try
+                {
+                    string held = await RenderFrameAsync(step, token);
+                    for (int i = 1; i < step.Frames; i++)
+                        File.Copy(held, NextFramePath(), overwrite: true);
+                }
+                finally
+                {
+                    RecordingOverrides.DrawActiveCommand = false;
+                }
             }
         }
 

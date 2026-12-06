@@ -77,7 +77,7 @@ namespace Viking.Demo
         }
     }
 
-    public enum ClipOp { Open, Section, Pan, Zoom, Hold, Caption, Overlays, Channel, Contrast }
+    public enum ClipOp { Open, Section, Pan, Zoom, Hold, Caption, Overlays, Channel, Contrast, Segment }
 
     /// <summary>One step of a <see cref="ClipSpec"/>; which fields are set depends on <see cref="Op"/>.</summary>
     public sealed class ClipStep
@@ -89,7 +89,7 @@ namespace Viking.Demo
         /// <summary>open: the location to go to, or null for <see cref="X"/>, <see cref="Y"/>, <see cref="Z"/>.</summary>
         public long? LocationId { get; private set; }
 
-        /// <summary>open: volume pixels and section number.</summary>
+        /// <summary>open: volume pixels and section number; segment: the point painted, in volume pixels on the current section.</summary>
         public double X { get; private set; }
         public double Y { get; private set; }
         public int Z { get; private set; }
@@ -107,7 +107,7 @@ namespace Viking.Demo
         public double Dx { get; private set; }
         public double Dy { get; private set; }
 
-        /// <summary>pan, zoom, hold: frames to write.</summary>
+        /// <summary>pan, zoom, hold: frames to write; segment: frames the proposal is held (its "hold").</summary>
         public int Frames { get; private set; }
 
         /// <summary>caption: text in force from this step on; empty clears it.</summary>
@@ -126,6 +126,18 @@ namespace Viking.Demo
         public double? Black { get; private set; }
         public double? White { get; private set; }
         public double? Gamma { get; private set; }
+
+        /// <summary>segment: the segmentation service address the clip uses (only in this run; nothing is saved).</summary>
+        public string? Endpoint { get; private set; }
+
+        /// <summary>segment: the certificate name to expect when <see cref="Endpoint"/> names the local container (<c>https://localhost:40449</c>), or null.</summary>
+        public string? TlsName { get; private set; }
+
+        /// <summary>segment: the model id the service must report, or null for whatever it serves.</summary>
+        public string? Model { get; private set; }
+
+        /// <summary>segment: radius in volume pixels of the disc painted at <see cref="X"/>, <see cref="Y"/>; null is 20 screen pixels.</summary>
+        public double? Radius { get; private set; }
 
         internal static ClipStep Parse(JObject o, int index)
         {
@@ -199,8 +211,22 @@ namespace Viking.Demo
                         throw new FormatException($"Step {index} (contrast): \"black\" and \"white\" are stored codes, 0 to 255, and \"white\" must be above \"black\".");
                     step.Gamma = OptionalPositive(o, "gamma", index);
                     break;
+                case "segment":
+                    step.Op = ClipOp.Segment;
+                    step.Endpoint = ((string?)o["endpoint"])?.Trim();
+                    if (string.IsNullOrEmpty(step.Endpoint))
+                        throw new FormatException($"Step {index} (segment): \"endpoint\" must be the segmentation service address.");
+                    string? model = ((string?)o["model"])?.Trim();
+                    step.Model = string.IsNullOrEmpty(model) ? null : model;
+                    string? tlsName = ((string?)o["tls_name"])?.Trim();
+                    step.TlsName = string.IsNullOrEmpty(tlsName) ? null : tlsName;
+                    step.X = Number(o, "x", index);
+                    step.Y = Number(o, "y", index);
+                    step.Radius = OptionalPositive(o, "radius", index);
+                    step.Frames = FrameCount(o, index, "hold");
+                    break;
                 default:
-                    throw new FormatException($"Step {index}: unknown op \"{op}\" (open, section, pan, zoom, hold, caption, overlays, channel, contrast).");
+                    throw new FormatException($"Step {index}: unknown op \"{op}\" (open, section, pan, zoom, hold, caption, overlays, channel, contrast, segment).");
             }
 
             return step;
@@ -233,11 +259,11 @@ namespace Viking.Demo
             return value;
         }
 
-        private static int FrameCount(JObject o, int index)
+        private static int FrameCount(JObject o, int index, string name = "frames")
         {
-            long frames = Long(o, "frames", index);
+            long frames = Long(o, name, index);
             if (frames < 1 || frames > 100_000)
-                throw new FormatException($"Step {index}: \"frames\" must be 1 to 100000.");
+                throw new FormatException($"Step {index}: \"{name}\" must be 1 to 100000.");
             return (int)frames;
         }
 

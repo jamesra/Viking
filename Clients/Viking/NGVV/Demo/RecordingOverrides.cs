@@ -21,5 +21,11 @@ namespace Viking.Demo
         /// user saved on this computer (<see cref="CrushContrastStore"/>) is never used while recording.
         /// </summary>
         public static CrushContrastSetting? Contrast { get; set; }
+
+        /// <summary>
+        /// True while a <c>segment</c> step holds its proposal: frames then draw the active command (the painted seed and
+        /// the server's outline), which a capture normally leaves out.
+        /// </summary>
+        public static bool DrawActiveCommand { get; set; }
     }
 }

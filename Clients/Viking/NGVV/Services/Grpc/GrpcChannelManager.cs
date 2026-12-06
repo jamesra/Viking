@@ -32,8 +32,9 @@ namespace Viking.Services.Grpc
             {
                 lock (_lock)
                 {
+                    string channelKey = target.ChannelKey + "|" + TlsTargetNameOverride;
                     if (_channel is null ||
-                        _currentServiceUrl != target.ChannelKey ||
+                        _currentServiceUrl != channelKey ||
                         _channel.State == ChannelState.Shutdown ||
                         _channel.State == ChannelState.TransientFailure)
                     {
@@ -42,7 +43,7 @@ namespace Viking.Services.Grpc
                         // The segmentation server no longer has a cleartext listener, so every
                         // channel is TLS whatever scheme the saved endpoint was written with.
                         _channel = new Channel(target.Target, new SslCredentials(), CreateChannelOptions());
-                        _currentServiceUrl = target.ChannelKey;
+                        _currentServiceUrl = channelKey;
 
                         Trace.WriteLine(target.UpgradedFromPlaintext
                             ? $"Created new shared gRPC channel to {target.Target} with TLS (the saved endpoint \"{_configuration.Endpoint()}\" named plaintext, which the server no longer serves)"
@@ -80,8 +81,16 @@ namespace Viking.Services.Grpc
         /// own connection instead of sharing one process-wide, which is the Grpc.Core analogue of Grpc.Net.Client's
         /// EnableMultipleHttp2Connections (concurrent calls are not all capped by one HTTP/2 connection's stream limit).
         /// </summary>
+        /// <summary>
+        /// The certificate name the TLS check expects instead of the endpoint's host, or null. Only the clip recorder sets it
+        /// (a <c>segment</c> step's <c>tls_name</c>): the workstation that records cannot reach its own public address, so a clip
+        /// names the local container (<c>https://localhost:40449</c>) and the name on its certificate.
+        /// </summary>
+        public static string? TlsTargetNameOverride { get; set; }
+
         internal static ChannelOption[] CreateChannelOptions() =>
         [
+            .. TlsTargetNameOverride is string tlsName ? [new ChannelOption(ChannelOptions.SslTargetNameOverride, tlsName)] : System.Array.Empty<ChannelOption>(),
             new ChannelOption("grpc.keepalive_time_ms", KeepaliveTimeMs),
             new ChannelOption("grpc.keepalive_timeout_ms", 20_000),
             new ChannelOption("grpc.keepalive_permit_without_calls", 0),
