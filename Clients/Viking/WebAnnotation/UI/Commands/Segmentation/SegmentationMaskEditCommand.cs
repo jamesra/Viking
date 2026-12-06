@@ -74,7 +74,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
 
         /// <summary>
         /// Fill of the mask (straight alpha): a light teal, low alpha so the tissue shows through, and a hue that is neither the
-        /// yellow of an annotation being moved nor the green and red of the paint brush.
+        /// yellow of an annotation being moved nor the blue and red of the paint brush.
         /// </summary>
         public static readonly Microsoft.Xna.Framework.Color FillColor = new(0, 200, 225, 70);
 

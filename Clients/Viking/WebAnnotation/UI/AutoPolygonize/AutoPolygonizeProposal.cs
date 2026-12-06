@@ -1404,7 +1404,7 @@ namespace WebAnnotation.UI.AutoPolygonize
         }
 
         /// <summary>
-        /// Green foreground circles matching interactive Segment. The request had no background clicks: the other
+        /// Blue foreground circles matching interactive Segment. The request had no background clicks: the other
         /// structures were sent as background shapes, which are not drawn here. Depth is
         /// disabled so the dots sit above annotations. Radius tracks live downsample.
         /// Drawn only when <see cref="Global.AnnotationSettings.AutoPolygonizeOverlayPrompts"/> is on.
@@ -1412,7 +1412,7 @@ namespace WebAnnotation.UI.AutoPolygonize
         private void DrawPromptOverlays(GraphicsDevice graphicsDevice, VikingXNA.Scene scene)
         {
             double radius = Global.AnnotationSettings.SegmentationPointRadius * scene.Camera.Downsample;
-            EnsurePromptView(ref foregroundPointsView, ForegroundPrompts, Color.Green, radius);
+            EnsurePromptView(ref foregroundPointsView, ForegroundPrompts, Commands.Segmentation.SegmentationCommand.ForegroundPromptColor, radius);
 
             DepthStencilState previous = graphicsDevice.DepthStencilState;
             graphicsDevice.DepthStencilState = DepthStencilState.None;

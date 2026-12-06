@@ -912,7 +912,7 @@ namespace WebAnnotation.UI.AutoPolygonize
         }
 
         /// <summary>
-        /// Preference toggle for green foreground and red background prompt dots.
+        /// Preference toggle for blue foreground and red background prompt dots.
         /// The points are already on each proposal, so this only redraws.
         /// </summary>
         public void OnOverlayPromptsChanged(bool showPrompts)

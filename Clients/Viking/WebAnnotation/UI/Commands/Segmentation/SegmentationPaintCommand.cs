@@ -44,8 +44,11 @@ namespace WebAnnotation.UI.Commands.Segmentation
         private const int MaxCanvasSide = 3072;
         private const int RingSegments = 48;
 
-        /// <summary>Colour of the foreground paint (straight, not premultiplied, alpha).</summary>
-        public static readonly Microsoft.Xna.Framework.Color ForegroundColor = new(0, 200, 60, 120);
+        /// <summary>
+        /// Colour of the foreground paint (straight, not premultiplied, alpha): <see cref="SegmentationCommand.ForegroundPromptColor"/>,
+        /// translucent. Blue stays apart from red, orange and yellow for every common colour-vision type.
+        /// </summary>
+        public static readonly Microsoft.Xna.Framework.Color ForegroundColor = new(20, 110, 255, 130);
 
         /// <summary>Colour of the background paint (straight, not premultiplied, alpha).</summary>
         public static readonly Microsoft.Xna.Framework.Color BackgroundColor = new(230, 40, 40, 120);
@@ -715,7 +718,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
                     ? Microsoft.Xna.Framework.Color.White
                     : mode switch
                     {
-                        PaintMode.Foreground => Microsoft.Xna.Framework.Color.LimeGreen,
+                        PaintMode.Foreground => ForegroundPromptColor,
                         PaintMode.Background => Microsoft.Xna.Framework.Color.Red,
                         _ => Microsoft.Xna.Framework.Color.Yellow,
                     };

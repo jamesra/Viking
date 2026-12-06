@@ -35,7 +35,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
     /// RETIRED: replaced by <see cref="SegmentationPaintCommand"/>, which no caller starts any more. Kept for now because
     /// <see cref="SegmentationPaintCommand"/> derives from it and shares its request, polygonizing and accept code.
     /// Interactive segmentation command that uses AI (SAM2) to segment images based on user-placed points.
-    /// Users place foreground (green) and background (red) points, and the system generates a segmentation mask
+    /// Users place foreground (blue) and background (red) points, and the system generates a segmentation mask
     /// via gRPC, which can then be converted to a polygon annotation.
     /// </summary>
     internal class SegmentationCommand : AnnotationCommandBase, IHelp, IObservableHelp
@@ -44,6 +44,12 @@ namespace WebAnnotation.UI.Commands.Segmentation
         public override string Purpose => "Segment";
 
         #region Constants
+        /// <summary>
+        /// Colour of foreground prompts (points, and the paint brush's paint and ring). Blue, not green: green and the red
+        /// background prompts look alike under deuteranopia and protanopia, and green paint vanished on an orange proposal.
+        /// </summary>
+        internal static readonly Color ForegroundPromptColor = Color.DodgerBlue;
+
         private const int DEFAULT_DEBOUNCE_MS = 500;
 
         /// <summary>
@@ -147,7 +153,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
 
         /// <summary>
         /// Adjacent-section members of the same structure sit on the selected circle's center.
-        /// They must not get an avoid mark or SAM2 sees a red+green stack at the same pixel.
+        /// They must not get an avoid mark or SAM2 sees a red+blue stack at the same pixel.
         /// </summary>
         private readonly long? structureIdToExcludeFromBackgroundPoints;
 
@@ -211,8 +217,8 @@ namespace WebAnnotation.UI.Commands.Segmentation
         /// <summary>The prompt gestures: points, finalizing and deleting points.</summary>
         public static readonly HelpEntry[] MouseHelp =
         [
-            HelpEntry.For(HelpInput.LeftClick, "Add foreground point (green)"),
-            HelpEntry.For(HelpInput.LeftDoubleClick, "Finalize and create annotation", where: "on a green point"),
+            HelpEntry.For(HelpInput.LeftClick, "Add foreground point (blue)"),
+            HelpEntry.For(HelpInput.LeftDoubleClick, "Finalize and create annotation", where: "on a blue point"),
             HelpEntry.For(HelpInput.MiddleClick, "Remove nearest point"),
             HelpEntry.For(HelpInput.RightClick, "Add background point (red)"),
             HelpEntry.For(HelpInput.LeftClick, "Delete foreground point", HelpModifiers.Ctrl),
@@ -514,7 +520,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
             // Initialize point views to empty if they don't exist
             if (foregroundPointsView == null)
             {
-                foregroundPointsView = new PointSetView(Color.Green, WebAnnotation.Global.AnnotationSettings.SegmentationPointRadius * Parent.Downsample)
+                foregroundPointsView = new PointSetView(ForegroundPromptColor, WebAnnotation.Global.AnnotationSettings.SegmentationPointRadius * Parent.Downsample)
                 {
                     Points = []
                 };
@@ -723,8 +729,8 @@ namespace WebAnnotation.UI.Commands.Segmentation
         }
 
         /// <summary>
-        /// Left double-click finalizes: the click must land on a green point and inside a segmented polygon.
-        /// A single click on a green point only repeats the overlap check in <see cref="HandlePointAddition"/>
+        /// Left double-click finalizes: the click must land on a blue point and inside a segmented polygon.
+        /// A single click on a blue point only repeats the overlap check in <see cref="HandlePointAddition"/>
         /// and changes nothing, so the first click of a double-click never adds a stray point.
         /// </summary>
         protected override void OnMouseDoubleClick(object sender, MouseEventArgs e)
@@ -753,13 +759,13 @@ namespace WebAnnotation.UI.Commands.Segmentation
         /// </summary>
         public static readonly HelpEntry[] PenHelp =
         [
-            HelpEntry.For(HelpInput.PenContact, "Tap to add a foreground point (green); hold the barrel button for a background point (red)"),
-            HelpEntry.For(HelpInput.PenContact, "Accept that result", where: "on a green point inside a result"),
+            HelpEntry.For(HelpInput.PenContact, "Tap to add a foreground point (blue); hold the barrel button for a background point (red)"),
+            HelpEntry.For(HelpInput.PenContact, "Accept that result", where: "on a blue point inside a result"),
             HelpEntry.For(HelpInput.PenContact, "Remove the point", where: "on any other point"),
         ];
 
         /// <summary>
-        /// A pen tap: on a green point inside a result it accepts that result (the mouse's double-click), on any other point
+        /// A pen tap: on a blue point inside a result it accepts that result (the mouse's double-click), on any other point
         /// it removes the point, elsewhere it adds a foreground point, or a background point with the barrel button held. The
         /// first tap also shows the pen buttons (accept, skip), as the paint command does.
         /// </summary>
@@ -800,7 +806,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
         }
 
         /// <summary>
-        /// A hovering pen gets the mouse's hover: the result under a green point lights up. The base command's cancel on a
+        /// A hovering pen gets the mouse's hover: the result under a blue point lights up. The base command's cancel on a
         /// barrel press is not wanted while placing points: the barrel picks a background point (the red X cancels).
         /// </summary>
         protected override void OnPenMove(object sender, PenEventArgs e)
@@ -1686,7 +1692,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
             backgroundPointsView?.Alpha = (float)(0.64 + backgroundPulse * 0.33); // Range: 0.0 to 1.0
             backgroundPointsView?.Draw(graphicsDevice, scene, OverlayStyle.Alpha);
 
-            // Draw foreground points (green circles) with pulsing alpha
+            // Draw foreground points (blue circles) with pulsing alpha
             foregroundPointsView?.Alpha = (float)(0.64 + foregroundPulse * 0.33); // Range: 0.0 to 1.0
             foregroundPointsView?.Draw(graphicsDevice, scene, OverlayStyle.Alpha);
 

@@ -1247,7 +1247,7 @@ namespace WebAnnotation
             }
 
             /// <summary>
-            /// Green foreground and red background clicks on auto-polygonize proposals.
+            /// Blue foreground and red background clicks on auto-polygonize proposals.
             /// Debug builds start on until the user toggles this. After a toggle the choice
             /// is saved and copied into the next Viking version. Independent of the mask overlay.
             /// </summary>
