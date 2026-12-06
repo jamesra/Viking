@@ -24,8 +24,6 @@ secrets.json
 .env.*
 !.env.Development
 !.env.Production
-!.env.All.Development
-!.env.All.Production
 tempkey.jwk
 **/tempkey.jwk
 **/DataProtectionKeys/*.xml
