@@ -328,6 +328,118 @@ namespace ConnectomeDataModelCoreTests
             Assert.Equal(0, table.Queries);
         }
 
+        /// <summary>Structures 1-4 are type 10 and 5-9 type 20, so a link 3 -> 8 is from type 10 to type 20.</summary>
+        private static long TwoTypes(long id) => id < 5 ? 10 : 20;
+
+        /// <summary>
+        /// Decision record 0004: a row (S, T) allows S -> T whatever the link's own Bidirectional flag; a row with
+        /// Bidirectional set also allows T -> S; a directional row does not allow its reverse, and a row of other types allows nothing.
+        /// </summary>
+        [Theory]
+        [InlineData(10, 20, false, false, true)]
+        [InlineData(10, 20, false, true, true)]
+        [InlineData(10, 20, true, false, true)]
+        [InlineData(20, 10, true, false, true)]
+        [InlineData(20, 10, true, true, true)]
+        [InlineData(20, 10, false, false, false)]
+        [InlineData(20, 10, false, true, false)]
+        [InlineData(10, 10, true, false, false)]
+        [InlineData(20, 20, true, false, false)]
+        public async Task CreateIsAllowedOnlyByAMatchingPermittedRow(long rowSource, long rowTarget, bool rowBidirectional, bool linkBidirectional, bool allowed)
+        {
+            var saves = new CaptureSaves();
+            using var db = NewContext(saves, new FakeLinkTable { TypeOf = TwoTypes, Permitted = new[] { (rowSource, rowTarget, rowBidirectional) } });
+            var service = new StructureService(db, NullLogger<StructureService>.Instance);
+
+            var create = service.CreateStructureLink(new CreateStructureLinkRequest { NewLink = Link(3, 8, linkBidirectional) }, new TestCallContext());
+
+            if (allowed)
+            {
+                await create;
+                Assert.Equal(1, saves.Count);
+            }
+            else
+            {
+                var ex = await Assert.ThrowsAsync<RpcException>(() => create);
+                Assert.Equal(StatusCode.FailedPrecondition, ex.StatusCode);
+                Assert.Equal(0, saves.Count);
+            }
+        }
+
+        [Fact]
+        public async Task CreateOfANonPermittedPairNamesTheStructuresAndBothTypes()
+        {
+            var table = new FakeLinkTable { TypeOf = TwoTypes, Permitted = Array.Empty<(long, long, bool)>() };
+            using var db = NewContext(new CaptureSaves(), table);
+            var service = new StructureService(db, NullLogger<StructureService>.Instance);
+
+            var ex = await Assert.ThrowsAsync<RpcException>(() => service.CreateStructureLink(
+                new CreateStructureLinkRequest { NewLink = Link(3, 8) }, new TestCallContext()));
+
+            Assert.Equal(StatusCode.FailedPrecondition, ex.StatusCode);
+            Assert.Equal("Structure link 3 -> 8 is not permitted: no PermittedStructureLink allows structure type 'Type10' (10) to link to 'Type20' (20)",
+                ex.Status.Detail);
+            Assert.Equal((1, 1, 1), (table.StructureQueries, table.PermittedQueries, table.TypeQueries));
+        }
+
+        /// <summary>A permitted create looks the rows up once and does not read type names.</summary>
+        [Fact]
+        public async Task CreateOfAPermittedPairReadsPermittedLinksOnceAndNoTypeNames()
+        {
+            var table = new FakeLinkTable();
+            using var db = NewContext(new CaptureSaves(), table);
+            var service = new StructureService(db, NullLogger<StructureService>.Instance);
+
+            await service.CreateStructureLink(new CreateStructureLinkRequest { NewLink = Link(3, 8) }, new TestCallContext());
+
+            Assert.Equal((1, 0), (table.PermittedQueries, table.TypeQueries));
+        }
+
+        /// <summary>A stored pair stays AlreadyExists even when its types are no longer permitted: existing links are not judged.</summary>
+        [Fact]
+        public async Task CreateOfAStoredNonPermittedPairIsStillAlreadyExists()
+        {
+            var table = new FakeLinkTable(Stored(3, 8)) { TypeOf = TwoTypes, Permitted = Array.Empty<(long, long, bool)>() };
+            using var db = NewContext(new CaptureSaves(), table);
+            var service = new StructureService(db, NullLogger<StructureService>.Instance);
+
+            var ex = await Assert.ThrowsAsync<RpcException>(() => service.CreateStructureLink(
+                new CreateStructureLinkRequest { NewLink = Link(3, 8) }, new TestCallContext()));
+
+            Assert.Equal(StatusCode.AlreadyExists, ex.StatusCode);
+        }
+
+        [Fact]
+        public async Task UpdateLinksWithOneNonPermittedInsertSavesNothing()
+        {
+            var saves = new CaptureSaves();
+            var table = new FakeLinkTable { TypeOf = TwoTypes, Permitted = new[] { (10L, 10L, false), (10L, 20L, false) } };
+            using var db = NewContext(saves, table);
+            var service = new StructureService(db, NullLogger<StructureService>.Instance);
+
+            var ex = await Assert.ThrowsAsync<RpcException>(() => service.UpdateLinks(
+                Request(Link(1, 2), Link(3, 8), Link(8, 3), Link(4, 6)), new TestCallContext()));
+
+            Assert.Equal(StatusCode.FailedPrecondition, ex.StatusCode);
+            Assert.StartsWith("Structure link 8 -> 3 is not permitted", ex.Status.Detail);
+            Assert.Equal(0, saves.Count);
+        }
+
+        /// <summary>Existing links stay: updating a stored link of a pair no row permits still saves.</summary>
+        [Fact]
+        public async Task UpdateLinksOfAStoredNonPermittedLinkStillSaves()
+        {
+            var saves = new CaptureSaves();
+            var table = new FakeLinkTable(Stored(3, 8)) { TypeOf = TwoTypes, Permitted = Array.Empty<(long, long, bool)>() };
+            using var db = NewContext(saves, table);
+            var service = new StructureService(db, NullLogger<StructureService>.Instance);
+
+            await service.UpdateLinks(Request(Link(3, 8, true, "new")), new TestCallContext());
+
+            Assert.Equal(new[] { (EntityState.Modified, 3L, 8L, true, "new") }, saves.Links);
+            Assert.Equal(0, table.PermittedQueries);
+        }
+
         [Fact]
         public async Task SelfMergeIsRefusedBeforeAnyQueryOrProcedure()
         {
@@ -707,9 +819,19 @@ namespace ConnectomeDataModelCoreTests
             /// <summary>Stored locations: 1 to 9 by default, so a test names a missing location with 98 or 99.</summary>
             public Func<long, bool> LocationExists { get; init; } = id => id is >= 1 and <= 9;
 
+            /// <summary>Each structure's TypeID: type 1 for all by default.</summary>
+            public Func<long, long> TypeOf { get; init; } = _ => 1L;
+
+            /// <summary>Stored PermittedStructureLink rows, all returned by any query: (1, 1) by default, so links between default structures are allowed.</summary>
+            public (long Source, long Target, bool Bidirectional)[] Permitted { get; init; } = { (1, 1, false) };
+
             public int Queries { get; private set; }
 
-            public int LinkQueries => Queries - StructureQueries - LocationQueries;
+            public int LinkQueries => Queries - StructureQueries - LocationQueries - PermittedQueries - TypeQueries;
+
+            public int PermittedQueries { get; private set; }
+
+            public int TypeQueries { get; private set; }
 
             public int StructureQueries { get; private set; }
 
@@ -742,6 +864,32 @@ namespace ConnectomeDataModelCoreTests
                 {
                     LocationQueries++;
                     return ExistingIds(table, Assert.Single(columns), command, LocationExists);
+                }
+
+                if (command.CommandText.Contains("FROM [PermittedStructureLink] AS", StringComparison.Ordinal))
+                {
+                    PermittedQueries++;
+                    foreach (var column in columns)
+                        table.Columns.Add(column, column == "Bidirectional" ? typeof(bool) : typeof(long));
+                    foreach (var row in Permitted)
+                        table.Rows.Add(columns.Select(c => c switch
+                        {
+                            "SourceTypeID" => row.Source,
+                            "TargetTypeID" => row.Target,
+                            "Bidirectional" => (object)row.Bidirectional,
+                            _ => throw new InvalidOperationException($"Unexpected PermittedStructureLink column {c}")
+                        }).ToArray());
+                    return ValueTask.FromResult(InterceptionResult<DbDataReader>.SuppressWithResult(table.CreateDataReader()));
+                }
+
+                if (command.CommandText.Contains("FROM [StructureType] AS", StringComparison.Ordinal))
+                {
+                    TypeQueries++;
+                    table.Columns.Add("ID", typeof(long));
+                    table.Columns.Add("Name", typeof(string));
+                    foreach (var id in command.Parameters.Cast<DbParameter>().Select(p => Convert.ToInt64(p.Value)).Distinct())
+                        table.Rows.Add(id, $"Type{id}".PadRight(128)); // nchar(128), padded as SQL Server returns it
+                    return ValueTask.FromResult(InterceptionResult<DbDataReader>.SuppressWithResult(table.CreateDataReader()));
                 }
 
                 var rows = _rows.AsEnumerable();
@@ -791,7 +939,7 @@ namespace ConnectomeDataModelCoreTests
             {
                 "ID" => id,
                 "ParentID" => Parents.TryGetValue(id, out var parent) ? (object)parent : DBNull.Value,
-                "TypeID" => 1L,
+                "TypeID" => TypeOf(id),
                 "Confidence" => 0.5,
                 "Verified" => false,
                 "Username" => "someone",

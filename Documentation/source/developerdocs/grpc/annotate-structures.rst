@@ -53,7 +53,7 @@ Links and networks
    * - RPC
      - Behavior
    * - ``CreateStructureLink``
-     - Inserts one ``StructureLink``. The type pair must be allowed by :doc:`permitted-structure-links`.
+     - Inserts one ``StructureLink``. The pair of structure types must be allowed by :doc:`permitted-structure-links`; otherwise the call fails with ``FAILED_PRECONDITION`` naming both types, and nothing is saved. Links stored before the rule was enforced stay.
    * - ``DeleteStructureLink``
      - Removes the edge ``source_id`` to ``target_id``.
    * - ``GetLinkedStructures``
@@ -65,7 +65,7 @@ Links and networks
    * - ``GetStructureLinksInNetwork``
      - The link rows inside the same hop radius.
    * - ``UpdateLinks``
-     - Writes a batch of ``StructureLink`` rows.
+     - Writes a batch of ``StructureLink`` rows: updates the stored links and inserts the others. Each link to insert must be allowed by :doc:`permitted-structure-links`; one that is not fails the whole batch with ``FAILED_PRECONDITION``.
 
 ``num_hops`` is the number of edges to walk. Zero returns the seeds only.
 

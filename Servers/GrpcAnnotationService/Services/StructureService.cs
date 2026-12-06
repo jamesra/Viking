@@ -548,7 +548,8 @@ namespace gRPCAnnotationService
         /// <summary>
         /// Creates one link. Throws InvalidArgument when the request carries no link or source and target are the same
         /// structure, NotFound, naming the missing IDs, when either structure does not exist, and then AlreadyExists,
-        /// naming the pair and leaving the stored link unchanged, when a link with that source and target is stored;
+        /// naming the pair and leaving the stored link unchanged, when a link with that source and target is stored, and
+        /// FailedPrecondition, naming both structure types, when no PermittedStructureLink row allows the pair of types;
         /// none of them saves anything.
         /// The reverse of a stored link is left to the database's reciprocal-link trigger, which refuses it with
         /// FailedPrecondition.
@@ -562,10 +563,11 @@ namespace gRPCAnnotationService
                     ?? throw new RpcException(new Status(StatusCode.InvalidArgument, "A structure link is required"));
                 if (link.SourceId == link.TargetId)
                     throw new RpcException(new Status(StatusCode.InvalidArgument, "A structure cannot link to itself"));
-                await ThrowIfStructuresMissingAsync(new[] { link.SourceId, link.TargetId }, ct);
+                var typeById = await ThrowIfStructuresMissingAsync(new[] { link.SourceId, link.TargetId }, ct);
                 if (await _context.StructureLinks.FindAsync(new object[] { link.SourceId, link.TargetId }, ct) != null)
                     throw new RpcException(new Status(StatusCode.AlreadyExists,
                         $"Structure link already exists: {link.SourceId} -> {link.TargetId}"));
+                await ThrowIfLinksNotPermittedAsync(new[] { link }, typeById, ct);
 
                 var row = new EfStructureLink
                 {
@@ -590,7 +592,9 @@ namespace gRPCAnnotationService
         /// <summary>
         /// Upsert by (SourceId, TargetId): updates Bidirectional and Tags on an existing link, inserts a missing one. Returns an empty response.
         /// All or nothing: a row linking a structure to itself refuses the whole request with InvalidArgument before anything is read or saved,
-        /// and a row to insert that names a missing structure refuses it with NotFound, naming the missing IDs, before anything is saved.
+        /// a row to insert that names a missing structure refuses it with NotFound, naming the missing IDs, and a row to insert whose
+        /// structure types no PermittedStructureLink row allows refuses it with FailedPrecondition, before anything is saved.
+        /// Rows that update a stored link are not checked against PermittedStructureLink.
         /// When a pair appears more than once, its last row wins, as applying the rows in order would leave it.
         /// </summary>
         public override async Task<UpdateStructureLinksResponse> UpdateLinks(UpdateStructureLinksRequest request, ServerCallContext context)
@@ -628,7 +632,8 @@ namespace gRPCAnnotationService
                     }
                 }
 
-                await ThrowIfStructuresMissingAsync(requested.Values.SelectMany(l => new[] { l.SourceId, l.TargetId }), ct);
+                var typeById = await ThrowIfStructuresMissingAsync(requested.Values.SelectMany(l => new[] { l.SourceId, l.TargetId }), ct);
+                await ThrowIfLinksNotPermittedAsync(requested.Values, typeById, ct);
                 foreach (var link in requested.Values)
                 {
                     await _context.StructureLinks.AddAsync(new EfStructureLink
@@ -916,20 +921,61 @@ namespace gRPCAnnotationService
         /// save of a link naming it as a generic Unknown failure, FK_Structure_Structure the save of a new structure under
         /// it, and dbo.MergeStructures would fail on the Location foreign key or silently do nothing. No IDs cost no query.
         /// </summary>
-        private async Task ThrowIfStructuresMissingAsync(IEnumerable<long> ids, CancellationToken ct)
+        /// <returns>The structure type ID of each of <paramref name="ids"/>, read in the same query.</returns>
+        private async Task<Dictionary<long, long>> ThrowIfStructuresMissingAsync(IEnumerable<long> ids, CancellationToken ct)
         {
             var named = ids.Distinct().ToArray();
+            var typeById = new Dictionary<long, long>();
             if (named.Length == 0)
-                return;
+                return typeById;
 
-            var live = new HashSet<long>();
             foreach (var chunk in named.DistinctChunk())
-                live.UnionWith(await _context.Structures.AsNoTracking()
-                    .Where(s => chunk.Contains(s.Id)).Select(s => s.Id).ToListAsync(ct));
+                foreach (var row in await _context.Structures.AsNoTracking()
+                    .Where(s => chunk.Contains(s.Id)).Select(s => new { s.Id, s.TypeId }).ToListAsync(ct))
+                    typeById[row.Id] = row.TypeId;
 
-            var missing = named.Where(id => !live.Contains(id)).ToArray();
+            var missing = named.Where(id => !typeById.ContainsKey(id)).ToArray();
             if (missing.Length > 0)
                 throw new RpcException(new Status(StatusCode.NotFound, $"Structures not found: {string.Join(", ", missing)}"));
+            return typeById;
+        }
+
+        /// <summary>
+        /// Throws FailedPrecondition, naming the structures and both structure types, for the first of
+        /// <paramref name="links"/> whose type pair the PermittedStructureLink table does not allow (decision record
+        /// 0004). A row (S, T) allows a link from a type-S structure to a type-T structure, bidirectional or not; a row
+        /// with Bidirectional set also allows T to S. Types match exactly: a parent type's row does not cover its
+        /// children. Links already stored are not checked here; callers pass only links they are about to insert.
+        /// </summary>
+        /// <param name="typeById">Each structure's type ID, from <see cref="ThrowIfStructuresMissingAsync"/>.</param>
+        private async Task ThrowIfLinksNotPermittedAsync(IReadOnlyCollection<ProtoStructureLink> links,
+            IReadOnlyDictionary<long, long> typeById, CancellationToken ct)
+        {
+            if (links.Count == 0)
+                return;
+
+            var types = links.SelectMany(l => new[] { typeById[l.SourceId], typeById[l.TargetId] }).Distinct().ToArray();
+            var permitted = new HashSet<(long Source, long Target)>();
+            foreach (var row in await _context.PermittedStructureLinks.AsNoTracking()
+                .Where(p => types.Contains(p.SourceTypeId) && types.Contains(p.TargetTypeId)).ToListAsync(ct))
+            {
+                permitted.Add((row.SourceTypeId, row.TargetTypeId));
+                if (row.Bidirectional)
+                    permitted.Add((row.TargetTypeId, row.SourceTypeId));
+            }
+
+            var refused = links.FirstOrDefault(l => !permitted.Contains((typeById[l.SourceId], typeById[l.TargetId])));
+            if (refused == null)
+                return;
+
+            long sourceType = typeById[refused.SourceId], targetType = typeById[refused.TargetId];
+            var names = await _context.StructureTypes.AsNoTracking()
+                .Where(t => t.Id == sourceType || t.Id == targetType).Select(t => new { t.Id, t.Name })
+                .ToDictionaryAsync(t => t.Id, t => t.Name?.Trim(), ct);
+            string Describe(long type) => names.TryGetValue(type, out var name) ? $"'{name}' ({type})" : $"({type})";
+            throw new RpcException(new Status(StatusCode.FailedPrecondition,
+                $"Structure link {refused.SourceId} -> {refused.TargetId} is not permitted: no PermittedStructureLink allows " +
+                $"structure type {Describe(sourceType)} to link to {Describe(targetType)}"));
         }
 
         /// <summary>Builds the [dbo].[integer_list] table valued parameter the network procedures take. Repeated ids are sent once: the type's ID column is a PRIMARY KEY, so a duplicate would fail the whole call (error 2627).</summary>

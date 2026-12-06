@@ -693,7 +693,7 @@ namespace ConnectomeDataModelCoreTests
                     LocationQueries++;
                 var rows = table switch
                 {
-                    "Structure" => Structures.Where(keys.Contains).Select(id => Row(("ID", id))),
+                    "Structure" => Structures.Where(keys.Contains).Select(id => Row(("ID", id), ("TypeID", 1L))),
                     "StructureType" => StructureTypes.Where(keys.Contains).Select(id => Row(("ID", id))),
                     "Location" => LocationZ.Where(l => keys.Contains(l.Key))
                         .Select(l => Row(("ID", l.Key), ("Z", l.Value))),
@@ -728,7 +728,7 @@ namespace ConnectomeDataModelCoreTests
 
             private static Type ColumnType(string column) => column switch
             {
-                "ID" or "A" or "B" or "Z" or "AZ" or "BZ" => typeof(long),
+                "ID" or "TypeID" or "A" or "B" or "Z" or "AZ" or "BZ" => typeof(long),
                 "Created" or "DeletedOn" => typeof(DateTime),
                 "Username" => typeof(string),
                 _ => throw new InvalidOperationException($"Unexpected column {column}")

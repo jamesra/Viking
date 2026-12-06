@@ -9,7 +9,7 @@ Package: ``Viking.AnnotationServiceTypes.gRPC.V1``
 
 Host: GrpcAnnotationService
 
-Schema rules for which structure types may be linked. ``AnnotateStructures.CreateStructureLink`` rejects a pair that is not permitted. The row shape is ``PermittedStructureLink`` on :doc:`shared-types`: ``source_type_id``, ``target_type_id``, and ``bidirectional``.
+Schema rules for which structure types may be linked. ``AnnotateStructures.CreateStructureLink``, and ``AnnotateStructures.UpdateLinks`` for the links it inserts, refuse a link whose types are not permitted with ``FAILED_PRECONDITION``. A row (source type, target type) allows links from a structure of the source type to one of the target type; a row with ``bidirectional`` set also allows the reverse. Types match exactly: a row for a parent type does not cover its child types. Links already stored are not checked (decision record :doc:`/decisions/0004-enforce-permitted-structure-links`). The row shape is ``PermittedStructureLink`` on :doc:`shared-types`: ``source_type_id``, ``target_type_id``, and ``bidirectional``.
 
 RPCs
 ====

@@ -667,6 +667,14 @@ namespace WebAnnotationModel.gRPC.Tests
                 aId = await CreateStructure("link-a");
                 bId = await CreateStructure("link-b");
 
+                // A new type has no PermittedStructureLink row, so the service refuses the link until one is added.
+                var refused = Assert.ThrowsAsync<RpcException>(() => structuresClient.CreateStructureLinkAsync(new CreateStructureLinkRequest
+                {
+                    NewLink = new StructureLink { SourceId = aId.Value, TargetId = bId.Value, Bidirectional = true }
+                }).ResponseAsync);
+                Assert.That(refused.StatusCode, Is.EqualTo(StatusCode.FailedPrecondition));
+
+                await PermitLinksWithinTypeAsync(channel, createdType.Result.Id);
                 var link = await structuresClient.CreateStructureLinkAsync(new CreateStructureLinkRequest
                 {
                     NewLink = new StructureLink
@@ -715,6 +723,7 @@ namespace WebAnnotationModel.gRPC.Tests
                     catch (RpcException) { }
                 }
 
+                await RemovePermittedLinksWithinTypeAsync(channel, createdType.Result.Id);
                 try
                 {
                     await typesClient.UpdateAsync(new UpdateStructureTypesRequest
@@ -777,6 +786,7 @@ namespace WebAnnotationModel.gRPC.Tests
                 childA = await CreateStructure("net-child-a", parentA);
                 childB = await CreateStructure("net-child-b", parentB);
 
+                await PermitLinksWithinTypeAsync(channel, createdType.Result.Id);
                 await structuresClient.CreateStructureLinkAsync(new CreateStructureLinkRequest
                 {
                     NewLink = new StructureLink
@@ -825,6 +835,7 @@ namespace WebAnnotationModel.gRPC.Tests
                     catch (RpcException) { }
                 }
 
+                await RemovePermittedLinksWithinTypeAsync(channel, createdType.Result.Id);
                 try
                 {
                     await typesClient.UpdateAsync(new UpdateStructureTypesRequest
@@ -3289,6 +3300,7 @@ namespace WebAnnotationModel.gRPC.Tests
                 aId = await CreateStructure("upd-a");
                 bId = await CreateStructure("upd-b");
 
+                await PermitLinksWithinTypeAsync(channel, createdType.Result.Id);
                 await structuresClient.CreateStructureLinkAsync(new CreateStructureLinkRequest
                 {
                     NewLink = new StructureLink
@@ -3347,6 +3359,7 @@ namespace WebAnnotationModel.gRPC.Tests
                     catch (RpcException) { }
                 }
 
+                await RemovePermittedLinksWithinTypeAsync(channel, createdType.Result.Id);
                 try
                 {
                     await typesClient.UpdateAsync(new UpdateStructureTypesRequest
@@ -3757,6 +3770,7 @@ namespace WebAnnotationModel.gRPC.Tests
 
                 (aId, locA) = await CreateWithPoint("sec-link-a", 21, 21);
                 (bId, locB) = await CreateWithPoint("sec-link-b", 22, 22);
+                await PermitLinksWithinTypeAsync(channel, createdType.Result.Id);
                 await structuresClient.CreateStructureLinkAsync(new CreateStructureLinkRequest
                 {
                     NewLink = new StructureLink
@@ -3839,6 +3853,7 @@ namespace WebAnnotationModel.gRPC.Tests
                     catch (RpcException) { }
                 }
 
+                await RemovePermittedLinksWithinTypeAsync(channel, createdType.Result.Id);
                 try
                 {
                     await typesClient.UpdateAsync(new UpdateStructureTypesRequest
@@ -3878,6 +3893,38 @@ namespace WebAnnotationModel.gRPC.Tests
             Assert.That(token.IsError, Is.False, token.Error);
             Assert.That(token.AccessToken, Is.Not.Null.And.Not.Empty);
             return token.AccessToken;
+        }
+
+        /// <summary>
+        /// Adds the bidirectional PermittedStructureLink (type, type), so the test may link structures of its own type:
+        /// the service refuses links no PermittedStructureLink row allows.
+        /// </summary>
+        private static async Task PermitLinksWithinTypeAsync(GrpcChannel channel, long typeId) =>
+            await new PermittedStructureLinks.PermittedStructureLinksClient(channel).CreatePermittedStructureLinkAsync(
+                new CreatePermittedStructureLinkRequest
+                {
+                    NewObj = new PermittedStructureLink { SourceTypeId = typeId, TargetTypeId = typeId, Bidirectional = true }
+                });
+
+        /// <summary>Removes the row <see cref="PermitLinksWithinTypeAsync"/> added, so the type can be deleted; refusals are ignored (cleanup).</summary>
+        private static async Task RemovePermittedLinksWithinTypeAsync(GrpcChannel channel, long typeId)
+        {
+            try
+            {
+                await new PermittedStructureLinks.PermittedStructureLinksClient(channel).UpdatePermittedStructureLinksAsync(
+                    new UpdatePermittedStructureLinksRequest
+                    {
+                        Changes =
+                        {
+                            new PermittedStructureLinkChange
+                            {
+                                Action = DBAction.Delete,
+                                Result = new PermittedStructureLink { SourceTypeId = typeId, TargetTypeId = typeId, Bidirectional = true }
+                            }
+                        }
+                    });
+            }
+            catch (RpcException) { }
         }
 
         private GrpcChannel CreateAuthenticatedChannel(string accessToken)
