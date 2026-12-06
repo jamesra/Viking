@@ -169,63 +169,6 @@ namespace LocalBookmarks
 
         #endregion
 
-        public ContextMenuStrip BuildMenuFor(IContextMenu Obj, ContextMenuStrip Menu)
-        {
-            Menu ??= new ContextMenuStrip();
-
-            // Add a default menu item
-            ToolStripMenuItem addBookmarkItem = new("Add Bookmark");
-            addBookmarkItem.Click += (sender, e) => State.ViewerControl.CommandQueue.EnqueueCommand(typeof(CreateBookmarkCommand), State.ViewerControl, Global.TargetFolderForNewBookmark());
-            Menu.Items.Add(addBookmarkItem);
-
-            // If the object provides its own context menu, merge it
-            if (Obj?.ContextMenu != null)
-            {
-                foreach (ToolStripItem item in Obj.ContextMenu.Items)
-                {
-                    // Create a copy of the item
-                    if (item is ToolStripMenuItem menuItem)
-                    {
-                        Menu.Items.Add(CloneToolStripMenuItem(menuItem));
-                    }
-                    else if (item is ToolStripSeparator)
-                    {
-                        Menu.Items.Add(new ToolStripSeparator());
-                    }
-                }
-            }
-
-            return Menu;
-        }
-
-        private ToolStripMenuItem CloneToolStripMenuItem(ToolStripMenuItem original)
-        {
-            ToolStripMenuItem clone = new(original.Text)
-            {
-                Enabled = original.Enabled,
-                Checked = original.Checked,
-                Tag = original.Tag
-            };
-
-            // Clone event handlers by invoking the original handler when the new one is clicked
-            clone.Click += (sender, e) => original.PerformClick();
-
-            // Clone sub-menu items recursively
-            foreach (ToolStripItem subItem in original.DropDownItems)
-            {
-                if (subItem is ToolStripMenuItem subMenuItem)
-                {
-                    clone.DropDownItems.Add(CloneToolStripMenuItem(subMenuItem));
-                }
-                else if (subItem is ToolStripSeparator)
-                {
-                    clone.DropDownItems.Add(new ToolStripSeparator());
-                }
-            }
-
-            return clone;
-        }
-
         public ContextMenuStrip BuildMenuFor(object Obj, ContextMenuStrip Menu)
         {
             if (Obj is null)

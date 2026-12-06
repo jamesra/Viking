@@ -21,6 +21,13 @@ namespace MeasurementExtension
         internal static SILengthUnits _UnitOfMeasure;
         public static SILengthUnits UnitOfMeasure => _UnitOfMeasure;
 
+        /// <summary>
+        /// True once the volume's Scale element was read or the user set a scale (Set Scale). Until then UnitsPerPixel is
+        /// 1 with no real unit, so the scale bar is hidden and measurements are shown in pixels.
+        /// </summary>
+        internal static bool _ScaleKnown;
+        public static bool ScaleKnown => _ScaleKnown;
+
         public static LengthMeasurement PixelWidth => new(Global.UnitOfMeasure, Global.UnitsPerPixel);
 
         #region IInitExtensions Members
@@ -111,6 +118,7 @@ namespace MeasurementExtension
                     try
                     {
                         Global._UnitOfMeasure = (SIMeasurement.SILengthUnits)Enum.Parse(typeof(SIMeasurement.SILengthUnits), EndpointAttribute.Value);
+                        Global._ScaleKnown = true;
                     }
                     catch (ArgumentNullException)
                     {

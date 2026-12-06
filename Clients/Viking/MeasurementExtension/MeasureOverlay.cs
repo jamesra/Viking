@@ -54,7 +54,8 @@ namespace MeasurementExtension
 
         public void Draw(GraphicsDevice graphicsDevice, Scene scene, Texture BackgroundLuma, Texture BackgroundColors, ref int NextStencilValue)
         {
-            if (!Measurement.Properties.Settings.Default.ShowScaleBar || Parent is null)
+            // No scale bar without a known scale: it would read in yoctometres (Docs RC 2026-12-06).
+            if (!Measurement.Properties.Settings.Default.ShowScaleBar || Parent is null || !Global.ScaleKnown)
                 return;
 
             double ViewWidthInPixels = scene.VisibleWorldBounds.Width;
