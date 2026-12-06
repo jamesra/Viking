@@ -48,6 +48,12 @@ namespace ConnectomeDataModelCoreTests
     /// that file must be on the build list) and <c>minimal-schema.sql</c>. Trigger bodies are not compared.
     /// </para>
     /// <para>
+    /// Indexes are compared between the update script (<see cref="ReplayIndexes"/>) and the <c>CREATE INDEX</c> statements
+    /// in the built <c>dbo/Tables/*.sql</c> files, by table and name, kind (UNIQUE, CLUSTERED, NONCLUSTERED, SPATIAL), key
+    /// columns in order with their direction, and INCLUDE columns. Index options (fill factor, spatial grid and bounding
+    /// box, filegroup) are not compared, and <c>minimal-schema.sql</c>, which creates almost no indexes, is left out.
+    /// </para>
+    /// <para>
     /// What the CREATE TABLE parser handles: <c>CREATE TABLE [dbo].[Name] ( ... )</c> (the <c>dbo.</c> and
     /// the brackets are optional), column names with or without brackets, one type per column (optionally
     /// <c>(n)</c>, <c>(max)</c> or <c>(p,s)</c>, optionally <c>[sys].</c>-qualified), and an explicit
@@ -55,7 +61,7 @@ namespace ConnectomeDataModelCoreTests
     /// session settings). Computed columns (<c>AS expr [PERSISTED]</c>) compare by expression text with
     /// whitespace, brackets, parentheses and case removed, not by type, because SQL Server stores the
     /// expression re-bracketed and re-parenthesised; a change that only moves parentheses is not seen.
-    /// Table-level constraints, defaults, identity, indexes, extended properties,
+    /// Table-level constraints, defaults, identity, indexes (checked separately, see above), extended properties,
     /// statistics, the <c>graph</c> schema and the <c>UserActivity</c> view are not compared. <c>--</c> and
     /// <c>/* */</c> comments are removed before parsing, so a comment sign inside a string literal in a
     /// table definition would be misread. <c>float(53)</c> and <c>float</c> are the same type, and so are
@@ -146,6 +152,12 @@ namespace ConnectomeDataModelCoreTests
         {
             [$"function WeightedStructureCenters3D only in {UpdateScript}, not in {SqlProject}"] = NoSqlProjectFile,
         };
+
+        /// <summary>
+        /// Differences between the indexes <c>CreateUpdateDatabase.sql</c> leaves behind and the ones <c>dbo/Tables</c>
+        /// defines, keyed by the text <see cref="CompareIndexes"/> reports.
+        /// </summary>
+        private static readonly Dictionary<string, string> AllowedIndexDifferences = new();
 
         private const string NoSqlProjectFile =
             "Created by a DBVersion step in CreateUpdateDatabase.sql, but dbo/Functions has no file for it and the sqlproj " +
@@ -506,6 +518,72 @@ namespace ConnectomeDataModelCoreTests
 
             Assert.Contains(
                 $"trigger StructureLink_ReciprocalCheck: on dbo.Structure in {UpdateScript}, on dbo.StructureLink in {SqlProject}", differences);
+        }
+
+        [Fact]
+        public void UpdateScriptAndSqlProjectAgreeOnIndexes()
+        {
+            var differences = CompareIndexes(UpdateScript, ReplayIndexes(ReadUpdateScript()), SqlProject, ReadSqlProjectIndexes()).ToList();
+            AssertOnlyAllowed(differences, AllowedIndexDifferences, "index difference");
+        }
+
+        [Fact]
+        public void IndexParsersReadTheRealSources()
+        {
+            // Guards against a parser that silently reads nothing, which would make the drift check vacuous.
+            var script = ReplayIndexes(ReadUpdateScript());
+            var project = ReadSqlProjectIndexes();
+
+            Assert.True(script.Count >= 15, $"only {script.Count} indexes replayed from the update script");
+            Assert.True(project.Count >= 15, $"only {project.Count} indexes read from dbo/Tables");
+            Assert.Equal("NONCLUSTERED (A) INCLUDE (B)", script["LocationLink.a"]);
+            Assert.Equal("NONCLUSTERED (ParentID, ID)", project["Structure.Structure_ParentID_ID"]);
+            Assert.Equal("SPATIAL (VolumeShape)", project["Location.VolumeShape_Index"]);
+        }
+
+        [Fact]
+        public void ReplayIndexesAppliesCreateAndDropInFileOrder()
+        {
+            var indexes = ReplayIndexes(
+                "-- CREATE INDEX InLineComment ON T (A)\n" +
+                "/* CREATE INDEX InBlockComment ON T (A) */\n" +
+                "CREATE NONCLUSTERED INDEX [a] ON [dbo].[T]\n (\n\t[A] ASC\n )\n INCLUDE ( [C], [B]) WITH (PAD_INDEX = OFF) ON [PRIMARY]\n" +
+                "CREATE INDEX [a] ON [dbo].[U]([A] DESC, [B])\n" +
+                "CREATE UNIQUE CLUSTERED INDEX Unq ON T (ID)\n" +
+                "EXEC('CREATE SPATIAL INDEX [Shape_Index] ON [dbo].[T] ([Shape]) USING GEOMETRY_AUTO_GRID WITH (BOUNDING_BOX = (0, 0, 1, 1))')\n" +
+                "CREATE INDEX Dropped ON T (A)\n" +
+                "DROP INDEX Dropped on dbo.T\n" +
+                "DROP INDEX IF EXISTS [NeverCreated] ON [dbo].[T]\n" +
+                "CREATE INDEX Replaced ON T (A)\n" +
+                "DROP INDEX IF EXISTS [Replaced] ON [dbo].[T]\n" +
+                "CREATE INDEX Replaced ON T (B)\n" +
+                "CREATE STATISTICS [NotAnIndex] ON [dbo].[T]([A])\n");
+
+            Assert.Equal(
+                "T.Replaced=NONCLUSTERED (B)|T.Shape_Index=SPATIAL (Shape)|T.Unq=UNIQUE CLUSTERED (ID)|" +
+                "T.a=NONCLUSTERED (A) INCLUDE (B, C)|U.a=NONCLUSTERED (A DESC, B)",
+                string.Join("|", indexes.Select(p => $"{p.Key}={p.Value}")));
+            Assert.Throws<FormatException>(() => ReplayIndexes("CREATE INDEX [I] ON [graph].[T] ([A])"));
+        }
+
+        [Fact]
+        public void IndexCompareReportsAMissingIndexAndAChangedKey()
+        {
+            var script = ReadUpdateScript();
+            const string create = "CREATE NONCLUSTERED INDEX [Structure_ParentID_ID] ON [dbo].[Structure]";
+            Assert.Single(Regex.Matches(script, Regex.Escape(create)));
+            var renamed = ReplayIndexes(script.Replace(create, "CREATE NONCLUSTERED INDEX [Structure_ParentID_ID_Renamed] ON [dbo].[Structure]"));
+
+            var differences = CompareIndexes(UpdateScript, renamed, SqlProject, ReadSqlProjectIndexes()).ToList();
+            Assert.Contains($"index dbo.Structure.Structure_ParentID_ID_Renamed only in {UpdateScript}, not in {SqlProject}", differences);
+            Assert.Contains($"index dbo.Structure.Structure_ParentID_ID only in {SqlProject}, not in {UpdateScript}", differences);
+
+            var keyPattern = new Regex(@"(INDEX \[a\] ON \[dbo\]\.\[LocationLink\]\s*\(\s*)\[A\] ASC");
+            Assert.Single(keyPattern.Matches(script));
+            var reordered = ReplayIndexes(keyPattern.Replace(script, "$1[A] DESC"));
+
+            differences = CompareIndexes(UpdateScript, reordered, SqlProject, ReadSqlProjectIndexes()).ToList();
+            Assert.Contains(differences, d => d.StartsWith("index dbo.LocationLink.a: NONCLUSTERED (A DESC) INCLUDE (B) in " + UpdateScript, StringComparison.Ordinal));
         }
 
         [Fact]
@@ -1208,6 +1286,99 @@ namespace ConnectomeDataModelCoreTests
                 yield return $"trigger {name} only in {nameB}, not in {nameA}";
             foreach (var name in a.Keys.Intersect(b.Keys).Where(n => a[n] != b[n]))
                 yield return $"trigger {name}: on dbo.{a[name]} in {nameA}, on dbo.{b[name]} in {nameB}";
+        }
+
+        // ---- Indexes ----------------------------------------------------------------------------------
+
+        /// <summary>
+        /// A CREATE [UNIQUE] [CLUSTERED | NONCLUSTERED | SPATIAL] INDEX with its key list and optional INCLUDE list, or a
+        /// DROP INDEX [IF EXISTS] name ON table. Options after the lists (WITH, ON [PRIMARY], USING ..._GRID) are not read.
+        /// </summary>
+        private static readonly Regex IndexStatement = new(
+            @"\b(?:(?<verb>DROP)\s+INDEX\s+(?:IF\s+EXISTS\s+)?\[?(?<name>\w+)\]?\s+ON\s+(?:\[?(?<schema>\w+)\]?\.)?\[?(?<table>\w+)\]?" +
+            @"|(?<verb>CREATE)\s+(?<unique>UNIQUE\s+)?(?:(?<kind>NONCLUSTERED|CLUSTERED|SPATIAL)\s+)?INDEX\s+\[?(?<name>\w+)\]?" +
+            @"\s+ON\s+(?:\[?(?<schema>\w+)\]?\.)?\[?(?<table>\w+)\]?\s*\((?<keys>[^)]*)\)" +
+            @"(?:\s*INCLUDE\s*\((?<include>[^)]*)\))?)",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        /// <summary>
+        /// The dbo indexes (keyed "Table.Index", since index names repeat across tables) a database built from the text ends
+        /// with, each described by <see cref="DescribeIndex"/>. CREATE adds or replaces one and DROP removes it, in file order,
+        /// inside the batch or inside <c>EXEC('...')</c>; a DROP of an index not created earlier is ignored (the script drops
+        /// under existence guards). Throws <see cref="FormatException"/> for a non-<c>dbo</c> table. Comments are removed first.
+        /// </summary>
+        private static SortedDictionary<string, string> ReplayIndexes(string sql)
+        {
+            var indexes = new SortedDictionary<string, string>(StringComparer.Ordinal);
+            foreach (Match m in IndexStatement.Matches(StripComments(sql)))
+            {
+                var key = $"{m.Groups["table"].Value}.{m.Groups["name"].Value}";
+                if (m.Groups["schema"].Success && !m.Groups["schema"].Value.Equals("dbo", StringComparison.OrdinalIgnoreCase))
+                    throw new FormatException($"Index {key} is on the non-dbo schema {m.Groups["schema"].Value}: {m.Value.Trim()}");
+
+                if (m.Groups["verb"].Value.Equals("DROP", StringComparison.OrdinalIgnoreCase))
+                    indexes.Remove(key);
+                else
+                    indexes[key] = DescribeIndex(m);
+            }
+            return indexes;
+        }
+
+        /// <summary>
+        /// One index as comparable text: UNIQUE when given, the kind (NONCLUSTERED when none is given, as SQL Server does),
+        /// the key columns in order with DESC kept and the default ASC dropped, and the INCLUDE columns sorted, since their
+        /// order does not change the index. Brackets, case of keywords and whitespace are normalised.
+        /// </summary>
+        private static string DescribeIndex(Match m)
+        {
+            static IEnumerable<string> Columns(string list) => list
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(c => Regex.Replace(c.Replace("[", "").Replace("]", ""), @"\s+", " "));
+
+            var keys = Columns(m.Groups["keys"].Value)
+                .Select(c => Regex.Replace(c, @"\s+ASC$", "", RegexOptions.IgnoreCase))
+                .Select(c => Regex.Replace(c, @"\s+DESC$", " DESC", RegexOptions.IgnoreCase));
+            var kind = m.Groups["kind"].Success ? m.Groups["kind"].Value.ToUpperInvariant() : "NONCLUSTERED";
+            var text = $"{(m.Groups["unique"].Success ? "UNIQUE " : "")}{kind} ({string.Join(", ", keys)})";
+            if (m.Groups["include"].Success)
+                text += $" INCLUDE ({string.Join(", ", Columns(m.Groups["include"].Value).OrderBy(c => c, StringComparer.OrdinalIgnoreCase))})";
+            return text;
+        }
+
+        /// <summary>
+        /// The indexes the <c>dbo/Tables/*.sql</c> files on the sqlproj build list define. An index must be ON the table
+        /// its file is named for, as a trigger must (<see cref="TriggersByTableFile"/>).
+        /// </summary>
+        private static SortedDictionary<string, string> ReadSqlProjectIndexes()
+        {
+            var built = TableBuildEntry.Matches(File.ReadAllText(RepoFile("Servers/AnnotationDatabase/AnnotationDatabase.sqlproj")))
+                .Select(m => m.Groups["name"].Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var indexes = new SortedDictionary<string, string>(StringComparer.Ordinal);
+            foreach (var file in Directory.GetFiles(RepoFile("Servers/AnnotationDatabase/dbo/Tables"), "*.sql"))
+            {
+                var table = Path.GetFileNameWithoutExtension(file);
+                if (!built.Contains(table))
+                    continue;
+                foreach (var (key, definition) in ReplayIndexes(File.ReadAllText(file)))
+                {
+                    Assert.True(key.StartsWith(table + ".", StringComparison.Ordinal),
+                        $"dbo/Tables/{table}.sql defines index {key}; it belongs in the file of its table");
+                    indexes.Add(key, definition);
+                }
+            }
+            return indexes;
+        }
+
+        /// <summary>Indexes present in one source only, and indexes whose definition differs, as stable sentences (the allow-list keys).</summary>
+        private static IEnumerable<string> CompareIndexes(
+            string nameA, IReadOnlyDictionary<string, string> a, string nameB, IReadOnlyDictionary<string, string> b)
+        {
+            foreach (var key in a.Keys.Except(b.Keys))
+                yield return $"index dbo.{key} only in {nameA}, not in {nameB}";
+            foreach (var key in b.Keys.Except(a.Keys))
+                yield return $"index dbo.{key} only in {nameB}, not in {nameA}";
+            foreach (var key in a.Keys.Intersect(b.Keys).Where(k => a[k] != b[k]))
+                yield return $"index dbo.{key}: {a[key]} in {nameA}, {b[key]} in {nameB}";
         }
 
         // ---- Objects created by minimal-schema.sql ---------------------------------------------------
