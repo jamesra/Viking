@@ -112,7 +112,9 @@ namespace AnnotationVizLib
         public enum PropertyType
         {
             node,
-            edge
+            edge,
+            /// <summary>A key both nodes and edges use; GraphML key ids must be unique, so it is declared once.</summary>
+            all
         }
         public static string FileHeader
         {
@@ -142,7 +144,7 @@ namespace AnnotationVizLib
                 attribDefault = meta.Default;
             }
 
-            string forType = type == PropertyType.node ? "node" : "edge";
+            string forType = type.ToString();
 
             string Element = string.Format("<key id=\"{0}\" for=\"{1}\" attr.name=\"{0}\" attr.type=\"{2}\"", attribName, forType, attribType);
 
@@ -396,14 +398,17 @@ namespace AnnotationVizLib
         public string DefineAttributes()
         {
             using StringWriter sw = new();
-            foreach (string NodeProperty in NodeAttributeList())
+            IList<string> nodeProperties = NodeAttributeList();
+            IList<string> edgeProperties = EdgeAttributeList();
+            foreach (string NodeProperty in nodeProperties)
             {
-                sw.WriteLine(GMLFile.DeclareProperty(NodeProperty, GMLFile.PropertyType.node));
+                GMLFile.PropertyType type = edgeProperties.Contains(NodeProperty) ? GMLFile.PropertyType.all : GMLFile.PropertyType.node;
+                sw.WriteLine(GMLFile.DeclareProperty(NodeProperty, type));
             }
 
-            foreach (string NodeProperty in EdgeAttributeList())
+            foreach (string EdgeProperty in edgeProperties.Where(p => !nodeProperties.Contains(p)))
             {
-                sw.WriteLine(GMLFile.DeclareProperty(NodeProperty, GMLFile.PropertyType.edge));
+                sw.WriteLine(GMLFile.DeclareProperty(EdgeProperty, GMLFile.PropertyType.edge));
             }
 
             return sw.ToString();

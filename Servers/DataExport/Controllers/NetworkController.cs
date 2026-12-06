@@ -99,7 +99,7 @@ public class NetworkController(IWebHostEnvironment env, IConfiguration configura
         ICollection<long> requestIDs = await RequestVariables.GetIDsFromRequestAsync(Request, GetODataUrl(), HttpContext.RequestAborted);
         string outputFilename = GetOutputFilename(requestIDs, "tlp");
 
-        NeuronGraph neuronGraph = await GetGraphAsync(requestIDs);
+        NeuronGraph neuronGraph = await GetGraphWithSpatialDataAsync(requestIDs);
         NeuronTLPView TlpGraph = NeuronTLPView.ToTLP(neuronGraph, GetAnnotationUrlForLinks());
         return ExportFile.Send(HttpContext, _env.ContentRootPath, outputFilename, "text/plain", TlpGraph.SaveTLP);
     }
@@ -120,7 +120,7 @@ public class NetworkController(IWebHostEnvironment env, IConfiguration configura
         ICollection<long> requestIDs = await RequestVariables.GetIDsFromRequestAsync(Request, GetODataUrl(), HttpContext.RequestAborted);
         string outputFilename = GetOutputFilename(requestIDs, "graphml");
 
-        NeuronGraph neuronGraph = await GetGraphAsync(requestIDs);
+        NeuronGraph neuronGraph = await GetGraphWithSpatialDataAsync(requestIDs);
         NeuronGMLView GmlGraph = NeuronGMLView.ToGML(neuronGraph, GetAnnotationUrlForLinks());
         return ExportFile.Send(HttpContext, _env.ContentRootPath, outputFilename, "text/plain", GmlGraph.SaveGML);
     }
@@ -141,7 +141,7 @@ public class NetworkController(IWebHostEnvironment env, IConfiguration configura
         ICollection<long> requestIDs = await RequestVariables.GetIDsFromRequestAsync(Request, GetODataUrl(), HttpContext.RequestAborted);
         string outputFilename = GetOutputFilename(requestIDs, "json");
 
-        NeuronGraph neuronGraph = await GetGraphAsync(requestIDs);
+        NeuronGraph neuronGraph = await GetGraphWithSpatialDataAsync(requestIDs);
         NeuronJSONView JsonGraph = NeuronJSONView.ToJSON(neuronGraph);
         return ExportFile.Send(HttpContext, _env.ContentRootPath, outputFilename, "application/json", JsonGraph.SaveJSON);
     }
@@ -175,8 +175,7 @@ public class NetworkController(IWebHostEnvironment env, IConfiguration configura
         ICollection<long> requestIDs = RequestVariables.GetIDsFromQueryData(Request.Query, GetODataUrl());
         string outputFilename = GetOutputFilename(requestIDs, "tlp");
 
-        NeuronGraph neuronGraph = await GetGraphAsync(requestIDs);
-        // OData spatial data append here if needed
+        NeuronGraph neuronGraph = await GetGraphWithSpatialDataAsync(requestIDs);
         NeuronTLPView TlpGraph = NeuronTLPView.ToTLP(neuronGraph, GetAnnotationUrlForLinks());
         return ExportFile.Send(HttpContext, _env.ContentRootPath, outputFilename, "text/plain", TlpGraph.SaveTLP);
     }
@@ -193,7 +192,7 @@ public class NetworkController(IWebHostEnvironment env, IConfiguration configura
         ICollection<long> requestIDs = RequestVariables.GetIDsFromQueryData(Request.Query, GetODataUrl());
         string outputFilename = GetOutputFilename(requestIDs, "graphml");
 
-        NeuronGraph neuronGraph = await GetGraphAsync(requestIDs);
+        NeuronGraph neuronGraph = await GetGraphWithSpatialDataAsync(requestIDs);
         NeuronGMLView GmlGraph = NeuronGMLView.ToGML(neuronGraph, GetAnnotationUrlForLinks());
         return ExportFile.Send(HttpContext, _env.ContentRootPath, outputFilename, "text/plain", GmlGraph.SaveGML);
     }
@@ -210,19 +209,31 @@ public class NetworkController(IWebHostEnvironment env, IConfiguration configura
         ICollection<long> requestIDs = RequestVariables.GetIDsFromQueryData(Request.Query, GetODataUrl());
         string outputFilename = GetOutputFilename(requestIDs, "json");
 
-        NeuronGraph neuronGraph = await GetGraphAsync(requestIDs);
-        // OData spatial data append here if needed
+        NeuronGraph neuronGraph = await GetGraphWithSpatialDataAsync(requestIDs);
         NeuronJSONView JsonGraph = NeuronJSONView.ToJSON(neuronGraph);
         return ExportFile.Send(HttpContext, _env.ContentRootPath, outputFilename, "text/plain", JsonGraph.SaveJSON);
     }
 
     private async Task<NeuronGraph> GetGraphAsync(ICollection<long> requestIDs)
     {
-        // Use async OData client logic to retrieve the graph
         return await ODataNeuronFactory.FromODataAsync(
             requestIDs,
             GetNumHops(),
-            GetODataUrl());
+            GetODataUrl(),
+            HttpContext.RequestAborted);
+    }
+
+    /// <summary>
+    /// Builds the graph and adds the cached spatial measurements the TLP, GraphML and JSON formats print (node
+    /// Area, Volume, MaxDimension, MinZ, MaxZ; edge TotalSourceArea, TotalTargetArea, MinZ, MaxZ). DOT prints none of
+    /// them, so it skips the two extra OData requests.
+    /// </summary>
+    private async Task<NeuronGraph> GetGraphWithSpatialDataAsync(ICollection<long> requestIDs)
+    {
+        NeuronGraph graph = await GetGraphAsync(requestIDs);
+        await ODataSpatialDataFactory.AppendSpatialDataFromODataAsync(
+            graph, GetODataUrl(), requestIDs, GetNumHops(), HttpContext.RequestAborted);
+        return graph;
     }
 
     private uint GetNumHops() => RequestVariables.GetNumHops(Request.Query);

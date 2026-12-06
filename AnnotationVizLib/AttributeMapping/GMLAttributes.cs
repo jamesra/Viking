@@ -16,7 +16,14 @@ namespace AnnotationVizLib
             {"NumLinkedStructures", new GMLAttribute("int", null)},
             {"LocationID", new GMLAttribute("long",null)},
             {"ParentID", new GMLAttribute("long",null)},
-            {"edgeType", new GMLAttribute("string",null) }
+            {"edgeType", new GMLAttribute("string",null) },
+            {"Area", new GMLAttribute("double", null) },
+            {"Volume", new GMLAttribute("double", null) },
+            {"MaxDimension", new GMLAttribute("int", null) },
+            {"MinZ", new GMLAttribute("double", null) },
+            {"MaxZ", new GMLAttribute("double", null) },
+            {"TotalSourceArea", new GMLAttribute("double", null) },
+            {"TotalTargetArea", new GMLAttribute("double", null) }
         };
     }
 }

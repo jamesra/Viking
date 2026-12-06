@@ -7,22 +7,33 @@ using System.Threading.Tasks;
 
 namespace AnnotationVizLib.OData
 {
+    /// <summary>
+    /// Adds the structures' cached spatial measurements (StructureSpatialCaches) to a neuron graph built by
+    /// <see cref="ODataNeuronFactory"/>: Area, Volume, MaxDimension, MinZ and MaxZ on each node, and the summed
+    /// areas and Z range of the linked child structures on each edge.
+    /// </summary>
+    /// <remarks>
+    /// A value the cache cannot supply is left unset, never filled with a placeholder: a node with no cache row
+    /// gets no spatial attributes, and an edge side with any linked child missing from the cache gets no total for
+    /// that side, because a partial sum would look like a measurement. The views print unset values as null or
+    /// leave them out.
+    /// </remarks>
     public static class ODataSpatialDataFactory
     {
-        #region Public API Methods
+        /// <summary>The StructureSpatialCache columns the graph uses; the geometry columns are large and unused.</summary>
+        internal const string SelectedColumns = "ID,Area,Volume,MaxDimension,MinZ,MaxZ";
 
         /// <summary>
-        /// Synchronously appends spatial data to a neuron graph from OData service
+        /// Reads the spatial cache of the network's cells and of their linked children, one OData function call each
+        /// (NetworkSpatialData and NetworkEdgeSpatialData with the same IDs and hops that built the graph), following
+        /// every page, and adds the values to <paramref name="graph"/>.
         /// </summary>
-        public static void AppendSpatialDataFromOData(
-            NeuronGraph graph,
-            Uri Endpoint,
-            ICollection<long> IDs,
-            uint Hops) => AppendSpatialDataFromODataAsync(graph, Endpoint, IDs, Hops).GetAwaiter().GetResult();
-
-        /// <summary>
-        /// Asynchronously appends spatial data to a neuron graph from OData service
-        /// </summary>
+        /// <param name="graph">A graph built by <see cref="ODataNeuronFactory"/> from the same IDs and hops.</param>
+        /// <param name="Endpoint">The volume's OData service root.</param>
+        /// <param name="IDs">The structure IDs the graph was built from.</param>
+        /// <param name="Hops">The hops the graph was built with.</param>
+        /// <param name="cancellationToken">Stops the waits for the pages of both requests.</param>
+        /// <exception cref="InvalidOperationException">An OData request failed.</exception>
         public static async Task AppendSpatialDataFromODataAsync(
             NeuronGraph graph,
             Uri Endpoint,
@@ -30,257 +41,98 @@ namespace AnnotationVizLib.OData
             uint Hops,
             CancellationToken cancellationToken = default)
         {
+            if (graph.Nodes.Count == 0)
+                return;
+
             Container container = new(Endpoint)
             {
                 MergeOption = Microsoft.OData.Client.MergeOption.NoTracking
             };
 
-            // Fetch neuron and edge spatial data in parallel
-            var neuronDataTask = AppendNeuronSpatialDataAsync(graph, container, IDs, Hops, cancellationToken);
-            var edgeDataTask = AppendAreaToConnectionsAsync(graph, container, IDs, Hops, cancellationToken);
+            Task<List<StructureSpatialCache>> cells = ReadAllAsync(container.NetworkSpatialData(IDs, (int)Hops), "cell", cancellationToken);
+            Task<List<StructureSpatialCache>> children = ReadAllAsync(container.NetworkEdgeSpatialData(IDs, (int)Hops), "edge", cancellationToken);
+            await Task.WhenAll(cells, children);
 
-            await Task.WhenAll(neuronDataTask, edgeDataTask);
+            AppendSpatialData(graph, await cells, await children);
         }
 
         /// <summary>
-        /// Synchronously appends spatial data for a single neuron node
+        /// Adds cached spatial measurements to the graph's nodes and edges.
         /// </summary>
-        public static void AppendNeuronSpatialData(
-            NeuronNode node,
-            Container container) => AppendNeuronSpatialDataAsync(node, container).GetAwaiter().GetResult();
-
-        /// <summary>
-        /// Asynchronously appends spatial data for a single neuron node
-        /// </summary>
-        public static async Task AppendNeuronSpatialDataAsync(
-            NeuronNode node,
-            Container container,
-            CancellationToken cancellationToken = default)
-        {
-            try
-            {
-                var spatialCacheTask = Task.Run(() =>
-                    container.StructureSpatialCaches
-                        .Where(s => s.ID == (long)node.Key)
-                        .FirstOrDefault(), cancellationToken);
-
-                var cache = await spatialCacheTask;
-                if (cache != null)
-                {
-                    AppendSpatialCacheToNode(node, cache);
-                }
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                throw new InvalidOperationException(
-                    $"Failed to append spatial data for node {node.Key}: {ex.Message}", ex);
-            }
-        }
-
-        #endregion
-
-        #region Private Async Methods
-
-        /// <summary>
-        /// Asynchronously appends neuron spatial data to all nodes in the graph
-        /// </summary>
-        private static async Task AppendNeuronSpatialDataAsync(
+        /// <param name="graph">The graph to annotate.</param>
+        /// <param name="cellCaches">Cache rows of the cells (graph nodes); rows for structures not in the graph are ignored.</param>
+        /// <param name="childCaches">Cache rows of the linked child structures that define the edges.</param>
+        /// <remarks>
+        /// An edge's TotalSourceArea sums the area of each distinct source child once, even when that child takes
+        /// part in several links of the edge; TotalTargetArea does the same for target children. MinZ and MaxZ span
+        /// the source children. A side with any child missing from <paramref name="childCaches"/> gets no value.
+        /// </remarks>
+        public static void AppendSpatialData(
             NeuronGraph graph,
-            Container container,
-            ICollection<long> IDs,
-            uint Hops,
-            CancellationToken cancellationToken = default)
+            IEnumerable<StructureSpatialCache> cellCaches,
+            IEnumerable<StructureSpatialCache> childCaches)
         {
-            try
+            foreach (StructureSpatialCache cache in cellCaches)
             {
-                // Build query for network spatial data
-                var spatialCacheQuery = (IDs is null || IDs.Count == 0) && graph.Nodes.Count > 0
-                    ? container.NetworkSpatialData([], 0)
-                    : container.NetworkSpatialData(IDs, (int)Hops);
-
-                // Fetch all spatial cache data
-                var spatialCachesTask = Task.Run(() => spatialCacheQuery.ToList(), cancellationToken);
-                var spatialCaches = await spatialCachesTask;
-
-                // Append to graph nodes
-                foreach (var cache in spatialCaches)
+                if (graph.Nodes.TryGetValue(cache.ID, out NeuronNode node))
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
-
-                    if (graph.Nodes.TryGetValue((long)cache.ID, out var node))
-                    {
-                        AppendSpatialCacheToNode(node, cache);
-                    }
-                }
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                throw new InvalidOperationException(
-                    $"Failed to append neuron spatial data: {ex.Message}", ex);
-            }
-        }
-
-        /// <summary>
-        /// Asynchronously appends edge spatial data to all edges in the graph
-        /// </summary>
-        private static async Task AppendAreaToConnectionsAsync(
-            NeuronGraph graph,
-            Container container,
-            ICollection<long> IDs,
-            uint Hops,
-            CancellationToken cancellationToken = default)
-        {
-            try
-            {
-                // Build lookup map
-                var childToEdgeMap = BuildChildToEdgeMap(graph);
-
-                // Build query for network edge spatial data
-                var edgeSpatialQuery = (IDs is null || IDs.Count == 0) && graph.Nodes.Count > 0
-                    ? container.NetworkEdgeSpatialData([], 0)
-                    : container.NetworkEdgeSpatialData(IDs, (int)Hops);
-
-                // Fetch all edge spatial cache data
-                var edgeSpatialCachesTask = Task.Run(() => edgeSpatialQuery.ToList(), cancellationToken);
-                var edgeSpatialCaches = await edgeSpatialCachesTask;
-
-                // Append to graph edges
-                foreach (var cache in edgeSpatialCaches)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-
-                    AddSpatialDataToEdges(cache, childToEdgeMap);
-                }
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                throw new InvalidOperationException(
-                    $"Failed to append edge spatial data: {ex.Message}", ex);
-            }
-        }
-
-        #endregion
-
-        #region Helper Methods - Data Appending
-
-        /// <summary>
-        /// Appends spatial cache data to a neuron node's attributes
-        /// </summary>
-        private static void AppendSpatialCacheToNode(
-            NeuronNode node,
-            StructureSpatialCache cache)
-        {
-            // Add all spatial cache properties to node attributes
-            node.Attributes["Area"] = cache.Area;
-            node.Attributes["Volume"] = cache.Volume;
-            node.Attributes["MaxDimension"] = cache.MaxDimension;
-            node.Attributes["MinZ"] = cache.MinZ;
-            node.Attributes["MaxZ"] = cache.MaxZ;
-
-            if (cache.BoundingRect != null)
-                node.Attributes["BoundingRect"] = cache.BoundingRect;
-        }
-
-        /// <summary>
-        /// Adds spatial data to edges based on child structure spatial cache
-        /// </summary>
-        private static void AddSpatialDataToEdges(
-            StructureSpatialCache childCache,
-            Dictionary<ulong, SortedSet<NeuronEdge>> childToEdgeMap)
-        {
-            ulong childKey = (ulong)childCache.ID;
-
-            if (!childToEdgeMap.TryGetValue(childKey, out var edges))
-                return;
-
-            // Add area data
-            double area = childCache.Area;
-
-            foreach (var edge in edges.Where(e => e.SourceIDs.Contains(childKey)))
-            {
-                edge.TotalSourceArea += area;
-            }
-
-            foreach (var edge in edges.Where(e => e.TargetIDs.Contains(childKey)))
-            {
-                edge.TotalTargetArea += area;
-            }
-
-            // Add Z range data
-            double minZ = childCache.MinZ;
-            double maxZ = childCache.MaxZ;
-
-            foreach (var edge in edges.Where(e => e.SourceIDs.Contains(childKey)))
-            {
-                if (edge.MinZ > minZ)
-                    edge.MinZ = minZ;
-
-                if (edge.MaxZ < maxZ)
-                    edge.MaxZ = maxZ;
-            }
-        }
-
-        #endregion
-
-        #region Helper Methods - Map Building
-
-        /// <summary>
-        /// Builds a map from child structure IDs to their parent neuron node IDs
-        /// </summary>
-        private static Dictionary<ulong, long> BuildChildToParentMap(NeuronGraph graph)
-        {
-            Dictionary<ulong, long> childToParent = [];
-
-            foreach (NeuronNode node in graph.Nodes.Values)
-            {
-                foreach (ulong childID in node.EdgeSourceChildStructureIDs)
-                {
-                    childToParent.TryAdd(childID, node.Key);
-                }
-
-                foreach (ulong childID in node.EdgeTargetChildStructureIDs)
-                {
-                    childToParent.TryAdd(childID, node.Key);
+                    node.Attributes["Area"] = cache.Area;
+                    node.Attributes["Volume"] = cache.Volume;
+                    node.Attributes["MaxDimension"] = cache.MaxDimension;
+                    node.Attributes["MinZ"] = cache.MinZ;
+                    node.Attributes["MaxZ"] = cache.MaxZ;
                 }
             }
 
-            return childToParent;
-        }
-
-        /// <summary>
-        /// Builds a map from child structure IDs to the edges they belong to
-        /// </summary>
-        private static Dictionary<ulong, SortedSet<NeuronEdge>> BuildChildToEdgeMap(NeuronGraph graph)
-        {
-            Dictionary<ulong, SortedSet<NeuronEdge>> idToEdge = [];
+            Dictionary<ulong, StructureSpatialCache> childByID = [];
+            foreach (StructureSpatialCache cache in childCaches)
+                childByID[(ulong)cache.ID] = cache;
 
             foreach (NeuronEdge edge in graph.Edges.Values)
             {
-                foreach (ulong sourceID in edge.SourceIDs)
+                StructureSpatialCache[] sources = CachesForAll(edge.SourceIDs, childByID);
+                if (sources is not null)
                 {
-                    if (!idToEdge.TryGetValue(sourceID, out var edgeSet))
-                    {
-                        edgeSet = [];
-                        idToEdge[sourceID] = edgeSet;
-                    }
-                    edgeSet.Add(edge);
+                    edge.TotalSourceArea = sources.Sum(c => c.Area);
+                    edge.MinZ = sources.Min(c => c.MinZ);
+                    edge.MaxZ = sources.Max(c => c.MaxZ);
                 }
 
-                foreach (ulong targetID in edge.TargetIDs)
-                {
-                    if (!idToEdge.TryGetValue(targetID, out var edgeSet))
-                    {
-                        edgeSet = [];
-                        idToEdge[targetID] = edgeSet;
-                    }
-                    edgeSet.Add(edge);
-                }
+                StructureSpatialCache[] targets = CachesForAll(edge.TargetIDs, childByID);
+                if (targets is not null)
+                    edge.TotalTargetArea = targets.Sum(c => c.Area);
             }
-
-            return idToEdge;
         }
 
-        #endregion
+        /// <summary>
+        /// The cache rows of the distinct <paramref name="ids"/>, or null when there are none or any is missing.
+        /// </summary>
+        private static StructureSpatialCache[] CachesForAll(IEnumerable<ulong> ids, Dictionary<ulong, StructureSpatialCache> childByID)
+        {
+            List<StructureSpatialCache> found = [];
+            foreach (ulong id in ids.Distinct())
+            {
+                if (!childByID.TryGetValue(id, out StructureSpatialCache cache))
+                    return null;
+                found.Add(cache);
+            }
+
+            return found.Count == 0 ? null : [.. found];
+        }
+
+        private static async Task<List<StructureSpatialCache>> ReadAllAsync(
+            Microsoft.OData.Client.DataServiceQuery<StructureSpatialCache> query,
+            string what,
+            CancellationToken cancellationToken)
+        {
+            try
+            {
+                return await query.AddQueryOption("$select", SelectedColumns).GetAllPagesToListAsync(cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                throw new InvalidOperationException($"Failed to read {what} spatial data: {ex.Message}", ex);
+            }
+        }
     }
 }
-

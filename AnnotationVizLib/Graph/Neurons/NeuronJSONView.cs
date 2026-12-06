@@ -9,9 +9,16 @@ namespace AnnotationVizLib
         JArray edgesJSON = null;
         JArray nodesJSON = null;
 
-        static NeuronJSONView()
-        {
+        /// <summary>Spatial fields every node carries; null when the structure has no spatial cache row.</summary>
+        private static readonly string[] NodeSpatialAttributes = ["Area", "Volume", "MaxDimension", "MinZ", "MaxZ"];
 
+        /// <summary>Spatial fields every edge carries; null when a linked child structure has no spatial cache row.</summary>
+        private static readonly string[] EdgeSpatialAttributes = ["TotalSourceArea", "TotalTargetArea", "MinZ", "MaxZ"];
+
+        private static void AddNulls(JObject obj, IEnumerable<string> keys)
+        {
+            foreach (string key in keys)
+                obj[key] = JValue.CreateNull();
         }
 
         public static NeuronJSONView ToJSON(NeuronGraph graph)
@@ -30,6 +37,7 @@ namespace AnnotationVizLib
                 obj.TypeID = node.Structure.TypeID;
                 obj.Label = node.Structure.Label;
                 obj.Tags = node.Structure.TagsXML;
+                AddNulls(obj, NodeSpatialAttributes);
 
                 NewtonsoftJSONExtensions.AddAttributes(obj, node.Attributes);
 
@@ -52,10 +60,8 @@ namespace AnnotationVizLib
                 obj.Label = KeyString;
                 obj.Type = edge.SynapseType;
                 obj.Directional = edge.Directional;
-                obj.TotalSourceArea = edge.TotalSourceArea;
-                obj.TotalTargetArea = edge.TotalTargetArea;
-                obj.MinZ = edge.MinZ;
-                obj.MaxZ = edge.MaxZ;
+                // Null until the spatial data supplies a value (AddAttributes below); never a 0 or ±MaxValue placeholder.
+                AddNulls(obj, EdgeSpatialAttributes);
                 obj.IsLoop = edge.IsLoop;
                 obj.Links = AddEdgeLinks(edge);
 

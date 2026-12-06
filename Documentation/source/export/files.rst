@@ -189,9 +189,14 @@ Neuron connectivity network
       roughly 0.9 MB at one hop and 39 MB at three.
          
    **Neuron Node Properties:**
+
+   Area, Volume, MinZ, MaxZ and MaxDimension come from the volume's spatial cache (the OData
+   ``NetworkSpatialData`` function).  A structure with no cache row has no value: JSON prints
+   ``null``, GraphML leaves the ``data`` element out, and TLP leaves the node out of that property, which
+   Tulip shows as 0.  DOT prints none of these properties.
    
 	* **Area** - Surface area in square nm
-	* **MinZ** - Mininum section number the structure occurs upon
+	* **MinZ** - Minimum section number the structure occurs upon
 	* **MaxZ** - Maximum section number the structure occurs upon
 	* **MaxDimension** - Dimension of the annotations used to markup the structure.  1 for line annotations, 2 for circles/polygons
 	* **StructureURL** - Link to structure in OData server
@@ -199,15 +204,22 @@ Neuron connectivity network
 	* **Volume** - Volume of the structure in cubic nm
 		
    **Neuron Edge Properties:**
+
+   TotalSourceArea, TotalTargetArea, MinZ and MaxZ come from the spatial cache of the linked child
+   structures (the OData ``NetworkEdgeSpatialData`` function); each child counts once per edge, however
+   many of the edge's links it takes part in.  If any child on a side has no cache row (for example one
+   with no annotations yet), that side's total is unknown rather than a partial sum, and is printed the
+   same way as a missing node value.  MinZ and MaxZ span the source-side children and are unknown when
+   TotalSourceArea is.
    
 	* **Directional** - True if the connection is a one-way path, i.e. synapses.  False if the connection is two way, i.e. gap junctions.
 	* **EdgeType** - The type of connection, synapse, ribbon, gap junction, etc...
 	* **IsLoop** - True if the edge connects between two annotations on the same structure.
 	* **LinkedStructures** - A list of the child structures linked in the database that define this edge.
-	* **MinZ** - Mininum section number an instance of this edge occurs upon.
+	* **MinZ** - Minimum section number an instance of this edge occurs upon.
 	* **MaxZ** - Maximum section number an instance of this edge occurs upon.
 	* **TotalSourceArea** - Total surface area of the source side of all linked source structures, i.e. Total area of all membrane patches.
-	* **TotalTargetArea** - Total surface ara of the target side of all linked target structures, i.e. Total area of post-synaptic densities.
+	* **TotalTargetArea** - Total surface area of the target side of all linked target structures, i.e. Total area of post-synaptic densities.
 		   
 .. figure::  Network_2014_11_25.png   
    :alt: Network export of a retinal volume drawn in a graph viewer: thousands of cells as nodes with curved, colour-coded links, dense at the centre and fanning out at the edges.

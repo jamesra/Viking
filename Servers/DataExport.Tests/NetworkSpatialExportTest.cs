@@ -1,0 +1,177 @@
+using System.Text.Json;
+using System.Xml.Linq;
+using DataExport.Controllers;
+using Microsoft.Extensions.Primitives;
+
+namespace DataExport.Tests;
+
+/// <summary>
+/// Network exports print each cell's cached Area, Volume, MaxDimension, MinZ and MaxZ, and each edge's summed child
+/// areas and Z range, read from the OData spatial cache. Nothing called the spatial cache before 2026-12-05: JSON
+/// edges printed 0 areas and ±1.797E308 Z, and nodes had none of the measurements files.rst promises.
+/// </summary>
+[TestClass]
+public class NetworkSpatialExportTest
+{
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
+
+    [TestMethod]
+    public async Task GetJSON_PrintsCachedMeasurementsAndNullWhereTheCacheHasNone()
+    {
+        await using FakeNetworkODataServer server = await FakeNetworkODataServer.StartAsync();
+
+        using JsonDocument json = JsonDocument.Parse(await ReadExportAsync(CreateController(server).GetJSON()));
+
+        JsonElement bc = Node(json, 1);
+        Assert.AreEqual(100.5, bc.GetProperty("Area").GetDouble());
+        Assert.AreEqual(1000.25, bc.GetProperty("Volume").GetDouble());
+        Assert.AreEqual(2, bc.GetProperty("MaxDimension").GetInt32());
+        Assert.AreEqual(1, bc.GetProperty("MinZ").GetDouble());
+        Assert.AreEqual(9, bc.GetProperty("MaxZ").GetDouble());
+        JsonElement ac = Node(json, 3);
+        foreach (string field in new[] { "Area", "Volume", "MaxDimension", "MinZ", "MaxZ" })
+            Assert.AreEqual(JsonValueKind.Null, ac.GetProperty(field).ValueKind, $"AC {field}");
+
+        // Source child 101 takes part in two links of the edge; its area counts once (10 + 20, not 10 + 10 + 20).
+        JsonElement bcToGc = Edge(json, 1, 2);
+        Assert.AreEqual(30, bcToGc.GetProperty("TotalSourceArea").GetDouble());
+        Assert.AreEqual(3, bcToGc.GetProperty("TotalTargetArea").GetDouble());
+        Assert.AreEqual(3, bcToGc.GetProperty("MinZ").GetDouble());
+        Assert.AreEqual(7, bcToGc.GetProperty("MaxZ").GetDouble());
+
+        // Source child 301 has no cache row: the source side is unknown, not 0 and not ±MaxValue.
+        JsonElement acToBc = Edge(json, 3, 1);
+        Assert.AreEqual(JsonValueKind.Null, acToBc.GetProperty("TotalSourceArea").ValueKind);
+        Assert.AreEqual(JsonValueKind.Null, acToBc.GetProperty("MinZ").ValueKind);
+        Assert.AreEqual(JsonValueKind.Null, acToBc.GetProperty("MaxZ").ValueKind);
+        Assert.AreEqual(4, acToBc.GetProperty("TotalTargetArea").GetDouble());
+
+        // Source child 204 has no cache row but 203 has: still unknown, not the partial sum 7.
+        JsonElement gcToBc = Edge(json, 2, 1);
+        Assert.AreEqual(JsonValueKind.Null, gcToBc.GetProperty("TotalSourceArea").ValueKind);
+        Assert.AreEqual(JsonValueKind.Null, gcToBc.GetProperty("MinZ").ValueKind);
+        Assert.AreEqual(3, gcToBc.GetProperty("TotalTargetArea").GetDouble());
+    }
+
+    [TestMethod]
+    public async Task GetJSON_ReadsSpatialDataInOneRequestPerFunctionWithoutGeometryColumns()
+    {
+        await using FakeNetworkODataServer server = await FakeNetworkODataServer.StartAsync();
+
+        await ReadExportAsync(CreateController(server).GetJSON());
+
+        Assert.AreEqual(2, server.SpatialRequests, "one NetworkSpatialData and one NetworkEdgeSpatialData request");
+        StringAssert.Contains(server.LastSpatialSelect, "Area");
+        Assert.IsFalse(server.LastSpatialSelect!.Contains("ConvexHull"), server.LastSpatialSelect);
+    }
+
+    [TestMethod]
+    public async Task GetJSON_ReadsEveryPageOfEdgeSpatialData()
+    {
+        await using FakeNetworkODataServer server = await FakeNetworkODataServer.StartAsync();
+        server.EdgeSpatialPageSize = 2;
+
+        using JsonDocument json = JsonDocument.Parse(await ReadExportAsync(CreateController(server).GetJSON()));
+
+        JsonElement bcToGc = Edge(json, 1, 2);
+        Assert.AreEqual(30, bcToGc.GetProperty("TotalSourceArea").GetDouble());
+        Assert.AreEqual(3, bcToGc.GetProperty("TotalTargetArea").GetDouble());
+        Assert.AreEqual(4, Edge(json, 3, 1).GetProperty("TotalTargetArea").GetDouble());
+    }
+
+    [TestMethod]
+    public async Task GetGML_PrintsMeasurementsAsTypedKeysDeclaredOnce()
+    {
+        await using FakeNetworkODataServer server = await FakeNetworkODataServer.StartAsync();
+
+        XDocument gml = XDocument.Parse(await ReadExportAsync(CreateController(server).GetGML()));
+
+        XNamespace ns = "http://graphml.graphdrawing.org/xmlns";
+        List<XElement> keys = [.. gml.Descendants(ns + "key")];
+        Assert.AreEqual(keys.Count, keys.Select(k => (string)k.Attribute("id")!).Distinct().Count(), "GraphML key ids must be unique");
+        XElement minZ = keys.Single(k => (string)k.Attribute("id")! == "MinZ");
+        Assert.AreEqual("all", (string)minZ.Attribute("for")!);
+        Assert.AreEqual("double", (string)minZ.Attribute("attr.type")!);
+        Assert.AreEqual("double", (string)keys.Single(k => (string)k.Attribute("id")! == "TotalSourceArea").Attribute("attr.type")!);
+
+        XElement bc = gml.Descendants(ns + "node").Single(n => Data(n, "Label")!.StartsWith("BC"));
+        Assert.AreEqual("100.5", Data(bc, "Area"));
+        Assert.AreEqual("1000.25", Data(bc, "Volume"));
+        XElement ac = gml.Descendants(ns + "node").Single(n => Data(n, "Label")!.StartsWith("AC"));
+        Assert.IsNull(Data(ac, "Area"), "no cache row: no data element");
+
+        List<XElement> edges = [.. gml.Descendants(ns + "edge")];
+        Assert.IsTrue(edges.Any(e => Data(e, "TotalSourceArea") == "30" && Data(e, "MinZ") == "3" && Data(e, "MaxZ") == "7"));
+        Assert.IsTrue(edges.Any(e => Data(e, "TotalTargetArea") == "4" && Data(e, "TotalSourceArea") is null));
+    }
+
+    [TestMethod]
+    public async Task GetTLP_PrintsNodeAndEdgeMeasurements()
+    {
+        await using FakeNetworkODataServer server = await FakeNetworkODataServer.StartAsync();
+
+        string tlp = await ReadExportAsync(CreateController(server).GetTLP());
+
+        StringAssert.Contains(tlp, "\"Area\"");
+        StringAssert.Contains(tlp, "\"100.5\"");
+        StringAssert.Contains(tlp, "\"TotalSourceArea\"");
+        StringAssert.Contains(tlp, "\"30\"");
+    }
+
+    [TestMethod]
+    public async Task GetDot_ReadsNoSpatialData()
+    {
+        await using FakeNetworkODataServer server = await FakeNetworkODataServer.StartAsync();
+
+        await ReadExportAsync(CreateController(server).GetDot());
+
+        Assert.AreEqual(0, server.SpatialRequests);
+    }
+
+    [TestMethod]
+    public async Task GetJSON_StopsWhenTheCallerDisconnectsDuringTheSpatialRead()
+    {
+        await using FakeNetworkODataServer server = await FakeNetworkODataServer.StartAsync();
+        server.EdgeSpatialDelay = Timeout.InfiniteTimeSpan;
+        NetworkController controller = CreateController(server);
+        using CancellationTokenSource disconnect = new(TimeSpan.FromMilliseconds(300));
+        controller.HttpContext.RequestAborted = disconnect.Token;
+
+        Task<IActionResult> export = controller.GetJSON();
+
+        Assert.AreSame(export, await Task.WhenAny(export, Task.Delay(Patience)), "the export outlived its caller");
+        await Assert.ThrowsExceptionAsync<TaskCanceledException>(() => export);
+    }
+
+    private static JsonElement Node(JsonDocument json, long id) =>
+        json.RootElement.GetProperty("nodes").EnumerateArray().Single(n => n.GetProperty("StructureID").GetInt64() == id);
+
+    private static JsonElement Edge(JsonDocument json, long source, long target) =>
+        json.RootElement.GetProperty("edges").EnumerateArray().Single(e =>
+            e.GetProperty("SourceStructureID").GetInt64() == source && e.GetProperty("TargetStructureID").GetInt64() == target);
+
+    private static string? Data(XElement element, string key) =>
+        element.Elements().FirstOrDefault(d => d.Name.LocalName == "data" && (string)d.Attribute("key")! == key)?.Value;
+
+    private static async Task<string> ReadExportAsync(Task<IActionResult> export)
+    {
+        FileStreamResult file = (FileStreamResult)await export;
+        using StreamReader reader = new(file.FileStream);
+        return await reader.ReadToEndAsync();
+    }
+
+    private static NetworkController CreateController(FakeNetworkODataServer server)
+    {
+        Mock<IWebHostEnvironment> env = new();
+        env.Setup(e => e.ContentRootPath).Returns(AppContext.BaseDirectory);
+        IConfiguration config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["AppSettings:ODataURL"] = server.ServiceRoot.ToString() })
+            .Build();
+        DefaultHttpContext context = new();
+        context.Request.Query = new QueryCollection(new Dictionary<string, StringValues> { ["id"] = "1;2;3", ["hops"] = "0" });
+        return new NetworkController(env.Object, config)
+        {
+            ControllerContext = new ControllerContext { HttpContext = context }
+        };
+    }
+}

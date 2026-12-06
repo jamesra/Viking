@@ -1,6 +1,7 @@
 using Viking.AnnotationServiceTypes.Interfaces;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 
@@ -17,6 +18,7 @@ namespace AnnotationVizLib
 
                 { "StructureURL", ODataLinkBuilder.Structure(this.VolumeURL, node.Key) }
             };
+            CopySpatialAttributes(node.Attributes, NodeSpatialAttributes, NodeAttribs);
 
             GMLnode.AddStandardizedAttributes(NodeAttribs);
 
@@ -83,7 +85,27 @@ namespace AnnotationVizLib
                 { "edgeType", edge.SynapseType },
                 { "Directional", (edge.Directional).ToString() }
             };
+            CopySpatialAttributes(edge.Attributes, EdgeSpatialAttributes, EdgeAttribs);
             return EdgeAttribs;
+        }
+
+        /// <summary>Spatial measurements a node carries when its structure has a spatial cache row.</summary>
+        private static readonly string[] NodeSpatialAttributes = ["Area", "Volume", "MaxDimension", "MinZ", "MaxZ"];
+
+        /// <summary>Spatial measurements an edge carries when every linked child structure has a spatial cache row.</summary>
+        private static readonly string[] EdgeSpatialAttributes = ["TotalSourceArea", "TotalTargetArea", "MinZ", "MaxZ"];
+
+        /// <summary>
+        /// Copies the <paramref name="names"/> present in <paramref name="source"/> as invariant-culture text. An absent
+        /// value gets no data element, which GraphML reads as unknown (the keys declare no default).
+        /// </summary>
+        private static void CopySpatialAttributes(IDictionary<string, object> source, string[] names, IDictionary<string, string> target)
+        {
+            foreach (string name in names)
+            {
+                if (source.TryGetValue(name, out object value))
+                    target[name] = System.Convert.ToString(value, CultureInfo.InvariantCulture);
+            }
         }
 
         public static NeuronGMLView ToGML(NeuronGraph graph, string VolumeURL, bool IncludeUnlabeled = false)
