@@ -211,7 +211,7 @@ Neuron connectivity network
 	* **TotalTargetArea** - Total surface ara of the target side of all linked target structures, i.e. Total area of post-synaptic densities.
 		   
 .. figure::  Network_2014_11_25.png   
-   :alt: Network export graph (image file damaged in the repository, only part of the graph is visible).
+   :alt: Network export of a retinal volume drawn in a graph viewer: thousands of cells as nodes with curved, colour-coded links, dense at the centre and fanning out at the edges.
 
 Motif connectivity
 ==================

@@ -7,7 +7,7 @@ Overview
 --------
 
 .. image:: Architecture.png
-   :alt: Architecture diagram with a legend of internal and external code (image file damaged in the repository, only the top part showing Volume, Users and Annotation components is visible).
+   :alt: Original Viking architecture (2015) in data, interface and client tiers: Nornir volume assembly and SQL databases; tile, authentication, annotation, export and OData web services; the Viking viewer, visualization website, Tulip, Blender and other data consumers.
 
 Source code
 -----------
