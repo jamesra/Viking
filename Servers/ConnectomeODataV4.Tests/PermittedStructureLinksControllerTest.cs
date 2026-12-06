@@ -177,17 +177,5 @@ namespace ConnectomeODataV4.Tests
                 set { } // EF assigns its own sets in the base constructor; keep the in-memory one.
             }
         }
-
-        /// <summary>EF6 test double: a <see cref="DbSet{T}"/> that queries a list with LINQ to Objects.</summary>
-        private sealed class InMemoryDbSet<T>(IEnumerable<T> rows) : DbSet<T>, IQueryable<T> where T : class
-        {
-            private readonly IQueryable<T> _rows = rows.ToList().AsQueryable();
-
-            Type IQueryable.ElementType => _rows.ElementType;
-            Expression IQueryable.Expression => _rows.Expression;
-            IQueryProvider IQueryable.Provider => _rows.Provider;
-            IEnumerator<T> IEnumerable<T>.GetEnumerator() => _rows.GetEnumerator();
-            IEnumerator IEnumerable.GetEnumerator() => _rows.GetEnumerator();
-        }
     }
 }

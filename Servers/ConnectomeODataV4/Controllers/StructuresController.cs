@@ -374,16 +374,16 @@ namespace ConnectomeODataV4.Controllers
             return Ok(_db.SelectStructureFreshness(ids, depth));
         }
 
+        /// <summary>
+        /// GET Structures/ConnectomeODataV4.DistinctLabels(): every distinct structure label. A function takes no request
+        /// body, so it has no ODataActionParameters argument: one made GET answer 415 (no body media type to read it from).
+        /// </summary>
         [HttpGet]
         [EnableQuery()]
-        public IQueryable<string> DistinctLabels(ODataActionParameters parameters)
+        public IQueryable<string> DistinctLabels()
         {
             _db.ConfigureAsReadOnly();
-            Request.ODataProperties().Path = GetRequestPath();
             return _db.Structures.Select(s => s.Label).Distinct();
-
-            // https://github.com/OData/WebApi/issues/255
-
         }
 
         // No need for Dispose override - DI container handles disposal

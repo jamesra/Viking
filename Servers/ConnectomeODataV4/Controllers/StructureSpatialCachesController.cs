@@ -243,18 +243,6 @@ namespace ConnectomeODataV4.Controllers
             return _db.SelectNetworkChildStructureSpatialData(IDs, 0);
         }
 
-        [HttpGet]
-        [EnableQuery()]
-        public IQueryable<string> DistinctLabels(ODataActionParameters parameters)
-        {
-            _db.ConfigureAsReadOnly();
-            Request.ODataProperties().Path = GetRequestPath();
-            return _db.Structures.Select(s => s.Label).Distinct();
-
-            // https://github.com/OData/WebApi/issues/255
-
-        }
-
         // No need for Dispose override - DI container handles disposal
 
         private bool StructureExists(long key) => _db.Structures.Count(e => e.ID == key) > 0;
