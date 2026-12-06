@@ -375,7 +375,9 @@ namespace WebAnnotation
         public static void ShowFaultExceptionMsgBox(Exception e)
         {
             MessageBox.Show(
-                $"Server did not send proper response to save request.  The change was probably not saved.\nException:\n{e}", "Client <-> Server Error", MessageBoxButtons.OK);
+                "The server did not confirm this change, so it was probably not saved.\n\n" +
+                "Check your network connection, then make the change again. If it fails again, press Ctrl+C to copy this message and send it to the Viking developers.\n\n" +
+                $"Details:\n{e}", "Change not saved", MessageBoxButtons.OK);
         }
 
         /// <summary>
@@ -1969,7 +1971,9 @@ break;
                         var structure = Store.Structures.GetObjectByID(structureId);
                         if (structure is null)
                         {
-                            System.Windows.MessageBox.Show("No structure found with that ID", "Error", System.Windows.MessageBoxButton.OK);
+                            System.Windows.MessageBox.Show(
+                                $"There is no structure #{structureId} in this volume. Each volume numbers its structures separately, so an ID from another volume points to a different structure or to none. Check that the right volume is open.",
+                                "Structure not found", System.Windows.MessageBoxButton.OK);
                             return false;
                         }
                         var structView = new WebAnnotation.ViewModel.Structure(structure);
