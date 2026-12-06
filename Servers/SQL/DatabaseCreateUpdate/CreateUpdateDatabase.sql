@@ -2,6 +2,15 @@
 /**** John = Name of the database  */
 /**** {DATABASE_DIRECTORY} = Directory Datbase lives in if it needs to be created, with the trailing slash i.e. C:\Databases\
 */
+/**** A NEW database also needs the volume's scale, which every area, volume and 3D distance uses. Set both before running:
+****   $(XY_SCALE_NM) = nm per mosaic pixel            (RC1: 2.176)
+****   $(Z_SCALE_NM)  = section thickness in nm         (RC1: 70)
+**** In SSMS: Query > SQLCMD Mode, then put these two lines at the very top of this script:
+****   :setvar XY_SCALE_NM 2.176
+****   :setvar Z_SCALE_NM 70
+**** From the command line: sqlcmd ... -v XY_SCALE_NM=2.176 Z_SCALE_NM=70
+**** Without them the script stops before doing anything. Upgrading an existing database needs neither.
+*/
 DECLARE @DATABASE_NAME VARCHAR(100)
 SET @DATABASE_NAME = 'John'
 DECLARE @DATABASE_DIRECTORY VARCHAR(100)
