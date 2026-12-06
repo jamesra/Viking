@@ -38,8 +38,8 @@ The volume has a number of structures:
 Moving around in XYZ with the mouse
 ===================================
 
-Right click and drag on image (not annotations) to pan across the image. Avoid annotations.
-Right click on annotations to open a context menu
+Right-click and drag on the image (not on an annotation) to pan across it.
+Double-click the right mouse button on an annotation to open its menu (or double-click a pen side button set to Right Click or Middle Click).
 Scroll wheel zooms
 Left click and drag on blue arrows places new annotations
 Left click and release on blank area continue the last annotation
