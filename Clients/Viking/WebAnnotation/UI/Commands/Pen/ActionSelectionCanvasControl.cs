@@ -309,8 +309,9 @@ namespace WebAnnotation.UI.Commands
                     return "Replace line";
                 case ChangeToPolygonAction convert:
                     return $"Convert\n{convert.Location.ID}\nto polygon";
-                case ChangeToPolylineAction:
-                    return "To line";
+                case ChangeToPolylineAction toLine:
+                    // The ID tells apart the buttons of a stroke that crosses several locations (Docs RC: "To line" twice).
+                    return $"Convert\n{toLine.Location.ID}\nto line";
                 case LinkLocationAction:
                     return "Link locations";
                 case LinkStructureAction:
