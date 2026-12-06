@@ -165,6 +165,10 @@ namespace Viking.Demo
                     await PenAsync(step, token);
                     break;
 
+                case ClipOp.Resegment:
+                    await ResegmentAsync(step, token);
+                    break;
+
                 case ClipOp.Zoom:
                     double from = Math.Log(_viewer.Downsample);
                     double to = Math.Log(step.Downsample!.Value);
@@ -201,6 +205,46 @@ namespace Viking.Demo
             {
                 if (step.PaintFrames is int paintFrames)
                     await HoldFramesAsync(step, paintFrames, token);
+                await demo.SendAsync(token);
+                await HoldFramesAsync(step, step.Frames, token);
+                if (step.AcceptFrames is int acceptFrames)
+                {
+                    demo.ShowAccepted();
+                    await HoldFramesAsync(step, acceptFrames, token);
+                }
+            }
+            finally
+            {
+                RecordingOverrides.DrawActiveCommand = false;
+            }
+        }
+
+        /// <summary>
+        /// Resegment on the step's location as its context menu starts it: the mask edit grows (or shrinks) from the polygon
+        /// to <see cref="ClipStep.GrowNanometers"/> over <see cref="ClipStep.StrokeFrames"/> frames and is held for
+        /// <see cref="ClipStep.EditFrames"/>; accepting it shows the mask dimmed over the old outline for
+        /// <see cref="ClipStep.PaintFrames"/>; then it is sent and the server's outline held for <see cref="ClipStep.Frames"/>,
+        /// and the accepted outline for <see cref="ClipStep.AcceptFrames"/>. Nothing is saved.
+        /// </summary>
+        private async Task ResegmentAsync(ClipStep step, CancellationToken token)
+        {
+            var start = State.ResegmentForRecording
+                ?? throw new ClipStepException(step, "Resegment is not available (the annotation extension did not load)");
+
+            using IResegmentDemo demo = start(step.LocationId!.Value, new SegmentationDemoRequest(step.Endpoint!, step.Model, [], step.TlsName));
+            RecordingOverrides.DrawActiveCommand = true;
+            try
+            {
+                for (int frame = 1; frame <= step.StrokeFrames; frame++)
+                {
+                    demo.Grow(step.GrowNanometers * frame / step.StrokeFrames);
+                    await RenderFrameAsync(step, token);
+                }
+
+                await HoldFramesAsync(step, step.EditFrames, token);
+                demo.AcceptEdit();
+                if (step.PaintFrames is int pendingFrames)
+                    await HoldFramesAsync(step, pendingFrames, token);
                 await demo.SendAsync(token);
                 await HoldFramesAsync(step, step.Frames, token);
                 if (step.AcceptFrames is int acceptFrames)

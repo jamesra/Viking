@@ -354,6 +354,13 @@ namespace WebAnnotation.UI.Commands.Segmentation
             Parent.Invalidate();
         }
 
+        /// <summary>Record mode: sets the edit to <paramref name="nanometers"/> (positive grows), as wheel notches would, clamped as they are.</summary>
+        internal void SetChangeForDemo(double nanometers) =>
+            ApplyRadius(nanometers / (input.WorldPerPixel * NanometersPerWorld));
+
+        /// <summary>Record mode: accepts the edit as Enter does.</summary>
+        internal void AcceptForDemo() => Accept();
+
         private void Accept()
         {
             if (finished || signedDistance is null)

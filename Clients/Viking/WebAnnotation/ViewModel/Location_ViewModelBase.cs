@@ -720,41 +720,10 @@ namespace WebAnnotation.ViewModel
                     return;
                 }
 
-                // The mask starts from the polygon as the forward owner draws it (its control polygon, holes included).
-                LocationVolumeGeometry? geometry = null;
-                try
-                {
-                    geometry = LocationVolumeGeometry.For(modelObj, parent.Section.ActiveSectionToVolumeTransform);
-                }
-                catch (ArgumentException)
-                {
-                }
-
-                if (geometry is null || !geometry.IsExact)
-                {
-                    MessageBox.Show("This polygon could not be mapped onto the volume.", "Edit mask", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    return;
-                }
-
-                Polygon volumePolygon = geometry.ControlPolygon();
-                List<Geometry.Vector2[]> volumeRings = [volumePolygon.ExteriorRing, .. volumePolygon.InteriorRings];
-
-                // The raster has the resolution of the view (a mosaic pixel is at least one volume unit), whatever the segmentation tile level.
-                int downsample = Math.Max(1, (int)Math.Ceiling(parent.Camera?.Downsample ?? parent.Downsample));
-
-                // The raster is edited in memory and drawn as one texture, so only the GPU limits it: a polygon too big for the
-                // texture is downsampled until it fits. The server's limits apply when the mask is sent (SubmitEditedMask).
-                Geometry.Rectangle polygonBounds = RasterMask.BoundsOf(volumeRings[0]);
-                SegmentationDiag.Log($"EditMask start ds={downsample} polygon={polygonBounds.Width:0}x{polygonBounds.Height:0} maxTexture={parent.MaxTextureSide}");
-                RasterMask? mask = RasterMask.FromRings(
-                    volumeRings, downsample, marginPixels: EditMaskMarginPixels, maxRasterSide: parent.MaxTextureSide);
-                SegmentationDiag.Log(mask is null
-                    ? "EditMask raster is null: the polygon covers no pixel centre"
-                    : $"EditMask raster {mask.Width}x{mask.Height} scale={mask.Scale}");
-
+                RasterMask? mask = ResegmentMask(modelObj, parent, out List<Geometry.Vector2[]> volumeRings, out string? problem);
                 if (mask is null)
                 {
-                    MessageBox.Show("This polygon is too small to make a mask.", "Edit mask", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show(problem, "Edit mask", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
 
@@ -778,6 +747,52 @@ namespace WebAnnotation.ViewModel
                 SegmentationDiag.Log($"EditMask failed: {ex}");
                 MessageBox.Show($"Failed to launch mask edit: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
+        }
+
+        /// <summary>
+        /// The mask Resegment starts from: <paramref name="location"/>'s polygon as the forward owner draws it (its control
+        /// polygon, holes included), rasterized at the view's resolution. Null with <paramref name="problem"/> set when the
+        /// polygon cannot be mapped or is too small. <paramref name="volumeRings"/> is the polygon, volume space.
+        /// </summary>
+        internal static RasterMask? ResegmentMask(LocationObj location, Viking.UI.Controls.SectionViewerControl parent,
+            out List<Geometry.Vector2[]> volumeRings, out string? problem)
+        {
+            volumeRings = [];
+            problem = null;
+            LocationVolumeGeometry? geometry = null;
+            try
+            {
+                geometry = LocationVolumeGeometry.For(location, parent.Section.ActiveSectionToVolumeTransform);
+            }
+            catch (ArgumentException)
+            {
+            }
+
+            if (geometry is null || !geometry.IsExact)
+            {
+                problem = "This polygon could not be mapped onto the volume.";
+                return null;
+            }
+
+            Polygon volumePolygon = geometry.ControlPolygon();
+            volumeRings = [volumePolygon.ExteriorRing, .. volumePolygon.InteriorRings];
+
+            // The raster has the resolution of the view (a mosaic pixel is at least one volume unit), whatever the segmentation tile level.
+            int downsample = Math.Max(1, (int)Math.Ceiling(parent.Camera?.Downsample ?? parent.Downsample));
+
+            // The raster is edited in memory and drawn as one texture, so only the GPU limits it: a polygon too big for the
+            // texture is downsampled until it fits. The server's limits apply when the mask is sent (SubmitEditedMask).
+            Geometry.Rectangle polygonBounds = RasterMask.BoundsOf(volumeRings[0]);
+            SegmentationDiag.Log($"EditMask start ds={downsample} polygon={polygonBounds.Width:0}x{polygonBounds.Height:0} maxTexture={parent.MaxTextureSide}");
+            RasterMask? mask = RasterMask.FromRings(
+                volumeRings, downsample, marginPixels: EditMaskMarginPixels, maxRasterSide: parent.MaxTextureSide);
+            SegmentationDiag.Log(mask is null
+                ? "EditMask raster is null: the polygon covers no pixel centre"
+                : $"EditMask raster {mask.Width}x{mask.Height} scale={mask.Scale}");
+
+            if (mask is null)
+                problem = "This polygon is too small to make a mask.";
+            return mask;
         }
 
         /// <summary>

@@ -35,4 +35,18 @@ namespace Viking.Demo
         /// <summary>Ends the command and shows the outline Enter would accept, filled as a new annotation is, without saving it.</summary>
         void ShowAccepted();
     }
+
+    /// <summary>
+    /// Resegment started by <see cref="UI.State.ResegmentForRecording"/>: the real mask edit on a location's polygon, then
+    /// (after <see cref="AcceptEdit"/>) the paint command seeded with the edited mask, shown dimmed until
+    /// <see cref="ISegmentationDemo.SendAsync"/>. Nothing is saved. UI thread.
+    /// </summary>
+    public interface IResegmentDemo : ISegmentationDemo
+    {
+        /// <summary>Sets the mask edit to <paramref name="nanometers"/> (positive grows, negative shrinks), as the wheel does.</summary>
+        void Grow(double nanometers);
+
+        /// <summary>Accepts the edit as Enter does; the edited mask is then shown dimmed over the old outline, not yet sent.</summary>
+        void AcceptEdit();
+    }
 }

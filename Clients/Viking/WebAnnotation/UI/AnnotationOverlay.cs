@@ -216,6 +216,9 @@ namespace WebAnnotation
             Viking.UI.State.PenForRecording = origin => CurrentOverlay is AnnotationOverlay overlay && overlay.Parent is Viking.UI.Controls.SectionViewerControl viewer
                 ? WebAnnotation.UI.Commands.PenDemo.Start(overlay, viewer, origin)
                 : throw new InvalidOperationException("there is no open section viewer with annotations");
+            Viking.UI.State.ResegmentForRecording = (locationId, request) => CurrentOverlay?.Parent is Viking.UI.Controls.SectionViewerControl viewer
+                ? WebAnnotation.UI.Commands.Segmentation.SegmentationDemo.StartResegment(viewer, locationId, request)
+                : throw new InvalidOperationException("there is no open section viewer");
         }
 
         /// <summary>

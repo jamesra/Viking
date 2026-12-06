@@ -58,6 +58,24 @@ namespace WebAnnotation.UI.Commands.Segmentation
         }
 
         /// <summary>
+        /// Starts Resegment on location <paramref name="locationId"/> as its context menu does (the mask edit, with the polygon
+        /// dashed), using <see cref="SegmentationDemoRequest.Endpoint"/> for this run only. UI thread.
+        /// </summary>
+        public static IResegmentDemo StartResegment(SectionViewerControl parent, long locationId, SegmentationDemoRequest request)
+        {
+            UseEndpoint(request.Endpoint, request.TlsName);
+
+            WebAnnotationModel.LocationObj location = WebAnnotationModel.Store.Locations.GetObjectByID(locationId, true)
+                ?? throw new InvalidOperationException($"location {locationId} could not be loaded");
+            if (location.Z != parent.Section.Number)
+                throw new InvalidOperationException($"location {locationId} is on section {location.Z}, not {parent.Section.Number}; open it first");
+
+            RasterMask mask = ViewModel.Location_ViewModelBase.ResegmentMask(location, parent, out var rings, out string? problem)
+                ?? throw new InvalidOperationException($"location {locationId}: {problem}");
+            return new ResegmentSession(parent, mask, rings, request);
+        }
+
+        /// <summary>
         /// Makes <paramref name="endpoint"/> this run's segmentation service without saving it to the user's settings;
         /// <paramref name="tlsName"/> is the certificate name to expect, for a local container address.
         /// </summary>
@@ -134,6 +152,62 @@ namespace WebAnnotation.UI.Commands.Segmentation
             {
                 if (ReferenceEquals(parent.CurrentCommand, shown))
                     shown.CancelCommand();
+            }
+        }
+
+        /// <summary>The mask edit, then (from <see cref="AcceptEdit"/>) a <see cref="Session"/> on the seeded paint command.</summary>
+        private sealed class ResegmentSession : IResegmentDemo
+        {
+            private readonly SectionViewerControl parent;
+            private readonly SegmentationMaskEditCommand edit;
+            private readonly System.Collections.Generic.IReadOnlyList<Geometry.Vector2[]> rings;
+            private readonly SegmentationDemoRequest request;
+            private RasterMask? accepted;
+            private Session? session;
+
+            public ResegmentSession(SectionViewerControl parent, RasterMask mask,
+                System.Collections.Generic.IReadOnlyList<Geometry.Vector2[]> rings, SegmentationDemoRequest request)
+            {
+                this.parent = parent;
+                this.rings = rings;
+                this.request = request;
+                edit = new SegmentationMaskEditCommand(parent, mask, edited => accepted = edited, originalOutline: rings);
+                parent.CurrentCommand = edit;
+            }
+
+            public void Grow(double nanometers)
+            {
+                if (session is not null)
+                    throw new InvalidOperationException("the mask edit is already accepted");
+                edit.SetChangeForDemo(nanometers);
+            }
+
+            public void AcceptEdit()
+            {
+                edit.AcceptForDemo();
+                RasterMask mask = accepted ?? throw new InvalidOperationException("the mask edit did not accept");
+                SegmentationPaintCommand paint = new(parent, success_callback: null, seedMask: mask,
+                    pendingPreview: new ResegmentPendingView(mask, rings))
+                {
+                    ShowControls = false,
+                    ShowPenButtons = false,
+                    HoldsPaintForDemo = true,
+                };
+                parent.CurrentCommand = paint;
+                session = new Session(parent, paint, request);
+            }
+
+            public Task SendAsync(CancellationToken token) =>
+                (session ?? throw new InvalidOperationException("accept the mask edit first")).SendAsync(token);
+
+            public void ShowAccepted() =>
+                (session ?? throw new InvalidOperationException("accept the mask edit first")).ShowAccepted();
+
+            public void Dispose()
+            {
+                if (ReferenceEquals(parent.CurrentCommand, edit))
+                    edit.CancelCommand();
+                session?.Dispose();
             }
         }
 

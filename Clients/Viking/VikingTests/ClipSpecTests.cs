@@ -122,6 +122,20 @@ namespace VikingTests
         }
 
         [TestMethod]
+        public void ResegmentReadsLocationGrowthAndHolds()
+        {
+            ClipSpec clip = ClipSpec.Parse("{" + Volume + ", \"steps\": [" +
+                "{\"op\": \"resegment\", \"endpoint\": \"https://seg\", \"tls_name\": \"seg.test\", \"location_id\": 42, \"grow_nm\": -40.5, \"grow_frames\": 12, \"edit_hold\": 6, \"pending_hold\": 3, \"hold\": 24, \"accept_hold\": 8}," +
+                "{\"op\": \"resegment\", \"endpoint\": \"https://seg\", \"location_id\": 7, \"edit_hold\": 1, \"hold\": 1}]}");
+
+            ClipStep full = clip.Steps[0];
+            Assert.AreEqual((ClipOp.Resegment, 42L, -40.5, 12, 6, (int?)3, 24, (int?)8, "seg.test"),
+                (full.Op, full.LocationId, full.GrowNanometers, full.StrokeFrames, full.EditFrames, full.PaintFrames, full.Frames, full.AcceptFrames, full.TlsName));
+            ClipStep bare = clip.Steps[1];
+            Assert.AreEqual((0.0, 1, (int?)null, (int?)null), (bare.GrowNanometers, bare.StrokeFrames, bare.PaintFrames, bare.AcceptFrames));
+        }
+
+        [TestMethod]
         public void PenReadsPointsFramesHoldAndChoice()
         {
             ClipSpec clip = ClipSpec.Parse("{" + Volume + ", \"steps\": [" +
@@ -146,6 +160,9 @@ namespace VikingTests
         }
 
         [DataTestMethod]
+        [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"resegment\", \"location_id\": 1, \"edit_hold\": 1, \"hold\": 1}]}", "\"endpoint\"")]
+        [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"resegment\", \"endpoint\": \"https://seg\", \"edit_hold\": 1, \"hold\": 1}]}", "\"location_id\"")]
+        [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"resegment\", \"endpoint\": \"https://seg\", \"location_id\": 1, \"hold\": 1}]}", "\"edit_hold\"")]
         [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"pen\", \"points\": [[1, 2]], \"frames\": 1, \"hold\": 1}]}", "at least two points")]
         [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"pen\", \"points\": [[1, 2], [3, 4]], \"frames\": 1, \"hold\": 1, \"choose\": \"Cut hole\"}]}", "\"choose_hold\"")]
         [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"ui\", \"dialog\": \"find\", \"text\": \"1\", \"hold\": 1}]}", "\"dialog\"")]

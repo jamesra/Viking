@@ -324,5 +324,12 @@ namespace Viking.UI
         /// </summary>
         public static Func<Geometry.Vector2, Demo.IPenDemo>? PenForRecording { get; set; }
 
+        /// <summary>
+        /// Registered by WebAnnotation for the clip recorder's <c>resegment</c> step: starts Resegment on the location's
+        /// polygon, using the request's segmentation service for this run only (see <see cref="Demo.IResegmentDemo"/>).
+        /// The request's strokes are not used. Nothing is ever saved.
+        /// </summary>
+        public static Func<long, Demo.SegmentationDemoRequest, Demo.IResegmentDemo>? ResegmentForRecording { get; set; }
+
     }
 }

@@ -83,7 +83,7 @@ namespace Viking.Demo
         }
     }
 
-    public enum ClipOp { Open, Section, Pan, Zoom, Hold, Caption, Overlays, Channel, Contrast, Segment, Ui, Pen }
+    public enum ClipOp { Open, Section, Pan, Zoom, Hold, Caption, Overlays, Channel, Contrast, Segment, Ui, Pen, Resegment }
 
     /// <summary>The dialogs a <c>ui</c> step can show.</summary>
     public static class ClipDialogs
@@ -184,7 +184,14 @@ namespace Viking.Demo
         /// <summary>ui: frames over which <see cref="Text"/> is typed, one more character group per frame, or null to show it whole.</summary>
         public int? TypeFrames { get; private set; }
 
-        /// <summary>segment: frames showing the paint alone before it is sent, or null to send at once.</summary>
+        /// <summary>resegment: the mask edit in nanometres, positive grows; 0 keeps the polygon's own mask.</summary>
+        public double GrowNanometers { get; private set; }
+
+        /// <summary>resegment: frames the edited mask is held after it reaches <see cref="GrowNanometers"/>.</summary>
+        public int EditFrames { get; private set; }
+
+        /// <summary>segment: frames showing the paint alone before it is sent, or null to send at once; resegment: frames
+        /// showing the accepted mask dimmed before it is sent.</summary>
         public int? PaintFrames { get; private set; }
 
         /// <summary>segment: frames showing the accepted outline after the proposal's <see cref="Frames"/>, or null to stop at the proposal.</summary>
@@ -264,13 +271,7 @@ namespace Viking.Demo
                     break;
                 case "segment":
                     step.Op = ClipOp.Segment;
-                    step.Endpoint = ((string?)o["endpoint"])?.Trim();
-                    if (string.IsNullOrEmpty(step.Endpoint))
-                        throw new FormatException($"Step {index} (segment): \"endpoint\" must be the segmentation service address.");
-                    string? model = ((string?)o["model"])?.Trim();
-                    step.Model = string.IsNullOrEmpty(model) ? null : model;
-                    string? tlsName = ((string?)o["tls_name"])?.Trim();
-                    step.TlsName = string.IsNullOrEmpty(tlsName) ? null : tlsName;
+                    step.ParseService(o, index);
                     step.HasDisc = o["x"] is not null || o["y"] is not null;
                     if (step.HasDisc)
                     {
@@ -285,6 +286,19 @@ namespace Viking.Demo
                     step.Frames = FrameCount(o, index, "hold");
                     step.PaintFrames = o["paint_frames"] is JToken pf && pf.Type != JTokenType.Null ? FrameCount(o, index, "paint_frames") : null;
                     step.AcceptFrames = o["accept_hold"] is JToken ah && ah.Type != JTokenType.Null ? FrameCount(o, index, "accept_hold") : null;
+                    break;
+                case "resegment":
+                    step.Op = ClipOp.Resegment;
+                    step.ParseService(o, index);
+                    step.LocationId = Long(o, "location_id", index);
+                    step.GrowNanometers = o["grow_nm"] is JToken g && g.Type != JTokenType.Null ? Number(o, "grow_nm", index) : 0;
+                    if (double.IsNaN(step.GrowNanometers) || double.IsInfinity(step.GrowNanometers))
+                        throw new FormatException($"Step {index} (resegment): \"grow_nm\" must be a finite number.");
+                    step.StrokeFrames = o["grow_frames"] is JToken gf && gf.Type != JTokenType.Null ? FrameCount(o, index, "grow_frames") : 1;
+                    step.EditFrames = FrameCount(o, index, "edit_hold");
+                    step.PaintFrames = o["pending_hold"] is JToken ph && ph.Type != JTokenType.Null ? FrameCount(o, index, "pending_hold") : null;
+                    step.Frames = FrameCount(o, index, "hold");
+                    step.AcceptFrames = o["accept_hold"] is JToken rah && rah.Type != JTokenType.Null ? FrameCount(o, index, "accept_hold") : null;
                     break;
                 case "pen":
                     step.Op = ClipOp.Pen;
@@ -310,10 +324,22 @@ namespace Viking.Demo
                     step.TypeFrames = o["type_frames"] is JToken tf && tf.Type != JTokenType.Null ? FrameCount(o, index, "type_frames") : null;
                     break;
                 default:
-                    throw new FormatException($"Step {index}: unknown op \"{op}\" (open, section, pan, zoom, hold, caption, overlays, channel, contrast, segment, ui, pen).");
+                    throw new FormatException($"Step {index}: unknown op \"{op}\" (open, section, pan, zoom, hold, caption, overlays, channel, contrast, segment, ui, pen, resegment).");
             }
 
             return step;
+        }
+
+        /// <summary>segment, resegment: "endpoint" (required), "model" and "tls_name".</summary>
+        private void ParseService(JObject o, int index)
+        {
+            Endpoint = ((string?)o["endpoint"])?.Trim();
+            if (string.IsNullOrEmpty(Endpoint))
+                throw new FormatException($"Step {index} ({OpName}): \"endpoint\" must be the segmentation service address.");
+            string? model = ((string?)o["model"])?.Trim();
+            Model = string.IsNullOrEmpty(model) ? null : model;
+            string? tlsName = ((string?)o["tls_name"])?.Trim();
+            TlsName = string.IsNullOrEmpty(tlsName) ? null : tlsName;
         }
 
         private static double Number(JObject o, string name, int index)
