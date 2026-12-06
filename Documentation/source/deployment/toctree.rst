@@ -4,7 +4,7 @@
 Deployment Documentation
 ########################
 
-Shared host layout, ``stack.ps1`` and remote access: `Nornir deployment guide`_.
+Shared host layout and remote access: `Set up server hosts`_. ``stack.ps1`` commands: `stack.ps1 command reference`_.
 
 .. toctree::
    :maxdepth: 2
@@ -22,4 +22,5 @@ Shared host layout, ``stack.ps1`` and remote access: `Nornir deployment guide`_.
    Ports and remote access <ports_and_remote_access>
    Hardware <hardware.rst>
 
-.. _Nornir deployment guide: https://nornir.github.io/deployment/
+.. _Set up server hosts: https://connectomes.pitt.edu/how-to/set-up-server-hosts.html
+.. _stack.ps1 command reference: https://connectomes.pitt.edu/reference/stack-commands.html

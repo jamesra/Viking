@@ -4,8 +4,8 @@ Production bring-up checklist
 
 Viking's servers run as *stacks*: one compose project each (plus one IIS deployment), listed in
 ``deploy/stacks.psd1`` and driven by nornir-docker's ``stack.ps1``. The host layout
-(``<root>/Run``, ``Data``, ``Logs``, ``Certs``), the ``stack.ps1`` commands and remote access are
-shared with Nornir and documented once in the `Nornir deployment guide`_. These pages cover only
+(``<root>/Run``, ``Data``, ``Logs``, ``Certs``) and remote access are shared with Nornir and documented
+once in `Set up server hosts`_; the commands are in the `stack.ps1 command reference`_. These pages cover only
 what is specific to Viking.
 
 Topology (``connectomes.pitt.edu``, one subdomain per service, all on port 443 through the proxy):
@@ -89,4 +89,5 @@ Verify
 
 SQL has no automated backups yet: see :doc:`sql`.
 
-.. _Nornir deployment guide: https://nornir.github.io/deployment/
+.. _Set up server hosts: https://connectomes.pitt.edu/how-to/set-up-server-hosts.html
+.. _stack.ps1 command reference: https://connectomes.pitt.edu/reference/stack-commands.html
