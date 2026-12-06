@@ -61,8 +61,8 @@ internal sealed class FakeNetworkODataServer : IAsyncDisposable
         Cache(203, 7, 0, 2, 4, 4),
         Cache(106, 1, 0, 2, 11, 11),
         Cache(107, 2, 0, 2, 14, 14),
-        Cache(302, 10, 0, 2, 11, 11),
-        Cache(303, 20, 0, 2, 14, 14),
+        Cache(302, 10, 0, 2, 9, 9),
+        Cache(303, 20, 0, 2, 16, 16),
     ];
 
     private readonly WebApplication _app;

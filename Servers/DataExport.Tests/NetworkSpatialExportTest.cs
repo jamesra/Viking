@@ -69,7 +69,7 @@ public class NetworkSpatialExportTest
         Assert.IsFalse(gapJunction.GetProperty("Directional").GetBoolean());
         Assert.AreEqual(3, gapJunction.GetProperty("TotalSourceArea").GetDouble(), "106 + 107, the children on cell 1");
         Assert.AreEqual(30, gapJunction.GetProperty("TotalTargetArea").GetDouble(), "302 + 303, the children on cell 3");
-        Assert.AreEqual(11, gapJunction.GetProperty("MinZ").GetDouble(), "Z range of cell 1's children");
+        Assert.AreEqual(11, gapJunction.GetProperty("MinZ").GetDouble(), "Z range of cell 1's children (106, 107); link direction gave 11 to 16, cell 3 spans 9 to 16");
         Assert.AreEqual(14, gapJunction.GetProperty("MaxZ").GetDouble());
 
         // A loop has one cell on both sides, so its sides keep the link direction: source 101, target 103.
