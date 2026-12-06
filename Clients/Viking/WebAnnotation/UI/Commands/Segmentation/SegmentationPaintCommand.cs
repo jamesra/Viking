@@ -744,6 +744,16 @@ namespace WebAnnotation.UI.Commands.Segmentation
             return ringView;
         }
 
+        /// <summary>The paint goes above the proposal's fill, so the user's own strokes stay visible next to the outline that came back.</summary>
+        protected override void DrawAboveProposal(GraphicsDevice graphicsDevice, VikingXNA.Scene scene)
+        {
+            // While the server works on Resegment's accepted mask, that mask is shown dimmed instead of the same mask as paint.
+            if (pendingPreview is { IsShown: true } pending)
+                pending.Draw(graphicsDevice, scene, Parent.Downsample);
+            else
+                overlayView?.Draw(graphicsDevice, scene, OverlayStyle.Alpha);
+        }
+
         /// <inheritdoc />
         public override void OnDraw(GraphicsDevice graphicsDevice, VikingXNA.Scene scene, BasicEffect basicEffect)
         {
@@ -751,13 +761,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
                 return;
 
             UploadChangedPaint(graphicsDevice);
-
-            // While the server works on Resegment's accepted mask, that mask is shown dimmed instead of the same mask as paint.
-            if (pendingPreview is { IsShown: true } pending)
-                pending.Draw(graphicsDevice, scene, Parent.Downsample);
-            else
-                overlayView?.Draw(graphicsDevice, scene, OverlayStyle.Alpha);
-            base.OnDraw(graphicsDevice, scene, basicEffect);
+            base.OnDraw(graphicsDevice, scene, basicEffect); // the paint is drawn in DrawAboveProposal
 
             DepthStencilState previousDepth = graphicsDevice.DepthStencilState;
             graphicsDevice.DepthStencilState = DepthStencilState.None;
