@@ -60,7 +60,19 @@ namespace WebAnnotationTests.Commands
             Assert.AreSame(other, LinkStructureToParentCommand.NearestParentCandidate([Hit(self, 0.1), Hit(sibling, 0.2), Hit(other, 0.9)], LinkedLocationID, LinkedStructureID, Section));
         }
 
-        private static HitTestResult Hit(LocationCanvasView view, double distance = 0.5) => new(view, Section, 0, distance);
+        [TestMethod]
+        public void ALocationOnTheLinkedSectionBeatsACloserOneOnAnAdjacentSection()
+        {
+            LocationCanvasView onSection = View(id: 5, parentID: 60);
+            LocationCanvasView adjacent = View(id: 6, parentID: 60);
+
+            LocationCanvasView? found = LinkStructureToParentCommand.NearestParentCandidate(
+                [Hit(adjacent, 0.1, Section + 1), Hit(onSection, 0.9)], LinkedLocationID, LinkedStructureID, Section);
+
+            Assert.AreSame(onSection, found, "the section number given is the one whose locations win");
+        }
+
+        private static HitTestResult Hit(LocationCanvasView view, double distance = 0.5, int section = Section) => new(view, section, 0, distance);
 
         private static LocationCanvasView View(long id, long parentID)
         {
