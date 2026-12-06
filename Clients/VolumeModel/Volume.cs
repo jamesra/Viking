@@ -772,6 +772,8 @@ namespace Viking.VolumeModel
 
                 //LoadDefaultsFromXML(VolumeElement);
 
+                List<string> stosGroupOrder = [];
+
                 foreach (XNode node in VolumeElement.Nodes().ToList<XNode>())
                 {
                     if (node.NodeType == System.Xml.XmlNodeType.Whitespace)
@@ -784,6 +786,7 @@ namespace Viking.VolumeModel
                     switch (elem.Name.LocalName.ToLower())
                     {
                         case "stosgroup":
+                            stosGroupOrder.Add(elem.GetAttributeCaseInsensitive("Name").Value);
                             countStos = await QueueStosGroupAsync(elem, ListStosLoadingTasks, NumStosFiles, countStos, workerThread).ConfigureAwait(false);
                             break;
                         case "stos":
@@ -821,6 +824,8 @@ namespace Viking.VolumeModel
                 using (LoadStageTimings.Start(LoadStageTimings.StosParseWait))
                     await WaitForLoadStosTransformThreads(ListStosLoadingTasks, workerThread, token).ConfigureAwait(false);
 
+                this.DefaultVolumeTransform = ChooseDefaultVolumeTransform(this.DefaultStosGroup, stosGroupOrder, VolumeTransformNames, this.DefaultVolumeTransform);
+
                 using (LoadStageTimings.Start(LoadStageTimings.CreateVolumeTransforms))
                     CreateVolumeTransforms(workerThread);
 
@@ -833,6 +838,25 @@ namespace Viking.VolumeModel
                 VolumeXML = null;
                 InitializeLock.Release();
             }
+        }
+
+        /// <summary>
+        /// The volume's default transform, chosen once every .stos has loaded: the VikingXML <c>DefaultStosGroup</c> when it
+        /// loaded, else the first StosGroup in the file that loaded. Only a volume without loaded StosGroups keeps
+        /// <paramref name="fallback"/> (set while bare &lt;stos&gt; elements load). The default used to be whichever group's
+        /// first .stos finished loading first, a race that DefaultStosGroup did not settle (Docs RC, 2026-12-06); the
+        /// volume-position cache and the starting transform depend on it.
+        /// </summary>
+        internal static string ChooseDefaultVolumeTransform(string defaultStosGroup, IReadOnlyList<string> stosGroupsInFileOrder,
+            ICollection<string> loadedTransformNames, string fallback)
+        {
+            if (!string.IsNullOrEmpty(defaultStosGroup) && loadedTransformNames.Contains(defaultStosGroup))
+                return defaultStosGroup;
+
+            if (!string.IsNullOrEmpty(defaultStosGroup))
+                Trace.WriteLine($"DefaultStosGroup '{defaultStosGroup}' did not load; using the first StosGroup that did", "Volume");
+
+            return stosGroupsInFileOrder.FirstOrDefault(loadedTransformNames.Contains) ?? fallback;
         }
 
         private async Task<int> QueueStosGroupAsync(
