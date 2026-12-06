@@ -6,6 +6,7 @@ Viking View
 Viking View is an open source program written by Alan Morris that renders cell morphology downloaded from Viking's OData service. 
 
 .. image:: VikingView1.png
+   :alt: VikingView window showing two cells rendered in three dimensions, with the cell list and opacity controls on the left.
 
 VikingView downloads are available for `PC`_ and `Mac`_.
 

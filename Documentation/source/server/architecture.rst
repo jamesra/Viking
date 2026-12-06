@@ -7,6 +7,7 @@ Overview
 --------
 
 .. image:: Architecture.png
+   :alt: Architecture diagram with a legend of internal and external code (image file damaged in the repository, only the top part showing Volume, Users and Annotation components is visible).
 
 Source code
 -----------

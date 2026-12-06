@@ -1,6 +1,7 @@
 .. Viking Documentation master file.
 
 .. image::  Banner.jpg 
+   :alt: Electron micrograph of tissue overlaid with Viking annotations: colored circles mark labelled cells and synapses.
    :width: 768
    :align: center
 
@@ -53,6 +54,7 @@ Accounts are only required to write to the database.  Read-only access via Vikin
 Create accounts and do some basic visualization on the `visualization site`_
 
 .. image::  Footer_V2.jpg  
+   :alt: Three-dimensional renderings of reconstructed neurons: a single cell with its synapses on the left and a dense network of many cells on the right.
    :width: 768
    :align: center
    

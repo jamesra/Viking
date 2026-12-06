@@ -54,6 +54,7 @@ IIS must be installed with WCF and .NET 4.x support (:download:`installed roles
 <../server/IIS/IISServerConfig.png>`). The AnnotationService refers to its certificate by serial number:
 
 .. image:: ../server/IIS/IISSSLCert.png
+   :alt: IIS Manager Server Certificates page with a certificate's Details tab open, showing the serial number the AnnotationService configuration refers to.
 
 In the AnnotationService ``web.config`` set the ``serviceCertificate`` ``findValue`` to that serial
 number::
@@ -73,6 +74,7 @@ All volumes share one copy of the binaries: the deployment directory lives outsi
 volume's applications point at it, so updating it upgrades every volume.
 
 .. image:: ../server/IIS/WebServiceApplicationFolders.png
+   :alt: Windows Explorer showing the C:/Services folder with Debug and Release folders and a web.config file; Release holds AnnotationService, Export, OData and Viz.
 
 Per volume
 ----------
@@ -81,12 +83,14 @@ Per volume
    deployment directory into it (for example ``C:\inetpub\wwwroot\RC1\web.config``).
 
    .. image:: ../server/IIS/WebServiceFolders.png
+      :alt: Windows Explorer showing C:/inetpub/wwwroot with App_Data, aspnet_client, RC1 and RC2 folders.
 
 #. Create a .NET 4 application pool for the volume. When the database is on another machine, run it
    as an Active Directory account with database access. A separate pool with write permission is
    used for the annotation service in production.
 
    .. image:: ../server/IIS/IISVolumeApplicationPoolConfig.png
+      :alt: IIS Manager Application Pools page with the Advanced Settings dialog of the RC1 pool open, showing .NET CLR version v4.0 and the pool identity.
 
 #. Convert the folder to an application on that pool. Add the connection strings
    *VikingApplicationServices* (ASP.NET roles/membership database) and *VikingDatabaseConnection*
@@ -95,10 +99,12 @@ Per volume
    debug binaries, e.g. *ODataTest*). ``-Action Export`` creates the Export application.
 
    .. image:: ../server/IIS/IISCreateApplication.png
+      :alt: IIS Manager Add Application dialog with an alias, the RC1 application pool and a physical path under C:/Services/Debug/Export filled in.
 
 #. Application settings at the volume level (inherited by the child applications):
 
    .. image:: ../server/IIS/IISAppSettings.png
+      :alt: IIS Manager Application Settings page for the RC1 Export application, listing settings such as the database connection string, endpoint URL and X, Y and Z scale values.
 
    **Shared**
       :DatabaseConnectionString: Annotation and OData connection string name, *VikingDatabaseConnection* by default.

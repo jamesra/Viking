@@ -7,6 +7,7 @@ Vikings Mesh generator is largely based on the Bajaj algorithm.  The input is a 
 Mesh generation is a visual topic.  So I recommend viewing :download:`the overview movie <Bajaj2DMovie_V2_WithRegion.mp4>`
 
 .. figure:: SliceExample_TroubleIDs.png
+   :alt: Green three-dimensional surface mesh of the example slice, shown in the Bajaj assignment test viewer.
    :scale: 25 %
    :align: right
    

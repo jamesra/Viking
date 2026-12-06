@@ -20,10 +20,12 @@ Excel
 To use OData from Excel begin by installing the free `Power Query`_ plugin from Microsoft.  Import OData by using the Power Query tab this adds to Excel:
 
 .. image:: Excel2010_ODataImport1.jpg
+   :alt: Excel with the Power Query tab selected (image file damaged in the repository, only the ribbon is visible).
 
 Enter the OData URL into the prompt provided by Excel:
 
 .. image:: Excel2010_ODataImport2.jpg
+   :alt: Power Query OData Feed dialog with the OData service URL entered in the URL box.
 
 This provides access to the raw annotation data from the database.  
 

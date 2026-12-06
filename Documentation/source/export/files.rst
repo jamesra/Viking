@@ -211,6 +211,7 @@ Neuron connectivity network
 	* **TotalTargetArea** - Total surface ara of the target side of all linked target structures, i.e. Total area of post-synaptic densities.
 		   
 .. figure::  Network_2014_11_25.png   
+   :alt: Network export graph (image file damaged in the repository, only part of the graph is visible).
 
 Motif connectivity
 ==================
@@ -273,6 +274,7 @@ Motif connectivity
 		* **StdDevOfInputsPerTarget** - The standard deviation of incoming connections an individual cell receives from the source type
 		
 .. figure::  Motif_Export1.png 
+   :alt: Motif connectivity graph: each node is a cell type label and colored lines show the connections between types.
 		 
 
 Morphology
@@ -357,6 +359,7 @@ Morphology
    (``{"Morphology":[{}]}``).  Servers deployed after the fix return the layout above.
 
 .. figure:: Morphology_Export1.png
+   :alt: Two cell morphology graphs drawn in Tulip: nodes are locations along each cell, with colored points for the structures linked to it.
       
 
       
@@ -369,10 +372,12 @@ Navigation between Viking and Tulip
          Viking **Copy Location ID** context menu
          
          .. figure:: TulipLocationIDSearch0.png
+            :alt: Viking context menu on an annotated cell with the Copy Location ID entry highlighted by a red arrow.
             
          Tulip search UI
          
          .. figure:: TulipLocationIDSearch.png
+            :alt: Tulip Elements panel searching the LocationID column for the copied ID, with the matching row and red arrows pointing at the search box and column.
          
 .. _Tulip: http://tulip.labri.fr/
 .. _Graphviz: http://www.graphviz.org/

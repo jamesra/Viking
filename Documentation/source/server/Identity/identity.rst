@@ -6,6 +6,7 @@ Identity Service
 Viking uses the Apache licensed `Identity Manager`_ and `Identity Server`_ projects to manage users, roles, and claims.
 
 .. image::  IdentityServerOverview.png 
+   :alt: Diagram of the Identity server connected to its identity database, optional OAuth2 providers, the Identity Manager site, Viking and other clients.
    :align: center
    :scale: 100%
 
