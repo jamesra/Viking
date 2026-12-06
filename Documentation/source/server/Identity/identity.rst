@@ -17,7 +17,6 @@ Setup
 1. IIS must be configured to use SSL.  Identity Server requires the use of SSL. 
 2. Make sure the Identity Server is running in an application pool with access rights to the identity database.
 3. When the Identity Server first runs it will create the database if it is missing.  If the identity server IIS application does not have sufficient permissions to create tables in the database it will fail.
-4. The default admin account in Identity Server is "admin" with password "administrator".
 
 Identity Server maps two sub domains,
    /ids - The identity server.  Connect here to authenticate users.
