@@ -1,9 +1,8 @@
-copy "bin\Debug\*.dll" "%1\WebServices\TextDebug\bin"
-copy "bin\Debug\*.pdb" "%1\WebServices\TextDebug\bin"
-copy "bin\Debug\*.svc" "%1\WebServices\TextDebug"
-copy "bin\Debug\web.config" "%1\WebServices\TextDebug\web.config"
-
-copy "bin\Debug\*.dll" "%1\WebServices\BinaryDebug\bin"
-copy "bin\Debug\*.pdb" "%1\WebServices\BinaryDebug\bin"
-copy "bin\Debug\*.svc" "%1\WebServices\BinaryDebug\"
-copy "bin\Debug\webBinary.config" "%1\WebServices\BinaryDebug\web.config"
+@rem Copies a Debug build of the WCF AnnotationService to <root>\WebServices\TextDebug for a local IIS run.
+@rem Usage: DeployDebug.cmd <root>
+@rem The SDK-style project builds to bin\Debug\net48. There is one web.config (text encoding); the old binary-encoded
+@rem BinaryDebug copy and its webBinary.config no longer exist.
+@rem No .svc files: web.config activates Annotate.svc and service.svc itself (serviceActivations).
+copy "bin\Debug\net48\*.dll" "%1\WebServices\TextDebug\bin"
+copy "bin\Debug\net48\*.pdb" "%1\WebServices\TextDebug\bin"
+copy "bin\Debug\net48\web.config" "%1\WebServices\TextDebug\web.config"
