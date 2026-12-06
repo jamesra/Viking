@@ -198,11 +198,15 @@ namespace WebAnnotation
                 LocationObj loc = Store.Locations.GetObjectByID(locId, true);
                 if (loc is null)
                 {
-                    ShowLocationLookupFailure(locId);
-                    return;
+                    if (Viking.UI.State.DemoMode)
+                        Trace.WriteLine($"[WebAnnotation] Location ID {locId} could not be loaded: {Store.Locations.LastServerFetchError?.Message ?? "not found"}");
+                    else
+                        ShowLocationLookupFailure(locId);
+                    return false;
                 }
 
                 GoToLocation(loc);
+                return true;
             };
             Viking.UI.State.ProposeAnnotationLocation = locId => CurrentOverlay?.ProposeLocation(locId);
         }
@@ -233,6 +237,7 @@ namespace WebAnnotation
 
             //    AnnotationCache.AnnotationChanged += AnnotationChangedEventHandler;
             _CurrentOverlay = this;
+            Viking.UI.ViewReadiness.Register(IsCurrentViewLoaded);
 
             // Every save writes the stored volume cache under the open volume's default transform, whatever is on screen.
             Viking.VolumeModel.VolumeCache.DefaultTransforms = () => Viking.UI.State.volume;
@@ -2941,6 +2946,36 @@ break;
                 RequestSectionAnnotationsLoad(section);
                 InvalidateParent();
             }
+        }
+
+        /// <summary>
+        /// <see cref="Viking.UI.ViewReadiness"/> check (UI thread): the current section's annotations in view have arrived.
+        /// True when overlays are hidden or there is no view yet to load for; false while the section's region queries
+        /// are unfinished or its load is queued or running. Adjacent sections are not checked.
+        /// </summary>
+        private bool IsCurrentViewLoaded()
+        {
+            if (_Parent == null || _Parent.IsDisposed || !_Parent.ShowOverlays || Parent?.Scene is null || _Parent.Section is null)
+                return true;
+
+            int section = _Parent.Section.Number;
+            SectionAnnotationsView sectionView = GetOrCreateAnnotationsForSection(section);
+            if (sectionView is null)
+                return true;
+
+            lock (_sectionAnnotationLoadLock)
+            {
+                if (_requestedSectionNumbers.Contains(section) || _loadingSectionNumbers.Contains(section))
+                    return false;
+            }
+
+            Geometry.Rectangle? mosaicBounds = Parent.Scene.VisibleWorldBounds.ApproximateVisibleMosaicBounds(sectionView.mapper);
+            if (Store.LocationsByRegion.AreRegionQueriesComplete(mosaicBounds, Parent.Scene.ScreenPixelSizeInVolume, section))
+                return true;
+
+            // Nothing queued but the region is not complete: ask for it, as the post-section-change check does.
+            RequestSectionAnnotationsLoad(section);
+            return false;
         }
 
         protected void OnAnnotationChanged(object sender, EventArgs e) =>

@@ -80,8 +80,7 @@ namespace Viking
             {
                 if (State.GoToAnnotationLocation != null)
                 {
-                    State.GoToAnnotationLocation(locId);
-                    if (place["Propose"] == "1")
+                    if (State.GoToAnnotationLocation(locId) && place["Propose"] == "1")
                         State.ProposeAnnotationLocation?.Invoke(locId);
                     return;
                 }

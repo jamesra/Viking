@@ -246,7 +246,11 @@ namespace Viking
         private void commandHelpWindowToolStripMenuItem_Click(object sender, EventArgs e) => Viking.UI.State.ViewerControl?.ShowHelpWindow();
 
         /// <summary>Shows the change log the first time this version starts, once the main window is up.</summary>
-        private void VikingMain_Shown(object sender, EventArgs e) => ChangelogStartup.ShowIfFirstRunOfVersion();
+        private void VikingMain_Shown(object sender, EventArgs e)
+        {
+            if (!UI.State.DemoMode)
+                ChangelogStartup.ShowIfFirstRunOfVersion();
+        }
 
         private void versionInfoToolStripMenuItem_Click(object sender, EventArgs e)
         {

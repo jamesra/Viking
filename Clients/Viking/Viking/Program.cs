@@ -124,6 +124,11 @@ namespace Viking
                 return;
             }
             
+            // Documentation clips: no sign-in, prompts or windows on screen (RecordMode). Checked before anything that
+            // could show UI or join a running Viking.
+            RecordMode? record = RecordMode.IsRequested(args) ? RecordMode.ParseOrExit(args!) : null;
+            UI.State.DemoMode = record != null;
+
             // Upgrade settings from previous versions (preserves user settings across updates)
             SettingsManager.UpgradeSettingsIfNeeded();
 
@@ -135,7 +140,8 @@ namespace Viking
 
             // Same-volume deep link with a full volume URL/name can be forwarded before UI setup.
             // Launch codes are exchanged first (below) so location/volume from Identity survive a stripped query.
-            if (VikingDeepLinkParser.TryFindOpenUrl(args, out string? earlyOpenUrl)
+            if (record is null
+                && VikingDeepLinkParser.TryFindOpenUrl(args, out string? earlyOpenUrl)
                 && earlyOpenUrl != null
                 && VikingDeepLinkParser.TryParse(earlyOpenUrl, out VikingDeepLink? earlyLink)
                 && earlyLink != null
@@ -184,8 +190,14 @@ namespace Viking
 
             ApplicationSettings? appSettings = null;
 
+            if (record != null)
+            {
+                // Anonymous sign-in, as the login window's Anonymous button, with no window or update check.
+                appSettings = new ApplicationSettings { VolumeURL = record.Clip.VolumeUrl };
+                record.SignInOrExit();
+            }
             // Handle viking://open?code=...&volume=...&location=... protocol (one-use launch code)
-            if (TryHandleVikingOpenUrl(args, out appSettings, out bool forwardedToExisting))
+            else if (TryHandleVikingOpenUrl(args, out appSettings, out bool forwardedToExisting))
             {
                 if (forwardedToExisting)
                     return;
@@ -234,8 +246,16 @@ namespace Viking
             VikingApplicationContext context = new(appSettings);
             context.Initialize();
 
+            if (record != null)
+            {
+                // A recording neither takes the single-instance pipe from the user's Viking nor answers deep links.
+                if (context.MainForm is null)
+                    record.FailLoad(context.LoadFailure);
+                else
+                    record.StartWhenShown(context.MainForm);
+            }
             // After the main window and viewer exist, accept same-volume viking:// activations.
-            if (context.MainForm != null && !string.IsNullOrWhiteSpace(UI.State.VolumeUrl))
+            else if (context.MainForm != null && !string.IsNullOrWhiteSpace(UI.State.VolumeUrl))
             {
                 context.MainForm.FormClosing += (_, e) =>
                 {

@@ -1,0 +1,221 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Newtonsoft.Json;
+using Viking.Common;
+using Viking.UI;
+using Viking.UI.Controls;
+
+namespace Viking.Demo
+{
+    /// <summary>
+    /// Plays a <see cref="ClipSpec"/> on the open viewer and writes one PNG per frame, <c>frames\frame_000001.png</c> on,
+    /// plus <c>steps.json</c>. Before each frame it waits until the view's annotations have loaded
+    /// (<see cref="ViewReadiness"/>); the render itself preloads the tiles. Runs on the UI thread.
+    /// </summary>
+    public sealed class ClipRecorder
+    {
+        /// <summary>How long one frame may wait for its data before the run fails.</summary>
+        public static readonly TimeSpan FrameTimeout = TimeSpan.FromSeconds(60);
+
+        private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(100);
+
+        private readonly ClipSpec _clip;
+        private readonly SectionViewerControl _viewer;
+        private readonly string _framesDir;
+        private readonly string _outDir;
+        private readonly List<StepRecord> _steps = [];
+        private int _frameCount;
+        private string? _caption;
+
+        public ClipRecorder(ClipSpec clip, SectionViewerControl viewer, string outDir)
+        {
+            _clip = clip ?? throw new ArgumentNullException(nameof(clip));
+            _viewer = viewer ?? throw new ArgumentNullException(nameof(viewer));
+            _outDir = outDir ?? throw new ArgumentNullException(nameof(outDir));
+            _framesDir = Path.Combine(outDir, "frames");
+        }
+
+        /// <summary>Plays every step; throws <see cref="ClipStepException"/> naming the step that failed.</summary>
+        public async Task RunAsync(CancellationToken token)
+        {
+            Directory.CreateDirectory(_framesDir);
+            foreach (ClipStep step in _clip.Steps)
+            {
+                token.ThrowIfCancellationRequested();
+                int firstFrame = _frameCount + 1;
+                try
+                {
+                    await RunStepAsync(step, token);
+                }
+                catch (ClipStepException)
+                {
+                    throw;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    throw new ClipStepException(step, ex.Message, ex);
+                }
+
+                _steps.Add(new StepRecord(step.Index, step.OpName, firstFrame, _caption));
+                Trace.WriteLine($"[ClipRecorder] {step} done, {_frameCount} frames so far");
+            }
+
+            File.WriteAllText(Path.Combine(_outDir, "steps.json"), JsonConvert.SerializeObject(_steps, Formatting.Indented));
+        }
+
+        private async Task RunStepAsync(ClipStep step, CancellationToken token)
+        {
+            switch (step.Op)
+            {
+                case ClipOp.Open:
+                    Open(step);
+                    break;
+
+                case ClipOp.Caption:
+                    _caption = string.IsNullOrEmpty(step.Text) ? null : step.Text;
+                    break;
+
+                case ClipOp.Hold:
+                    string held = await RenderFrameAsync(step, token);
+                    for (int i = 1; i < step.Frames; i++)
+                        File.Copy(held, NextFramePath(), overwrite: true);
+                    break;
+
+                case ClipOp.Section:
+                    int direction = Math.Sign(step.Delta);
+                    for (int i = 0; i < Math.Abs(step.Delta); i++)
+                    {
+                        int before = _viewer.Section.Number;
+                        if (direction > 0)
+                            _viewer.StepUpNSections(1);
+                        else
+                            _viewer.StepDownNSections(1);
+                        if (_viewer.Section.Number == before)
+                            throw new ClipStepException(step, $"there is no section {(direction > 0 ? "above" : "below")} {before}");
+                        await RenderFrameAsync(step, token);
+                    }
+                    break;
+
+                case ClipOp.Pan:
+                    Vector2 start = _viewer.Camera.LookAt;
+                    Vector2 delta = new((float)step.Dx, (float)step.Dy);
+                    for (int i = 1; i <= step.Frames; i++)
+                    {
+                        _viewer.Camera.LookAt = start + delta * (i / (float)step.Frames);
+                        await RenderFrameAsync(step, token);
+                    }
+                    break;
+
+                case ClipOp.Zoom:
+                    double from = Math.Log(_viewer.Downsample);
+                    double to = Math.Log(step.Downsample!.Value);
+                    for (int i = 1; i <= step.Frames; i++)
+                    {
+                        _viewer.Downsample = Math.Exp(from + (to - from) * i / step.Frames);
+                        await RenderFrameAsync(step, token);
+                    }
+                    break;
+            }
+        }
+
+        private void Open(ClipStep step)
+        {
+            if (step.LocationId is long locationId)
+            {
+                Func<long, bool> goTo = State.GoToAnnotationLocation
+                    ?? throw new ClipStepException(step, "annotations are not available, so a location ID cannot be opened");
+                if (!goTo(locationId))
+                    throw new ClipStepException(step, $"location {locationId} could not be loaded (see the Viking log)");
+                if (step.Downsample is double ds)
+                    _viewer.Downsample = ds;
+                return;
+            }
+
+            if (!State.volume.SectionViewModels.ContainsKey(step.Z))
+                throw new ClipStepException(step, $"the volume has no section {step.Z}");
+            _viewer.GoToLocation(new Vector2((float)step.X, (float)step.Y), step.Z, false, step.Downsample!.Value);
+        }
+
+        /// <summary>Waits for the view's data, renders it at the clip size and saves the next frame; returns its path.</summary>
+        private async Task<string> RenderFrameAsync(ClipStep step, CancellationToken token)
+        {
+            VikingXNA.Camera camera = new()
+            {
+                Downsample = _viewer.Camera.Downsample,
+                Rotation = _viewer.Camera.Rotation,
+            };
+            camera.LookAt = _viewer.Camera.LookAt;
+            VikingXNA.Scene scene = new(new Viewport(0, 0, _clip.Width, _clip.Height), camera);
+            int z = _viewer.Section.Number;
+
+            // Every visible tile must have its texture (or a 404) before the draw: a downloaded tile becomes a texture
+            // later on the UI thread, and a section entered just now drew black without this wait.
+            if (!await _viewer.WaitForVisibleTexturesAsync(scene, z, token))
+                Trace.WriteLine($"[ClipRecorder] frame {_frameCount + 1}: not every visible tile of section {z} has a texture");
+            await WaitForViewAsync(step, z, token);
+
+            Vector2 lookAt = camera.LookAt;
+            RenderTarget2D? target = await _viewer.RenderSceneToTexture(scene, lookAt.X, lookAt.Y, z,
+                showOverlays: true, asyncTextureLoad: false, token);
+            if (target is null)
+                throw new OperationCanceledException(token);
+
+            string path = NextFramePath();
+            try
+            {
+                await target.SaveAsync(path, System.Drawing.Imaging.ImageFormat.Png);
+            }
+            finally
+            {
+                target.Dispose();
+            }
+
+            return path;
+        }
+
+        /// <summary>
+        /// Waits until section <paramref name="z"/> has no tile waiting to download or become a texture and every
+        /// <see cref="ViewReadiness"/> check holds, on two polls in a row (a load can be queued just after the first), or
+        /// fails after <see cref="FrameTimeout"/>.
+        /// </summary>
+        private async Task WaitForViewAsync(ClipStep step, int z, CancellationToken token)
+        {
+            Stopwatch waited = Stopwatch.StartNew();
+            int readyPolls = 0;
+            while (readyPolls < 2)
+            {
+                token.ThrowIfCancellationRequested();
+                if (waited.Elapsed > FrameTimeout)
+                    throw new ClipStepException(step, $"frame {_frameCount + 1}: the view's tiles or annotations did not load within {FrameTimeout.TotalSeconds:0} s");
+
+                readyPolls = SectionTileLoadStatus.IsLoaded(z) && ViewReadiness.IsViewLoaded() ? readyPolls + 1 : 0;
+                await Task.Delay(PollInterval, token);
+            }
+        }
+
+        private string NextFramePath()
+        {
+            _frameCount++;
+            return Path.Combine(_framesDir, string.Format(CultureInfo.InvariantCulture, "frame_{0:D6}.png", _frameCount));
+        }
+
+        private sealed class StepRecord(int step, string op, int frame, string? caption)
+        {
+            [JsonProperty("step")] public int Step { get; } = step;
+            [JsonProperty("op")] public string Op { get; } = op;
+            [JsonProperty("frame")] public int Frame { get; } = frame;
+            [JsonProperty("caption")] public string? Caption { get; } = caption;
+        }
+    }
+
+    /// <summary>A clip step that could not be carried out; the message names the step.</summary>
+    public sealed class ClipStepException(ClipStep step, string reason, Exception? inner = null)
+        : Exception($"Step {step.Index} ({step.OpName}): {reason}", inner);
+}

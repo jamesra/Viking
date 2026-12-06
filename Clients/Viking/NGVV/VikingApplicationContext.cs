@@ -20,6 +20,9 @@ namespace Viking
     {
         private readonly ApplicationSettings _settings;
 
+        /// <summary>Why the volume did not load, when <see cref="Initialize"/> ended without a main window after a load error.</summary>
+        public string? LoadFailure { get; private set; }
+
         public VikingApplicationContext(ApplicationSettings settings)
         {
             _settings = settings ?? throw new ArgumentNullException(nameof(settings));
@@ -37,6 +40,8 @@ namespace Viking
             if (string.IsNullOrWhiteSpace(_settings.VolumeURL))
                 throw new ArgumentNullException(nameof(_settings.VolumeURL));
             using SplashForm Splash = new();
+            if (UI.State.DemoMode)
+                Demo.DemoWindows.MoveOffScreen(Splash);
             Splash.TrackedTask = System.Threading.Tasks.Task.Run(() => BackgroundLoading(_settings.VolumeURL, Splash.progressReporter, ApplicationShutdown.Token));
 
             //The splash dialog will run until the Volume is initialized 
@@ -66,14 +71,22 @@ namespace Viking
                     $"Reason: {rootCause?.Message ?? "Unknown error"}\n\n" +
                     "Please check that the server is reachable and the URL is correct.";
 
-                MessageBox.Show(friendlyMessage, "Volume Load Failed",
-                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+                LoadFailure = friendlyMessage;
+                if (!UI.State.DemoMode)
+                {
+                    MessageBox.Show(friendlyMessage, "Volume Load Failed",
+                        MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
                 ExitThread();
                 return;
             }
 
             var stosFailures = UI.State.volume?.StosLoadFailures;
-            if (stosFailures is { Count: > 0 })
+            if (stosFailures is { Count: > 0 } && UI.State.DemoMode)
+            {
+                Trace.WriteLine($"{stosFailures.Count} .stos transforms did not load:" + Environment.NewLine + string.Join(Environment.NewLine, stosFailures));
+            }
+            else if (stosFailures is { Count: > 0 })
             {
                 // The failed sections and every section registered through them (Volume.StosLoadFailedSectionNumbers): saves on them are refused.
                 var unsaved = UI.State.volume?.StosLoadFailedSectionNumbers ?? Array.Empty<int>();
@@ -93,6 +106,8 @@ namespace Viking
 
             Trace.WriteLine($"Showing VikingMain window");
             UI.State.Appwindow = new VikingMain();
+            if (UI.State.DemoMode)
+                Demo.DemoWindows.MoveOffScreen(UI.State.Appwindow);
             this.MainForm = UI.State.Appwindow;
             this.MainForm.Show();
         }

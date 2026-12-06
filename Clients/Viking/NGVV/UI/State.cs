@@ -287,9 +287,16 @@ namespace Viking.UI
         public static System.Collections.Specialized.NameValueCollection StartupArguments = [];
 
         /// <summary>
-        /// Registered by WebAnnotation to navigate to a Location ID (AskServer). Used by deep-link activation.
+        /// Registered by WebAnnotation to navigate to a Location ID (AskServer). Used by deep-link activation and the clip
+        /// recorder. Returns false when the location could not be loaded; outside <see cref="DemoMode"/> the user is told why.
         /// </summary>
-        public static Action<long>? GoToAnnotationLocation { get; set; }
+        public static Func<long, bool>? GoToAnnotationLocation { get; set; }
+
+        /// <summary>
+        /// True while Viking records a documentation clip (<c>--demo --record</c>): no sign-in, update check, change log or
+        /// message boxes; windows stay off screen; a failure ends the run with a message instead of a dialog.
+        /// </summary>
+        public static bool DemoMode { get; set; }
 
         /// <summary>
         /// Registered by WebAnnotation to ask auto-polygonize for a location's proposed outline at once, after

@@ -12,6 +12,7 @@ using System.Windows;
 using System.Windows.Input;
 using Duende.IdentityModel.Client;
 using Viking.Common;
+using Viking.UI.WPF.Services;
 using Viking.UI.WPF.ViewModels;
 using Viking.Tokens;
 
@@ -476,7 +477,7 @@ namespace Viking.UI.WPF
                     ApiToken = apiToken;
                 }
 
-                ApplyAccessibleVolumeSession(accessibleVolume);
+                VolumeSignIn.ApplyAccessibleVolumeSession(accessibleVolume);
 
                 List<AnnotationServerChoice> serverChoices = GetSelectableAnnotationServers(accessibleVolume);
                 bool interactive = !launchCodePath
@@ -896,7 +897,7 @@ namespace Viking.UI.WPF
                     alternateVolumeNames: _pendingAnnotationAlternateNames);
 
                 ApiToken = apiToken;
-                ApplyAccessibleVolumeSession(accessibleVolume, choice);
+                VolumeSignIn.ApplyAccessibleVolumeSession(accessibleVolume, choice);
 
                 await ContinueAfterVolumeAuthAsync(
                     apiToken,
@@ -943,94 +944,15 @@ namespace Viking.UI.WPF
             return await helper.FindAccessibleVolumeAsync(apiToken, candidateNames);
         }
 
-        /// <summary>
-        /// Applies the volume's default annotation server, or <paramref name="choice"/> when the user picked another.
-        /// </summary>
-        private static void ApplyAccessibleVolumeSession(UserResourcePermissions accessibleVolume, AnnotationServerChoice choice = null)
-        {
-            if (accessibleVolume is null)
-                return;
-
-            AccessibleVolumeSession.AnnotationContextId = accessibleVolume.Id;
-            AccessibleVolumeSession.SetAnnotationEndpointFromIdentity(choice?.AnnotationEndpoint ?? accessibleVolume.AnnotationEndpoint);
-            AccessibleVolumeSession.SetAnnotationServerNameFromIdentity(choice?.Name ?? accessibleVolume.AnnotationServerName);
-            AccessibleVolumeSession.SetServiceUrlsFromIdentity(
-                choice?.ExportEndpoint ?? accessibleVolume.ExportEndpoint,
-                choice?.ODataEndpoint ?? accessibleVolume.ODataEndpoint);
-            if (AccessibleVolumeSession.AnnotationServiceEndpoint != null)
-            {
-                Trace.WriteLine(
-                    $"[LoginWindow] Using Identity AnnotationEndpoint: {AccessibleVolumeSession.AnnotationServiceEndpoint}");
-            }
-
-            if (!string.IsNullOrWhiteSpace(AccessibleVolumeSession.AnnotationServerName))
-            {
-                Trace.WriteLine(
-                    $"[LoginWindow] Identity AnnotationServerName (scope resource): {AccessibleVolumeSession.AnnotationServerName}");
-            }
-        }
-
         private async Task<(string volumeName, Uri identityApiUrl)> LoadAndParseVolumeXml(string volumeUrl)
         {
+            Uri identityServerUrl = null;
+            if (!string.IsNullOrEmpty(_loginViewModel?.IdentityServerUrl))
+                Uri.TryCreate(_loginViewModel.IdentityServerUrl, UriKind.Absolute, out identityServerUrl);
+
             try
             {
-                // Load the volume XML
-                var xmlDoc = await Viking.VolumeModel.Volume.LoadXDocumentAsync(volumeUrl, CancellationToken.None, Credentials);
-
-                // Get the Volume element
-                var volumeElement = Viking.VolumeModel.Volume.GetVolumeElement(xmlDoc);
-                if (volumeElement is null)
-                {
-                    throw new Exception("Volume element not found in XML");
-                }
-
-                // Extract volume name
-                var volumeName = volumeElement.Attributes()
-                    .FirstOrDefault(a => string.Compare(a.Name.LocalName, "name", StringComparison.OrdinalIgnoreCase) == 0)
-                    ?.Value;
-
-                if (string.IsNullOrEmpty(volumeName))
-                {
-                    throw new Exception("Volume name not found in XML");
-                }
-
-                // Extract IdentityApi URL from VolumeToEndpoint element
-                var endpointElement = volumeElement.Elements()
-                    .FirstOrDefault(d => d.Name == "VolumeToEndpoint");
-
-                Uri identityApiUrl = null;
-                if (endpointElement != null)
-                {
-                    // Try IdentityApi attribute first
-                    var identityApiAttr = endpointElement.Attributes()
-                        .FirstOrDefault(a => a.Name.LocalName == "IdentityApi")?.Value;
-
-                    if (!string.IsNullOrEmpty(identityApiAttr))
-                    {
-                        Uri.TryCreate(identityApiAttr, UriKind.Absolute, out identityApiUrl);
-                    }
-
-                    // Fallback to Authentication attribute
-                    if (identityApiUrl is null)
-                    {
-                        var authAttr = endpointElement.Attributes()
-                            .FirstOrDefault(a => a.Name.LocalName == "Authentication")?.Value;
-
-                        if (!string.IsNullOrEmpty(authAttr))
-                        {
-                            Uri.TryCreate(authAttr, UriKind.Absolute, out identityApiUrl);
-                        }
-                    }
-                }
-
-                Uri identityServerUrl = null;
-                if (!string.IsNullOrEmpty(_loginViewModel?.IdentityServerUrl))
-                    Uri.TryCreate(_loginViewModel.IdentityServerUrl, UriKind.Absolute, out identityServerUrl);
-
-                identityApiUrl = IdentityEndpoints.ResolvePermissionsApiUrl(identityApiUrl, identityServerUrl);
-                Trace.WriteLine($"[LoginWindow] Identity API URL: {identityApiUrl}");
-
-                return (volumeName, identityApiUrl);
+                return await VolumeSignIn.ReadVolumeXmlAsync(volumeUrl, Credentials, identityServerUrl);
             }
             catch (Exception ex)
             {
@@ -1055,7 +977,7 @@ namespace Viking.UI.WPF
                     identityServerUrl,
                     requireReviewRights: false,
                     clientSecret: IdentityAppSettings.ClientSecret);
-                ApplyAccessibleVolumeSession(accessibleVolume);
+                VolumeSignIn.ApplyAccessibleVolumeSession(accessibleVolume);
                 return (apiToken, volumeToken);
             }
             catch (Exception ex)

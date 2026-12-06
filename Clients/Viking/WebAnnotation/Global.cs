@@ -1781,6 +1781,9 @@ namespace WebAnnotation
                 if (Store.InitializationError != null)
                 {
                     Trace.WriteLine("[WebAnnotation] Annotation store failed to start: " + Store.InitializationError);
+                    // A clip recording has no one to read the warning, and frames without annotations are not wanted.
+                    if (Viking.UI.State.DemoMode)
+                        throw new InvalidOperationException("Annotations could not be loaded: " + Store.InitializationError.Message, Store.InitializationError);
                     System.Windows.Forms.MessageBox.Show(
                         "Viking could not load annotations.\n\n" + Store.InitializationError.Message +
                         "\n\nThe viewer will stay open. Annotations stay unavailable until a later launch is accepted by the annotation service.",
