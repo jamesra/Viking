@@ -114,7 +114,7 @@ public class MorphologyController(IWebHostEnvironment env, IConfiguration config
             structure_graph.ToStickFigure();
         }
         MorphologyTLPView TlpGraph = MorphologyTLPView.ToTLP(structure_graph, (UnitsAndScale.Scale)structure_graph.scale, colorMap, GetAnnotationUrlForLinks());
-        return ExportFile.Send(HttpContext, _env.ContentRootPath, outputFile, "text/plain", TlpGraph.SaveTLP);
+        return ExportFile.Send(HttpContext, _env.ContentRootPath, outputFile, TlpGraph.SaveTLP);
     }
 
     /// <summary>
@@ -140,7 +140,7 @@ public class MorphologyController(IWebHostEnvironment env, IConfiguration config
             structure_graph.ToStickFigure();
         }
         MorphologyJSONView JSONGraph = MorphologyJSONView.ToJSON(structure_graph);
-        return ExportFile.Send(HttpContext, _env.ContentRootPath, outputFile, "application/json", JSONGraph.SaveJSON);
+        return ExportFile.Send(HttpContext, _env.ContentRootPath, outputFile, JSONGraph.SaveJSON);
     }
 
     /*
@@ -190,7 +190,7 @@ public class MorphologyController(IWebHostEnvironment env, IConfiguration config
             structure_graph.ToStickFigure();
         }
         MorphologyTLPView TlpGraph = MorphologyTLPView.ToTLP(structure_graph, (UnitsAndScale.Scale)structure_graph.scale, colorMap, GetAnnotationUrlForLinks());
-        return ExportFile.Send(HttpContext, _env.ContentRootPath, outputFile, "text/plain", TlpGraph.SaveTLP);
+        return ExportFile.Send(HttpContext, _env.ContentRootPath, outputFile, TlpGraph.SaveTLP);
     }
 
     /// <summary>
@@ -213,7 +213,7 @@ public class MorphologyController(IWebHostEnvironment env, IConfiguration config
         }
 
         MorphologyJSONView JSONGraph = MorphologyJSONView.ToJSON(structure_graph);
-        return ExportFile.Send(HttpContext, _env.ContentRootPath, outputFile, "application/json", JSONGraph.SaveJSON);
+        return ExportFile.Send(HttpContext, _env.ContentRootPath, outputFile, JSONGraph.SaveJSON);
     }
 
     /*

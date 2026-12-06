@@ -122,6 +122,6 @@ public class MotifController(IWebHostEnvironment env, IConfiguration configurati
         }
 
         motifGraph.AddEdgeStatistics();
-        return ExportFile.Send(HttpContext, _env.ContentRootPath, GetOutputFilename(extension), "text/plain", toSave(motifGraph));
+        return ExportFile.Send(HttpContext, _env.ContentRootPath, GetOutputFilename(extension), toSave(motifGraph));
     }
 }

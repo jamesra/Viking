@@ -111,13 +111,14 @@ public class MotifExportBoundsTest
 
     /// <summary>
     /// Every format answers its own file with the BC to GC edge; TLP and JSON also carry the edge statistics
-    /// (the DOT view does not write them).
+    /// (the DOT view does not write them). JSON is application/json like the Network and Morphology JSON (it was
+    /// text/plain).
     /// </summary>
     [TestMethod]
-    [DataRow("dot", "\"BC\"->\"GC\"")]
-    [DataRow("tlp", "%OccurenceInSourceCells")]
-    [DataRow("json", "%OccurenceInSourceCells")]
-    public async Task EveryFormat_AnswersItsFile(string format, string expected)
+    [DataRow("dot", "\"BC\"->\"GC\"", "text/plain")]
+    [DataRow("tlp", "%OccurenceInSourceCells", "text/plain")]
+    [DataRow("json", "%OccurenceInSourceCells", "application/json")]
+    public async Task EveryFormat_AnswersItsFile(string format, string expected, string contentType)
     {
         await using FakeMotifODataServer server = await FakeMotifODataServer.StartAsync(LinkCount);
         MotifController controller = CreateController(server);
@@ -130,7 +131,7 @@ public class MotifExportBoundsTest
         });
 
         FileStreamResult file = (FileStreamResult)result;
-        Assert.AreEqual("text/plain", file.ContentType);
+        Assert.AreEqual(contentType, file.ContentType);
         StringAssert.StartsWith(file.FileDownloadName, "motifs");
         StringAssert.EndsWith(file.FileDownloadName, "." + format);
         using StreamReader reader = new(file.FileStream);

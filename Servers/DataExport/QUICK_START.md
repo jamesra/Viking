@@ -220,7 +220,8 @@ public async Task<IActionResult> GetCustomFormat()
     CustomView view = CustomView.ToCustom(neuronGraph); // your export logic; SaveCustom(path) writes the file
 
     // Saves to a unique file under Output/, streams it as outputFilename, and deletes it afterwards.
-    return ExportFile.Send(HttpContext, _env.ContentRootPath, outputFilename, "text/plain", view.SaveCustom);
+    // The extension picks the media type (ExportFile.ContentTypeFor): .json is application/json, the rest text/plain.
+    return ExportFile.Send(HttpContext, _env.ContentRootPath, outputFilename, view.SaveCustom);
 }
 ```
 

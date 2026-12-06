@@ -61,8 +61,8 @@ public class ExportFileTest
     {
         const string name = "nw-180_476_hops_1 nw-2026-10-28 075643.tlp";
 
-        FileStreamResult first = ExportFile.Send(new DefaultHttpContext(), _contentRoot, name, "text/plain", Writes("first export"));
-        FileStreamResult second = ExportFile.Send(new DefaultHttpContext(), _contentRoot, name, "text/plain", Writes("second export"));
+        FileStreamResult first = ExportFile.Send(new DefaultHttpContext(), _contentRoot, name, Writes("first export"));
+        FileStreamResult second = ExportFile.Send(new DefaultHttpContext(), _contentRoot, name, Writes("second export"));
 
         try
         {
@@ -78,11 +78,11 @@ public class ExportFileTest
     }
 
     [TestMethod]
-    public void DownloadNameAndContentTypeAreWhatTheCallerGave()
+    public void DownloadNameIsWhatTheCallerGaveAndPicksTheContentType()
     {
         const string name = "morph-180_476 nw-2026-10-28 075643.json";
 
-        FileStreamResult result = ExportFile.Send(new DefaultHttpContext(), _contentRoot, name, "application/json", Writes("{}"));
+        FileStreamResult result = ExportFile.Send(new DefaultHttpContext(), _contentRoot, name, Writes("{}"));
         using Stream _ = result.FileStream;
 
         Assert.AreEqual(name, result.FileDownloadName);
@@ -90,12 +90,23 @@ public class ExportFileTest
     }
 
     [TestMethod]
+    [DataRow("nw-1 2026-12-06 120000.json", "application/json")]
+    [DataRow("a.JSON", "application/json")]
+    [DataRow("a.dot", "text/plain")]
+    [DataRow("a.tlp", "text/plain")]
+    [DataRow("a.graphml", "text/plain")]
+    [DataRow("json", "text/plain")]
+    [DataRow("a.json.tlp", "text/plain")]
+    public void ContentTypeFollowsTheDownloadExtension(string downloadName, string expected) =>
+        Assert.AreEqual(expected, ExportFile.ContentTypeFor(downloadName));
+
+    [TestMethod]
     public void OnDiskNameIsPrivateToOutputAndKeepsTheExtension()
     {
         string longName = "nw-" + OutputNameGenerator.GetFileFriendlyIDList(Enumerable.Range(1, 5000).Select(i => (long)i).ToList())
             + "_hops_4294967295 nw-2026-10-28 075643.graphml";
 
-        FileStreamResult result = ExportFile.Send(new DefaultHttpContext(), _contentRoot, longName, "text/plain", Writes("<graphml/>"));
+        FileStreamResult result = ExportFile.Send(new DefaultHttpContext(), _contentRoot, longName, Writes("<graphml/>"));
         using Stream _ = result.FileStream;
         string path = OnDiskPath(result);
 
@@ -108,7 +119,7 @@ public class ExportFileTest
     [TestMethod]
     public async Task FileIsDeletedWhenTheStreamCloses()
     {
-        FileStreamResult result = ExportFile.Send(new DefaultHttpContext(), _contentRoot, "a.tlp", "text/plain", Writes("tlp body"));
+        FileStreamResult result = ExportFile.Send(new DefaultHttpContext(), _contentRoot, "a.tlp", Writes("tlp body"));
         string path = OnDiskPath(result);
         Assert.IsTrue(File.Exists(path), "the file must survive until the response has been streamed");
 
@@ -131,7 +142,7 @@ public class ExportFileTest
         };
 
         IOException ex = Assert.ThrowsException<IOException>(() =>
-            ExportFile.Send(new DefaultHttpContext(), _contentRoot, "a.json", "application/json", partialSave));
+            ExportFile.Send(new DefaultHttpContext(), _contentRoot, "a.json", partialSave));
 
         Assert.AreEqual("disk full", ex.Message);
         Assert.AreEqual(0, FilesInOutput().Length);
@@ -151,7 +162,7 @@ public class ExportFileTest
         try
         {
             InvalidOperationException ex = Assert.ThrowsException<InvalidOperationException>(() =>
-                ExportFile.Send(new DefaultHttpContext(), _contentRoot, "a.tlp", "text/plain", saveThatKeepsTheFileOpen));
+                ExportFile.Send(new DefaultHttpContext(), _contentRoot, "a.tlp", saveThatKeepsTheFileOpen));
             Assert.AreEqual("save failed", ex.Message);
         }
         finally
@@ -165,9 +176,9 @@ public class ExportFileTest
     public void NullArgumentsAreRefusedBeforeAnyFileIsWritten()
     {
         Assert.ThrowsException<ArgumentNullException>(() =>
-            ExportFile.Send(null!, _contentRoot, "a.tlp", "text/plain", Writes("x")));
+            ExportFile.Send(null!, _contentRoot, "a.tlp", Writes("x")));
         Assert.ThrowsException<ArgumentNullException>(() =>
-            ExportFile.Send(new DefaultHttpContext(), _contentRoot, "a.tlp", "text/plain", null!));
+            ExportFile.Send(new DefaultHttpContext(), _contentRoot, "a.tlp", null!));
 
         Assert.AreEqual(0, FilesInOutput().Length);
     }
@@ -180,7 +191,7 @@ public class ExportFileTest
         DefaultHttpContext context = new();
         context.Features.Set<IHttpResponseFeature>(feature);
 
-        FileStreamResult result = ExportFile.Send(context, _contentRoot, "a.dot", "text/plain", Writes("digraph {}"));
+        FileStreamResult result = ExportFile.Send(context, _contentRoot, "a.dot", Writes("digraph {}"));
         string path = OnDiskPath(result);
         Assert.IsTrue(File.Exists(path));
 
@@ -195,7 +206,7 @@ public class ExportFileTest
         DefaultHttpContext context = CreateExecutableContext(new MemoryStream());
         string body = new('x', 200_000);
 
-        FileStreamResult result = ExportFile.Send(context, _contentRoot, "nw-1 nw-2026-10-28 075643.tlp", "text/plain", Writes(body));
+        FileStreamResult result = ExportFile.Send(context, _contentRoot, "nw-1 nw-2026-10-28 075643.tlp", Writes(body));
         string path = OnDiskPath(result);
 
         await result.ExecuteResultAsync(new ActionContext(context, new RouteData(), new ActionDescriptor()));
@@ -212,7 +223,7 @@ public class ExportFileTest
     {
         DefaultHttpContext context = CreateExecutableContext(new FailAfterStream(bytesBeforeFailure: 10_000));
 
-        FileStreamResult result = ExportFile.Send(context, _contentRoot, "a.json", "application/json", Writes(new string('y', 500_000)));
+        FileStreamResult result = ExportFile.Send(context, _contentRoot, "a.json", Writes(new string('y', 500_000)));
         string path = OnDiskPath(result);
 
         await Assert.ThrowsExceptionAsync<IOException>(() =>

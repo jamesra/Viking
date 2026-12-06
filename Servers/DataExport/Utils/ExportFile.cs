@@ -22,8 +22,10 @@ public static class ExportFile
     /// </summary>
     /// <param name="httpContext">The request; the stream is registered for disposal on its response.</param>
     /// <param name="contentRootPath">The application content root; the file goes in its <see cref="OutputFolderName"/> folder.</param>
-    /// <param name="downloadName">The file name the caller sees; only its extension reaches the disk.</param>
-    /// <param name="contentType">The response media type.</param>
+    /// <param name="downloadName">
+    /// The file name the caller sees; only its extension reaches the disk. The extension also picks the response
+    /// media type (<see cref="ContentTypeFor"/>).
+    /// </param>
     /// <param name="save">Writes the export to the full path it is given and closes the file.</param>
     /// <returns>
     /// A result that streams the file and deletes it when the stream closes: after the last byte is sent,
@@ -31,7 +33,7 @@ public static class ExportFile
     /// exception propagates.
     /// </returns>
     public static FileStreamResult Send(HttpContext httpContext, string contentRootPath, string downloadName,
-        string contentType, Action<string> save)
+        Action<string> save)
     {
         ArgumentNullException.ThrowIfNull(httpContext);
         ArgumentNullException.ThrowIfNull(save);
@@ -54,8 +56,22 @@ public static class ExportFile
         // FileStreamResult disposes the stream when it finishes writing. Registering it as well covers a
         // request that ends before the result runs, so the file never outlives its request.
         httpContext.Response.RegisterForDispose(stream);
-        return new FileStreamResult(stream, contentType) { FileDownloadName = downloadName };
+        return new FileStreamResult(stream, ContentTypeFor(downloadName)) { FileDownloadName = downloadName };
     }
+
+    /// <summary>
+    /// The response media type of an export, from its download name's extension: <c>application/json</c> for
+    /// <c>.json</c>, <c>text/plain</c> for every other format (DOT, TLP, GraphML), as files.rst documents.
+    /// </summary>
+    /// <remarks>
+    /// Each action used to pass its own literal, and Network GET json and every Motif json sent <c>text/plain</c>
+    /// while Network POST json and Morphology json sent <c>application/json</c>.
+    /// </remarks>
+    /// <param name="downloadName">The download name, or just its extension.</param>
+    public static string ContentTypeFor(string downloadName) =>
+        string.Equals(Path.GetExtension(downloadName), ".json", StringComparison.OrdinalIgnoreCase)
+            ? "application/json"
+            : "text/plain";
 
     /// <summary>Returns a path in <paramref name="outputDirectory"/> that no other export uses.</summary>
     /// <param name="outputDirectory">The folder the file goes in.</param>

@@ -80,7 +80,7 @@ public class NetworkController(IWebHostEnvironment env, IConfiguration configura
 
         NeuronGraph neuronGraph = await GetGraphAsync(requestIDs);
         NeuronDOTView DotGraph = NeuronDOTView.ToDOT(neuronGraph, false);
-        return ExportFile.Send(HttpContext, _env.ContentRootPath, outputFilename, "text/plain", DotGraph.SaveDOT);
+        return ExportFile.Send(HttpContext, _env.ContentRootPath, outputFilename, DotGraph.SaveDOT);
     }
 
     /// <summary>
@@ -101,7 +101,7 @@ public class NetworkController(IWebHostEnvironment env, IConfiguration configura
 
         NeuronGraph neuronGraph = await GetGraphWithSpatialDataAsync(requestIDs);
         NeuronTLPView TlpGraph = NeuronTLPView.ToTLP(neuronGraph, GetAnnotationUrlForLinks());
-        return ExportFile.Send(HttpContext, _env.ContentRootPath, outputFilename, "text/plain", TlpGraph.SaveTLP);
+        return ExportFile.Send(HttpContext, _env.ContentRootPath, outputFilename, TlpGraph.SaveTLP);
     }
 
     /// <summary>
@@ -122,7 +122,7 @@ public class NetworkController(IWebHostEnvironment env, IConfiguration configura
 
         NeuronGraph neuronGraph = await GetGraphWithSpatialDataAsync(requestIDs);
         NeuronGMLView GmlGraph = NeuronGMLView.ToGML(neuronGraph, GetAnnotationUrlForLinks());
-        return ExportFile.Send(HttpContext, _env.ContentRootPath, outputFilename, "text/plain", GmlGraph.SaveGML);
+        return ExportFile.Send(HttpContext, _env.ContentRootPath, outputFilename, GmlGraph.SaveGML);
     }
 
     /// <summary>
@@ -143,7 +143,7 @@ public class NetworkController(IWebHostEnvironment env, IConfiguration configura
 
         NeuronGraph neuronGraph = await GetGraphWithSpatialDataAsync(requestIDs);
         NeuronJSONView JsonGraph = NeuronJSONView.ToJSON(neuronGraph);
-        return ExportFile.Send(HttpContext, _env.ContentRootPath, outputFilename, "application/json", JsonGraph.SaveJSON);
+        return ExportFile.Send(HttpContext, _env.ContentRootPath, outputFilename, JsonGraph.SaveJSON);
     }
 
     /// <summary>
@@ -160,7 +160,7 @@ public class NetworkController(IWebHostEnvironment env, IConfiguration configura
 
         NeuronGraph neuronGraph = await GetGraphAsync(requestIDs);
         NeuronDOTView DotGraph = NeuronDOTView.ToDOT(neuronGraph, false);
-        return ExportFile.Send(HttpContext, _env.ContentRootPath, outputFilename, "text/plain", DotGraph.SaveDOT);
+        return ExportFile.Send(HttpContext, _env.ContentRootPath, outputFilename, DotGraph.SaveDOT);
     }
 
     /// <summary>
@@ -177,7 +177,7 @@ public class NetworkController(IWebHostEnvironment env, IConfiguration configura
 
         NeuronGraph neuronGraph = await GetGraphWithSpatialDataAsync(requestIDs);
         NeuronTLPView TlpGraph = NeuronTLPView.ToTLP(neuronGraph, GetAnnotationUrlForLinks());
-        return ExportFile.Send(HttpContext, _env.ContentRootPath, outputFilename, "text/plain", TlpGraph.SaveTLP);
+        return ExportFile.Send(HttpContext, _env.ContentRootPath, outputFilename, TlpGraph.SaveTLP);
     }
 
     /// <summary>
@@ -194,7 +194,7 @@ public class NetworkController(IWebHostEnvironment env, IConfiguration configura
 
         NeuronGraph neuronGraph = await GetGraphWithSpatialDataAsync(requestIDs);
         NeuronGMLView GmlGraph = NeuronGMLView.ToGML(neuronGraph, GetAnnotationUrlForLinks());
-        return ExportFile.Send(HttpContext, _env.ContentRootPath, outputFilename, "text/plain", GmlGraph.SaveGML);
+        return ExportFile.Send(HttpContext, _env.ContentRootPath, outputFilename, GmlGraph.SaveGML);
     }
 
     /// <summary>
@@ -211,7 +211,7 @@ public class NetworkController(IWebHostEnvironment env, IConfiguration configura
 
         NeuronGraph neuronGraph = await GetGraphWithSpatialDataAsync(requestIDs);
         NeuronJSONView JsonGraph = NeuronJSONView.ToJSON(neuronGraph);
-        return ExportFile.Send(HttpContext, _env.ContentRootPath, outputFilename, "text/plain", JsonGraph.SaveJSON);
+        return ExportFile.Send(HttpContext, _env.ContentRootPath, outputFilename, JsonGraph.SaveJSON);
     }
 
     private async Task<NeuronGraph> GetGraphAsync(ICollection<long> requestIDs)

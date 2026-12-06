@@ -208,7 +208,7 @@ public class MotifControllerTest
             Assert.IsTrue(result is FileResult);
             FileResult? fileResult = result as FileResult;
             Assert.IsNotNull(fileResult);
-            Assert.AreEqual("text/plain", fileResult.ContentType);
+            Assert.AreEqual("application/json", fileResult.ContentType);
 
             // Save the output file for inspection
             string outputPath = TestOutputHelper.GetOutputPath("Motif", "GetJson", "json", config);

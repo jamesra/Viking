@@ -194,6 +194,35 @@ public class NetworkSpatialExportTest
         json.RootElement.GetProperty("edges").EnumerateArray().Single(e =>
             e.GetProperty("SourceStructureID").GetInt64() == source && e.GetProperty("TargetStructureID").GetInt64() == target);
 
+    /// <summary>
+    /// JSON downloads are application/json whether the IDs came by GET or POST; GET json answered text/plain while
+    /// POST json answered application/json, so a client reading the header saw two types for one format.
+    /// </summary>
+    [TestMethod]
+    public async Task EveryFormat_AnswersTheSameMediaTypeForGetAndPost()
+    {
+        await using FakeNetworkODataServer server = await FakeNetworkODataServer.StartAsync();
+
+        (string Format, Func<NetworkController, Task<IActionResult>> Export, string ContentType)[] cases =
+        [
+            ("GET dot", c => c.GetDot(), "text/plain"),
+            ("GET tlp", c => c.GetTLP(), "text/plain"),
+            ("GET gml", c => c.GetGML(), "text/plain"),
+            ("GET json", c => c.GetJSON(), "application/json"),
+            ("POST dot", c => c.PostDot(), "text/plain"),
+            ("POST tlp", c => c.PostTLP(), "text/plain"),
+            ("POST gml", c => c.PostGML(), "text/plain"),
+            ("POST json", c => c.PostJSON(), "application/json"),
+        ];
+
+        foreach ((string format, Func<NetworkController, Task<IActionResult>> export, string contentType) in cases)
+        {
+            FileStreamResult file = (FileStreamResult)await export(CreateController(server));
+            using Stream _ = file.FileStream;
+            Assert.AreEqual(contentType, file.ContentType, format);
+        }
+    }
+
     private static string? Data(XElement element, string key) =>
         element.Elements().FirstOrDefault(d => d.Name.LocalName == "data" && (string)d.Attribute("key")! == key)?.Value;
 

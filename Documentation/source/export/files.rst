@@ -169,7 +169,7 @@ Neuron connectivity network
    :query ids: ID numbers of cells to include in connectivity graph.  Semicolons separate multiple IDs.  Omit to export the whole volume.  For lists too long for a URL, POST them to the same address instead; see `Long lists: POST the IDs instead`_.
    :query hops: Degrees of separation to include additional neurons in graph
    
-   :resheader Content-Type: text/plain
+   :resheader Content-Type: ``application/json`` for ``json``, ``text/plain`` for the other formats
    
    **Example request**
       
@@ -247,7 +247,7 @@ Motif connectivity
       * **DOT** - Graphviz DOT file format, ``dot``
       * **JSON** - Java script object notation, ``json``
      
-   :resheader Content-Type: text/plain
+   :resheader Content-Type: ``application/json`` for ``json``, ``text/plain`` for the other formats
    :statuscode 503: the export passed its five-minute limit and was stopped.
    
    **Example request**
@@ -313,7 +313,7 @@ Morphology
    :query ids: ID numbers of cells to include in the graph.  Semicolons separate multiple IDs.  For lists too long for a URL, POST them to the same address instead; see `Long lists: POST the IDs instead`_.
    :query stick: When set to a number greater than 0 the morphology graph is simplified.  Only nodes representing process terminations or branching points are represented.
    
-   :resheader Content-Type: text/plain
+   :resheader Content-Type: ``application/json`` for ``json``, ``text/plain`` for the other formats
    
    **Example request**
    
