@@ -33,7 +33,24 @@ namespace DevTest
                 .AddInMemoryApiScopes(Config.GetApiScopes())
                 .AddInMemoryApiResources(Config.GetApiResources())
                 .AddInMemoryClients(Config.GetClients());
+
+            // The Permissions routes (Controllers/PermissionsController.cs) accept access tokens this server issued,
+            // validated in process (no self-call over TLS), that carry Viking.Annotation like Viking's sign-in token.
+            services.AddControllers();
+            services.AddLocalApiAuthentication();
+            services.Configure<Duende.IdentityServer.Hosting.LocalApiAuthentication.LocalApiAuthenticationOptions>(
+                IdentityServerConstants.LocalApi.AuthenticationScheme,
+                options => options.ExpectedScope = "Viking.Annotation");
+            services.AddAuthorization(options =>
+                options.AddPolicy(PermissionsPolicy, policy =>
+                {
+                    policy.AddAuthenticationSchemes(IdentityServerConstants.LocalApi.AuthenticationScheme);
+                    policy.RequireAuthenticatedUser();
+                }));
         }
+
+        /// <summary>Authorization policy of the Permissions routes.</summary>
+        public const string PermissionsPolicy = "DevTestPermissions";
 
         // This method gets called by the runtime. Use this method to configure the HTTP request pipeline.
         public void Configure(IApplicationBuilder app, IWebHostEnvironment env)
@@ -43,7 +60,10 @@ namespace DevTest
                 app.UseDeveloperExceptionPage();
             }
 
+            app.UseRouting();
             app.UseIdentityServer();
+            app.UseAuthorization();
+            app.UseEndpoints(endpoints => endpoints.MapControllers());
         }
     }
 }

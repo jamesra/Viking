@@ -25,6 +25,21 @@
     pin, and the annotation container mounts the identity certificate to trust it
     (docker-compose.test-identity.yml).
 
+    Viking and VikingAU can use the stack too. identity-devtest has a Viking client (their default secret) and the
+    WebApi Permissions routes under https://host.docker.internal:5020/webapi/, granting user testuser (password
+    Testing123!) Read, Annotate and Review on the AnnotationTest volume. The volume file is AnnotationTest.VikingXML
+    next to this script (no images: one blank section).
+      Viking:   Identity Server https://host.docker.internal:5020/ on the login window; volume: the path of
+                AnnotationTest.VikingXML.
+      VikingAU: -v <path of AnnotationTest.VikingXML> -u testuser -p Testing123!
+                --identity-server-url https://host.docker.internal:5020/
+    Both programs check certificates against the Windows store, so the two certificates above must be trusted first,
+    for example: Import-Certificate -FilePath $env:TEMP\viking-identity-test-stack.pem -CertStoreLocation Cert:\CurrentUser\Root
+    (and the same for viking-annotation-test-stack.pem; Windows asks to confirm). Remove them again when done. The
+    annotation service makes a new certificate each time this script recreates it, so that one is imported again
+    after every run; the identity certificate lasts as long as the identity-devtest-certs volume. The volume picker after login asks port 6001 of the Identity host
+    for its list and fails here; enter the VikingXML path by hand.
+
     The stack variables stack.ps1 normally exports (NORNIR_DOCKER_USER_ROOT, STACK_*, DOCKER_CERTS_DIR) are filled with
     defaults under -DockerRoot when unset.
 
@@ -238,6 +253,9 @@ Stack is up:
 
 Run tests:
   dotnet test Clients/WebAnnotationModel.gRPC.Tests/WebAnnotationModel.gRPC.Tests.csproj
+
+Viking / VikingAU: volume $(Join-Path $PSScriptRoot 'AnnotationTest.VikingXML'),
+  Identity https://host.docker.internal:5020/, user testuser / Testing123! (Get-Help this script for the certificates).
 
 Re-run this script before each test run to reset AnnotationTest.
 

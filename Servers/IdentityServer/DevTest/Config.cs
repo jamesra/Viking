@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root for license information.
 
 using System.Collections.Generic;
+using System.Linq;
 using System.Security.Claims;
 using Duende.IdentityServer;
 using Duende.IdentityServer.Models;
@@ -11,6 +12,28 @@ namespace DevTest
 {
     public static class Config
     {
+        /// <summary>
+        /// The one volume (annotation server) the test stack serves: the AnnotationTest database behind
+        /// https://localhost:5019 (Servers/GrpcAnnotationService/scripts/AnnotationTest.VikingXML). Viking scopes its
+        /// volume token by this name ({name}.Read, .Annotate, .Review), so it must match the VikingXML Volume Name.
+        /// </summary>
+        public const string TestVolumeName = "AnnotationTest";
+
+        /// <summary>Every annotation right, granted to every test user on <see cref="TestVolumeName"/>. VikingAU needs Review.</summary>
+        public static readonly string[] TestVolumePermissions = { "Read", "Annotate", "Review" };
+
+        /// <summary>
+        /// Secret of the Viking desktop client: Viking.Tokens IdentityClientSecret.DesktopFallback, which Viking and
+        /// VikingAU send when neither ApiClientSecret nor IDENTITY_SERVER_SECRET is set, so they sign in here unchanged.
+        /// </summary>
+        public const string VikingClientSecret = "Correct Horse Battery Staple";
+
+        static IEnumerable<string> TestVolumeScopes()
+        {
+            foreach (string permission in TestVolumePermissions)
+                yield return $"{TestVolumeName}.{permission}";
+        }
+
         // scopes define the resources in your system
         public static IEnumerable<IdentityResource> GetIdentityResources()
         {
@@ -48,11 +71,17 @@ namespace DevTest
 
         public static IEnumerable<ApiScope> GetApiScopes()
         {
-            return new List<ApiScope>
+            var scopes = new List<ApiScope>
             {
                 new ApiScope("api1", "My API"),
                 new ApiScope("Viking.Annotation", "Viking annotation service")
             };
+
+            // The real Identity serves one scope per annotation server and right; Viking asks for them by name.
+            foreach (string scope in TestVolumeScopes())
+                scopes.Add(new ApiScope(scope));
+
+            return scopes;
         }
 
         // clients want to access resources (aka scopes)
@@ -71,6 +100,28 @@ namespace DevTest
                         new Secret("secret".Sha256())
                     },
                     AllowedScopes = { "api1" }
+                },
+
+                // The Viking desktop client and VikingAU (Viking.Tokens VolumeAuthHelper, LoginViewModel): password grant
+                // for the user, first with "openid profile Viking.Annotation" (the token for the Permissions API below),
+                // then with "openid Viking.Annotation AnnotationTest.Read ...". JWT access tokens, as the real Identity
+                // issues for this client (IdentityServerStandalone/IdentityServerVikingClientStore.cs); the real one
+                // also allows the authorization code flow, which neither program uses.
+                new Client
+                {
+                    ClientId = "Viking",
+                    AllowedGrantTypes = { GrantType.ResourceOwnerPassword, GrantType.ClientCredentials },
+
+                    ClientSecrets =
+                    {
+                        new Secret(VikingClientSecret.Sha256())
+                    },
+                    AllowedScopes = new[]
+                    {
+                        IdentityServerConstants.StandardScopes.OpenId,
+                        IdentityServerConstants.StandardScopes.Profile,
+                        "Viking.Annotation"
+                    }.Concat(TestVolumeScopes()).ToList()
                 },
 
                 // resource owner password grant client

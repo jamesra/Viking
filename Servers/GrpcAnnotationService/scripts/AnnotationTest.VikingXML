@@ -1,0 +1,33 @@
+<?xml version="1.0"?>
+<!--
+  Volume definition for the local annotation test stack (Start-AnnotationTestStack.ps1): lets Viking and VikingAU open
+  the throwaway AnnotationTest database through the local services, never a real volume.
+
+  - Annotations: the gRPC test service, https://localhost:5019 (HTTPS only, self-signed certificate).
+  - Sign-in: the DevTest Identity server, https://host.docker.internal:5020/ (user testuser / Testing123!). Its
+    Permissions routes are under /webapi/; IdentityApi must keep that path, or the clients rewrite the URL to port 6001.
+  - Images: none. Section 1 is a blank 1024 x 1024 tile grid whose tiles live on a host that never resolves
+    (.invalid, RFC 2606), so the view stays empty; the seed location (test-seed.sql) is at mosaic (100, 200) on it.
+
+  The volume name is the scope name the DevTest server grants (Config.TestVolumeName): AnnotationTest.Read/Annotate/Review.
+  Viking:   enter https://host.docker.internal:5020/ as the Identity Server on the login window, then give this file's
+            path as the volume (or start Viking with -v and the path).
+  VikingAU: -v and this file's path, -u testuser, -p Testing123!, and the identity-server-url option set to
+            https://host.docker.internal:5020/ (its default is the real Identity).
+  Both need the two self-signed certificates the script saves trusted by Windows; the script's help says how.
+-->
+<Volume Name="AnnotationTest" num_stos="0" num_sections="1" path="https://annotationtest.invalid/">
+  <Scale UnitsOfMeasure="nm" UnitsPerPixel="2.18"/>
+  <VolumeToEndpoint Name="AnnotationTest"
+                    Endpoint="https://localhost:5019"
+                    Authentication="https://host.docker.internal:5020/"
+                    IdentityApi="https://host.docker.internal:5020/webapi/"/>
+  <Sections>
+    <Section Number="1" Path="0001" Name="0001">
+      <Tileset Name="Blank" Path="Blank" FilePrefix="" FilePostfix=".png" TileXDim="256" TileYDim="256">
+        <Level Downsample="1" GridDimX="4" GridDimY="4" Path="001"/>
+        <Level Downsample="4" GridDimX="1" GridDimY="1" Path="004"/>
+      </Tileset>
+    </Section>
+  </Sections>
+</Volume>
