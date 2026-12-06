@@ -42,18 +42,8 @@ namespace Viking.Identity.Server.WebManagement
     {
         public static void Main(string[] args)
         {
-            var envFile = ".env";
-            Env.TraversePath().Load(envFile);
-
-            var aspnetCoreEnv = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Production";
-            var hostingEnv = Environment.GetEnvironmentVariable("HOSTING_ENVIRONMENT") ?? "Local";
+            var (aspnetCoreEnv, hostingEnv) = EnvFiles.Load();
             IdentityModelEventSource.ShowPII = string.Equals(aspnetCoreEnv, "Development", StringComparison.OrdinalIgnoreCase);
-            
-            var buildEnvFile = $".env.{aspnetCoreEnv}";
-            Env.TraversePath().Load(buildEnvFile);
-            
-            var hostingEnvFile = $".env.{hostingEnv}";
-            Env.TraversePath().Load(hostingEnvFile);
 
             // Configure Serilog
             var logPath = Environment.GetEnvironmentVariable("HOSTING_ENVIRONMENT") == "Docker" 
@@ -298,11 +288,15 @@ namespace Viking.Identity.Server.WebManagement
                         catch (Exception ex)
                         {
                             Log.Error(ex, "Failed to configure Kestrel HTTPS with certificate: {Subject}", sslCert.Subject);
+                            listenOptions.UseHttps(); // the ASP.NET development certificate; never plain HTTP
                         }
                     }
                     else
                     {
-                        Log.Warning("SSL certificate not found");
+                        // Without a certificate the listener would be plain HTTP. Use the ASP.NET development certificate
+                        // (`dotnet dev-certs https`); startup fails if there is none, which is the HTTPS-only answer.
+                        Log.Warning("SSL certificate not found; using the ASP.NET development certificate");
+                        listenOptions.UseHttps();
                     }
                 });
             });

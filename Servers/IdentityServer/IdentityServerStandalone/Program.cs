@@ -44,18 +44,8 @@ namespace Viking.Identity.Server.Standalone
     {
         public static void Main(string[] args)
         {
-            var envFile = ".env";
-            Env.TraversePath().Load(envFile);
-
-            var aspnetCoreEnv = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Production";
-            var hostingEnv = Environment.GetEnvironmentVariable("HOSTING_ENVIRONMENT") ?? "Local";
+            var (aspnetCoreEnv, hostingEnv) = EnvFiles.Load();
             IdentityModelEventSource.ShowPII = string.Equals(aspnetCoreEnv, "Development", StringComparison.OrdinalIgnoreCase);
-            
-            var buildEnvFile = $".env.{aspnetCoreEnv}";
-            Env.TraversePath().Load(buildEnvFile);
-            
-            var hostingEnvFile = $".env.{hostingEnv}";
-            Env.TraversePath().Load(hostingEnvFile);
 
 
             try
@@ -66,8 +56,8 @@ namespace Viking.Identity.Server.Standalone
                 builder.Configuration.AddJsonFile("appsettings.json", optional: true)
                                .AddJsonFile($"appsettings.{aspnetCoreEnv}.json", optional: true)
                                .AddJsonFile($"appsettings.{hostingEnv}.json", optional: true)
-                               .AddEnvironmentVariables()
                                .AddUserSecrets<Program>(optional: true)
+                               .AddEnvironmentVariables() // last: the environment wins over a leftover user secret
                                .EnableSubstitutions("${", "}", UnresolvedVariableBehaviour.Throw);
 
                 // Configure Serilog

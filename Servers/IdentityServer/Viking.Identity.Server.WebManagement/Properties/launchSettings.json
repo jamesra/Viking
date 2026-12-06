@@ -10,7 +10,6 @@
     },
     "IdentityServer": {
       "commandName": "Project",
-      "workingDirectory": "C:\\src\\git\\Viking\\Servers\\IdentityServer\\IdentityServer",
       "launchUrl": "https://localhost:4001",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development"

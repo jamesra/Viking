@@ -31,9 +31,12 @@ namespace Viking.Identity.Server
                 Environment.GetEnvironmentVariable("HOSTING_ENVIRONMENT"),
                 "Docker",
                 StringComparison.OrdinalIgnoreCase);
+            // Outside Docker the three apps run from different folders, so a relative path gave each its own key ring
+            // and the shared login cookie broke. One per-user folder serves all three.
             var dataProtectionKeysPath = isDockerEnvironment
                 ? "/app/DataProtectionKeys"
-                : @"./DataProtectionKeys/";
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                               "Viking", "IdentityServer", "DataProtectionKeys");
 
             var dataProtectionBuilder = services.AddDataProtection()
                 .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionKeysPath))
