@@ -411,79 +411,9 @@ To run the three apps without Docker, use ``run_servers.cmd``; they share one da
 Docker Compose All-in-One Configuration
 ----------------------------------------
 
-The ``docker-compose-all.yml`` file provides a complete all-in-one deployment configuration that runs all three services in a single container using Supervisor for process management.
-
-**Complete docker-compose-all.yml Configuration:**
-
-.. code-block:: yaml
-
-    services:
-      identity-all-services:
-        env_file:
-          - .env.All
-          - .env.All.Docker
-        build:
-          context: ..
-          dockerfile: IdentityServer\Dockerfile
-          args:
-            IDENTITY_STANDALONE_HTTPS_PORT: ${IDENTITY_STANDALONE_HTTPS_PORT:-5001}
-            IDENTITY_WEBAPI_HTTPS_PORT: ${IDENTITY_WEBAPI_HTTPS_PORT:-6001}
-            IDENTITY_MANAGEMENT_HTTPS_PORT: ${IDENTITY_MANAGEMENT_HTTPS_PORT:-4001}
-        ports:
-          # IdentityServerStandalone ports
-          - "${IDENTITY_STANDALONE_HTTPS_PORT:-5001}:${IDENTITY_STANDALONE_CONTAINER_HTTPS_PORT:-5001}"
-          # WebApi ports  
-          - "${IDENTITY_WEBAPI_HTTPS_PORT:-6001}:${IDENTITY_WEBAPI_CONTAINER_HTTPS_PORT:-6001}"
-          # IdentityServer (Management) ports
-          - "${IDENTITY_MANAGEMENT_HTTPS_PORT:-4001}:${IDENTITY_MANAGEMENT_CONTAINER_HTTPS_PORT:-4001}"
-        environment:
-          - ASPNETCORE_ENVIRONMENT=Docker
-          - ASPNETCORE_URLS=https://+:4001;https://+:5001;https://+:6001
-          # Database connections
-          - ConnectionStrings__IdentityConnection=Server=${SQL_SERVER_HOST},${SQL_SERVER_PORT};Database=${SQL_SERVER_IDENTITY_DB};...
-          - ConnectionStrings__PersistedGrantConnection=Server=${SQL_SERVER_HOST},${SQL_SERVER_PORT};Database=${SQL_SERVER_GRANTS_DB};...
-        volumes:
-          # Configuration files for each service
-          - ./IdentityServerStandalone/appsettings.json:/app/identity-standalone/appsettings.json:ro
-          - ./IdentityServerStandalone/appsettings.Docker.json:/app/identity-standalone/appsettings.Docker.json:ro
-          - ./Viking.Identity.Server.WebApi/appsettings.json:/app/identity-webapi/appsettings.json:ro
-          - ./Viking.Identity.Server.WebApi/appsettings.Docker.json:/app/identity-webapi/appsettings.Docker.json:ro
-          - ./IdentityServer/appsettings.json:/app/identity-server/appsettings.json:ro
-          - ./IdentityServer/appsettings.Docker.json:/app/identity-server/appsettings.Docker.json:ro
-          # Environment files
-          - ./.env.All:/app/.env.All:ro
-          - ./.env.All.Docker:/app/.env.All.Docker:ro
-          # Log files (host to container)
-          - ./logs/identity-standalone:/var/log/supervisor/identity-standalone
-          - ./logs/identity-webapi:/var/log/supervisor/identity-webapi
-          - ./logs/identity-server:/var/log/supervisor/identity-server
-          # Data Protection Keys (shared across services)
-          - ./DataProtectionKeys:/app/DataProtectionKeys:rw
-          # Duende License (if available)
-          - ${DUENDE_KEY_PATH:-/dev/null}:/app/Duende_License.key:ro
-        secrets:
-          - ssl_cert
-          - ssl_key
-        networks:
-          - identity-network
-        healthcheck:
-          test: ["CMD", "/app/health-check.sh"]
-          interval: 30s
-          timeout: 10s
-          retries: 3
-          start_period: 60s
-
-    secrets:
-      ssl_cert:
-        file: ${SSL_CERT_PATH}
-      ssl_key:
-        file: ${SSL_KEY_PATH}
-      duende_key:
-        file: ${DUENDE_KEY_PATH}
-
-    networks:
-      identity-network:
-        driver: bridge
+``docker-compose-all.yml`` runs all three services in one container under Supervisor. Read the file itself;
+it takes its settings from the stack run env (``${STACK_RUN_DIR}/viking-identity.run.env``, template
+``deploy/examples/example.viking-identity.run.env``) and its secrets from ``${STACK_SECRETS_DIR}``.
 
 **Key Features of the All-in-One Deployment:**
 
@@ -537,64 +467,15 @@ Run::
 Environment Variables and .env Files
 ------------------------------------
 
-The system uses environment files to configure Docker deployments. Create these files from the provided example:
+- **A connectomes host:** every setting is in the run env, from ``deploy/examples/example.viking-identity.run.env``
+  (each key marked REQUIRED or OPTIONAL).
+- **The workstation:** ``D:\Docker\Builds\IdentityServer\.env.All``, ``.env.All.Production`` /
+  ``.env.All.Development`` and ``.env.All.Docker``, outside git, read by that folder's ``docker-compose.legacy.yml``.
+  Every ``${VIKING_*}`` name in ``IdentityServerStandalone/appsettings*.json`` must be defined there.
+- **Running the apps without Docker:** ``.env``, ``.env.<ASPNETCORE_ENVIRONMENT>`` and
+  ``.env.<HOSTING_ENVIRONMENT>`` next to (or above) each app; a variable already set in the shell wins.
 
-**Create .env.All file (copy from env.example):**
-
-.. code-block:: bash
-
-    # Database Configuration
-    SQL_SERVER_HOST=localhost
-    SQL_SERVER_PORT=1433
-    SQL_SERVER_USER=sa
-    SQL_SERVER_PASSWORD=YourPassword123!
-    SQL_SERVER_IDENTITY_DB=IdentityViking
-    SQL_SERVER_GRANTS_DB=IdentityPersistedGrants
-
-    # SSL Certificate Configuration
-    SSL_CERT_PATH=/path/to/certificate.crt
-    SSL_KEY_PATH=/path/to/private.key
-
-    # Authority URL (IdentityServerStandalone endpoint)
-    AUTHORITY=https://your-domain.com:6001/
-
-    # Duende IdentityServer License (optional)
-    DUENDE_KEY_PATH=/path/to/Duende_License.key
-
-**Port Configuration (default values shown):**
-
-.. code-block:: bash
-
-    # IdentityServerStandalone (Core Authentication)
-    IDENTITY_STANDALONE_HTTPS_PORT=5001
-    IDENTITY_STANDALONE_CONTAINER_HTTPS_PORT=5001
-
-    # Viking.Identity.Server.WebApi (REST API)
-    IDENTITY_WEBAPI_HTTPS_PORT=6001
-    IDENTITY_WEBAPI_CONTAINER_HTTPS_PORT=6001
-
-    # IdentityServer (Management Website)
-    IDENTITY_MANAGEMENT_HTTPS_PORT=4001
-    IDENTITY_MANAGEMENT_CONTAINER_HTTPS_PORT=4001
-
-**Create .env.All.Docker file (Docker-specific overrides):**
-
-This file contains Docker-specific settings that override the base .env.All file when running in Docker.
-
-.. code-block:: bash
-
-    # Docker-specific database host (use service name from docker-compose)
-    SQL_SERVER_HOST=sqlserver
-    
-    # Docker internal URLs
-    AUTHORITY=https://identity-standalone:5001/
-
-**Setup Steps:**
-
-1. Copy ``env.example`` to ``.env.All``
-2. Update ``.env.All`` with your actual values
-3. Create ``.env.All.Docker`` for Docker-specific overrides
-4. Never commit these files to version control (they contain secrets)
+Never commit a file with real values.
 
 Individual Service Docker Compose
 ----------------------------------
