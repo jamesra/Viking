@@ -229,6 +229,7 @@ Motif connectivity
       * **JSON** - Java script object notation, ``json``
      
    :resheader Content-Type: text/plain
+   :statuscode 503: the export passed its five-minute limit and was stopped.
    
    **Example request**
    
@@ -239,9 +240,9 @@ Motif connectivity
          https://websvc.codepharm.net/RC1/Export/Motif/dot
          
       Because the report covers the whole volume its cost scales with volume size.
-      Smaller volumes return in seconds, RC2 takes roughly two minutes, and RC1 can
-      take longer still.  Allow a generous timeout rather than assuming the request
-      has failed.
+      Allow a timeout of a few minutes rather than assuming the request has failed.
+      An export that has not finished after five minutes is stopped and answered with
+      ``503 Service Unavailable``; try again later.
          
    **Motif Node Properties:**
    

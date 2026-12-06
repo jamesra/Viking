@@ -1,3 +1,4 @@
+using Microsoft.OData.Client;
 using ODataClient.ConnectomeDataModel;
 using System;
 using System.Collections.Generic;
@@ -9,6 +10,16 @@ namespace AnnotationVizLib.OData
 {
     public static class ODataMotifFactory
     {
+        /// <summary>
+        /// Structure IDs per OData request (<c>$filter=ID in (...)</c>). At about ten URL-encoded characters an ID the
+        /// filter stays well under IIS's default 2,048-byte query string, and under the Structures page size
+        /// (2,048), so one batch is one page.
+        /// </summary>
+        public const int StructureIdBatchSize = 100;
+
+        /// <summary>Structure batch requests one export keeps in flight at once.</summary>
+        public const int MaxConcurrentStructureRequests = 4;
+
         /// <summary>
         /// Synchronously builds a motif graph from OData service
         /// </summary>
@@ -198,8 +209,15 @@ namespace AnnotationVizLib.OData
         }
 
         /// <summary>
-        /// Asynchronously loads structures by IDs in parallel
+        /// Loads structures by ID, <see cref="StructureIdBatchSize"/> IDs per request and at most
+        /// <see cref="MaxConcurrentStructureRequests"/> requests in flight, without blocking a thread while waiting.
         /// </summary>
+        /// <remarks>
+        /// This used to start one <see cref="Task.Run(Action)"/> per ID, each blocking a pool thread on a synchronous
+        /// request. A whole-volume export links tens of thousands of structures, so one request flooded the thread
+        /// pool and every other request in the process waited behind it (RC1 Export hung for about 15 minutes on
+        /// 2026-12-05). A missing ID is skipped, as before.
+        /// </remarks>
         private static async Task<List<Structure>> LoadStructuresByIDsAsync(
             Container container,
             long[] structureIds,
@@ -210,18 +228,56 @@ namespace AnnotationVizLib.OData
                 return [];
             }
 
+            using SemaphoreSlim throttle = new(MaxConcurrentStructureRequests);
             try
             {
-                var tasks = structureIds.Select(id =>
-                    Task.Run(() => container.Structures.Where(s => s.ID == id).FirstOrDefault(), cancellationToken)
-                ).ToArray();
+                var tasks = structureIds.Chunk(StructureIdBatchSize).Select(async batch =>
+                {
+                    await throttle.WaitAsync(cancellationToken);
+                    try
+                    {
+                        // Enumerable.Contains spelled out: C# 14 binds batch.Contains to the span overload, which the
+                        // OData query translator rejects.
+                        var query = (DataServiceQuery<Structure>)container.Structures.Where(s => Enumerable.Contains(batch, s.ID));
+                        return await ExecuteAllPagesAsync(container, query, cancellationToken);
+                    }
+                    finally
+                    {
+                        throttle.Release();
+                    }
+                }).ToArray();
 
                 var results = await Task.WhenAll(tasks);
-                return [.. results.Where(s => s != null)];
+                return [.. results.SelectMany(r => r)];
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 throw new InvalidOperationException($"Failed to load structures: {ex.Message}", ex);
+            }
+        }
+
+        /// <summary>
+        /// Runs <paramref name="query"/> asynchronously and returns every entity, following the nextLink until the
+        /// service stops issuing one.
+        /// </summary>
+        /// <remarks>
+        /// The OData client checks the token only before it sends, so <c>WaitAsync</c> stops the wait on a request that
+        /// never answers; the abandoned request holds no thread and ends at the HTTP client's own timeout.
+        /// </remarks>
+        private static async Task<List<T>> ExecuteAllPagesAsync<T>(
+            Container container,
+            DataServiceQuery<T> query,
+            CancellationToken cancellationToken)
+        {
+            List<T> all = [];
+            var response = (QueryOperationResponse<T>)await query.ExecuteAsync(cancellationToken).WaitAsync(cancellationToken);
+            while (true)
+            {
+                all.AddRange(response);
+                DataServiceQueryContinuation<T> next = response.GetContinuation();
+                if (next is null)
+                    return all;
+                response = (QueryOperationResponse<T>)await container.ExecuteAsync(next, cancellationToken).WaitAsync(cancellationToken);
             }
         }
 

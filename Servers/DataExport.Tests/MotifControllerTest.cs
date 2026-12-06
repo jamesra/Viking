@@ -26,7 +26,7 @@ public class MotifControllerTest
         // Arrange
         var mockEnv = CreateMockEnvironment();
         var config = CreateConfiguration();
-        MotifController controller = new(mockEnv.Object, config);
+        MotifController controller = new(mockEnv.Object, config) { ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() } };
 
         // Act & Assert - Should not throw for unit test
         // Note: This will fail without a live OData service, but verifies controller setup
@@ -51,7 +51,7 @@ public class MotifControllerTest
         // Arrange
         var mockEnv = CreateMockEnvironment();
         var config = CreateConfiguration();
-        MotifController controller = new(mockEnv.Object, config);
+        MotifController controller = new(mockEnv.Object, config) { ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() } };
 
         // Act & Assert - Should not throw for unit test
         try
@@ -75,7 +75,7 @@ public class MotifControllerTest
         // Arrange
         var mockEnv = CreateMockEnvironment();
         var config = CreateConfiguration();
-        MotifController controller = new(mockEnv.Object, config);
+        MotifController controller = new(mockEnv.Object, config) { ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() } };
 
         // Act & Assert - Should not throw for unit test
         try
@@ -109,7 +109,7 @@ public class MotifControllerTest
             return;
         }
 
-        MotifController controller = new(mockEnv.Object, config);
+        MotifController controller = new(mockEnv.Object, config) { ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() } };
 
         // Act
         try
@@ -153,7 +153,7 @@ public class MotifControllerTest
             return;
         }
 
-        MotifController controller = new(mockEnv.Object, config);
+        MotifController controller = new(mockEnv.Object, config) { ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() } };
 
         // Act
         try
@@ -197,7 +197,7 @@ public class MotifControllerTest
             return;
         }
 
-        MotifController controller = new(mockEnv.Object, config);
+        MotifController controller = new(mockEnv.Object, config) { ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() } };
 
         // Act
         try

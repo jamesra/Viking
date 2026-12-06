@@ -65,55 +65,63 @@ public class MotifController(IWebHostEnvironment env, IConfiguration configurati
     private static string GetOutputFilename(string ext) => $"{DefaultOutputFile}{NextFilenameID}{OutputNameGenerator.GetFileFriendlyDateString()}.{ext}";
 
     /// <summary>
+    /// How long one export may take before it is stopped and answered with 503. A whole-volume export
+    /// normally takes seconds; the limit only keeps a stuck OData source from holding a request open.
+    /// </summary>
+    internal TimeSpan TimeLimit { get; set; } = TimeSpan.FromMinutes(5);
+
+    /// <summary>
     /// Exports motif graph data in DOT format.
     /// </summary>
-    /// <returns>The generated DOT file for download.</returns>
+    /// <returns>The generated DOT file for download, or 503 when the export passes <see cref="TimeLimit"/>.</returns>
     [HttpGet("dot")]
     [HttpGet("GetDot")]
     [HttpGet("GetDot/dot")]
-    public async Task<IActionResult> GetDot()
-    {
-        string outputFilename = GetOutputFilename("dot");
-
-        MotifGraph motifGraph = await GetMotifGraphAsync();
-        motifGraph.AddEdgeStatistics();
-        MotifDOTView DotGraph = MotifDOTView.ToDOT(motifGraph);
-        return ExportFile.Send(HttpContext, _env.ContentRootPath, outputFilename, "text/plain", DotGraph.SaveDOT);
-    }
+    public Task<IActionResult> GetDot() => ExportAsync("dot", graph => MotifDOTView.ToDOT(graph).SaveDOT);
 
     /// <summary>
     /// Exports motif graph data in TLP (Tulip) format.
     /// </summary>
-    /// <returns>The generated TLP file for download.</returns>
+    /// <returns>The generated TLP file for download, or 503 when the export passes <see cref="TimeLimit"/>.</returns>
     [HttpGet("tlp")]
     [HttpGet("GetTLP")]
     [HttpGet("GetTLP/tlp")]
-    public async Task<IActionResult> GetTLP()
-    {
-        string outputFilename = GetOutputFilename("tlp");
-
-        MotifGraph motifGraph = await GetMotifGraphAsync();
-        motifGraph.AddEdgeStatistics();
-        MotifTLPView TlpGraph = MotifTLPView.ToTLP(motifGraph, GetAnnotationUrlForLinks());
-        return ExportFile.Send(HttpContext, _env.ContentRootPath, outputFilename, "text/plain", TlpGraph.SaveTLP);
-    }
+    public Task<IActionResult> GetTLP() =>
+        ExportAsync("tlp", graph => MotifTLPView.ToTLP(graph, GetAnnotationUrlForLinks()).SaveTLP);
 
     /// <summary>
     /// Exports motif graph data in JSON format.
     /// </summary>
-    /// <returns>The generated JSON file for download.</returns>
+    /// <returns>The generated JSON file for download, or 503 when the export passes <see cref="TimeLimit"/>.</returns>
     [HttpGet("json")]
     [HttpGet("GetJSON")]
     [HttpGet("GetJSON/json")]
-    public async Task<IActionResult> GetJSON()
+    public Task<IActionResult> GetJSON() => ExportAsync("json", graph => MotifJSONView.ToJSON(graph).SaveJSON);
+
+    /// <summary>
+    /// Builds the whole-volume motif graph and sends it in one format. The build stops when the caller
+    /// disconnects or <see cref="TimeLimit"/> passes, so an abandoned or stuck export frees its resources.
+    /// </summary>
+    /// <param name="extension">The download's file extension.</param>
+    /// <param name="toSave">Converts the graph to a view and returns the view's save-to-path method.</param>
+    private async Task<IActionResult> ExportAsync(string extension, Func<MotifGraph, Action<string>> toSave)
     {
-        string outputFilename = GetOutputFilename("json");
+        CancellationToken aborted = HttpContext.RequestAborted;
+        using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(aborted);
+        limit.CancelAfter(TimeLimit);
 
-        MotifGraph motifGraph = await GetMotifGraphAsync();
+        MotifGraph motifGraph;
+        try
+        {
+            motifGraph = await ODataMotifFactory.FromODataAsync(GetODataUrl(), limit.Token);
+        }
+        catch (OperationCanceledException) when (!aborted.IsCancellationRequested)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                $"The motif export passed its time limit of {TimeLimit.TotalMinutes:0.#} minutes and was stopped. Try again later.");
+        }
+
         motifGraph.AddEdgeStatistics();
-        MotifJSONView JsonGraph = MotifJSONView.ToJSON(motifGraph);
-        return ExportFile.Send(HttpContext, _env.ContentRootPath, outputFilename, "text/plain", JsonGraph.SaveJSON);
+        return ExportFile.Send(HttpContext, _env.ContentRootPath, GetOutputFilename(extension), "text/plain", toSave(motifGraph));
     }
-
-    private async Task<MotifGraph> GetMotifGraphAsync() => await ODataMotifFactory.FromODataAsync(GetODataUrl());
 }
