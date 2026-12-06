@@ -48,7 +48,7 @@ namespace VikingCoreTests
         {
             var vm = NoToken();
 
-            Assert.AreEqual("No authentication token available. Use manual entry or recent services.", vm.StatusMessage);
+            Assert.AreEqual(SegmentationServiceSelectionViewModel.NotSignedInMessage, vm.StatusMessage);
             Assert.IsTrue(vm.ShowManualEntry);
             Assert.IsFalse(vm.IsLoading);
             Assert.AreEqual(0, vm.ServiceNodes.Count);
@@ -70,7 +70,7 @@ namespace VikingCoreTests
         {
             var vm = Preloaded(new Dictionary<long, object>());
 
-            Assert.AreEqual("No authentication token available. Use manual entry or recent services.", vm.StatusMessage);
+            Assert.AreEqual(SegmentationServiceSelectionViewModel.NotSignedInMessage, vm.StatusMessage);
             Assert.IsTrue(vm.ShowManualEntry);
         }
 
@@ -703,7 +703,7 @@ namespace VikingCoreTests
             Assert.IsTrue(vm.LoadServicesCommand.CanExecute(null));
             vm.LoadServicesCommand.Execute(null);
 
-            Assert.AreEqual("No authentication token available", vm.StatusMessage);
+            Assert.AreEqual(SegmentationServiceSelectionViewModel.NotSignedInMessage, vm.StatusMessage);
             Assert.IsFalse(vm.IsLoading);
             Assert.AreEqual(0, vm.ServiceNodes.Count);
         }

@@ -245,7 +245,8 @@ namespace WebAnnotation
             }
             catch (ArgumentException e)
             {
-                System.Windows.MessageBox.Show(parent, e.Message, "Could not save Polygon", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
+                System.Windows.MessageBox.Show(parent, LocationActions.PolygonSaveErrorText(e),
+                    LocationActions.PolygonSaveErrorCaption, System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
             }
         }
 

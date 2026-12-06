@@ -52,10 +52,11 @@ namespace WebAnnotation
             System.Diagnostics.Process.Start(uri_path.ToString());
         }
 
-        //Fetch network motifs
+        //Fetch network motifs. The export server's controller is MotifController (route "Motif/tlp");
+        //"motifs/tlp" matched no route and the server's fallback answered with its HTML instruction page.
         protected static Uri BuildMotifRequest(Uri exportURL)
         {
-            string subpath_template = "motifs/tlp";
+            string subpath_template = "motif/tlp";
             Uri uri_path = new(exportURL, subpath_template);
 
             return uri_path;

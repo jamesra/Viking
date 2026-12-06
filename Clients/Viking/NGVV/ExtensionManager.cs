@@ -557,12 +557,16 @@ namespace Viking.Common
             VikingExtensionAttribute extension = GetAssemblyExtensionAttribute(assembly);
             string extensionName = extension?.Name ?? assembly.GetName().Name ?? "Unknown";
 
-            string message = "OK = Run Viking without the extension.\nCancel = Exit and throw exception with debug information.";
+            string message =
+                $"Viking could not start its \"{extensionName}\" part, so the tools that part provides will be missing.\n\n" +
+                "OK = Run Viking without it.\nCancel = Close Viking.\n\n" +
+                "If this happens again after restarting Viking, reinstall Viking. If that does not help, press Ctrl+C to " +
+                "copy this message and send it to the Viking developers.";
             if (!string.IsNullOrWhiteSpace(customMessage))
             {
                 message += $"\n\n{customMessage}";
             }
-            message += $"\n\nException:\n{exception}";
+            message += $"\n\nDetails:\n{exception}";
 
             DialogResult result = MessageBox.Show(message, $"Could not load module: {extensionName}", MessageBoxButtons.OKCancel);
 
@@ -870,7 +874,11 @@ namespace Viking.Common
                 }
                 catch (Exception e)
                 {
-                    System.Windows.Forms.MessageBox.Show("Failed to create contect menu provider: " + ObjType.ToString() + " Removing from overlay list. Exception: " + e.ToString(), "Error");
+                    System.Windows.Forms.MessageBox.Show(
+                        "Viking could not set up some of its right-click menus. Restart Viking; if this message comes back, " +
+                        "press Ctrl+C to copy it and send it to the Viking developers.\n\n" +
+                        $"Details: failed to create context menu provider {ObjType}; it was removed from the overlay list.\n{e}",
+                        "Viking error");
                     ExtensionManager.ContextMenuProviderList.RemoveAt(i);
                     i--;
                     throw;

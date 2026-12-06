@@ -124,9 +124,13 @@ namespace Viking.UI.Forms
                     if (frame.HasValue)
                         listFrames.Add(frame.Value);
                 }
-                catch (Exception)
+                catch (Exception ex)
                 {
-                    DialogResult result = MessageBox.Show("Could not parse row #" + row.Index.ToString() + " skipping", "Error", MessageBoxButtons.OKCancel);
+                    DialogResult result = MessageBox.Show(
+                        $"Row {row.Index + 1} of the frame list could not be read: X, Y and Z must be filled in, and every cell must be a number.\n\n" +
+                        "OK = skip this row and export the others.\nCancel = go back and fix the row.\n\n" +
+                        $"Details: {ex.Message}",
+                        "Frame list", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning);
                     //If they cancel then return without doing anything. 
                     if (result == DialogResult.Cancel)
                         return;
@@ -157,7 +161,7 @@ namespace Viking.UI.Forms
 
             //Convert.ToDouble(null) is 0, so a blank X, Y, or Z would silently become 0 instead of an error
             double Required(int i) => IsBlank(Cell(i))
-                ? throw new FormatException($"Column {i} is required")
+                ? throw new FormatException($"The {(i == iX ? "X" : i == iY ? "Y" : "Z")} cell is empty")
                 : System.Convert.ToDouble(Cell(i));
 
             double X = Required(iX);

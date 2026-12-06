@@ -93,7 +93,15 @@ namespace VikingXNAWinForms
                 graphicsDevice = new GraphicsDevice(GraphicsAdapter.DefaultAdapter, GraphicsProfile.Reach, parameters);
             else
             {
-                System.Windows.Forms.MessageBox.Show("Default graphics adapter does not support XNA");
+                System.Windows.Forms.MessageBox.Show(
+                    "Viking cannot draw images on this computer: its main graphics card does not support the 3D graphics " +
+                    "(DirectX) features Viking needs.\r\n\r\n" +
+                    "Update the graphics card driver from the card maker's website (NVIDIA, AMD or Intel) and start Viking again. " +
+                    "On a remote desktop or virtual machine, run Viking on a computer with its own graphics card instead.\r\n\r\n" +
+                    "Details: the default graphics adapter supports neither the XNA HiDef nor the Reach profile.",
+                    "Graphics card not supported",
+                    System.Windows.Forms.MessageBoxButtons.OK,
+                    System.Windows.Forms.MessageBoxIcon.Error);
                 throw new System.InvalidOperationException("Default graphics adapter does not support XNA");
             }
 

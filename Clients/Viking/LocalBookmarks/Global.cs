@@ -155,7 +155,10 @@ namespace LocalBookmarks
                 }
                 catch (System.IO.FileNotFoundException)
                 {
-                    System.Windows.Forms.MessageBox.Show("Tell James Viking told you it could not create undo file for bookmarks.");
+                    System.Windows.Forms.MessageBox.Show(
+                        "Viking could not keep a backup copy of your bookmarks before saving them. Your bookmarks are still saved.\n\n" +
+                        "To keep a backup of your own, right-click the bookmark folder and choose Export > XML...",
+                        "Bookmarks");
                 }
 
                 //Save the Bookmark file
@@ -173,14 +176,25 @@ namespace LocalBookmarks
                     Trace.WriteLine("   " + e.InnerException.ToString());
                 }
 
-                System.Windows.Forms.MessageBox.Show("An exception occurred saving the bookmark file: " + e.ToString());
+                System.Windows.Forms.MessageBox.Show(
+                    "Viking could not save your bookmarks, so the last change is not saved.\n\n" +
+                    "Check that the disk is not full and that the bookmark file is not open in another program, then try again. " +
+                    "If it keeps failing, press Ctrl+C to copy this message and send it to the Viking developers.\n\n" +
+                    $"Bookmark file: {BookmarkFilePath}\n\nDetails: {e}",
+                    "Bookmarks");
 
                 throw;
             }
 
             if (System.IO.File.Exists(BookmarkFilePath) == false)
             {
-                System.Windows.Forms.MessageBox.Show("For some reason Viking can't find: " + BookmarkFilePath + "\nViking just tried to save this file.  You should  use the \"Export->XML\" menu option from the bookmarks tab to create a backup just in case. This is an unexplained bug we're working on.  The last change was not saved.");
+                System.Windows.Forms.MessageBox.Show(
+                    "Viking saved your bookmarks but then could not find the saved file, so the last change was not saved " +
+                    "and the previous bookmarks were put back.\n\n" +
+                    "Make a backup now: right-click the bookmark folder and choose Export > XML... " +
+                    "If this happens again, press Ctrl+C to copy this message and send it to the Viking developers.\n\n" +
+                    $"Bookmark file: {BookmarkFilePath}",
+                    "Bookmarks");
                 System.IO.File.Move(BookmarkUndoFilePath, BookmarkFilePath);
             }
 

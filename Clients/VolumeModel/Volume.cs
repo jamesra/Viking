@@ -674,13 +674,12 @@ namespace Viking.VolumeModel
             XAttribute VolumePathAttrib = volumeElement.GetAttributeCaseInsensitive("path");
             if (VolumePathAttrib != null)
                 this._Host = VolumePathAttrib.Value;
-            else
+            else if (this._Host is null)
             {
-                /* PORT
-                System.Windows.Forms.MessageBox.Show("Could locate path attribute for volume.  Chances are the XML definitation for this volume has not been updated. Contact administrator to update the VikingXML file.", "Error", System.Windows.Forms.MessageBoxButtons.OK);
-                if (this._Host is null) //If we don't know a path throw an exception to kill the process
-                    throw new ArgumentException("Could locate path attribute for volume.  Chances are the XML definitation for this volume has not been updated. Contact administrator to update the VikingXML file.");
-                 */
+                //Without a path Viking cannot find the volume's images; stop with a clear reason instead of failing on _Host below.
+                throw new ArgumentException("Could not find the \"path\" attribute in this volume's description (VikingXML), so Viking " +
+                    "does not know where the volume's images are. The volume's description is probably out of date; " +
+                    "ask the person who manages this volume to update it.");
             }
 
             //Remove a trailing slash

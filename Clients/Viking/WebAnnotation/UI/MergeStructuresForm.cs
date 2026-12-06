@@ -66,22 +66,15 @@ namespace WebAnnotation.UI
             {
                 Store.Structures.Merge(KeepID, MergeID);
             }
-            catch (System.ServiceModel.FaultException<System.ServiceModel.ExceptionDetail> fe)
-            {
-                if (fe?.Detail?.InnerException != null)
-                {
-                    MessageBox.Show(fe.Detail.InnerException.Message, "Merge error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                }
-                else
-                {
-                    MessageBox.Show(fe.Detail.Message, "Merge error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                }
-
-                return;
-            }
             catch (Exception except)
             {
-                MessageBox.Show(except.Message, "Merge error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(
+                    ServerErrorText.Format(
+                        $"The server did not merge structure #{MergeID} into #{KeepID}.",
+                        "Check both structure IDs and that you are connected, then try again. " +
+                        "If the reason below is not clear, send it to the Viking developers.",
+                        except),
+                    "Merge error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
             Close();

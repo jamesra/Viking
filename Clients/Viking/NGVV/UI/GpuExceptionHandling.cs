@@ -13,6 +13,14 @@ namespace Viking.UI
     /// </summary>
     public static class GpuExceptionHandling
     {
+        /// <summary>
+        /// Lead text for an unexpected error: what happened and what to do, before the technical details
+        /// (which the Copy button copies with it).
+        /// </summary>
+        internal const string UnexpectedErrorGuidance =
+            "Viking hit an unexpected error. You can keep working, but save your work soon; if Viking misbehaves, restart it.\r\n" +
+            "Please press Copy and send the text to the Viking developers with a note of what you were doing.";
+
         public static void Register()
         {
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
@@ -28,15 +36,15 @@ namespace Viking.UI
                 return;
             }
 
+            string message = UnexpectedErrorGuidance + "\r\n\r\nDetails:\r\n" +
+                (e?.Exception?.ToString() ?? "Unhandled UI exception");
             try
             {
-                Viking.UI.Forms.ErrorDialog.Show(null, "Unhandled exception",
-                    e?.Exception?.ToString() ?? "Unhandled UI exception");
+                Viking.UI.Forms.ErrorDialog.Show(null, "Viking error", message);
             }
             catch (Exception)
             {
-                MessageBox.Show(e?.Exception?.ToString() ?? "Unhandled UI exception",
-                    "Unhandled exception", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(message, "Viking error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 

@@ -619,9 +619,22 @@ namespace WebAnnotation
         /// The WPF windows show the same box through Extensions.TrySetShapeFromGeometryInSectionShowErrorDialog.
         /// </summary>
         /// <param name="parent">The section viewer that owns the box.</param>
-        /// <param name="e">The rejection; its message is the box text.</param>
+        /// <param name="e">The rejection; its message follows the explanation as the details.</param>
         private static void ShowPolygonSaveError(IWin32Window parent, ArgumentException e) =>
-            MessageBox.Show(parent, e.Message, "Could not save Polygon", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(parent, PolygonSaveErrorText(e), PolygonSaveErrorCaption, MessageBoxButtons.OK, MessageBoxIcon.Error);
+
+        /// <summary>Caption of the polygon save error box (WinForms and WPF).</summary>
+        internal const string PolygonSaveErrorCaption = "Could not save outline";
+
+        /// <summary>
+        /// Text of the polygon save error box: what happened and what to try, then the rejection's own message as details.
+        /// Shared by <see cref="ShowPolygonSaveError"/> and Extensions.TrySetShapeFromGeometryInSectionShowErrorDialog.
+        /// </summary>
+        internal static string PolygonSaveErrorText(ArgumentException e) =>
+            "Viking did not save this outline. This happens when the outline crosses itself, or when some of its points " +
+            "lie where this section is not aligned to the volume.\r\n\r\n" +
+            "Redraw the outline so it does not cross itself and stays on the aligned part of the section, then try again.\r\n\r\n" +
+            $"Details: {e.Message}";
 
         /// <summary>
         /// Queues a circle on the open section, linked to <paramref name="source"/>.

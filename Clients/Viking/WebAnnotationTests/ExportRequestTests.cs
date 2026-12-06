@@ -60,7 +60,7 @@ namespace WebAnnotationTests
         [TestMethod]
         public void MotifHasNoQuery()
         {
-            Assert.AreEqual("https://export.example.com/api/motifs/tlp", TestExport.Motif(SlashBase).ToString());
+            Assert.AreEqual("https://export.example.com/api/motif/tlp", TestExport.Motif(SlashBase).ToString());
         }
 
         [TestMethod]
@@ -70,14 +70,14 @@ namespace WebAnnotationTests
             Uri noSlash = new("https://export.example.com/api");
             Assert.AreEqual("https://export.example.com/morphology/tlp?id=7", TestExport.Morphology(noSlash, 7).ToString());
             Assert.AreEqual("https://export.example.com/network/tlp?id=7&hops=2", TestExport.Network(noSlash, 7, 2).ToString());
-            Assert.AreEqual("https://export.example.com/motifs/tlp", TestExport.Motif(noSlash).ToString());
+            Assert.AreEqual("https://export.example.com/motif/tlp", TestExport.Motif(noSlash).ToString());
         }
 
         [TestMethod]
         public void HostOnlyBaseNeedsNoTrailingSlash()
         {
             Uri hostOnly = new("https://export.example.com");
-            Assert.AreEqual("https://export.example.com/motifs/tlp", TestExport.Motif(hostOnly).ToString());
+            Assert.AreEqual("https://export.example.com/motif/tlp", TestExport.Motif(hostOnly).ToString());
         }
     }
 }

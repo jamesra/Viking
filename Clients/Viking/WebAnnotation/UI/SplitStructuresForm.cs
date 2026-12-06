@@ -163,26 +163,15 @@ namespace WebAnnotation.UI
                 Store.Structures.SplitAtLocationLink(KeepLocID, MergeLocID);
 
             }
-            catch (System.ServiceModel.FaultException<System.ServiceModel.ExceptionDetail> fe)
-            {
-                if (fe?.Detail?.InnerException != null)
-                {
-                    MessageBox.Show(fe.Detail.InnerException.Message, "Split error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                }
-                else
-                {
-                    MessageBox.Show(fe.Detail.Message, "Split error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                }
-
-                return;
-            }
             catch (Exception except)
             {
-                if (except.Message != null)
-                {
-                    MessageBox.Show(except.Message, "Split error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                }
-
+                MessageBox.Show(
+                    ServerErrorText.Format(
+                        $"The server did not split the structure at the link between locations #{KeepLocID} and #{MergeLocID}.",
+                        "Check that the two locations are linked to each other and that you are connected, then try again. " +
+                        "If the reason below is not clear, send it to the Viking developers.",
+                        except),
+                    "Split error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 

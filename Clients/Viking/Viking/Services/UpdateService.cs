@@ -174,18 +174,13 @@ namespace Viking.Services
                     {
                         SafeDisposeForm(downloadForm);
 
-                        var errorMessage = $"Error downloading update:\n\n{downloadEx.Message}";
-                        if (downloadEx.StackTrace != null)
-                        {
-                            errorMessage += $"\n\nStack trace:\n{downloadEx.StackTrace}";
-                        }
+                        var errorMessage =
+                            "Viking could not download the update. Viking keeps running the version you have.\r\n" +
+                            "Check your network connection and restart Viking to try again. If it keeps failing, " +
+                            "press Copy and send the text to the Viking developers.\r\n\r\n" +
+                            $"Details:\r\n{downloadEx}";
 
-                        MessageBox.Show(
-                            errorMessage,
-                            "Update Error",
-                            MessageBoxButtons.OK,
-                            MessageBoxIcon.Error
-                        );
+                        Viking.UI.Forms.ErrorDialog.Show(null, "Update Error", errorMessage);
                         Trace.WriteLine($"[Velopack] Error downloading update: {downloadEx.Message}");
                         if (downloadEx.StackTrace != null)
                         {
@@ -263,13 +258,11 @@ namespace Viking.Services
                     Trace.WriteLine($"[Velopack] Stack trace: {ex.StackTrace}");
                 }
 
-                MessageBox.Show(
-                    $"Error applying update:\n\n{ex.Message}\n\n" +
-                    "Please restart the application manually. The update will be applied on the next launch.",
-                    "Update Error",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Error
-                );
+                Viking.UI.Forms.ErrorDialog.Show(null, "Update Error",
+                    "Viking could not install the update.\r\n" +
+                    "Please restart Viking yourself. The update will be applied on the next launch. If it keeps " +
+                    "failing, press Copy and send the text to the Viking developers.\r\n\r\n" +
+                    $"Details:\r\n{ex}");
             }
         }
 

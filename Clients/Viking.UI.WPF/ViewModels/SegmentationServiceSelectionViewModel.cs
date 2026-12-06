@@ -20,6 +20,11 @@ namespace Viking.UI.WPF.ViewModels
 {
     public class SegmentationServiceSelectionViewModel : INotifyPropertyChanged
     {
+        /// <summary>Status shown when there is no sign-in token, so the service list cannot be fetched.</summary>
+        public const string NotSignedInMessage =
+            "You are not signed in, so Viking cannot list the segmentation services. Restart Viking and log in, " +
+            "or type a service address under \"Advanced: Enter Segmentation Service Endpoint Manually\".";
+
         private readonly TokenResponse _bearerToken;
         private readonly string _identityServerUrl;
         private readonly string _preselectedEndpoint;
@@ -71,7 +76,7 @@ namespace Viking.UI.WPF.ViewModels
             }
             else
             {
-                StatusMessage = "No authentication token available. Use manual entry or recent services.";
+                StatusMessage = NotSignedInMessage;
                 ShowManualEntry = true;
                 _loadCompletedTcs.TrySetResult(true);
             }
@@ -283,7 +288,7 @@ namespace Viking.UI.WPF.ViewModels
         {
             if (_bearerToken is null)
             {
-                StatusMessage = "No authentication token available";
+                StatusMessage = NotSignedInMessage;
                 return;
             }
 
