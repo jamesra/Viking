@@ -14,10 +14,13 @@ namespace WebAnnotation.UI.Commands
         protected override void Execute()
         {
             bool previous = target.Terminal;
+            bool previousOffEdge = target.OffEdge;
             target.Terminal = !target.Terminal;
             try
             {
                 Store.Locations.Save();
+                // Ctrl+Z undoes it, as it does the context menu's Terminal toggle (Docs RC 2026-12-06).
+                UndoManager.PushLocationFlags("Toggle Terminal", target, previous, previousOffEdge);
                 if (target.Terminal)
                     AnnotationOverlay.CurrentOverlay?.PlayFlagFeedback(FlagFeedbackKind.Celebration, target.VolumeCenter());
             }
