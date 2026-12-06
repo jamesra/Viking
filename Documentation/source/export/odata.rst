@@ -17,7 +17,8 @@ The power of OData is allowing external clients to access annotations over the w
 Excel
 #####
 
-To use OData from Excel begin by installing the free `Power Query`_ plugin from Microsoft.  Import OData by using the Power Query tab this adds to Excel:
+To use OData from Excel, use `Power Query`_ (built into Excel 2016 and later as Data > Get Data; a free plugin
+for Excel 2010 and 2013). The screenshots below show the Excel 2010 plugin's tab:
 
 .. image:: Excel2010_ODataImport1.jpg
    :alt: Excel's Power Query tab with From Other Sources opened and From OData Feed highlighted.
@@ -54,4 +55,4 @@ The connectome analysis package also contains unit tests and examples which are 
 .. _documentation: https://github.com/jamesra/py-connectome-analysis/wiki  
 .. _JSON: http://www.json.org/
 .. _OData: http://www.odata.org/
-.. _Power Query: http://www.microsoft.com/en-us/download/details.aspx?id=39379
+.. _Power Query: https://learn.microsoft.com/en-us/power-query/connectors/odata-feed
