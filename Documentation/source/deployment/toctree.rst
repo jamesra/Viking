@@ -18,8 +18,6 @@ Shared host layout and remote access: `Set up server hosts`_. ``stack.ps1`` comm
    Segmentation <segmentation>
    IIS legacy services <iis_legacy_services>
    SQL <sql>
-   Accounts and tokens <accounts_and_tokens>
-   Ports and remote access <ports_and_remote_access>
    Hardware <hardware.rst>
 
 .. _Set up server hosts: https://connectomes.pitt.edu/how-to/set-up-server-hosts.html
