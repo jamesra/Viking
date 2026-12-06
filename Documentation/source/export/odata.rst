@@ -39,8 +39,8 @@ The connectome analysis package also contains unit tests and examples which are 
    Unit tests which perform simple queries 
    https://github.com/jamesra/py-connectome-analysis/blob/master/test/test_jsonwebclient/test_jsonwebclient.py
 
-   Exporting SWC files for use in NEURON using the large connectomics analysis package.
-   https://github.com/jamesra/py-connectome-analysis/blob/master/examples/CreateSWC.py
+   Exporting a cell's skeleton as an SWC file for use in NEURON.
+   https://connectomes.pitt.edu/how-to/get-a-cell-skeleton.html
 
 
 .. _ATOM: http://www.atomenabled.org/
