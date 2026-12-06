@@ -674,6 +674,25 @@ namespace VikingXNAGraphics
             */
         }
 
+        /// <summary>
+        /// Largest line height a label scaled with the scene is drawn at, as a fraction of the view's height (James, q000956,
+        /// 2026-12-06). Below it labels grow with zoom; past it they stay this size, centred where they were, so close zoom
+        /// shows the tissue instead of text.
+        /// </summary>
+        public const double MaximumScreenFraction = 1.0 / 12.0;
+
+        /// <summary>
+        /// Factor (0 to 1] that shrinks a label whose lines are <paramref name="fontSizeInScreenPixels"/> tall to
+        /// <see cref="MaximumScreenFraction"/> of a view <paramref name="viewportHeight"/> pixels tall; 1 when it fits.
+        /// </summary>
+        public static float ScreenCapFactor(double fontSizeInScreenPixels, double viewportHeight)
+        {
+            double cap = viewportHeight * MaximumScreenFraction;
+            if (!(cap > 0) || !(fontSizeInScreenPixels > cap))
+                return 1f;
+            return (float)(cap / fontSizeInScreenPixels);
+        }
+
         private static bool IsLabelTooSmallToSee(double fontSizeInScreenFraction) => fontSizeInScreenFraction < (1.0 / 200.0); //Don't show if label is < 5% of screen's height
 
         /// <summary>
@@ -1343,21 +1362,25 @@ namespace VikingXNAGraphics
             if (this._Rows is null || this._Rows.Length == 0)
                 return;
 
+            float capFactor = this.ScaleFontWithScene ? ScreenCapFactor(fontSizeInScreenPixels, scene.Viewport.Height) : 1f;
+
             if (this.Rotation != 0)
             {
-                float rotatedFontScale = this.ScaleFontWithScene ? (float)ScaleForMagnification(FontScaleForVolume, scene) : (float)FontScaleForVolume;
+                float rotatedFontScale = this.ScaleFontWithScene ? (float)ScaleForMagnification(FontScaleForVolume, scene) * capFactor : (float)FontScaleForVolume;
                 DrawRotated(spriteBatch, font, scene, rotatedFontScale);
                 return;
             }
 
             //Vector3 LocationCenterScreenPosition_v3 = scene.Viewport.Project(Position.ToXNAVector3(0), scene.Projection, scene.View, scene.World);
             Geometry.Rectangle bounds = BoundingRect;
-            Vector3 LocationCenterScreenPosition_v3 = scene.Viewport.Project(bounds.UpperLeft.ToXNAVector3(0), scene.Projection, scene.View, scene.World);
+            // A capped label shrinks about its anchor point, so its corner moves toward Position by the same factor.
+            Geometry.Vector2 upperLeft = Position + ((bounds.UpperLeft - Position) * capFactor);
+            Vector3 LocationCenterScreenPosition_v3 = scene.Viewport.Project(upperLeft.ToXNAVector3(0), scene.Projection, scene.View, scene.World);
             Vector2 LocationCenterScreenPosition = new(LocationCenterScreenPosition_v3.X, LocationCenterScreenPosition_v3.Y);
 
             //scene.WorldToScreen(this.Position).ToXNAVector2();
 
-            float fontScale = this.ScaleFontWithScene ? (float)ScaleForMagnification(FontScaleForVolume, scene) : (float)FontScaleForVolume;
+            float fontScale = this.ScaleFontWithScene ? (float)ScaleForMagnification(FontScaleForVolume, scene) * capFactor : (float)FontScaleForVolume;
 
             float LineStep = (float)font.LineSpacing * fontScale;  //How much do we increment Y to move down a line?
             float yOffset = -((float)font.LineSpacing) * fontScale;  //What is the offset to draw the line at the correct position?  We have to draw below label if it exists
