@@ -10,13 +10,11 @@ using Path = System.IO.Path;
 namespace Viking.SectionCorrection
 {
     /// <summary>
-    /// One published StosGroup directory: manifest and per-Z npz. The aggregate volume.npz is built on demand by
-    /// <see cref="VolumeArchiveCache"/>.
+    /// One published StosGroup directory: manifest and per-Z npz. Clients read it through the correction service.
     /// </summary>
     public sealed class PublishedCorrectionSet
     {
         public const string ManifestFileName = "manifest.json";
-        public const string VolumeFileName = "volume.npz";
         public const string PreviewFolderName = "preview";
         const long DenseCellLimit = 4_000_000;
 
@@ -72,8 +70,7 @@ namespace Viking.SectionCorrection
         }
 
         /// <summary>
-        /// Writes the manifest and one npz per section. The aggregate <c>volume.npz</c> is not written here; it is
-        /// generated on first request by <see cref="VolumeArchiveCache"/>.
+        /// Writes the manifest and one npz per section.
         /// </summary>
         public void WriteDirectory(string directory)
         {

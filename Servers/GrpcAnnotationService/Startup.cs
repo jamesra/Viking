@@ -100,15 +100,6 @@ namespace gRPCAnnotationService
 #endif
             });
 
-            string correctionsRoot = Configuration["Corrections:RootDirectory"];
-            services.AddSingleton(_ =>
-            {
-                var catalog = new Viking.SectionCorrection.CorrectionCatalog(correctionsRoot);
-                catalog.Load();
-                catalog.Watch();
-                return catalog;
-            });
-
             // The issuer URL and the introspection client's secret use the host-wide names every Viking container
             // reads (VIKING_IDENTITY_URL, VIKING_<CLIENT>_CLIENT_SECRET); the client id and HTTP switches stay in
             // the IdentityServer section.
@@ -209,7 +200,6 @@ namespace gRPCAnnotationService
                 endpoints.MapGrpcService<StructureTypeService>().RequireAuthorization(ProtectedScopePolicy);
                 endpoints.MapGrpcService<PermittedStructureLinksService>().RequireAuthorization(ProtectedScopePolicy);
                 endpoints.MapGrpcService<MetaDataService>().RequireAuthorization(ProtectedScopePolicy);
-                CorrectionsFileEndpoints.Map(endpoints, ProtectedScopePolicy);
 
                 // Only the DevTest stack (docker-compose.test-identity.yml) sets TestStack__Enabled. The integration
                 // tests read this before any call and refuse to run against a server that does not answer it, so a

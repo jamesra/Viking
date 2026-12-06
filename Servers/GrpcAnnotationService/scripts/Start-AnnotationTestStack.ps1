@@ -143,7 +143,6 @@ if (-not $GrpcEnvFile) {
         "IdentityServer__ClientId=grpc-annotation"
         "VIKING_ANNOTATION_CLIENT_SECRET=DevTestIntrospectionSecret"
         "IdentityServer__AllowHttpMetadata=false"
-        "Corrections__RootDirectory=/corrections"
     ) | Set-Content -Path $GrpcEnvFile -Encoding ascii
 }
 if (-not (Test-Path $GrpcEnvFile)) {

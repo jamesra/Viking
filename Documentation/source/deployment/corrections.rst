@@ -16,11 +16,9 @@ Container      Host    Use
 No plain HTTP/h2c port is published. Inside the container the service also listens on loopback port 80 for
 ``docker exec -it <container> correction-menu``; nothing outside the container can reach it.
 
-Data (defaults under ``<root>/Data/viking-corrections``): ``corrections/`` is the published output,
-also mounted read-only by ``viking-annotation`` (keep both stacks on one host, or point
-``VIKING_CORRECTIONS_DIR`` in ``host.env`` at shared storage); ``cache/`` is the stos cache. Override with
-``VIKING_CORRECTIONS_DIR`` (host-wide, also read by ``viking-annotation``) and ``VIKING_CORRECTIONS_CACHE_DIR``
-(the cache folder itself).
+Data (defaults under ``<root>/Data/viking-corrections``): ``corrections/`` is the published output, which
+clients read only through this service; ``cache/`` is the stos cache. Override with ``VIKING_CORRECTIONS_DIR``
+(``host.env``) and ``VIKING_CORRECTIONS_CACHE_DIR`` (the cache folder itself).
 
 Identity setup
 ==============
@@ -54,9 +52,6 @@ left alone. A change waits for a later check until its newest edit is ``Rebuild_
 
 ``Rebuild__Cron`` is a 5-field cron in UTC (default ``0 2 * * 0``, Sunday 02:00) that forces a
 rebuild of everything, as a safety net for changes the fingerprints cannot see.
-
-``volume.npz`` is not written at publish. ``GET /corrections/{group}/volume.npz`` builds it from
-the section files on first request and caches it until the next publish.
 
 Console menu (status and manual refresh)::
 

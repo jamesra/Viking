@@ -88,7 +88,6 @@ namespace GrpcSectionCorrectionService.Tests
             CollectionAssert.AreEquivalent(
                 source.Rows.Select(r => r.Z).Distinct().ToList(), manifest.SectionFingerprints.Keys.ToList(),
                 "one fingerprint per section with annotations");
-            Assert.IsFalse(File.Exists(Path.Combine(_dest, "volume.npz")), "volume.npz is built on request");
         }
 
         [TestMethod]
@@ -226,29 +225,6 @@ namespace GrpcSectionCorrectionService.Tests
             CorrectionPublishResult result = await PublishAsync(source, Options());
 
             Assert.IsFalse(result.Skipped, "a watermark alone could not see a deletion");
-        }
-
-        [TestMethod]
-        public async Task Lazy_VolumeArchive_IsBuiltOnce_AndFollowsTheNextPublish()
-        {
-            InMemoryFingerprintSource source = InMemoryFingerprintSource.Generate(1, length: 140);
-            await PublishAsync(source, Options());
-
-            string first = VolumeArchiveCache.EnsureArchive(_dest);
-            Assert.IsTrue(File.Exists(first));
-            DateTime written = File.GetLastWriteTimeUtc(first);
-            Assert.AreEqual(first, VolumeArchiveCache.EnsureArchive(_dest), "a second request reuses the cached archive");
-            Assert.AreEqual(written, File.GetLastWriteTimeUtc(first));
-            Assert.AreEqual(0, Directory.GetFiles(_dest, "*.tmp").Length);
-
-            MoveInterior(source, new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc));
-            await PublishAsync(source, Options());
-
-            Assert.IsFalse(File.Exists(first), "the publish replaced the directory, so the old archive is gone");
-            string second = VolumeArchiveCache.EnsureArchive(_dest);
-            Assert.AreNotEqual(first, second);
-            Assert.IsTrue(File.Exists(second));
-            Assert.AreEqual(1, Directory.GetFiles(_dest, "volume*.npz").Length);
         }
 
         [TestMethod]

@@ -37,9 +37,6 @@ services:
     volumes:
       - ./appsettings.json:/app/appsettings.json:ro
       - ./appsettings.Development.json:/app/appsettings.Development.json:ro
-      # Published residual-correction maps, written by viking-corrections on the same host: the host-wide
-      # VIKING_CORRECTIONS_DIR.
-      - ${VIKING_CORRECTIONS_DIR:-${NORNIR_DOCKER_USER_ROOT:?NORNIR_DOCKER_USER_ROOT must be set (stack.ps1 exports it)}/Data/viking-corrections}/corrections:/corrections
       - ${DOCKER_CERTS_DIR:?DOCKER_CERTS_DIR must be set (stack.ps1 exports it)}:/certs:ro
     environment:
       # Production unless the run env says Development (Debug logging, developer exception page, and
@@ -49,7 +46,6 @@ services:
       - ASPNETCORE_HTTP_PORTS=
       - ASPNETCORE_HTTPS_PORTS=
       - Kestrel__UseDockerPorts=true
-      - Corrections__RootDirectory=/corrections
       # Token issuer: the host-wide VIKING_IDENTITY_URL (default https://<VIKING_HOSTNAME_IDENTITY>/).
       - VIKING_IDENTITY_URL=${VIKING_IDENTITY_URL:-https://${VIKING_HOSTNAME_IDENTITY:?set VIKING_DOMAIN in host.env, or VIKING_IDENTITY_URL}/}
       # Secret of the introspection client (IdentityServer__ClientId in the run env), registered in Identity.

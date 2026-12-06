@@ -225,8 +225,7 @@ function Get-TemplateLinesForEnvironment([string[]] $Lines, [string] $Environmen
     Returns the compose variables Servers/GrpcAnnotationService/docker-compose.yml reads for one per-database project.
 .DESCRIPTION
     Pure: maps the host HTTPS port and env file to GRPC_ANNOTATION_HTTPS_PORT and GRPC_ANNOTATION_ENV_FILE (forward slashes,
-    as compose files write paths). VIKING_CORRECTIONS_DIR is left to host.env so every
-    project mounts the shared corrections folder. The ANNOTATION_SQL_* variables are not
+    as compose files write paths). The ANNOTATION_SQL_* variables are not
     set: they belong to the local-sql profile (annotation-sql), the local test SQL, which
     a per-database deployment does not use; its database is named in the env file's
     connection string.

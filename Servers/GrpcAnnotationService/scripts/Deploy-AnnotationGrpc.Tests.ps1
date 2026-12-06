@@ -294,9 +294,8 @@ Describe 'Deploy-AnnotationGrpc helpers' {
             @($v.Keys) -join ',' | Should BeExactly 'GRPC_ANNOTATION_HTTPS_PORT,GRPC_ANNOTATION_ENV_FILE'
             foreach ($value in $v.Values) { $value.GetType().Name | Should Be 'String' }
         }
-        It 'leaves VIKING_CORRECTIONS_DIR and ANNOTATION_SQL_* unset' {
+        It 'leaves ANNOTATION_SQL_* unset' {
             $v = Get-ComposeVariables 5011 'C:\x.env'
-            $v.Contains('VIKING_CORRECTIONS_DIR') | Should Be $false
             @($v.Keys | Where-Object { $_ -like 'ANNOTATION_SQL_*' }).Count | Should Be 0
         }
     }

@@ -43,9 +43,6 @@ environment; ASP.NET Core reads ``Section__Key`` as ``Section:Key``:
   Identity with introspection rights for ``Viking.Annotation``. ``stack.ps1 secrets new viking-annotation``
   writes the secret to the host secrets.env (``Run/_host/secrets/secrets.env``); enter the same value for
   the client in the Identity management site.
-* ``VIKING_CORRECTIONS_DIR`` (``host.env``, shared with ``viking-corrections``): host folder whose
-  ``corrections`` subfolder ``viking-corrections`` publishes (default
-  ``<root>/Data/viking-corrections``).
 
 One deployment per annotation database
 ======================================
