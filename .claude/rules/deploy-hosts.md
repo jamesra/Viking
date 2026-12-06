@@ -11,7 +11,8 @@ paths:
 
 # Deploy hosts
 
-- **web = HypV1** (Ubuntu): viking-proxy, viking-certs, viking-identity, viking-annotation, viking-corrections.
+- **web = HypV1** (Ubuntu): viking-proxy, viking-certs, viking-identity, viking-annotation, viking-corrections,
+  viking-docs (joins the proxy network).
   The proxy sits on public VLAN 1811 (connectomes-deploy `docs/proxy-public-vlan.md`).
 - **compute = opr-marc-build2** (Ubuntu, GPU): viking-segmentation (Sam2Trainer), nornir-build.
 - **iis**: Windows/IIS for WCF annotation, OData, Export, tiles (`deploy-iis-services` skill).
