@@ -650,4 +650,14 @@
     <Build Include="Server Objects\Logins\FullTextIndexes.sql" />
     <Build Include="Server Objects\Logins\jamesan.sql" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The volume's scale, baked into dbo.XYScale() and dbo.ZScale(). No default: every publish must give both
+         (nm per mosaic pixel, and section thickness in nm), as CreateUpdateDatabase.sql requires for a new database. -->
+    <SqlCmdVariable Include="XY_SCALE_NM">
+      <Value>$(SqlCmdVar__1)</Value>
+    </SqlCmdVariable>
+    <SqlCmdVariable Include="Z_SCALE_NM">
+      <Value>$(SqlCmdVar__2)</Value>
+    </SqlCmdVariable>
+  </ItemGroup>
 </Project>

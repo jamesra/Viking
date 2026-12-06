@@ -8,6 +8,22 @@ DECLARE @DATABASE_DIRECTORY VARCHAR(100)
 SET @DATABASE_DIRECTORY = 'C:\Databases\'
 DECLARE @QUERY VARCHAR(8000)
 
+/* A new database needs the volume's scale: sqlcmd variables XY_SCALE_NM (nm per mosaic pixel, e.g. 2.176 for RC1) and
+   Z_SCALE_NM (section thickness in nm, e.g. 70 for RC1), given with sqlcmd -v or :setvar in SSMS SQLCMD mode. DBVersion
+   39 bakes them into dbo.XYScale() and dbo.ZScale(), which every area, volume and 3D distance uses. There is no default:
+   a wrong one silently gives wrong measurements. A database that already ran step 39 keeps its functions and needs
+   neither variable. An unset variable stays as its reference text, which TRY_CONVERT rejects; SET NOEXEC ON then skips
+   every later batch. */
+DECLARE @NeedsScale bit = 1
+IF OBJECT_ID(QUOTENAME(@DATABASE_NAME) + N'.dbo.DBVersion', N'U') IS NOT NULL
+	EXEC sp_executesql N'IF EXISTS (SELECT 1 FROM [John].dbo.DBVersion WHERE DBVersionID = 39) SET @n = 0',
+		N'@n bit OUTPUT', @n = @NeedsScale OUTPUT
+IF @NeedsScale = 1 AND NOT (ISNULL(TRY_CONVERT(float, N'$(XY_SCALE_NM)'), 0) > 0 AND ISNULL(TRY_CONVERT(float, N'$(Z_SCALE_NM)'), 0) > 0)
+BEGIN
+	RAISERROR(N'A new database needs sqlcmd variables XY_SCALE_NM and Z_SCALE_NM (positive numbers in nm; sqlcmd -v or :setvar). Nothing was run.', 16, 1)
+	SET NOEXEC ON
+END
+
 USE [master]
 
 /* Create the standard user accounts if they do not exist */
@@ -3430,9 +3446,9 @@ end
 			CREATE FUNCTION dbo.XYScale()
 			RETURNS float 
 			AS 
-			-- Returns the scale in the XY axis
+			-- Returns the scale in the XY axis: nm per mosaic pixel (sqlcmd variable XY_SCALE_NM, checked at the top of this script)
 			BEGIN
-				RETURN 2.176
+				RETURN $(XY_SCALE_NM)
 			END
 			')
 
@@ -3446,9 +3462,9 @@ end
 			CREATE FUNCTION dbo.ZScale()
 			RETURNS float 
 			AS 
-			-- Returns the scale in the Z axis
+			-- Returns the scale in the Z axis: section thickness in nm (sqlcmd variable Z_SCALE_NM, checked at the top of this script)
 			BEGIN
-				RETURN 90.0
+				RETURN $(Z_SCALE_NM)
 			END
 		')
 

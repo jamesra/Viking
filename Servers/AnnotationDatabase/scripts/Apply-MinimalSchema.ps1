@@ -62,8 +62,9 @@ if (-not $ready) {
 
 Write-Host "Applying schema from $ScriptPath ..."
 # -I enables QUOTED_IDENTIFIER (required for persisted computed geometry columns).
+# The scale is required (no default in the script); the test database uses RC1's: 2.176 nm per pixel, 70 nm sections.
 Get-Content -Raw $ScriptPath | docker exec -i $ContainerName /opt/mssql-tools18/bin/sqlcmd `
-    -S localhost -U sa -P $saPassword -C -I -b
+    -S localhost -U sa -P $saPassword -C -I -b -v XY_SCALE_NM=2.176 Z_SCALE_NM=70
 if ($LASTEXITCODE -ne 0) {
     throw "sqlcmd failed while applying minimal-schema.sql (exit $LASTEXITCODE)."
 }

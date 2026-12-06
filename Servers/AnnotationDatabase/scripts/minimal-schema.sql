@@ -526,12 +526,19 @@ BEGIN
 END
 GO
 
--- Volume scale scalars used by AnnotateMetaData.Scale.
+-- Volume scale scalars used by AnnotateMetaData.Scale. Like CreateUpdateDatabase.sql, the values are required sqlcmd
+-- variables with no default (Apply-MinimalSchema.ps1 passes them); an unset one stops here.
+IF NOT (ISNULL(TRY_CONVERT(float, N'$(XY_SCALE_NM)'), 0) > 0 AND ISNULL(TRY_CONVERT(float, N'$(Z_SCALE_NM)'), 0) > 0)
+BEGIN
+    RAISERROR(N'Set sqlcmd variables XY_SCALE_NM and Z_SCALE_NM (positive numbers in nm).', 16, 1);
+    SET NOEXEC ON;
+END
+GO
 IF OBJECT_ID(N'dbo.XYScale', N'FN') IS NULL
-    EXEC(N'CREATE FUNCTION dbo.XYScale() RETURNS float AS BEGIN RETURN 2.176 END');
+    EXEC(N'CREATE FUNCTION dbo.XYScale() RETURNS float AS BEGIN RETURN $(XY_SCALE_NM) END');
 GO
 IF OBJECT_ID(N'dbo.ZScale', N'FN') IS NULL
-    EXEC(N'CREATE FUNCTION dbo.ZScale() RETURNS float AS BEGIN RETURN 90.0 END');
+    EXEC(N'CREATE FUNCTION dbo.ZScale() RETURNS float AS BEGIN RETURN $(Z_SCALE_NM) END');
 GO
 IF OBJECT_ID(N'dbo.XYScaleUnits', N'FN') IS NULL
     EXEC(N'CREATE FUNCTION dbo.XYScaleUnits() RETURNS varchar(MAX) AS BEGIN RETURN ''nm'' END');

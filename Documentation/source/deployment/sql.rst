@@ -36,6 +36,15 @@ integration tests and development only. ``Start-AnnotationTestStack.ps1`` rebuil
 from ``CreateUpdateDatabase.sql`` with seed rows before each run (``Reset-AnnotationTestDatabase.ps1``, see
 ``annotation_grpc.rst``). Schema: ``Servers/AnnotationDatabase/config-template/README.md``.
 
+New volume databases
+====================
+
+``CreateUpdateDatabase.sql`` needs the volume's scale when it creates a database: sqlcmd variables ``XY_SCALE_NM``
+(nm per mosaic pixel) and ``Z_SCALE_NM`` (section thickness in nm), for RC1 ``-v XY_SCALE_NM=2.176 Z_SCALE_NM=70``
+(in SSMS: Query > SQLCMD Mode and ``:setvar``). They become ``dbo.XYScale()`` and ``dbo.ZScale()``, which every area,
+volume and 3D distance uses, so there is no default; without them the script stops before running anything. Upgrading
+a database that already has the functions needs neither.
+
 Backups
 =======
 
