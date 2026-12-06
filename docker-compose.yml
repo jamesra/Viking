@@ -1,36 +1,4 @@
 services:
-  grpc-annotation-service:
-    build:
-      context: .
-      dockerfile: Servers/GrpcAnnotationService/Dockerfile
-    ports:
-      - "5001:80"
-      - "5002:443"
-    volumes:
-      - ./Servers/GrpcAnnotationService/appsettings.json:/app/appsettings.json:ro
-      - ./Servers/GrpcAnnotationService/appsettings.Development.json:/app/appsettings.Development.json:ro
-    environment:
-      - ASPNETCORE_ENVIRONMENT=Development
-      - ASPNETCORE_URLS=http://+:80;https://+:443
-    networks:
-      - viking-network
-
-  grpc-annotation:
-    build:
-      context: .
-      dockerfile: Servers/GrpcAnnotation/Dockerfile
-    ports:
-      - "5000:80"
-      - "5003:443"
-    volumes:
-      - ./Servers/GrpcAnnotation/appsettings.json:/app/appsettings.json:ro
-      - ./Servers/GrpcAnnotation/appsettings.Development.json:/app/appsettings.Development.json:ro
-    environment:
-      - ASPNETCORE_ENVIRONMENT=Development
-      - ASPNETCORE_URLS=http://+:80;https://+:443
-    networks:
-      - viking-network
-
   segmentation-server:
     build:
       context: .

@@ -379,7 +379,6 @@ Additional Resources
 ====================
 
 * **Service Documentation**: ``README.rst``
-* **Docker Configuration**: ``../../../Docker-Configuration-README.md``
 * **Viking Client**: ``../../../Clients/Viking/``
 * **Database Schema**: ``../../../Database/``
 

@@ -74,8 +74,6 @@ Analysis/
 **/*Tests/
 
 # Ignore unnecessary server projects for this build
-Servers/GrpcAnnotation/
-Servers/GrpcAnnotationService/
 Servers/SAM2_Segmentation_gRPC_Client/
 
 # Allow SegmentationServer files (needed for segmentation Docker build)

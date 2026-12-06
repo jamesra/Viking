@@ -49,5 +49,4 @@ default. Run them with `dotnet test <project> --filter TestCategory=IntegrationT
 
 - User-visible changes: [VikingChangelog.md](VikingChangelog.md)
 - Using Viking: [Documentation/source/Client/useage.rst](Documentation/source/Client/useage.rst)
-- Running the services in Docker: [Docker-Configuration-README.md](Docker-Configuration-README.md)
 - Renewing the identity server certificate: [Documentation/IdentityServer-cert-renewal.md](Documentation/IdentityServer-cert-renewal.md)
