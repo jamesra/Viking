@@ -77,22 +77,17 @@ namespace TestIdentityModel
         {
             if (!disposedValue)
             {
+                // The context only holds managed state (the SQL connection), so there is no finalizer.
+                // The throwaway database is dropped first, then the context releases its connection.
+                DataContext?.Database?.EnsureDeleted();
                 if (disposing)
                 {
-                    // TODO: dispose managed state (managed objects)
+                    DataContext?.Dispose();
                 }
 
-                DataContext?.Database?.EnsureDeleted();
                 disposedValue = true;
             }
         }
-
-        // // TODO: override finalizer only if 'Dispose(bool disposing)' has code to free unmanaged resources
-        // ~CreateDropDatabaseFixture()
-        // {
-        //     // Do not change this code. Put cleanup code in 'Dispose(bool disposing)' method
-        //     Dispose(disposing: false);
-        // }
 
         void IDisposable.Dispose()
         {
