@@ -88,6 +88,58 @@ public sealed class ProjectReferenceRulesTests
     }
 
     [TestMethod]
+    public void ProjectReferences_AllResolve()
+    {
+        // Reason: a reference to a missing project breaks the build of its project and hides the edge from every
+        // other rule. External folders (submodules, vendored libraries) are outside the graph but must still exist.
+        // Decision record: Documentation/source/decisions/0006-every-project-reference-resolves.md.
+        AssertNone(UnresolvedReferences(Graph), "A ProjectReference points at a project that does not exist");
+    }
+
+    [TestMethod]
+    public void UnresolvedReferences_FlagsMissingProjectsAndMissingExternalFiles()
+    {
+        // Guards ProjectReferences_AllResolve: the repo has no dead reference left to show the rule still bites.
+        string root = Directory.CreateTempSubdirectory("arch-refs-").FullName;
+        try
+        {
+            WriteProject(root, "App/App.csproj",
+                "../Lib/Lib.csproj", "../Gone/Gone.csproj", "../Servers/Libs/Ext/Ext.csproj",
+                "../Servers/Libs/Missing/Missing.csproj", "../Lib/obj/Stray.csproj");
+            WriteProject(root, "Lib/Lib.csproj");
+            WriteProject(root, "Servers/Libs/Ext/Ext.csproj");
+            // Exists, but in a folder the graph skips without treating it as external.
+            WriteProject(root, "Lib/obj/Stray.csproj");
+
+            var unresolved = UnresolvedReferences(ProjectGraph.Load(root)).Select(e => e.To).Order().ToList();
+
+            CollectionAssert.AreEqual(
+                new[] { "Gone/Gone.csproj", "Lib/obj/Stray.csproj", "Servers/Libs/Missing/Missing.csproj" }, unresolved);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// References whose target is neither a project in the graph nor an existing file in an external folder
+    /// (<see cref="ProjectGraph.IsExternal"/>).
+    /// </summary>
+    private static IEnumerable<ProjectEdge> UnresolvedReferences(ProjectGraph graph) =>
+        graph.Edges.Where(e => graph.Target(e) is null &&
+                               !(ProjectGraph.IsExternal(e.To) && File.Exists(Path.Combine(graph.Root, e.To))));
+
+    /// <summary>Writes a minimal SDK project at <paramref name="path"/> with the given ProjectReference includes.</summary>
+    private static void WriteProject(string root, string path, params string[] references)
+    {
+        string full = Path.Combine(root, path);
+        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        string items = string.Concat(references.Select(r => $"<ProjectReference Include=\"{r}\" />"));
+        File.WriteAllText(full, $"<Project Sdk=\"Microsoft.NET.Sdk\"><ItemGroup>{items}</ItemGroup></Project>");
+    }
+
+    [TestMethod]
     public void GeneratedGrpcTypes_ComeOnlyFromGrpcProtos()
     {
         // Reason: one .proto compiled in two assemblies gives two incompatible copies of every message type.

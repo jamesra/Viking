@@ -20,10 +20,4 @@
     <None Include="packages.config" />
   </ItemGroup>
 
-  <ItemGroup>
-    <ProjectReference Include="..\AspNetIdentity\AspNetIdentity.csproj" />
-    <ProjectReference Include="..\Core.Tests\Core.Tests.csproj" />
-    <ProjectReference Include="..\Core\Core.csproj" />
-  </ItemGroup>
-
 </Project>

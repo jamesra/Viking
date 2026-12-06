@@ -149,6 +149,13 @@ public sealed class ProjectGraph
     public ProjectNode? Target(ProjectEdge edge) => Nodes.GetValueOrDefault(edge.To);
 
     /// <summary>
+    /// True when <paramref name="path"/> lies in a folder the graph leaves out as external code (the submodules and
+    /// vendored libraries <c>gRPC_Protos</c> and <c>Servers/Libs/*</c>, and <c>Servers/docs</c>).
+    /// </summary>
+    public static bool IsExternal(string path) =>
+        ExcludedPrefixes.Any(p => path.StartsWith(p, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
     /// Strongly connected components with more than one project, plus projects that reference themselves
     /// (Tarjan's algorithm). Each cycle is sorted by path.
     /// </summary>
