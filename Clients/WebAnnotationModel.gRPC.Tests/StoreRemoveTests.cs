@@ -167,4 +167,103 @@ namespace WebAnnotationModel.gRPC.Tests
             Assert.That(queuedWhenNotified, Is.SameAs(passed));
         }
     }
+
+    /// <summary>
+    /// <c>LocationStore</c> deletes through the keyed store's <c>Remove(OBJECT)</c>: a view model holding a location
+    /// instance that a refresh has since replaced in the cache must still get its delete queued for Save, and removing a
+    /// location that is not cached must not raise a Remove notification carrying null. Runs without a server.
+    /// </summary>
+    [TestFixture]
+    public class LocationStoreRemoveTests
+    {
+        private bool _savedUseAsynchEvents;
+        private LocationStore _locations;
+        private ConcurrentDictionary<long, LocationObj> _changed;
+        private List<object> _removedNotified;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _savedUseAsynchEvents = State.UseAsynchEvents;
+            State.UseAsynchEvents = false;
+
+            _locations = new LocationStore(null, null, null, null,
+                new StructureStore(null, null, null, null, null, null, null), new LocationLinkStore(null, null, null, null));
+            _changed = (ConcurrentDictionary<long, LocationObj>)typeof(StoreBaseWithKey<long, LocationObj, ILocation, ILocation, ILocation>)
+                .GetField("ChangedObjects", BindingFlags.Instance | BindingFlags.NonPublic)
+                .GetValue(_locations);
+
+            _removedNotified = new List<object>();
+            _locations.OnCollectionChanged += (_, e) =>
+            {
+                if (e.Action == NotifyCollectionChangedAction.Remove)
+                {
+                    foreach (object obj in e.OldItems)
+                        _removedNotified.Add(obj);
+                }
+            };
+        }
+
+        [TearDown]
+        public void TearDown() => State.UseAsynchEvents = _savedUseAsynchEvents;
+
+        /// <summary>A location the store holds, as after a load: DBAction NONE and nothing queued.</summary>
+        private LocationObj Loaded(long id)
+        {
+            var obj = ((IStoreEditor<long, LocationObj>)_locations).GetOrAdd(id, key => new LocationObj(key, 2));
+            obj.DBAction = DBACTION.NONE;
+            Assert.That(_changed, Is.Empty, "the test needs an empty dirty set before Remove");
+            return obj;
+        }
+
+        [Test]
+        public async Task RemoveObject_OfCachedInstance_MarksQueuesAndNotifiesIt()
+        {
+            var cached = Loaded(5);
+
+            bool removed = await _locations.Remove(cached);
+
+            Assert.That(removed, Is.True);
+            Assert.That(cached.DBAction, Is.EqualTo(DBACTION.DELETE));
+            Assert.That(_locations.Contains(5L), Is.False);
+            Assert.That(_changed[5L], Is.SameAs(cached));
+            Assert.That(_removedNotified, Is.EqualTo(new object[] { cached }));
+        }
+
+        /// <summary>
+        /// The passed instance is not the cached one (a refresh replaced it), so the store never subscribed to its
+        /// DBAction change: unless Remove queues it, the location vanishes from the views but Save never deletes it.
+        /// </summary>
+        [Test]
+        public async Task RemoveObject_OfOtherInstanceWithCachedKey_QueuesTheDeleteForSave()
+        {
+            var cached = Loaded(5);
+            var stale = new LocationObj(5, 2) { DBAction = DBACTION.NONE };
+
+            bool removed = await _locations.Remove(stale);
+
+            Assert.That(removed, Is.True);
+            Assert.That(_locations.Contains(5L), Is.False);
+            Assert.That(_changed.TryGetValue(5L, out LocationObj queued), Is.True, "the delete must be queued for Save");
+            Assert.That(queued, Is.SameAs(stale));
+            Assert.That(queued.DBAction, Is.EqualTo(DBACTION.DELETE));
+            Assert.That(_removedNotified, Is.EqualTo(new object[] { cached }));
+        }
+
+        [Test]
+        public async Task RemoveObject_OfUncachedLocation_ReturnsFalseAndRaisesNoNotification()
+        {
+            var other = Loaded(5);
+            var uncached = new LocationObj(6, 2) { DBAction = DBACTION.NONE };
+
+            bool removed = await _locations.Remove(uncached);
+
+            Assert.That(removed, Is.False);
+            Assert.That(uncached.DBAction, Is.EqualTo(DBACTION.DELETE));
+            Assert.That(other.DBAction, Is.EqualTo(DBACTION.NONE));
+            Assert.That(_locations.Contains(5L), Is.True);
+            Assert.That(_changed, Is.Empty);
+            Assert.That(_removedNotified, Is.Empty, "a Remove notification must not carry null");
+        }
+    }
 }

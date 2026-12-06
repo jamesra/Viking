@@ -19,6 +19,8 @@ gained from about 2026-10-20 on. Earlier changes are not listed.
 
 ## 1.2.111 — not yet released
 
+* **Fix: deleted annotations stay deleted.** Deleting an annotation from a window or tool that was opened before Viking reloaded that annotation from the server removed it from the screen but did not delete it on the server, so it came back the next time the section loaded. The delete is now saved.
+<!-- WebAnnotationModel.gRPC: LocationStore.Remove(LocationObj) override deleted; the base StoreBaseWithKey.Remove(OBJECT) queues the passed instance for Save even when the cache held another instance, and raises no Remove notification (null OldItems entry) for an uncached location. -->
 * **Fix: deleting a cell with nested annotations.** Deleting a structure whose child structure has children of its own (for example a cell with a structure placed on one of its synapses) failed and left everything in place. The delete now removes the whole tree below the structure. This takes effect once the volume's annotation database has been updated.
 <!-- Server: DBVersion 106 rewrites dbo.DeepDeleteStructure to collect every descendant (was one level; FK_Structure_Structure failed). RC1 holds 13 such grandchild structures, RC2 6 (counted 2026-12-06). Not deployed by the loop. -->
 * **Links follow the permitted link rules.** Linking two structures now works only when their structure types are allowed to link, as listed for each type in the structure type manager (**F7**). Otherwise Viking shows the server's message naming both types, and no link is made. Links made before this change stay. Ask someone who manages structure types to add a missing pair.
