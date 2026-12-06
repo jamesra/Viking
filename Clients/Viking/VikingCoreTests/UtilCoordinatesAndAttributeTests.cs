@@ -25,13 +25,17 @@ namespace VikingCoreTests
         public void SaveVolume()
         {
             _savedVolume = State.volume;
+            _savedIdentityVolumeName = State.IdentityVolumeName;
         }
 
         [TestCleanup]
         public void RestoreVolume()
         {
             State.volume = _savedVolume;
+            State.IdentityVolumeName = _savedIdentityVolumeName;
         }
+
+        private string? _savedIdentityVolumeName;
 
         private static VolumeViewModel CreateVolumeWithHost(string host)
         {
@@ -76,28 +80,41 @@ namespace VikingCoreTests
         }
 
         [TestMethod]
-        public void CoordinatesToURI_Example_IncludesHostAndQueryKeys()
+        public void CoordinatesToURI_Example_IsVikingOpenLinkWithVolumeNameAndLocation()
         {
             State.volume = CreateVolumeWithHost("connectomes.utah.edu/kasthuri11");
+            State.IdentityVolumeName = "RC 1";
 
-            const string expected =
-                "http://connectomes.utah.edu/software/viking.application?" +
-                "Volume=connectomes.utah.edu/kasthuri11&" +
-                "X=123456.8&Y=89012.3&Z=42&DS=16.00";
+            Assert.AreEqual("viking://open?volumeName=RC%201&location=123456.8,89012.3,42,16.00",
+                Util.CoordinatesToURI(123456.789, 89012.345, 42, 16));
+        }
 
-            Assert.AreEqual(expected, Util.CoordinatesToURI(123456.789, 89012.345, 42, 16));
+        [TestMethod]
+        public void CoordinatesToURI_RoundTripsThroughDeepLinkParser()
+        {
+            State.volume = CreateVolumeWithHost("connectomes.utah.edu/kasthuri11");
+            State.IdentityVolumeName = "RC1";
+
+            Assert.IsTrue(Viking.VikingDeepLinkParser.TryParse(Util.CoordinatesToURI(1.5, 2.5, 3, 4), out Viking.VikingDeepLink? link));
+            Assert.AreEqual("RC1", link!.VolumeName);
+            Assert.AreEqual("1.5", link.Place["X"]);
+            Assert.AreEqual("2.5", link.Place["Y"]);
+            Assert.AreEqual("3", link.Place["Z"]);
+            Assert.AreEqual("4.00", link.Place["DS"]);
         }
 
         [TestMethod]
         public void CoordinatesToURI_CommaDecimalCulture_StillUsesInvariantNumbers()
         {
             State.volume = CreateVolumeWithHost("connectomes.utah.edu/kasthuri11");
+            State.IdentityVolumeName = "RC1";
             System.Globalization.CultureInfo saved = System.Globalization.CultureInfo.CurrentCulture;
             try
             {
                 System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("de-DE");
                 string uri = Util.CoordinatesToURI(123456.789, 89012.345, 42, 16);
-                StringAssert.EndsWith(uri, "X=123456.8&Y=89012.3&Z=42&DS=16.00");
+                StringAssert.EndsWith(uri, "location=123456.8,89012.3,42,16.00");
+                Assert.AreEqual("X: 123456.8\tY: 89012.3\tZ: 42\tDS: 16.00", Util.CoordinatesToCopyPaste(123456.789, 89012.345, 42, 16));
             }
             finally
             {
@@ -146,29 +163,26 @@ namespace VikingCoreTests
                     Assert.IsTrue(clip.Contains("\tZ: ", StringComparison.Ordinal));
                     Assert.IsTrue(clip.Contains("\tDS: ", StringComparison.Ordinal));
                     Assert.AreEqual(
-                        $"X: {x.ToString("F1")}\tY: {y.ToString("F1")}\tZ: {z.ToString()}\tDS: {ds.ToString("F2")}",
+                        FormattableString.Invariant($"X: {x:F1}\tY: {y:F1}\tZ: {z}\tDS: {ds:F2}"),
                         clip);
                 }).QuickCheckThrowOnFailure();
         }
 
         [TestMethod]
-        public void CoordinatesToURI_WhenVolumeHostSet_ContainsVolumeQueryParameter()
+        public void CoordinatesToURI_AnyPosition_LocationHoldsInvariantNumbers()
         {
-            const string host = "data.example.org/testvolume";
-            State.volume = CreateVolumeWithHost(host);
+            State.volume = CreateVolumeWithHost("data.example.org/testvolume");
+            State.IdentityVolumeName = "TestVolume";
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
 
             Prop.ForAll(Arb.From(CoordinateSampleGen()), sample =>
                 {
                     (double x, double y, int z, double ds) = sample;
                     string uri = Util.CoordinatesToURI(x, y, z, ds);
-                    Assert.IsTrue(uri.StartsWith(
-                        "http://connectomes.utah.edu/software/viking.application?",
-                        StringComparison.Ordinal));
-                    Assert.IsTrue(uri.Contains("Volume=" + host + "&", StringComparison.Ordinal));
-                    Assert.IsTrue(uri.Contains("X=" + x.ToString("F1") + "&", StringComparison.Ordinal));
-                    Assert.IsTrue(uri.Contains("Y=" + y.ToString("F1") + "&", StringComparison.Ordinal));
-                    Assert.IsTrue(uri.Contains("Z=" + z.ToString() + "&", StringComparison.Ordinal));
-                    Assert.IsTrue(uri.EndsWith("DS=" + ds.ToString("F2"), StringComparison.Ordinal));
+                    Assert.AreEqual(
+                        "viking://open?volumeName=TestVolume&location=" +
+                        x.ToString("F1", inv) + "," + y.ToString("F1", inv) + "," + z.ToString(inv) + "," + ds.ToString("F2", inv),
+                        uri);
                 }).QuickCheckThrowOnFailure();
         }
     }

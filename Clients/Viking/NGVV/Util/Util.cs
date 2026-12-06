@@ -8,27 +8,33 @@ namespace Viking.Common
     public class Util
     {
         /// <summary>
-        /// Builds the viking.application deep-link URL for a position in the open volume.
-        /// Called by <c>BookmarkUIObj.URI</c> on the UI thread; reads <c>State.volume</c>.
+        /// Builds the <c>viking://open?volumeName=…&amp;location=X,Y,Z,DS</c> link for a position in the open volume (the
+        /// old ClickOnce <c>viking.application</c> address is gone). The volume is the Identity name the user signed in to,
+        /// else the volume's own name. Called by <c>BookmarkUIObj.URI</c> (bookmark HTML export) on the UI thread.
         /// </summary>
-        /// <remarks>Numbers use <see cref="CultureInfo.InvariantCulture"/> because the URL is machine-read; a comma decimal separator would corrupt the query string.</remarks>
+        /// <remarks>Numbers use <see cref="CultureInfo.InvariantCulture"/> because the URL is machine-read; a comma decimal separator would corrupt <c>location=</c>.</remarks>
         public static string CoordinatesToURI(double X, double Y, int Z, double Downsample)
         {
-            string URI = "http://connectomes.utah.edu/software/viking.application?" +
-                             "Volume=" + Viking.UI.State.volume.Host + "&" +
-                             "X=" + X.ToString("F1", CultureInfo.InvariantCulture) + "&" +
-                             "Y=" + Y.ToString("F1", CultureInfo.InvariantCulture) + "&" +
-                             "Z=" + Z.ToString(CultureInfo.InvariantCulture) + "&" +
-                             "DS=" + Downsample.ToString("F2", CultureInfo.InvariantCulture);
-            return URI;
+            string volumeName = Viking.UI.State.IdentityVolumeName ?? Viking.UI.State.volume?.Name ?? string.Empty;
+            return VikingDeepLinkParser.ProtocolScheme + "://open?" +
+                   "volumeName=" + Uri.EscapeDataString(volumeName) + "&" +
+                   "location=" + string.Join(",",
+                       X.ToString("F1", CultureInfo.InvariantCulture),
+                       Y.ToString("F1", CultureInfo.InvariantCulture),
+                       Z.ToString(CultureInfo.InvariantCulture),
+                       Downsample.ToString("F2", CultureInfo.InvariantCulture));
         }
 
+        /// <summary>
+        /// The position text Ctrl+C and the bookmark copy put on the clipboard. Invariant numbers, so the values can go
+        /// straight into a <c>location=X,Y,Z,DS</c> link whatever the user's locale.
+        /// </summary>
         public static string CoordinatesToCopyPaste(double X, double Y, int Z, double Downsample)
         {
-            string clip = "X: " + X.ToString("F1") + "\t" +
-                          "Y: " + Y.ToString("F1") + "\t" +
-                          "Z: " + Z.ToString() + "\t" +
-                          "DS: " + Downsample.ToString("F2");
+            string clip = "X: " + X.ToString("F1", CultureInfo.InvariantCulture) + "\t" +
+                          "Y: " + Y.ToString("F1", CultureInfo.InvariantCulture) + "\t" +
+                          "Z: " + Z.ToString(CultureInfo.InvariantCulture) + "\t" +
+                          "DS: " + Downsample.ToString("F2", CultureInfo.InvariantCulture);
             return clip;
         }
 

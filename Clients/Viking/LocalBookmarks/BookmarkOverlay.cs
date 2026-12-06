@@ -9,7 +9,7 @@ using Viking.Common;
 using Viking.UI;
 using Viking.UI.Controls;
 using VikingXNA;
-using VikingXNAGraphics;
+using VikingXNAGraphics;
 using Vector2 = Microsoft.Xna.Framework.Vector2;
 using Vector3 = Microsoft.Xna.Framework.Vector3;
 
@@ -231,35 +231,9 @@ namespace LocalBookmarks
             if (Obj is null)
                 return Menu;
 
-            Menu ??= new ContextMenuStrip();
-
-            if (Obj.GetType() == typeof(FolderUIObj))
-            {
-                ToolStripMenuItem deleteFolderItem = new("Delete Folder");
-                deleteFolderItem.Click += (sender, e) =>
-                {
-                    // Logic to delete folder
-                };
-                Menu.Items.Add(deleteFolderItem);
-            }
-            else if (Obj.GetType() == typeof(BookmarkUIObj))
-            {
-                ToolStripMenuItem propertiesItem = new("Properties");
-                propertiesItem.Click += (sender, e) =>
-                {
-                    // Logic to open bookmark
-                };
-                Menu.Items.Add(propertiesItem);
-
-                ToolStripMenuItem deleteBookmarkItem = new("Delete Bookmark");
-                deleteBookmarkItem.Click += (sender, e) =>
-                {
-                    // Logic to delete bookmark
-                };
-                Menu.Items.Add(deleteBookmarkItem);
-            }
-
-            return Menu;
+            // Bookmarks and folders bring their own Properties... and Delete items (UIObjTemplate.ContextMenu), which the
+            // viewer shows before asking providers; this provider used to add a second, empty-stub pair.
+            return Menu ?? new ContextMenuStrip();
         }
 
         public ContextMenuStrip BuildMenuFor(Type ObjType, ContextMenuStrip Menu)
@@ -278,21 +252,6 @@ namespace LocalBookmarks
                     FolderUIObj newFolderUIObj = new(Global.FolderUIObjRoot, newFolder);
                 };
                 Menu.Items.Add(createFolderItem);
-            }
-            else if (ObjType == typeof(BookmarkUIObj))
-            {
-                ToolStripMenuItem openBookmarkItem = new("Open Bookmark");
-                openBookmarkItem.Click += (sender, e) =>
-                {
-                    // Logic to open bookmark
-                };
-                Menu.Items.Add(openBookmarkItem);
-                ToolStripMenuItem deleteBookmarkItem = new("Delete Bookmark");
-                deleteBookmarkItem.Click += (sender, e) =>
-                {
-                    // Logic to delete bookmark
-                };
-                Menu.Items.Add(deleteBookmarkItem);
             }
 
             return Menu;
