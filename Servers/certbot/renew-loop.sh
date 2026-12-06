@@ -14,7 +14,8 @@
 #   manual       No ACME. Someone else (stack.ps1 certs manual, or a copy from another host) writes
 #                fullchain.pem and privkey.pem into /certs/${TLS_CERT_NAME}/. This loop then only
 #                derives cert.pem/chain.pem/cert.pfx and restarts labelled containers when they change.
-#   (dns-cloudflare is kept from the old per-service renewers and still works, but is not documented.)
+#   dns-cloudflare  DNS-01 through Cloudflare, for hosts where something else owns ports 80/443 (the
+#                workstation's legacy proxy): API token in CF_DNS_API_CREDENTIALS_FILE.
 #
 # Usage
 #   renew-loop.sh                  loop forever (the container's default)
@@ -358,7 +359,7 @@ build_acme_args() {
       if [ "${TLS_STAGING}" = "1" ]; then COMMON_ARGS+=(--staging --break-my-certs); fi
       ;;
     *)
-      log "Unsupported TLS_MODE '${TLS_MODE}'. Use letsencrypt, acme-eab or manual."
+      log "Unsupported TLS_MODE '${TLS_MODE}'. Use letsencrypt, acme-eab, dns-cloudflare or manual."
       return 1
       ;;
   esac

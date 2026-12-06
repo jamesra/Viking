@@ -80,6 +80,14 @@ Modes
    ``.renewed-at`` and restarts the labelled containers when the files change. This is the mode for
    the compute host, which receives the web host's certificate.
 
+``dns-cloudflare``
+   Let's Encrypt with DNS-01 through Cloudflare, for a host where something else owns ports 80 and
+   443 (the workstation, whose legacy proxy does) or for names that don't point at this host. Put a
+   Cloudflare API token with DNS edit rights in ``Run/viking-certs/secrets/cloudflare.ini``
+   (``dns_cloudflare_api_token = ...``; the container reads ``CF_DNS_API_CREDENTIALS_FILE``, default
+   ``/run/secrets/viking-certs/cloudflare.ini``). ``CF_DNS_PROPAGATION_SECONDS`` (60) is the wait before
+   Let's Encrypt checks the record. ``TLS_EMAIL`` and ``TLS_STAGING`` work as for ``letsencrypt``.
+
 Names on the certificate: ``TLS_HOSTNAMES`` (comma list), or every ``VIKING_HOSTNAME_*`` when empty.
 With HTTP-01 each name must resolve to the web host, or the whole order fails; trim the list until
 DNS exists for every name.
