@@ -38,6 +38,9 @@ public sealed class ProjectReferenceRulesTests
         [
             ("Geometry/Geometry.csproj", false, false, false),
             ("GeometryTests/GeometryTests.csproj", true, false, false),
+            // A library on purpose (decision 0007): a test framework reference would turn it into a test project.
+            ("GeometryTestSupport/GeometryTestSupport.csproj", false, false, false),
+            ("Clients/MonogameTestbed/MonogameTestbed.csproj", false, true, false),
             ("Clients/Viking/Viking/Viking.csproj", false, true, false),
             ("Servers/GrpcAnnotationService/GrpcAnnotationService.csproj", false, false, true),
         ];
@@ -77,6 +80,16 @@ public sealed class ProjectReferenceRulesTests
         var violations = Graph.Edges.Where(e => Graph.Nodes[e.From].IsLibrary &&
                                                 Graph.Target(e) is { IsLibrary: false });
         AssertNone(violations, "A library references an application, a service host or a test project");
+    }
+
+    [TestMethod]
+    public void ProductionProjects_NeverReferenceTestProjects()
+    {
+        // Reason: an application or service host that references a test project ships test code and its test
+        // framework; helpers both need belong in a library (GeometryTestSupport for the FsCheck geometry generators).
+        // Decision record: Documentation/source/decisions/0007-production-projects-never-reference-test-projects.md.
+        var violations = Graph.Edges.Where(e => !Graph.Nodes[e.From].IsTest && Graph.Target(e) is { IsTest: true });
+        AssertNone(violations, "A project that is not a test references a test project");
     }
 
     [TestMethod]

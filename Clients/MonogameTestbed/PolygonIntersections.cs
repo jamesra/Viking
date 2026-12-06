@@ -88,7 +88,7 @@ namespace MonogameTestbed
             }
             else if (TestType == PolygonIntersectionTestDataSource.FS_CHECK)
             {
-                TestTask = Task.Run(() => GeometryTests.PolygonTest.TestPolygonGeneratorUnderpinnings(this.OnPolygonUpdate));
+                TestTask = Task.Run(() => PolygonIntersectionChecks.TestPolygonGeneratorUnderpinnings(this.OnPolygonUpdate));
             }
             else if (TestType == PolygonIntersectionTestDataSource.JSON_FILE)
             {
@@ -112,7 +112,7 @@ namespace MonogameTestbed
                 TestTask = Task.Run(() =>
                 {
                     polygonSetView = new PolygonIntersectionView(polygons);
-                    var result = PolygonTest.AssessPolygonIntersectionAndCorrespondancePoints(polygons[0], polygons[1], OnPolygonUpdate);
+                    var result = PolygonIntersectionChecks.AssessPolygonIntersectionAndCorrespondancePoints(polygons[0], polygons[1], OnPolygonUpdate);
                     result.VerboseCheckThrowOnFailure();
                 });
             }

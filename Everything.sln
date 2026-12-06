@@ -242,6 +242,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "gRPCGeometryTypes", "gRPCGe
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GeometryTypes.gRPC", "gRPCGeometryTypes\GeometryTypes.gRPC.csproj", "{3973C55C-1C2B-404A-A682-E70072C9EA1A}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GeometryTestSupport", "GeometryTestSupport\GeometryTestSupport.csproj", "{17AE9CC1-995A-4159-9B3C-2FE84D8C985D}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -2584,6 +2586,30 @@ Global
 		{3973C55C-1C2B-404A-A682-E70072C9EA1A}.ReleaseWithSymbols|x64.Build.0 = Debug|Any CPU
 		{3973C55C-1C2B-404A-A682-E70072C9EA1A}.ReleaseWithSymbols|x86.ActiveCfg = Debug|Any CPU
 		{3973C55C-1C2B-404A-A682-E70072C9EA1A}.ReleaseWithSymbols|x86.Build.0 = Debug|Any CPU
+		{17AE9CC1-995A-4159-9B3C-2FE84D8C985D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{17AE9CC1-995A-4159-9B3C-2FE84D8C985D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{17AE9CC1-995A-4159-9B3C-2FE84D8C985D}.Debug|Mixed Platforms.ActiveCfg = Debug|Any CPU
+		{17AE9CC1-995A-4159-9B3C-2FE84D8C985D}.Debug|Mixed Platforms.Build.0 = Debug|Any CPU
+		{17AE9CC1-995A-4159-9B3C-2FE84D8C985D}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{17AE9CC1-995A-4159-9B3C-2FE84D8C985D}.Debug|x64.Build.0 = Debug|Any CPU
+		{17AE9CC1-995A-4159-9B3C-2FE84D8C985D}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{17AE9CC1-995A-4159-9B3C-2FE84D8C985D}.Debug|x86.Build.0 = Debug|Any CPU
+		{17AE9CC1-995A-4159-9B3C-2FE84D8C985D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{17AE9CC1-995A-4159-9B3C-2FE84D8C985D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{17AE9CC1-995A-4159-9B3C-2FE84D8C985D}.Release|Mixed Platforms.ActiveCfg = Release|Any CPU
+		{17AE9CC1-995A-4159-9B3C-2FE84D8C985D}.Release|Mixed Platforms.Build.0 = Release|Any CPU
+		{17AE9CC1-995A-4159-9B3C-2FE84D8C985D}.Release|x64.ActiveCfg = Release|Any CPU
+		{17AE9CC1-995A-4159-9B3C-2FE84D8C985D}.Release|x64.Build.0 = Release|Any CPU
+		{17AE9CC1-995A-4159-9B3C-2FE84D8C985D}.Release|x86.ActiveCfg = Release|Any CPU
+		{17AE9CC1-995A-4159-9B3C-2FE84D8C985D}.Release|x86.Build.0 = Release|Any CPU
+		{17AE9CC1-995A-4159-9B3C-2FE84D8C985D}.ReleaseWithSymbols|Any CPU.ActiveCfg = Debug|Any CPU
+		{17AE9CC1-995A-4159-9B3C-2FE84D8C985D}.ReleaseWithSymbols|Any CPU.Build.0 = Debug|Any CPU
+		{17AE9CC1-995A-4159-9B3C-2FE84D8C985D}.ReleaseWithSymbols|Mixed Platforms.ActiveCfg = Debug|Any CPU
+		{17AE9CC1-995A-4159-9B3C-2FE84D8C985D}.ReleaseWithSymbols|Mixed Platforms.Build.0 = Debug|Any CPU
+		{17AE9CC1-995A-4159-9B3C-2FE84D8C985D}.ReleaseWithSymbols|x64.ActiveCfg = Debug|Any CPU
+		{17AE9CC1-995A-4159-9B3C-2FE84D8C985D}.ReleaseWithSymbols|x64.Build.0 = Debug|Any CPU
+		{17AE9CC1-995A-4159-9B3C-2FE84D8C985D}.ReleaseWithSymbols|x86.ActiveCfg = Debug|Any CPU
+		{17AE9CC1-995A-4159-9B3C-2FE84D8C985D}.ReleaseWithSymbols|x86.Build.0 = Debug|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

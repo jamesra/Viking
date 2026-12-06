@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    FsCheck generators, arbitraries and property checks for Geometry types, shared by GeometryTests and the
+    MonogameTestbed viewer (which runs the same checks while drawing each case). A library, not a test project:
+    no test framework reference, so applications may use it. Decision record:
+    Documentation/source/decisions/0007-production-projects-never-reference-test-projects.md.
+  -->
+  <PropertyGroup>
+    <TargetFrameworks>net48;net9.0</TargetFrameworks>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="FSharp.Core" Version="4.7.2" />
+    <PackageReference Include="FsCheck" Version="2.16.3" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Geometry.Core\Geometry.Core.csproj" />
+    <ProjectReference Include="..\Geometry\Geometry.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="GeometryTests" />
+  </ItemGroup>
+</Project>

@@ -203,7 +203,7 @@ namespace MonogameTestbed
 
                 TestTask = new Task(() =>
                 {
-                    var mesh = DelaunayTest.TriangulatePoly(polygon, out List<IEdgeKey> expectedConstrainedEdges, OnTriangulationProgress);
+                    var mesh = DelaunayChecks.TriangulatePoly(polygon, out List<IEdgeKey> expectedConstrainedEdges, OnTriangulationProgress);
                     polygon.ValidatePolygonTriangulation(mesh, expectedConstrainedEdges);
                 });
 
@@ -222,7 +222,7 @@ namespace MonogameTestbed
 
                 TestTask = new Task(() =>
                 {
-                    var mesh = DelaunayTest.TriangulatePoly(polygon, out List<IEdgeKey> expectedConstrainedEdges, OnTriangulationProgress);
+                    var mesh = DelaunayChecks.TriangulatePoly(polygon, out List<IEdgeKey> expectedConstrainedEdges, OnTriangulationProgress);
                     polygon.ValidatePolygonTriangulation(mesh, expectedConstrainedEdges);
                 });
 
@@ -237,8 +237,7 @@ namespace MonogameTestbed
                 //Start a thread running FSCheck test cases
                 TestTask = new Task(() =>
                 {
-                    DelaunayTest test = new();
-                    test.DelaunayGeneratorParameterTestFromModel();
+                    DelaunayChecks.CheckGeneratedMeshesAreDelaunay();
                 });
 
                 //T.Start();
@@ -250,8 +249,7 @@ namespace MonogameTestbed
                 //Start a thread running FSCheck test cases
                 TestTask = new Task(() =>
                 {
-                    DelaunayTest test = new();
-                    test.ConstrainedDelaunayTestWithArbModel();
+                    DelaunayChecks.CheckConstrainedDelaunayWithArbModel();
                 });
 
                 //T.Start();
@@ -263,8 +261,7 @@ namespace MonogameTestbed
                 //Start a thread running FSCheck test cases
                 TestTask = new Task(() =>
                 {
-                    DelaunayTest test = new();
-                    DelaunayTest.TriangulatePolygonTest(this.OnTriangulationProgress);
+                    DelaunayChecks.TriangulatePolygonTest(this.OnTriangulationProgress);
                 });
 
                 //T.Start();
@@ -276,8 +273,7 @@ namespace MonogameTestbed
                 //Start a thread running FSCheck test cases
                 TestTask = new Task(() =>
                 {
-                    DelaunayTest test = new();
-                    DelaunayTest.TriangulatePolygonTestWithInteriorPoints(this.OnTriangulationProgress);
+                    DelaunayChecks.TriangulatePolygonTestWithInteriorPoints(this.OnTriangulationProgress);
                 });
 
                 //T.Start();

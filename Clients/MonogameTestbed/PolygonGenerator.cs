@@ -79,7 +79,7 @@ namespace MonogameTestbed
             if (TestType == PolygonGeneratorTestDataSource.FS_CHECK)
             {
                 TestTask = Task.Run(() => {
-                    GeometryTests.PolygonTest.TestPolygonGeneratorUnderpinnings(this.OnPolygonUpdate);
+                    PolygonIntersectionChecks.TestPolygonGeneratorUnderpinnings(this.OnPolygonUpdate);
                 });
             }
             else if (TestType == PolygonGeneratorTestDataSource.JSON_FILE)

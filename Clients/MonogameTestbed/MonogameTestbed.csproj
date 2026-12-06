@@ -89,7 +89,7 @@
 		<ProjectReference Include="..\..\AnnotationVizLib\AnnotationVizLib.csproj" />
 		<ProjectReference Include="..\..\ColladaIO\ColladaIO.csproj" />
 		<ProjectReference Include="..\Common\Common.csproj" />
-		<ProjectReference Include="..\..\GeometryTests\GeometryTests.csproj" />
+		<ProjectReference Include="..\..\GeometryTestSupport\GeometryTestSupport.csproj" />
 		<ProjectReference Include="..\..\Geometry\Geometry.csproj" />
 		<ProjectReference Include="..\..\GraphLib\GraphLib.csproj" />
 		<ProjectReference Include="..\..\MIConvexHullExtensions\MIConvexHullExtensions.csproj" />
