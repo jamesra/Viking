@@ -5,6 +5,10 @@ description: Rebuild and restart the Identity server container (IdentityServer, 
 
 # Deploy the Identity server
 
+This is the working Identity (identity.codepharm.net), deployed from `D:\Docker\Builds\IdentityServer`. The web host's
+`stack.ps1 viking-identity` (identity.connectomes.pitt.edu) is a placeholder for network tests only (2026-12-04);
+changes there go through HypV1's session, not this skill.
+
 Ask James before deploying unless he asked for it. The build uses the live `D:\src\git\Viking\Servers` tree, so other
 sessions' uncommitted edits there go live too: check `git status -- Servers` first.
 
