@@ -30,8 +30,8 @@ docker-compose @a up -d *>> $log   # recreates identityserver-identity-all-servi
 
 Every `${VIKING_*}` name in `IdentityServerStandalone/appsettings*.json` must be defined (an empty value is fine) in
 `.env.All.Docker`, or the server throws at startup on the unresolved name. Before rebuilding after a new client
-secret was added (e.g. `VIKING_REVIEW_CLIENT_SECRET`, `VIKING_REVIEW_AGENT_WORKSTATION_SECRET`,
-`VIKING_REVIEW_AGENT_BUILD2_SECRET`), check the file has the line.
+secret was added (e.g. `VIKING_REVIEW_CLIENT_SECRET`, `VIKING_REVIEW_AGENT_WORKSTATION_CLIENT_SECRET`,
+`VIKING_REVIEW_AGENT_BUILD2_CLIENT_SECRET`), check the file has the line.
 
 ## Check
 

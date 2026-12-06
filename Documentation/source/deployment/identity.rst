@@ -82,7 +82,7 @@ Consumers that need the new URLs:
     ``VikingIdentityServerOptions__ReviewKitRedirectUris__0=https://review.codepharm.net/auth/callback``
     and ``VikingIdentityServerOptions__ReviewKitPostLogoutRedirectUris__0=https://review.codepharm.net/``.
   * ``review-kit-agent-workstation`` / ``review-kit-agent-build2``, agents: client credentials only,
-    secrets ``VIKING_REVIEW_AGENT_WORKSTATION_SECRET`` / ``VIKING_REVIEW_AGENT_BUILD2_SECRET``, scope
+    secrets ``VIKING_REVIEW_AGENT_WORKSTATION_CLIENT_SECRET`` / ``VIKING_REVIEW_AGENT_BUILD2_CLIENT_SECRET``, scope
     ``review.api`` only. Their access tokens are JWTs with audience ``review-kit-api`` (the
     ApiResource carrying ``review.api``); validate them against the issuer's signing keys.
 
