@@ -213,6 +213,9 @@ namespace WebAnnotation
                 ? WebAnnotation.UI.Commands.Segmentation.SegmentationDemo.Start(viewer, request)
                 : throw new InvalidOperationException("there is no open section viewer");
             Viking.UI.State.CaptureDialogForRecording = WebAnnotation.UI.Forms.GoToDialogCapture.CaptureAsync;
+            Viking.UI.State.PenForRecording = origin => CurrentOverlay is AnnotationOverlay overlay && overlay.Parent is Viking.UI.Controls.SectionViewerControl viewer
+                ? WebAnnotation.UI.Commands.PenDemo.Start(overlay, viewer, origin)
+                : throw new InvalidOperationException("there is no open section viewer with annotations");
         }
 
         /// <summary>
@@ -1514,6 +1517,13 @@ namespace WebAnnotation
             this.PenPath.Push(origin);
             this.PenPath.OnPathChanged += this.OnPenPathChanged;
             this.PenPath.OnPathCompleted += this.OnPenPathCompleted;*/
+        }
+
+        /// <summary>Record mode: starts the pen stroke command a pen touch in empty space starts, and returns it.</summary>
+        internal AnnotationOverlayPenFreeDrawCommandV2 StartPenPathForDemo(Geometry.Vector2 origin)
+        {
+            StartPenPath(origin);
+            return (AnnotationOverlayPenFreeDrawCommandV2)_Parent.CurrentCommand;
         }
 
         /// <summary>

@@ -161,6 +161,10 @@ namespace Viking.Demo
                     await DialogAsync(step, token);
                     break;
 
+                case ClipOp.Pen:
+                    await PenAsync(step, token);
+                    break;
+
                 case ClipOp.Zoom:
                     double from = Math.Log(_viewer.Downsample);
                     double to = Math.Log(step.Downsample!.Value);
@@ -203,6 +207,47 @@ namespace Viking.Demo
                 {
                     demo.ShowAccepted();
                     await HoldFramesAsync(step, acceptFrames, token);
+                }
+            }
+            finally
+            {
+                RecordingOverrides.DrawActiveCommand = false;
+            }
+        }
+
+        /// <summary>
+        /// Draws a Pen Mode stroke through the step's points over <see cref="ClipStep.StrokeFrames"/> frames, lifts the pen
+        /// so Viking shows its choice buttons for <see cref="ClipStep.Frames"/>, then shows <see cref="ClipStep.Choose"/>
+        /// as hovering its button does for <see cref="ClipStep.ChooseFrames"/>, and cancels. No choice runs; nothing is saved.
+        /// </summary>
+        private async Task PenAsync(ClipStep step, CancellationToken token)
+        {
+            var startPen = State.PenForRecording
+                ?? throw new ClipStepException(step, "Pen Mode is not available (the annotation extension did not load)");
+            if (!_showOverlays)
+                throw new ClipStepException(step, "Pen Mode needs the annotations: turn overlays on before a pen step");
+
+            Geometry.Vector2[] points = [.. step.PenPoints.Select(p => new Geometry.Vector2(p.X, p.Y))];
+            using IPenDemo pen = startPen(points[0]);
+            RecordingOverrides.DrawActiveCommand = true;
+            try
+            {
+                int added = 1;
+                for (int frame = 1; frame <= step.StrokeFrames; frame++)
+                {
+                    int upTo = (int)Math.Ceiling(points.Length * (double)frame / step.StrokeFrames);
+                    for (; added < upTo; added++)
+                        pen.AddPoint(points[added]);
+                    await RenderFrameAsync(step, token);
+                }
+
+                IReadOnlyList<string> choices = pen.Finish();
+                Trace.WriteLine($"[ClipRecorder] {step}: choices {string.Join("; ", choices)}");
+                await HoldFramesAsync(step, step.Frames, token);
+                if (step.Choose is string label)
+                {
+                    pen.Highlight(label);
+                    await HoldFramesAsync(step, step.ChooseFrames, token);
                 }
             }
             finally

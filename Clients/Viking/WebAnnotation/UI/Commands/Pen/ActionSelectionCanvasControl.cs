@@ -453,6 +453,14 @@ namespace WebAnnotation.UI.Commands
                 CircleView.Draw(graphicsDevice, scene, OverlayStyle.Alpha, ButtonViews());
                 PenButtonStyle.DrawEffects(graphicsDevice, scene, Parent.ButtonLayer, Buttons);
 
+            // Record mode has no pointer, so the highlighted choice's button gets the glow a hover gives it.
+            if (demoHighlight is not null && ActionInteractables.TryGetValue(demoHighlight, out var demoControls)
+                && demoControls.OfType<CircularButton>().FirstOrDefault() is CircularButton demoButton)
+            {
+                CircleView.Draw(graphicsDevice, scene, OverlayStyle.Alpha,
+                    [new CircleView(demoButton.Circle, Color.White) { Alpha = PenButtonStyle.HoverGlowAlpha }]);
+            }
+
             // LabelView.Draw owns SpriteBatch.Begin/End; nesting Begin here leaves the batch open if the inner Begin throws.
             if (_buttonLabels.Length > 0 && Parent.fontArial != null && Parent.spriteBatch != null)
                 LabelView.Draw(Parent.spriteBatch, Parent.fontArial, scene, _buttonLabels);
@@ -676,6 +684,34 @@ namespace WebAnnotation.UI.Commands
         protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e) => base.OnPropertyChanged(e);
 
         protected override bool ShouldSerializeProperty(DependencyProperty dp) => base.ShouldSerializeProperty(dp);
+
+        /// <summary>Record mode: the captions of the choices, newlines as spaces, in button order.</summary>
+        internal IReadOnlyList<string> ChoicesForDemo =>
+            [.. ChoiceActions.Select(a => OneLine(LabelFor(a)))];
+
+        /// <summary>
+        /// Record mode: shows the choice captioned <paramref name="label"/> as hovering its button does (only its preview is
+        /// drawn). Nothing runs. False when no choice has that caption (case and line breaks ignored).
+        /// </summary>
+        internal bool HighlightForDemo(string label)
+        {
+            IAction? action = ChoiceActions.FirstOrDefault(a => string.Equals(OneLine(LabelFor(a)), OneLine(label), StringComparison.OrdinalIgnoreCase));
+            if (action is null)
+                return false;
+            active_action = action;
+            demoHighlight = action;
+            CancelHover = false;
+            Parent.Invalidate();
+            return true;
+        }
+
+        /// <summary>Record mode: the choice <see cref="HighlightForDemo"/> picked, drawn with the hover glow; null otherwise.</summary>
+        private IAction? demoHighlight;
+
+        private IEnumerable<IAction> ChoiceActions => _labeledActions.Count > 0 ? _labeledActions : ActionInteractables.Keys;
+
+        private static string OneLine(string text) =>
+            string.Join(" ", text.Split(new[] { '\r', '\n', ' ' }, StringSplitOptions.RemoveEmptyEntries));
 
         protected void UpdateActiveView(Geometry.Vector2 WorldPosition, double screenX, double screenY)
         {

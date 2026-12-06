@@ -318,5 +318,11 @@ namespace Viking.UI
         /// </summary>
         public static Func<string, string, System.Threading.Tasks.Task<System.Drawing.Bitmap>>? CaptureDialogForRecording { get; set; }
 
+        /// <summary>
+        /// Registered by WebAnnotation for the clip recorder's <c>pen</c> step: starts a Pen Mode stroke on the open viewer
+        /// at the given point (see <see cref="Demo.IPenDemo"/>). Nothing is ever chosen or saved.
+        /// </summary>
+        public static Func<Geometry.Vector2, Demo.IPenDemo>? PenForRecording { get; set; }
+
     }
 }

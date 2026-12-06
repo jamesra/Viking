@@ -83,7 +83,7 @@ namespace Viking.Demo
         }
     }
 
-    public enum ClipOp { Open, Section, Pan, Zoom, Hold, Caption, Overlays, Channel, Contrast, Segment, Ui }
+    public enum ClipOp { Open, Section, Pan, Zoom, Hold, Caption, Overlays, Channel, Contrast, Segment, Ui, Pen }
 
     /// <summary>The dialogs a <c>ui</c> step can show.</summary>
     public static class ClipDialogs
@@ -165,6 +165,18 @@ namespace Viking.Demo
 
         /// <summary>segment: brush strokes painted after the disc, in order.</summary>
         public IReadOnlyList<ClipStroke> Strokes { get; private set; } = [];
+
+        /// <summary>pen: the stroke, volume pixels on the current section; at least two points.</summary>
+        public IReadOnlyList<(double X, double Y)> PenPoints { get; private set; } = [];
+
+        /// <summary>pen: the caption of the choice to highlight after the buttons' <see cref="Frames"/>, or null.</summary>
+        public string? Choose { get; private set; }
+
+        /// <summary>pen: frames the highlighted <see cref="Choose"/> is shown.</summary>
+        public int ChooseFrames { get; private set; }
+
+        /// <summary>pen: frames over which the stroke is drawn (<see cref="Frames"/> is the buttons' hold).</summary>
+        public int StrokeFrames { get; private set; }
 
         /// <summary>ui: one of <see cref="ClipDialogs"/>.</summary>
         public string? Dialog { get; private set; }
@@ -274,6 +286,18 @@ namespace Viking.Demo
                     step.PaintFrames = o["paint_frames"] is JToken pf && pf.Type != JTokenType.Null ? FrameCount(o, index, "paint_frames") : null;
                     step.AcceptFrames = o["accept_hold"] is JToken ah && ah.Type != JTokenType.Null ? FrameCount(o, index, "accept_hold") : null;
                     break;
+                case "pen":
+                    step.Op = ClipOp.Pen;
+                    step.PenPoints = ClipStroke.ParsePoints(o["points"], $"Step {index} (pen)");
+                    if (step.PenPoints.Count < 2)
+                        throw new FormatException($"Step {index} (pen): \"points\" needs at least two points.");
+                    step.StrokeFrames = FrameCount(o, index, "frames");
+                    step.Frames = FrameCount(o, index, "hold");
+                    string? choose = ((string?)o["choose"])?.Trim();
+                    step.Choose = string.IsNullOrEmpty(choose) ? null : choose;
+                    if (step.Choose is not null)
+                        step.ChooseFrames = FrameCount(o, index, "choose_hold");
+                    break;
                 case "ui":
                     step.Op = ClipOp.Ui;
                     step.Dialog = ((string?)o["dialog"])?.Trim().ToLowerInvariant();
@@ -286,7 +310,7 @@ namespace Viking.Demo
                     step.TypeFrames = o["type_frames"] is JToken tf && tf.Type != JTokenType.Null ? FrameCount(o, index, "type_frames") : null;
                     break;
                 default:
-                    throw new FormatException($"Step {index}: unknown op \"{op}\" (open, section, pan, zoom, hold, caption, overlays, channel, contrast, segment, ui).");
+                    throw new FormatException($"Step {index}: unknown op \"{op}\" (open, section, pan, zoom, hold, caption, overlays, channel, contrast, segment, ui, pen).");
             }
 
             return step;
@@ -344,6 +368,23 @@ namespace Viking.Demo
         /// <summary>Brush radius in volume pixels; null uses the step's radius.</summary>
         public double? Radius { get; private set; }
 
+        /// <summary>A list of [x, y]; <paramref name="where"/> starts the error message.</summary>
+        internal static IReadOnlyList<(double X, double Y)> ParsePoints(JToken? token, string where)
+        {
+            if (token is not JArray points || points.Count == 0)
+                throw new FormatException($"{where}: \"points\" must be a list of [x, y].");
+
+            List<(double, double)> path = [];
+            foreach (JToken point in points)
+            {
+                if (point is not JArray xy || xy.Count != 2 || !xy.All(v => v.Type is JTokenType.Integer or JTokenType.Float))
+                    throw new FormatException($"{where}: each point must be [x, y].");
+                path.Add(((double)xy[0], (double)xy[1]));
+            }
+
+            return path;
+        }
+
         internal static IReadOnlyList<ClipStroke> ParseList(JToken? token, int index)
         {
             if (token is null || token.Type == JTokenType.Null)
@@ -358,16 +399,7 @@ namespace Viking.Demo
                 if (item is not JObject o || o["points"] is not JArray points || points.Count == 0)
                     throw new FormatException($"{where} needs \"points\", a list of [x, y].");
 
-                ClipStroke stroke = new();
-                List<(double, double)> path = [];
-                foreach (JToken point in points)
-                {
-                    if (point is not JArray xy || xy.Count != 2 || !xy.All(v => v.Type is JTokenType.Integer or JTokenType.Float))
-                        throw new FormatException($"{where}: each point must be [x, y].");
-                    path.Add(((double)xy[0], (double)xy[1]));
-                }
-
-                stroke.Points = path;
+                ClipStroke stroke = new() { Points = ParsePoints(points, where) };
                 if (o["background"] is JToken background && background.Type != JTokenType.Null)
                 {
                     if (background.Type != JTokenType.Boolean)

@@ -122,6 +122,19 @@ namespace VikingTests
         }
 
         [TestMethod]
+        public void PenReadsPointsFramesHoldAndChoice()
+        {
+            ClipSpec clip = ClipSpec.Parse("{" + Volume + ", \"steps\": [" +
+                "{\"op\": \"pen\", \"points\": [[1, 2], [3, 4], [5, 6.5]], \"frames\": 30, \"hold\": 24, \"choose\": \" Cut hole \", \"choose_hold\": 12}," +
+                "{\"op\": \"pen\", \"points\": [[1, 2], [3, 4]], \"frames\": 1, \"hold\": 1}]}");
+
+            ClipStep pen = clip.Steps[0];
+            Assert.AreEqual((ClipOp.Pen, 30, 24, "Cut hole", 12), (pen.Op, pen.StrokeFrames, pen.Frames, pen.Choose, pen.ChooseFrames));
+            CollectionAssert.AreEqual(new[] { (1.0, 2.0), (3.0, 4.0), (5.0, 6.5) }, pen.PenPoints.ToArray());
+            Assert.IsNull(clip.Steps[1].Choose);
+        }
+
+        [TestMethod]
         public void SegmentWithOnlyAPointIsADiscWithNoExtras()
         {
             ClipStep step = ClipSpec.Parse("{" + Volume + ", \"steps\": [{\"op\": \"segment\", \"endpoint\": \"s:1\", \"x\": 0, \"y\": 0, \"hold\": 1}]}").Steps[0];
@@ -133,6 +146,8 @@ namespace VikingTests
         }
 
         [DataTestMethod]
+        [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"pen\", \"points\": [[1, 2]], \"frames\": 1, \"hold\": 1}]}", "at least two points")]
+        [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"pen\", \"points\": [[1, 2], [3, 4]], \"frames\": 1, \"hold\": 1, \"choose\": \"Cut hole\"}]}", "\"choose_hold\"")]
         [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"ui\", \"dialog\": \"find\", \"text\": \"1\", \"hold\": 1}]}", "\"dialog\"")]
         [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"ui\", \"dialog\": \"goto_structure\", \"hold\": 1}]}", "\"text\"")]
         [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"segment\", \"endpoint\": \"s:1\", \"hold\": 1}]}", "foreground stroke")]

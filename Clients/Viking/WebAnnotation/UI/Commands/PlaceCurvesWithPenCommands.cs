@@ -296,6 +296,17 @@ namespace WebAnnotation.UI.Commands
 
         protected override void Execute() => Execute(PenInput.SimplifiedPath);
 
+        /// <summary>Record mode: adds <paramref name="point"/> to the stroke as a mouse move with the button down would.</summary>
+        internal void AddPointForDemo(Geometry.Vector2 point)
+        {
+            Viking.UI.PathVertexAction action = PenInput.GetActionForFullResolutionPath(point);
+            PenInput.ApplyVertexAction(action, point);
+            PenInput.LastPenPosition = point;
+        }
+
+        /// <summary>Record mode: ends the stroke as releasing the button would.</summary>
+        internal void CompleteForDemo() => OnPenPathComplete(this, [.. PenInput.Points]);
+
         /// <summary>
         /// The button was released before the stroke grew past its first point (a click with no drag). There is
         /// nothing to place and nothing will complete the command, so end it instead of leaving the pen tool
