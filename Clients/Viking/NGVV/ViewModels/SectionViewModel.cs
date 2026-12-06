@@ -85,14 +85,23 @@ namespace Viking.ViewModels
         public SortedList<string, Pyramid> ImagePyramids => section.ImagePyramids;
 
         /// <summary>
-        /// The currently displayed channels
+        /// The channels this section draws: its own set (the section's Channels tab), else the volume's default set
+        /// (Section → Setup Channels...), else its active channel in greyscale. Never empty.
         /// </summary>
         public ChannelInfo[] ChannelInfoArray
         {
             get
             {
+                if (Viking.Demo.RecordingOverrides.Active && Viking.Demo.RecordingOverrides.Channels is { Length: > 0 } recorded)
+                    return recorded;
+
                 if (section.ChannelInfoArray is null || section.ChannelInfoArray.Length == 0)
                 {
+                    // Setup Channels... sets the volume's default; this getter never returned it, so it had no effect.
+                    ChannelInfo[]? volumeDefault = VolumeViewModel?.DefaultChannels;
+                    if (volumeDefault is { Length: > 0 })
+                        return volumeDefault;
+
                     ChannelInfo channel = new()
                     {
                         ChannelName = this.ActiveChannel,
@@ -372,18 +381,12 @@ namespace Viking.ViewModels
         }
 
         /// <summary>
-        /// The channels this section draws (the volume's default channels when it has none), each with the section its
-        /// images come from. Channels with no section (see <see cref="GetSectionToDrawForChannel"/>) are left out, as
-        /// drawing leaves them out. Lazy: each channel's section is looked up as the result is enumerated.
+        /// The channels this section draws (<see cref="ChannelInfoArray"/>), each with the section its images come from.
+        /// Channels with no section (see <see cref="GetSectionToDrawForChannel"/>) are left out, as drawing leaves them
+        /// out. Lazy: each channel's section is looked up as the result is enumerated.
         /// </summary>
-        public IEnumerable<(ChannelInfo Channel, Section Section)> ChannelSectionsToDraw()
-        {
-            ChannelInfo[] channels = ChannelInfoArray;
-            if (channels.Length == 0)
-                channels = VolumeViewModel.DefaultChannels;
-
-            return ChannelSections.SkipMissing(channels, GetSectionToDrawForChannel);
-        }
+        public IEnumerable<(ChannelInfo Channel, Section Section)> ChannelSectionsToDraw() =>
+            ChannelSections.SkipMissing(ChannelInfoArray, GetSectionToDrawForChannel);
 
     }
 }

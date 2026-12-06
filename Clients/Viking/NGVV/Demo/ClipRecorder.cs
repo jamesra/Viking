@@ -33,6 +33,7 @@ namespace Viking.Demo
         private readonly List<StepRecord> _steps = [];
         private int _frameCount;
         private string? _caption;
+        private bool _showOverlays = true;
 
         public ClipRecorder(ClipSpec clip, SectionViewerControl viewer, string outDir)
         {
@@ -47,6 +48,7 @@ namespace Viking.Demo
         {
             Directory.CreateDirectory(_framesDir);
             VikingXNAGraphics.AnimationClock.SnapTransitions = true; // the section strip showed a number half way after a jump
+            RecordingOverrides.Active = true; // the user's saved contrast must not reach a clip
             foreach (ClipStep step in _clip.Steps)
             {
                 token.ThrowIfCancellationRequested();
@@ -114,6 +116,37 @@ namespace Viking.Demo
                     }
                     break;
 
+                case ClipOp.Overlays:
+                    _showOverlays = step.Show;
+                    break;
+
+                case ClipOp.Channel:
+                    if (step.Channel is null)
+                    {
+                        RecordingOverrides.Channels = null;
+                        break;
+                    }
+
+                    string[] names = State.volume.ChannelNames ?? [];
+                    if (Array.IndexOf(names, step.Channel) < 0)
+                        throw new ClipStepException(step, $"the volume has no channel \"{step.Channel}\" (it has {string.Join(", ", names)})");
+                    RecordingOverrides.Channels = [new VolumeModel.ChannelInfo { ChannelName = step.Channel, SectionSource = VolumeModel.ChannelInfo.SectionInfo.SELECTED }];
+                    break;
+
+                case ClipOp.Contrast:
+                    // Codes span only the export's crush range (a few bits on RC1), so the log names it for the clip's author.
+                    foreach (var crushed in _viewer.Section.section.CrushedChannels)
+                    {
+                        (double autoMin, double autoMax) = crushed.Value.AutoRange();
+                        Trace.WriteLine(FormattableString.Invariant(
+                            $"[ClipRecorder] {step}: section {_viewer.Section.Number} channel {crushed.Key} is crushed to {crushed.Value.Bits} bits, Auto window {autoMin:0}-{autoMax:0}"));
+                    }
+
+                    RecordingOverrides.Contrast = step.Black is double black
+                        ? new CrushContrastSetting(black, step.White!.Value, step.Gamma ?? 1.0, AutoGamma: step.Gamma is null)
+                        : null;
+                    break;
+
                 case ClipOp.Zoom:
                     double from = Math.Log(_viewer.Downsample);
                     double to = Math.Log(step.Downsample!.Value);
@@ -168,7 +201,7 @@ namespace Viking.Demo
 
             Vector2 lookAt = camera.LookAt;
             RenderTarget2D? target = await _viewer.RenderSceneToTexture(scene, lookAt.X, lookAt.Y, z,
-                showOverlays: true, asyncTextureLoad: false, token);
+                showOverlays: _showOverlays, asyncTextureLoad: false, token);
             if (target is null)
                 throw new OperationCanceledException(token);
 
@@ -200,7 +233,7 @@ namespace Viking.Demo
                 if (waited.Elapsed > FrameTimeout)
                     throw new ClipStepException(step, $"frame {_frameCount + 1}: the view's tiles or annotations did not load within {FrameTimeout.TotalSeconds:0} s");
 
-                readyPolls = SectionTileLoadStatus.IsLoaded(z) && ViewReadiness.IsViewLoaded() ? readyPolls + 1 : 0;
+                readyPolls = SectionTileLoadStatus.IsLoaded(z) && (!_showOverlays || ViewReadiness.IsViewLoaded()) ? readyPolls + 1 : 0;
                 await Task.Delay(PollInterval, token);
             }
         }

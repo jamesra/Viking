@@ -77,7 +77,7 @@ namespace Viking.Demo
         }
     }
 
-    public enum ClipOp { Open, Section, Pan, Zoom, Hold, Caption }
+    public enum ClipOp { Open, Section, Pan, Zoom, Hold, Caption, Overlays, Channel, Contrast }
 
     /// <summary>One step of a <see cref="ClipSpec"/>; which fields are set depends on <see cref="Op"/>.</summary>
     public sealed class ClipStep
@@ -97,7 +97,10 @@ namespace Viking.Demo
         /// <summary>open (optional with a location, required with x,y,z) and zoom: downsample, volume pixels per screen pixel.</summary>
         public double? Downsample { get; private set; }
 
-        /// <summary>section: sections to move, signed.</summary>
+        /// <summary>
+        /// section: sections to move, signed. Counts the sections the volume has, as the up and down keys do, so a step
+        /// skips missing section numbers: +29 from section 1 lands on 32 when two numbers in between are missing.
+        /// </summary>
         public int Delta { get; private set; }
 
         /// <summary>pan: volume pixels to move the view centre.</summary>
@@ -109,6 +112,20 @@ namespace Viking.Demo
 
         /// <summary>caption: text in force from this step on; empty clears it.</summary>
         public string? Text { get; private set; }
+
+        /// <summary>overlays: true draws annotations and the other overlays (the default), false hides them.</summary>
+        public bool Show { get; private set; } = true;
+
+        /// <summary>channel: the one channel every section draws, in greyscale; null returns to each section's own channels.</summary>
+        public string? Channel { get; private set; }
+
+        /// <summary>
+        /// contrast: the crushed-channel codes (0 to 255, <c>CrushInfo.StorageMaximum</c>) drawn black and white and the gamma (null: Auto gamma for that window).
+        /// <see cref="Black"/> null returns to the Auto window. Channels that are not crushed are drawn unchanged.
+        /// </summary>
+        public double? Black { get; private set; }
+        public double? White { get; private set; }
+        public double? Gamma { get; private set; }
 
         internal static ClipStep Parse(JObject o, int index)
         {
@@ -158,8 +175,32 @@ namespace Viking.Demo
                     step.Op = ClipOp.Caption;
                     step.Text = (string?)o["text"] ?? "";
                     break;
+                case "overlays":
+                    step.Op = ClipOp.Overlays;
+                    if (o["show"] is not JToken show || show.Type != JTokenType.Boolean)
+                        throw new FormatException($"Step {index} (overlays): \"show\" must be true or false.");
+                    step.Show = (bool)show;
+                    break;
+                case "channel":
+                    step.Op = ClipOp.Channel;
+                    JToken? name = o["name"];
+                    if (name is null || (name.Type != JTokenType.String && name.Type != JTokenType.Null))
+                        throw new FormatException($"Step {index} (channel): \"name\" must be a channel name, or null for each section's own channels.");
+                    string? channel = ((string?)name)?.Trim();
+                    step.Channel = string.IsNullOrEmpty(channel) ? null : channel;
+                    break;
+                case "contrast":
+                    step.Op = ClipOp.Contrast;
+                    if (o["auto"] is JToken auto && auto.Type == JTokenType.Boolean && (bool)auto)
+                        break;
+                    step.Black = Number(o, "black", index);
+                    step.White = Number(o, "white", index);
+                    if (step.Black < 0 || step.White > 255 || step.White <= step.Black)
+                        throw new FormatException($"Step {index} (contrast): \"black\" and \"white\" are stored codes, 0 to 255, and \"white\" must be above \"black\".");
+                    step.Gamma = OptionalPositive(o, "gamma", index);
+                    break;
                 default:
-                    throw new FormatException($"Step {index}: unknown op \"{op}\" (open, section, pan, zoom, hold, caption).");
+                    throw new FormatException($"Step {index}: unknown op \"{op}\" (open, section, pan, zoom, hold, caption, overlays, channel, contrast).");
             }
 
             return step;

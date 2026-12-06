@@ -564,14 +564,7 @@ namespace Viking.UI.Controls
                 if (Section is null)
                     return [];
 
-                ChannelInfo[] Channelset = Section.ChannelInfoArray;
-                if (Channelset.Length == 0)
-                {
-                    //See if there are any global channel settings
-                    Channelset = Section.VolumeViewModel.DefaultChannels;
-                }
-
-                return Channelset;
+                return Section.ChannelInfoArray; // falls back to the volume's default channels itself
             }
         }
 
@@ -1896,7 +1889,9 @@ namespace Viking.UI.Controls
 
                 tileLayoutEffect.RenderToGreyscale();
 
-                backgroundSectionTexture = DrawSection(graphicsDevice, this.Section.section, this.CurrentChannel, scene, reuseRenderTarget: true);
+                // The channel's own name when it has one (a default or recorded set naming GABA), as the texture preload
+                // already asked for; the active channel otherwise.
+                backgroundSectionTexture = DrawSection(graphicsDevice, this.Section.section, ChannelToDraw(singleChannel, this.Section), scene, reuseRenderTarget: true);
             }
             else
             {
@@ -2500,7 +2495,9 @@ namespace Viking.UI.Controls
                 return null;
             }
 
-            CrushContrastSetting? userContrast = CrushContrastStore.Default.Get(State.volume?.Name, section.Number, channel);
+            CrushContrastSetting? userContrast = Viking.Demo.RecordingOverrides.Active
+                ? Viking.Demo.RecordingOverrides.Contrast
+                : CrushContrastStore.Default.Get(State.volume?.Name, section.Number, channel);
             tileLayoutEffect.DisplayWindow = CrushDisplayWindowFor(section, channel, userContrast);
             tileLayoutEffect.DisplayGamma = CrushDisplayGammaFor(section, channel, userContrast);
             CrushInfo? gainCrush = section.CrushedChannels.TryGetValue(channel, out CrushInfo? channelCrush) && channelCrush.IsSupported ? channelCrush : null;

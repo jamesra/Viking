@@ -582,19 +582,22 @@ namespace WebAnnotation.ViewModel
             LocationObj drawnB = CoveringLocation(locB, locA, displayZ, mapProvider) ?? locB;
 
             // Both ends take their geometry from the owner every view draws with, so a link meets what is drawn.
+            // The owner's shapes are built lazily, so a bad stored shape (location 1467207 on RC1 section 181 has a ring
+            // with a repeated point) throws only when the marker is asked for; such a link is not drawn, as when the
+            // location cannot be mapped at all.
             LocationVolumeGeometry geometryA, geometryB;
             try
             {
                 geometryA = LocationVolumeGeometry.For(drawnA, mapProvider);
                 geometryB = LocationVolumeGeometry.For(drawnB, mapProvider);
+                circleA = DrawnCircle(drawnA, geometryA, displayZ);
+                circleB = DrawnCircle(drawnB, geometryB, displayZ);
             }
-            catch (ArgumentException)
+            catch (ArgumentException e)
             {
+                System.Diagnostics.Trace.WriteLine($"Could not draw location link {locA.ID}-{locB.ID}: {e.Message}");
                 return false;
             }
-
-            circleA = DrawnCircle(drawnA, geometryA, displayZ);
-            circleB = DrawnCircle(drawnB, geometryB, displayZ);
 
             // A polygon is not the circle made from its centroid and area, so each polygon end on the viewed section is
             // moved to its outline, toward the other end.

@@ -47,7 +47,29 @@ namespace VikingTests
             Assert.AreEqual((30, 1280, 720), (clip.Fps, clip.Width, clip.Height));
         }
 
+        [TestMethod]
+        public void OverlaysChannelAndContrastOpsAreRead()
+        {
+            ClipSpec clip = ClipSpec.Parse("{" + Volume + ", \"steps\": [" +
+                "{\"op\": \"overlays\", \"show\": false}," +
+                "{\"op\": \"channel\", \"name\": \" GABA \"}," +
+                "{\"op\": \"channel\", \"name\": null}," +
+                "{\"op\": \"contrast\", \"black\": 10, \"white\": 200, \"gamma\": 1.5}," +
+                "{\"op\": \"contrast\", \"black\": 10, \"white\": 200}," +
+                "{\"op\": \"contrast\", \"auto\": true}]}");
+
+            Assert.AreEqual((ClipOp.Overlays, false), (clip.Steps[0].Op, clip.Steps[0].Show));
+            Assert.AreEqual("GABA", clip.Steps[1].Channel);
+            Assert.IsNull(clip.Steps[2].Channel);
+            Assert.AreEqual((10.0, 200.0, 1.5), (clip.Steps[3].Black!.Value, clip.Steps[3].White!.Value, clip.Steps[3].Gamma!.Value));
+            Assert.IsNull(clip.Steps[4].Gamma);
+            Assert.IsNull(clip.Steps[5].Black);
+        }
+
         [DataTestMethod]
+        [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"overlays\"}]}", "\"show\"")]
+        [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"channel\"}]}", "\"name\"")]
+        [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"contrast\", \"black\": 900, \"white\": 100}]}", "0 to 255")]
         [DataRow("{\"volume\": \"RC1\", \"steps\": [{\"op\": \"hold\", \"frames\": 1}]}", "VikingXML address")]
         [DataRow("{" + Volume + ", \"steps\": []}", "at least one step")]
         [DataRow("{" + Volume + ", \"steps\": [{\"op\": \"spin\"}]}", "unknown op")]
