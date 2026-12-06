@@ -19,6 +19,7 @@ gained from about 2026-10-20 on. Earlier changes are not listed.
 
 ## 1.2.111 — not yet released
 
+* **Fix: crash while choosing a parent.** After placing a new annotation that needs a parent structure, moving or clicking the mouse before the section's annotations had finished loading could crash Viking. The line now just follows the mouse until they load, and the click picks the parent as before.
 * **Fix: unchanged structure types are not saved.** Pressing **OK** in a structure type's properties without changing anything queued the type for saving as if it had been edited. Now only a changed name, code, notes, colour or parent is saved.
 <!-- WebAnnotationModel: StructureTypeObj Name/Notes/Code/Abstract/AllowedShapes setters return on an unchanged value, as ParentID and Color did; AllowedShapes getter read itself (StackOverflow on any read) and now reads _AllowedShapes. -->
 <!-- WebAnnotationModel: StructureObj.Notes setter marks a local edit only when the value differs, as Verified/Confidence and the WCF client's setter do, so the Notes page no longer queues an unchanged structure on OK/Apply. Not user-visible yet: StructureGeneralPage still calls EditAttributes, which marks every time; when that half lands, add a user bullet "OK without changes saves nothing" (Last Editor no longer stamped). -->

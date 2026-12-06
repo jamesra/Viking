@@ -66,29 +66,23 @@ namespace WebAnnotation.UI.Commands
 
         }
 
-        protected LocationCanvasView NearestLocationToMouse(Geometry.Vector2 WorldPos)
+        protected LocationCanvasView? NearestLocationToMouse(Geometry.Vector2 WorldPos) =>
+            NearestParentCandidate(Overlay.GetAnnotations(WorldPos), putativeLoc.ID, putativeStruct.ID, (int)putativeLoc.Z);
+
+        /// <summary>
+        /// Picks the location nearest the mouse that could become the new structure's parent.
+        /// </summary>
+        /// <param name="hits">Candidate hits; may be null, as <see cref="AnnotationOverlay.GetAnnotations(Geometry.Vector2)"/> returns null while the section's annotations are loading.</param>
+        /// <param name="locationID">The location being linked; it is never its own parent.</param>
+        /// <param name="structureID">The structure being linked; its own locations are skipped.</param>
+        /// <param name="sectionNumber">Section whose locations win over adjacent sections.</param>
+        /// <returns>The nearest candidate location view, or null when <paramref name="hits"/> is null or has none.</returns>
+        internal static LocationCanvasView? NearestParentCandidate(IEnumerable<HitTestResult>? hits, long locationID, long structureID, int sectionNumber)
         {
-            List<HitTestResult> listHitTestResults = Overlay.GetAnnotations(WorldPos);
-
             //Find locations that are not equal to our origin location
-            listHitTestResults = [.. listHitTestResults.Where(hr =>
-            {
-                if (hr.obj is not LocationCanvasView loc)
-                {
-                    return false;
-                }
+            List<HitTestResult> candidates = [.. (hits ?? []).Where(hr => hr.obj is LocationCanvasView loc && loc.ID != locationID && loc.ParentID != structureID)];
 
-                return loc.ID != putativeLoc.ID && loc.ParentID != putativeStruct.ID;
-            })];
-
-            LocationCanvasView? nearestVisible = null;
-            HitTestResult BestMatch = listHitTestResults.NearestObjectOnCurrentSectionThenAdjacent((int)putativeLoc.Z);
-            if (BestMatch != null)
-            {
-                nearestVisible = BestMatch.obj as LocationCanvasView;
-            }
-
-            return nearestVisible;
+            return candidates.NearestObjectOnCurrentSectionThenAdjacent(sectionNumber)?.obj as LocationCanvasView;
         }
 
         protected override void OnMouseMove(object sender, MouseEventArgs e)
@@ -140,7 +134,7 @@ namespace WebAnnotation.UI.Commands
         protected void HandleInputMovement(int X, int Y)
         {
             Geometry.Vector2 WorldPos = Parent.ScreenToWorld(X, Y);
-            LocationCanvasView nearest = NearestLocationToMouse(WorldPos);
+            LocationCanvasView? nearest = NearestLocationToMouse(WorldPos);
             nearestParent = nearest != null ? Store.Locations[nearest.ID] : null;
         }
 
@@ -149,7 +143,7 @@ namespace WebAnnotation.UI.Commands
             Geometry.Vector2 WorldPos = Parent.ScreenToWorld(X, Y);
 
             /*Check to see if we clicked a location*/
-            LocationCanvasView loc = NearestLocationToMouse(WorldPos);
+            LocationCanvasView? loc = NearestLocationToMouse(WorldPos);
             if (loc is null)
             {
                 return false;
