@@ -279,7 +279,8 @@ public class MorphologyController(IWebHostEnvironment env, IConfiguration config
             requestIDs,
             include_children: false,
             GetODataUrl(),
-            scale);
+            scale,
+            HttpContext.RequestAborted);
         await ApplyPublishedResidualFieldAsync(graph, HttpContext.RequestAborted).ConfigureAwait(false);
         return graph;
     }
