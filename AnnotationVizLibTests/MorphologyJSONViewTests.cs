@@ -1,6 +1,8 @@
 using AnnotationVizLib;
+using Microsoft.SqlServer.Types;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Collections.Generic;
+using System.Data.SqlTypes;
 using System.Globalization;
 using System.Linq;
 using System.Text.Json;
@@ -79,6 +81,95 @@ namespace AnnotationVizLibTests
             using JsonDocument doc = JsonDocument.Parse(MorphologyJSONView.ToJSON(new MorphologyGraph(0, TestScale)).ToString());
             Assert.AreEqual(0, doc.RootElement.GetProperty("Morphology").GetArrayLength());
         }
+
+        /// <summary>
+        /// The node Shape is the whole volume WKT: every vertex, at full double precision. Covers a
+        /// large outline (10,000 vertices, far past SqlChars' default buffer) with coordinates of the
+        /// magnitude real volumes reach and fractions that need all 17 significant digits.
+        /// </summary>
+        [TestMethod]
+        public void ToString_ShapeKeepsEveryVertexAtFullPrecision()
+        {
+            const int VertexCount = 10000;
+            double[] xs = new double[VertexCount + 1];
+            double[] ys = new double[VertexCount + 1];
+            for (int i = 0; i < VertexCount; i++)
+            {
+                double angle = 2 * System.Math.PI * i / VertexCount;
+                xs[i] = 123456.789012345678 + 5000.1 * System.Math.Cos(angle);
+                ys[i] = 98765.4321098765432 + 5000.1 * System.Math.Sin(angle);
+            }
+            xs[VertexCount] = xs[0];
+            ys[VertexCount] = ys[0];
+
+            string wkt = "POLYGON((" + string.Join(", ", xs.Select((x, i) =>
+                x.ToString("R", CultureInfo.InvariantCulture) + " " + ys[i].ToString("R", CultureInfo.InvariantCulture))) + "))";
+
+            MorphologyGraph root = new(0, TestScale);
+            MorphologyGraph cell = new(10, TestScale);
+            cell.AddNode(new MorphologyNode(1, new TestLocation { ID = 1, ParentID = 10, TypeCode = LocationType.POLYGON, VolumeGeometryWKT = wkt }, cell));
+            root.AddSubgraph(cell);
+
+            SqlGeometry exported = ExportedShape(root, structureId: 10, locationId: 1);
+
+            Assert.AreEqual(VertexCount + 1, exported.STNumPoints().Value);
+            for (int i = 0; i <= VertexCount; i++)
+            {
+                SqlGeometry p = exported.STPointN(i + 1);
+                Assert.AreEqual(xs[i], p.STX.Value, $"X of vertex {i}");
+                Assert.AreEqual(ys[i], p.STY.Value, $"Y of vertex {i}");
+            }
+        }
+
+        /// <summary>
+        /// Through the OData adapter, which the DataExport service uses, the Shape is the volume shape
+        /// multiplied by the volume's scale (nm per pixel), not the mosaic shape and not volume pixels.
+        /// </summary>
+        [TestMethod]
+        public void ToString_ODataLocation_ShapeIsVolumeShapeInScaleUnits()
+        {
+            const double NmPerPixel = 2.18;
+            IScale scale = new Scale(new AxisUnits(NmPerPixel, "nm"), new AxisUnits(NmPerPixel, "nm"), new AxisUnits(90, "nm"));
+
+            ODataClient.ConnectomeDataModel.Location location = new()
+            {
+                ID = 7,
+                ParentID = 10,
+                Z = 3,
+                TypeCode = (short)LocationType.POLYGON,
+                VolumeShape = ODataShape("POLYGON ((100000.5 200000.25, 100100.5 200000.25, 100100.5 200100.25, 100000.5 200100.25, 100000.5 200000.25))"),
+                MosaicShape = ODataShape("POLYGON ((1 1, 2 1, 2 2, 1 2, 1 1))")
+            };
+
+            MorphologyGraph root = new(0, scale);
+            MorphologyGraph cell = new(10, scale);
+            cell.AddNode(new MorphologyNode(7, new AnnotationVizLib.OData.ODataLocationAdapter(location, scale), cell));
+            root.AddSubgraph(cell);
+
+            SqlGeometry envelope = ExportedShape(root, structureId: 10, locationId: 7).STEnvelope();
+
+            Assert.AreEqual(100000.5 * NmPerPixel, envelope.STPointN(1).STX.Value);
+            Assert.AreEqual(200000.25 * NmPerPixel, envelope.STPointN(1).STY.Value);
+            Assert.AreEqual(100100.5 * NmPerPixel, envelope.STPointN(3).STX.Value);
+            Assert.AreEqual(200100.25 * NmPerPixel, envelope.STPointN(3).STY.Value);
+        }
+
+        /// <summary>Parses the Shape the export wrote for one location of a top-level structure.</summary>
+        static SqlGeometry ExportedShape(MorphologyGraph root, ulong structureId, ulong locationId)
+        {
+            using JsonDocument doc = JsonDocument.Parse(MorphologyJSONView.ToJSON(root).ToString());
+            string shape = doc.RootElement.GetProperty("Morphology").EnumerateArray()
+                .Single(s => s.GetProperty("StructureID").GetUInt64() == structureId)
+                .GetProperty("Nodes").EnumerateArray()
+                .Single(n => n.GetProperty("ID").GetUInt64() == locationId)
+                .GetProperty("Shape").GetString();
+            return SqlGeometry.STGeomFromText(new SqlChars(shape), 0);
+        }
+
+        static ODataClient.ConnectomeDataModel.DbGeometry ODataShape(string wkt) => new()
+        {
+            Geometry = new ODataClient.ConnectomeDataModel.DbGeometryWellKnownValue { CoordinateSystemId = 0, WellKnownText = wkt }
+        };
 
         static TestLocation Square(ulong id, ulong parentId, double cx, double cy, int section) => new()
         {

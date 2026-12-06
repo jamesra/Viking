@@ -316,7 +316,10 @@ Morphology
 
       * **StructureID** - the structure's ID
       * **Nodes** - one per annotation: **ID** (the location ID, a number) and **Shape** (the volume-space
-        shape as well-known text)
+        shape as well-known text).  Shape X and Y are in the volume's scale units (nm), not pixels: each
+        volume pixel coordinate is multiplied by the scale the volume's OData ``Scale()`` reports (2.176 nm
+        per pixel on RC1).  Coordinates are written at full double precision.  The node has no Z or section
+        number; read it from the location's OData record by ID
       * **Edges** - one per link between annotations: **A** and **B**, the two location IDs, as strings
       * **Children** - child structures (synapses, gap junctions, ...) in the same layout
 
