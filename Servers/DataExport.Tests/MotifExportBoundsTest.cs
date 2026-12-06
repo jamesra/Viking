@@ -62,6 +62,48 @@ public class MotifExportBoundsTest
     }
 
     [TestMethod]
+    public async Task FromODataAsync_StopsPromptlyWhenCancelledWhileFollowingANextLink()
+    {
+        await using FakeMotifODataServer server = await FakeMotifODataServer.StartAsync(LinkCount);
+        server.StructuresPageSize = 30;
+        server.StructuresNextPageDelay = Timeout.InfiniteTimeSpan;
+        using CancellationTokenSource cancel = new(TimeSpan.FromMilliseconds(500));
+
+        Task<MotifGraph> export = ODataMotifFactory.FromODataAsync(server.ServiceRoot, cancel.Token);
+
+        Assert.AreSame(export, await Task.WhenAny(export, Task.Delay(Patience)), "the export ignored cancellation");
+        await Assert.ThrowsExceptionAsync<TaskCanceledException>(() => export);
+    }
+
+    /// <summary>
+    /// Every format answers its own file with the BC to GC edge; TLP and JSON also carry the edge statistics
+    /// (the DOT view does not write them).
+    /// </summary>
+    [TestMethod]
+    [DataRow("dot", "\"BC\"->\"GC\"")]
+    [DataRow("tlp", "%OccurenceInSourceCells")]
+    [DataRow("json", "%OccurenceInSourceCells")]
+    public async Task EveryFormat_AnswersItsFile(string format, string expected)
+    {
+        await using FakeMotifODataServer server = await FakeMotifODataServer.StartAsync(LinkCount);
+        MotifController controller = CreateController(server);
+
+        IActionResult result = await (format switch
+        {
+            "dot" => controller.GetDot(),
+            "tlp" => controller.GetTLP(),
+            _ => controller.GetJSON(),
+        });
+
+        FileStreamResult file = (FileStreamResult)result;
+        Assert.AreEqual("text/plain", file.ContentType);
+        StringAssert.StartsWith(file.FileDownloadName, "motifs");
+        StringAssert.EndsWith(file.FileDownloadName, "." + format);
+        using StreamReader reader = new(file.FileStream);
+        StringAssert.Contains(await reader.ReadToEndAsync(), expected);
+    }
+
+    [TestMethod]
     public async Task GetDot_AnswersTheDotFile()
     {
         await using FakeMotifODataServer server = await FakeMotifODataServer.StartAsync(LinkCount);

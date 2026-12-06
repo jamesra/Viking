@@ -35,6 +35,9 @@ internal sealed class FakeMotifODataServer : IAsyncDisposable
     /// <summary>Delay before each Structures answer; <see cref="Timeout.InfiniteTimeSpan"/> never answers.</summary>
     public TimeSpan StructuresDelay { get; set; } = TimeSpan.Zero;
 
+    /// <summary>Delay before each Structures answer to a nextLink; <see cref="Timeout.InfiniteTimeSpan"/> never answers.</summary>
+    public TimeSpan StructuresNextPageDelay { get; set; } = TimeSpan.Zero;
+
     /// <summary>Most structures per Structures answer; a longer answer ends with an @odata.nextLink.</summary>
     public int StructuresPageSize { get; set; } = int.MaxValue;
 
@@ -92,6 +95,8 @@ internal sealed class FakeMotifODataServer : IAsyncDisposable
         {
             if (StructuresDelay != TimeSpan.Zero)
                 await Task.Delay(StructuresDelay, ctx.RequestAborted);
+            if (StructuresNextPageDelay != TimeSpan.Zero && ctx.Request.Query.ContainsKey("$skiptoken"))
+                await Task.Delay(StructuresNextPageDelay, ctx.RequestAborted);
             string filter = ctx.Request.Query["$filter"].ToString();
             List<string> found = [.. Regex.Matches(filter, @"\d+").Select(m => long.Parse(m.Value)).Distinct()
                 .Where(_structureJson.ContainsKey).Select(id => _structureJson[id])];
