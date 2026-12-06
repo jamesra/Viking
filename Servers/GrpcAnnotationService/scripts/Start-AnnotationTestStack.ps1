@@ -7,7 +7,7 @@
     The gRPC integration tests create, edit and delete annotations, so they get a database of their own: AnnotationTest
     in the local SQL Server container viking-annotation-sql (profile local-sql of
     Servers/GrpcAnnotationService/docker-compose.yml). The script starts that container, waits for it to report
-    healthy, drops and recreates AnnotationTest with minimal-schema.sql and its seed rows
+    healthy, drops and recreates AnnotationTest with CreateUpdateDatabase.sql and the seed rows of test-seed.sql
     (Servers/AnnotationDatabase/scripts/Reset-AnnotationTestDatabase.ps1), and only then starts the gRPC service, so
     every run starts from the same data and the service never holds a connection to the dropped database.
 

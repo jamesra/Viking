@@ -215,10 +215,10 @@ and IP"):
 
    STACK_COMPOSE_OVERLAYS=stacks/viking-segmentation/compose.macvlan.yaml
    SEGMENTATION_LAN_PARENT=eno1
-   SEGMENTATION_LAN_SUBNET=10.20.30.0/24
-   SEGMENTATION_LAN_GATEWAY=10.20.30.1
+   SEGMENTATION_LAN_SUBNET=<subnet>/<prefix>
+   SEGMENTATION_LAN_GATEWAY=<gateway>
    SEGMENTATION_LAN_MAC=02:5e:10:00:00:01
-   SEGMENTATION_LAN_IP=10.20.30.40
+   SEGMENTATION_LAN_IP=<reserved address>
 
 Docker gives the container that MAC and the reserved IP. For a VLAN, set
 ``SEGMENTATION_LAN_PARENT`` to the tagged sub-interface (``eno1.1811`` for VLAN 1811): Docker creates it, the

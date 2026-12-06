@@ -57,7 +57,7 @@ hostname and proxy upstream if it is reached through the proxy.
 
 1. Preview. ``-WhatIf`` prints the project, ports and env file and starts nothing::
 
-     .\Servers\GrpcAnnotationService\scripts\Deploy-AnnotationGrpc.ps1 -Database RC3 -SqlServer "192.168.0.110,1433" -WhatIf
+     .\Servers\GrpcAnnotationService\scripts\Deploy-AnnotationGrpc.ps1 -Database RC3 -SqlServer "<sql-host>,1433" -WhatIf
 
 2. First run (same command without ``-WhatIf``). It creates the env file from
    ``Servers/GrpcAnnotationService/config-template/build/docker-env-template.txt`` with the database
@@ -121,7 +121,7 @@ call and fail with a "Refusing to run" message when it is missing or names a dat
 ``GrpcServer:TestDatabases`` (only ``AnnotationTest``), so a test run cannot write to a volume. Never set
 ``TestStack__Enabled`` on a volume.
 
-The test stack never uses the annotation SQL server (192.168.0.110). Its two test databases are for people, not the
+The test stack never uses the production annotation SQL server. Its two test databases are for people, not the
 automated tests: ``Empty``, an empty database that can be dropped and recreated, and ``Test``, a full clone of RC1
 refreshed rarely by James, which agents may read and write but never drop, wipe or recreate. Touch no other database
 there, never RC1 or RC2.
