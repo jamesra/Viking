@@ -396,32 +396,17 @@ Docker Deployment
 Quick Start - All Services
 ---------------------------
 
-To run all three Identity Server components in a single container:
+All three Identity Server components run in one container (``docker-compose-all.yml``). Two routes start it:
 
-**Option 1: Using PowerShell Script (Recommended)**::
+- **A connectomes host:** ``stack.ps1 viking-identity up``. The compose file needs the ``STACK_*`` folders that
+  ``stack.ps1`` exports, so it does not run with plain ``docker-compose``.
+- **The workstation (identity.codepharm.net):** ``D:\Docker\Builds\IdentityServer\restart_omni.cmd`` (Production)
+  or ``restart_omni_debug.cmd`` (Development, remote debugging), which use that folder's
+  ``docker-compose.legacy.yml``. Steps and checks: the ``deploy-identity-server`` skill
+  (``.cursor/skills/deploy-identity-server/SKILL.md``).
 
-    # Start all services in foreground
-    .\start-all-services.ps1
-    
-    # Start all services in background
-    .\start-all-services.ps1 -Detach
-    
-    # Start without rebuilding
-    .\start-all-services.ps1 -Build:$false
-
-**Option 2: Using Docker Compose**::
-
-    # Build and start all services
-    docker-compose -f docker-compose-all.yml up --build
-    
-    # Start in background
-    docker-compose -f docker-compose-all.yml up -d
-    
-    # View logs
-    docker-compose -f docker-compose-all.yml logs -f
-    
-    # Stop services
-    docker-compose -f docker-compose-all.yml down
+To run the three apps without Docker, use ``run_servers.cmd``; they share one data-protection key ring under
+``%LOCALAPPDATA%\Viking\IdentityServer\DataProtectionKeys``.
 
 Docker Compose All-in-One Configuration
 ----------------------------------------

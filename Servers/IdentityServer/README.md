@@ -22,7 +22,10 @@ User secrets are stored in user-specific directories:
 
 ### Projects Using User Secrets
 
-The following projects are configured to use user secrets:
+The following projects are configured to use user secrets. Precedence, lowest to highest: appsettings files, user
+secrets, then environment variables (the shell, the container, and the `.env`, `.env.<ASPNETCORE_ENVIRONMENT>`,
+`.env.<HOSTING_ENVIRONMENT>` files, which never replace a variable the shell already set). So a value in `.env` or
+the shell wins over a leftover user secret.
 
 #### 1. IdentityServerStandalone
 - **User Secrets ID**: `330c09e3-6f93-4770-9ebc-69a8329329a3`
@@ -143,4 +146,3 @@ Mirrors of one image set must be exact clones; clients may load-balance across e
 - See project-specific README files for detailed configuration:
   - `Identity.DataContext/README.md` - Database and migrations configuration
   - `Viking.Identity.Server.WebApi/README.md` - WebApi configuration and Docker setup
-  - `README-Docker-All.md` - Docker deployment configuration
