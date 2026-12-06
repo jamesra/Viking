@@ -89,8 +89,10 @@ $stackDefaults = [ordered]@{
 $env:GRPC_ANNOTATION_HTTPS_PORT = "5019"
 # Its own image tag: a --build here must not replace viking-annotation:latest under the production volumes.
 $env:VIKING_ANNOTATION_IMAGE = "viking-annotation:test-stack"
-# The compose file's environment entry for the token issuer wins over the env file and has no host.env here.
-$env:IdentityServer__Endpoint = "https://host.docker.internal:5020/"
+# The compose file's environment entries for the token issuer and the introspection secret win over the env file
+# and are interpolated from this process (no host.env or host secrets.env here). The secret is the DevTest literal.
+$env:VIKING_IDENTITY_URL = "https://host.docker.internal:5020/"
+$env:VIKING_ANNOTATION_CLIENT_SECRET = "DevTestIntrospectionSecret"
 foreach ($name in $stackDefaults.Keys) {
     if (-not [Environment]::GetEnvironmentVariable($name)) {
         [Environment]::SetEnvironmentVariable($name, $stackDefaults[$name], "Process")
@@ -124,9 +126,9 @@ if (-not $GrpcEnvFile) {
     # Servers/IdentityServer/DevTest/Config.cs.
     @(
         "ConnectionStrings__AnnotationConnection=Server=annotation-sql,1433;Database=AnnotationTest;User ID=sa;Password=$saPassword;MultipleActiveResultSets=true;TrustServerCertificate=True"
-        "IdentityServer__Endpoint=https://host.docker.internal:5020/"
+        "VIKING_IDENTITY_URL=https://host.docker.internal:5020/"
         "IdentityServer__ClientId=grpc-annotation"
-        "IdentityServer__ClientSecret=DevTestIntrospectionSecret"
+        "VIKING_ANNOTATION_CLIENT_SECRET=DevTestIntrospectionSecret"
         "IdentityServer__AllowHttpMetadata=false"
         "Corrections__RootDirectory=/corrections"
     ) | Set-Content -Path $GrpcEnvFile -Encoding ascii

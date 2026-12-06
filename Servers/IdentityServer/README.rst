@@ -153,7 +153,7 @@ The system defines several OAuth2/OIDC clients for different use cases:
       ``http://localhost:8765/auth/callback`` and ``http://127.0.0.1:8765/auth/callback``)
     - Post Logout URIs: ``VikingIdentityServerOptions:SbfsemToolsPostLogoutRedirectUris``
       (default ``https://sbfsem-tools.com/``)
-    - Secret: ``SBFSEM_TOOLS_CLIENT_SECRET``. When it is empty the client is not served at all.
+    - Secret: ``VIKING_SBFSEM_TOOLS_CLIENT_SECRET``. When it is empty the client is not served at all.
     - Interactive login: Duende ``UserInteraction.LoginUrl`` points at
       ``VikingIdentityServerOptions:ManagementPublicUrl`` (management site ``:4001``). Standalone
       and WebManagement share Data Protection keys and the Identity cookie so authorize on
@@ -169,11 +169,11 @@ The system defines several OAuth2/OIDC clients for different use cases:
     - ``api`` uses ``IDENTITY_SERVER_API_SECRET``
     - ``mvc`` and ``web`` use ``IDENTITY_SERVER_MVC_SECRET``
     - ``ro.viking`` uses ``IDENTITY_SERVER_RO_VIKING_SECRET``
-    - ``sbfsem-tools`` uses ``SBFSEM_TOOLS_CLIENT_SECRET``
+    - ``sbfsem-tools`` uses ``VIKING_SBFSEM_TOOLS_CLIENT_SECRET``
     - ``correction`` (correction service containers, client credentials, ``Viking.Annotation`` scope only) uses
-      ``CORRECTION_SERVICE_CLIENT_SECRET``. When it is empty the client is not served at all.
+      ``VIKING_CORRECTIONS_CLIENT_SECRET`` (the same name in viking-corrections).
     - ``segmentation`` (segmentation server containers, client credentials, ``Viking.Annotation`` scope only) uses
-      ``SEGMENTATION_SERVICE_CLIENT_SECRET``. When it is empty the client is not served at all.
+      ``VIKING_SEGMENTATION_CLIENT_SECRET`` (the same name in viking-segmentation).
 
     **Important:** Store these outside the repository and rotate any value that has been committed.
 

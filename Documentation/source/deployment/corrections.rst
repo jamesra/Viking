@@ -20,14 +20,15 @@ Data (defaults under ``<root>/Data/viking-corrections``): ``corrections/`` is th
 also mounted read-only by ``viking-annotation`` (keep both stacks on one host, or point
 ``VIKING_CORRECTIONS_DIR`` in ``host.env`` at shared storage); ``cache/`` is the stos cache. Override with
 ``VIKING_CORRECTIONS_DIR`` (host-wide, also read by ``viking-annotation``) and ``VIKING_CORRECTIONS_CACHE_DIR``
-(older names: ``GRPC_ANNOTATION_CORRECTIONS_PATH``, and ``SECTION_CORRECTION_CONFIG_PATH`` as the parent of ``cache/``).
+(the cache folder itself).
 
 Identity setup
 ==============
 
-#. In the viking-identity run env set ``CORRECTION_SERVICE_CLIENT_SECRET`` (generate it) and restart
-   Identity; this registers the ``correction`` client.
-#. Put the same value in ``IdentityServer__ClientSecret`` of the corrections run env.
+#. ``stack.ps1 secrets new viking-identity`` generates ``VIKING_CORRECTIONS_CLIENT_SECRET`` once into the host
+   secrets.env (``Run/_host/secrets/secrets.env``); restart Identity to register the ``correction`` client.
+   viking-corrections reads the same name, so there is nothing to copy (on another host:
+   ``stack.ps1 secrets copy``).
 #. In the management site create a Correction Service resource, name it in
    ``CorrectionService__Name`` and give it **Assigned resources** on its Edit page: annotation
    contexts, or the groups and organizational units that hold them, as for a segmentation service.

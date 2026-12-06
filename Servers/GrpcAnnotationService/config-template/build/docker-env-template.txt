@@ -31,17 +31,17 @@ ConnectionStrings__AnnotationConnection=Server=annotation-sql,1433;Database=Anno
 # instead of "identity-devtest" so the issuer matches whether the token was
 # requested by a host-side test process (localhost:5020) or validated from
 # inside this container.
-IdentityServer__Endpoint=http://host.docker.internal:5020/
+VIKING_IDENTITY_URL=http://host.docker.internal:5020/
 IdentityServer__ClientId=grpc-annotation
-IdentityServer__ClientSecret=DevTestIntrospectionSecret
+VIKING_ANNOTATION_CLIENT_SECRET=DevTestIntrospectionSecret
 IdentityServer__AllowHttpMetadata=true
 
 # Option B: real identity.codepharm.net instance. Needs a confidential client
 # registered there with introspection rights for Viking.Annotation (not the
 # same as an end-user password grant client like ro.viking).
-# IdentityServer__Endpoint=https://identity.codepharm.net:5001/
+# VIKING_IDENTITY_URL=https://identity.codepharm.net:5001/
 # IdentityServer__ClientId=REPLACE_WITH_INTROSPECTION_CLIENT_ID
-# IdentityServer__ClientSecret=REPLACE_WITH_INTROSPECTION_CLIENT_SECRET
+# VIKING_ANNOTATION_CLIENT_SECRET=REPLACE_WITH_INTROSPECTION_CLIENT_SECRET
 # IdentityServer__AllowHttpMetadata=false
 
 # Published residual-correction maps (SectionCorrectionBuilder output).

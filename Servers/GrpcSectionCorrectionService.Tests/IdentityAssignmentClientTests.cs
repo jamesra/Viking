@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
@@ -89,6 +90,27 @@ namespace GrpcSectionCorrectionService.Tests
 
             await Assert.ThrowsExactlyAsync<HttpRequestException>(() => client.ListAsync(CancellationToken.None));
             Assert.AreEqual(1, apiCalls);
+        }
+
+        /// <summary>The URLs and secret come from the host-wide VIKING_* names every Viking container uses.</summary>
+        [TestMethod]
+        public void FromConfiguration_ReadsHostWideNamesOnly()
+        {
+            IConfiguration config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string>
+            {
+                ["VIKING_IDENTITY_URL"] = "https://identity.example/",
+                ["VIKING_IDENTITY_API_URL"] = "https://identity.example/webapi/",
+                ["VIKING_CORRECTIONS_CLIENT_SECRET"] = "s3cret",
+                ["CorrectionService:Name"] = "corr-a"
+            }).Build();
+
+            IdentityAssignmentOptions options = IdentityAssignmentOptions.FromConfiguration(config);
+
+            Assert.AreEqual("https://identity.example/", options.Endpoint);
+            Assert.AreEqual("https://identity.example/webapi/", options.ApiEndpoint);
+            Assert.AreEqual("s3cret", options.ClientSecret);
+            Assert.AreEqual("correction", options.ClientId);
+            Assert.IsTrue(options.IsConfigured);
         }
 
         static HttpResponseMessage Json(string body) =>

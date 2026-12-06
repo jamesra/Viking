@@ -16,6 +16,9 @@ Path                                                      Content
 ========================================================  ======================================================
 ``Run/viking-identity/viking-identity.run.env``           SQL, client secrets, ports (``example.viking-identity.run.env``).
                                                           Also the container environment.
+``Run/_host/secrets/secrets.env``                         ``VIKING_<CLIENT>_CLIENT_SECRET`` of the clients other
+                                                          stacks use (``stack.ps1 secrets new viking-identity``);
+                                                          the consumer reads the same name.
 ``Run/viking-identity/secrets/secrets.json``              SMTP (``Email`` section; ``example.secrets.json``). Loaded
                                                           last by the management site, so it overrides everything.
 ``Run/viking-identity/secrets/Duende_License.key``        Duende license.
@@ -57,16 +60,16 @@ The appsettings files still name ``identity.codepharm.net`` with ports. The comp
 them from ``VIKING_HOSTNAME_IDENTITY``: the issuer (``IssuerUri``) and the JWT/introspection
 authorities become ``https://<identity host>/``, ``ManagementPublicUrl`` ``…/manage/`` (so the login
 page is ``…/manage/Account/Login``) and ``WebApiOptions__BaseUrl`` ``…/webapi/``. To go back to
-direct-port URLs set ``IDENTITY_AUTHORITY``, ``IDENTITY_MANAGEMENT_PUBLIC_URL`` and
-``IDENTITY_WEBAPI_PUBLIC_URL`` and set both path bases empty.
+direct-port URLs set ``VIKING_IDENTITY_URL``, ``VIKING_IDENTITY_API_URL`` and
+``IDENTITY_MANAGEMENT_PUBLIC_URL`` and set both path bases empty.
 
 Consumers that need the new URLs:
 
 * ``viking-annotation``, ``viking-corrections``, ``viking-segmentation``: nothing to set. Their issuer
   and WebApi URLs default to the host-wide ``VIKING_IDENTITY_URL`` (``https://<identity host>/``) and
   ``VIKING_IDENTITY_API_URL`` (``.../webapi/``), which derive from ``VIKING_HOSTNAME_IDENTITY``. Set
-  those in ``host.env`` to change every service at once; ``IdentityServer__Endpoint`` /
-  ``IdentityServer__ApiEndpoint`` in one stack's run env still override it for that stack.
+  those in ``host.env`` to change every service at once, or in one stack's run env for that stack only.
+  There are no per-service names for them.
 * SAM2 gallery: OIDC authority ``https://<identity host>/``; its callback URIs are
   ``VikingIdentityServerOptions__GalleryTemRedirectUris__0`` / ``…Sem…`` in the identity run env.
 * VikingXML ``IdentityApi`` / ``Authentication``: ``https://<identity host>/``. Viking desktop clients

@@ -15,7 +15,7 @@ segmentation-server      40443, demo 40444       ``VIKING_HOSTNAME_SEGMENTATION`
 
 ``segmentation-server`` is the default model (``SAM2_CHECKPOINT`` in the run env). Every other model
 is a row of ``<root>/Run/viking-segmentation/models.json``; ``Initialize-DockerHost.ps1`` copies an
-empty table there (``deploy/examples/example.viking-segmentation.models.json``). Nothing about the
+empty table there (Sam2Trainer ``deploy/examples/example.viking-segmentation.models.json``). Nothing about the
 other models is in the compose file, the proxy or ``host.env``: a row is the whole definition.
 
 .. code-block:: powershell
@@ -57,12 +57,12 @@ How the proxy reaches a model server
   proxy's ``STACK_COMPOSE_OVERLAYS``; ``stack.ps1`` creates the network when it is missing. Use this
   whenever the proxy and the server are on the same machine.
 - ``published``: the server publishes host port ``port`` (and its demo page on ``port`` + 100,
-  loopback unless ``SEGMENTATION_MODEL_DEMO_HOST_BIND`` says otherwise) and the proxy on another host
+  bound to loopback) and the proxy on another host
   reaches ``SEGMENTATION_UPSTREAM_HOST:<port>`` (default ``VIKING_COMPUTE_HOST``). Open the ports from
   the web host only.
 - ``macvlan``: the server has its own MAC and IP on the LAN, like the default server in
   ``docs/segmentation-host.md`` (connectomes-deploy). The row needs ``mac`` and ``ip``, and the run env
-  needs ``SEGMENTATION_MACVLAN_PARENT``, ``SEGMENTATION_LAN_SUBNET`` and ``SEGMENTATION_LAN_GATEWAY``. A
+  needs ``SEGMENTATION_LAN_PARENT``, ``SEGMENTATION_LAN_SUBNET`` and ``SEGMENTATION_LAN_GATEWAY``. A
   ``segmentation-net-<prefix>`` container holds the network and the DHCP lease. The proxy reaches
   ``<ip>:443``.
 
@@ -98,9 +98,8 @@ On the new host, use either of these:
 - ``nornir-docker/docker-pull.ps1 -Images segmentation`` pulls ``:latest`` and tags it
   ``viking-segmentation-server:latest``. Then ``stack.ps1 viking-segmentation up`` starts it without
   building.
-- Set ``VIKING_SEGMENTATION_IMAGE=ghcr.io/jamesra/viking-segmentation-server:latest`` (or a SHA tag;
-  ``SEGMENTATION_IMAGE`` is the older name) in the run
-  env. Then ``stack.ps1 viking-segmentation up -Target compute -Images ghcr``, run from the dev box,
+- Set ``VIKING_SEGMENTATION_IMAGE=ghcr.io/jamesra/viking-segmentation-server:latest`` (or a SHA tag) in
+  the run env. Then ``stack.ps1 viking-segmentation up -Target compute -Images ghcr``, run from the dev box,
   pulls it first.
 
 Use ``up`` or ``restart`` to pick up a new image, not ``rebuild``, because ``rebuild`` builds on the host.
@@ -132,10 +131,10 @@ SegmentationService resource **Assigned resources**: annotation contexts, or the
 organizational units that hold them (a group can hold resources, so group contexts by where their
 storage is). Correction services are assigned the same way. Then set, in the run env:
 
-- ``SEGMENTATION_SERVICE_CLIENT_SECRET``, equal to the identity run env's secret for the
-  ``segmentation`` client. The issuer and Permissions API default to the host-wide
-  ``VIKING_IDENTITY_URL`` / ``VIKING_IDENTITY_API_URL``; ``SEGMENTATION_IDENTITY_ENDPOINT`` /
-  ``SEGMENTATION_IDENTITY_API_ENDPOINT`` override them;
+- nothing for the ``segmentation`` client's secret: ``VIKING_SEGMENTATION_CLIENT_SECRET`` is generated once by
+  ``stack.ps1 secrets new viking-identity`` into the host secrets.env (``Run/_host/secrets/secrets.env``),
+  which Identity and the server read under that name. The issuer and Permissions API are the host-wide
+  ``VIKING_IDENTITY_URL`` / ``VIKING_IDENTITY_API_URL``;
 - ``SEGMENTATION_IDENTITY_SERVICE`` for the default server, and ``identitySegmentationService`` in a row of
   ``models.json`` for the others: the resource name of each container's SegmentationService.
 
@@ -175,10 +174,9 @@ Demo pages
 ==========
 
 The default model's HTTPS demo page (container 8443, host 40444) is off unless
-``SEGMENTATION_DEMO_SITE=1``; to reach it from the proxy also set ``SEGMENTATION_DEMO_BIND=0.0.0.0``,
-``SEGMENTATION_DEMO_HOST_BIND=0.0.0.0`` and a ``SEGMENTATION_DEMO_TOKEN``. The model servers of
-``models.json`` serve a plain-HTTP demo page on port 80 of the container; published rows map it to
-host port ``port`` + 100, bound to loopback (``SEGMENTATION_MODEL_DEMO_HOST_BIND``).
+``SEGMENTATION_DEMO_SITE=1`` and needs a ``SEGMENTATION_DEMO_TOKEN``; the host port is bound to loopback.
+The model servers of ``models.json`` serve a plain-HTTP demo page on port 80 of the container; published
+rows map it to host port ``port`` + 100, bound to loopback.
 
 Own MAC address and IP
 ======================
@@ -203,14 +201,14 @@ and IP"):
 .. code-block:: none
 
    STACK_COMPOSE_OVERLAYS=stacks/viking-segmentation/compose.macvlan.yaml
-   SEGMENTATION_MACVLAN_PARENT=eno1
+   SEGMENTATION_LAN_PARENT=eno1
    SEGMENTATION_LAN_SUBNET=10.20.30.0/24
    SEGMENTATION_LAN_GATEWAY=10.20.30.1
-   SEGMENTATION_MAC_ADDRESS=02:5e:10:00:00:01
+   SEGMENTATION_LAN_MAC=02:5e:10:00:00:01
    SEGMENTATION_LAN_IP=10.20.30.40
 
 Docker gives the container that MAC and the reserved IP. For a VLAN, set
-``SEGMENTATION_MACVLAN_PARENT`` to the tagged sub-interface (``eno1.1811`` for VLAN 1811): Docker creates it, the
+``SEGMENTATION_LAN_PARENT`` to the tagged sub-interface (``eno1.1811`` for VLAN 1811): Docker creates it, the
 switch port must carry that VLAN tagged, and the subnet, gateway and reservation are the VLAN's; keep the plain NIC
 when the port is an access port in that VLAN. A small ``segmentation-net`` container holds the network (``segmentation-server`` shares
 it) and runs a DHCP client, so the DHCP server and any DHCP snooping on the switch see a real lease for

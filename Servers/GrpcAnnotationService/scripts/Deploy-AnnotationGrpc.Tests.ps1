@@ -234,9 +234,9 @@ Describe 'Deploy-AnnotationGrpc helpers' {
 
     Context 'Get-TemplateLinesForEnvironment' {
         $template = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\config-template\build\docker-env-template.txt'))
-        $activeIdentity = { param($l) @($l | Where-Object { $_ -match '^\s*IdentityServer__' }) }
-        $sample = @('# --- Identity ---', 'IdentityServer__Endpoint=http://devtest/', 'Other=1',
-                    '# IdentityServer__Endpoint=https://prod/', '#IdentityServer__ClientId=REPLACE_WITH_ID',
+        $activeIdentity = { param($l) @($l | Where-Object { $_ -match '^\s*(IdentityServer__|VIKING_IDENTITY_URL|VIKING_ANNOTATION_CLIENT_SECRET)' }) }
+        $sample = @('# --- Identity ---', 'VIKING_IDENTITY_URL=http://devtest/', 'Other=1',
+                    '# VIKING_IDENTITY_URL=https://prod/', '#IdentityServer__ClientId=REPLACE_WITH_ID',
                     '# see Servers/IdentityServer/DevTest', '# Other=2')
 
         It 'returns the template unchanged for Test' {
@@ -245,12 +245,12 @@ Describe 'Deploy-AnnotationGrpc helpers' {
         }
         It 'keeps the template''s DevTest Identity block active for Test' {
             $id = & $activeIdentity @(Get-TemplateLinesForEnvironment $template 'Test')
-            ($id -join "`n") | Should Match ([regex]::Escape('IdentityServer__Endpoint=http://host.docker.internal:5020/'))
+            ($id -join "`n") | Should Match ([regex]::Escape('VIKING_IDENTITY_URL=http://host.docker.internal:5020/'))
         }
         It 'makes the template''s identity.codepharm.net block the only active Identity block for Production' {
             $out = @(Get-TemplateLinesForEnvironment $template 'Production')
             $id = & $activeIdentity $out
-            @($id | Where-Object { $_ -like 'IdentityServer__Endpoint=*' }) -join '|' | Should BeExactly 'IdentityServer__Endpoint=https://identity.codepharm.net:5001/'
+            @($id | Where-Object { $_ -like 'VIKING_IDENTITY_URL=*' }) -join '|' | Should BeExactly 'VIKING_IDENTITY_URL=https://identity.codepharm.net:5001/'
             @($id | Where-Object { $_ -like 'IdentityServer__AllowHttpMetadata=*' }) -join '|' | Should BeExactly 'IdentityServer__AllowHttpMetadata=false'
             ($id -join "`n") | Should Not Match 'host\.docker\.internal|DevTestIntrospectionSecret'
             $keys = @($id | ForEach-Object { ($_ -split '=', 2)[0] })
@@ -258,13 +258,13 @@ Describe 'Deploy-AnnotationGrpc helpers' {
         }
         It 'lists the Production introspection client as unfilled, beside the template''s other placeholders' {
             $keys = @(Get-UnfilledKeys @(Get-TemplateLinesForEnvironment $template 'Production'))
-            $keys -join ',' | Should BeExactly ((@(Get-UnfilledKeys $template) + 'IdentityServer__ClientId', 'IdentityServer__ClientSecret') -join ',')
+            $keys -join ',' | Should BeExactly ((@(Get-UnfilledKeys $template) + 'IdentityServer__ClientId', 'VIKING_ANNOTATION_CLIENT_SECRET') -join ',')
         }
         It 'changes only IdentityServer__ lines, and only by adding or removing the comment marker' {
             $out = @(Get-TemplateLinesForEnvironment $sample 'Production')
             $out.Count | Should Be $sample.Count
-            $out -join "`n" | Should BeExactly (@('# --- Identity ---', '# IdentityServer__Endpoint=http://devtest/', 'Other=1',
-                    'IdentityServer__Endpoint=https://prod/', 'IdentityServer__ClientId=REPLACE_WITH_ID',
+            $out -join "`n" | Should BeExactly (@('# --- Identity ---', '# VIKING_IDENTITY_URL=http://devtest/', 'Other=1',
+                    'VIKING_IDENTITY_URL=https://prod/', 'IdentityServer__ClientId=REPLACE_WITH_ID',
                     '# see Servers/IdentityServer/DevTest', '# Other=2') -join "`n")
         }
         It 'leaves every line alone for an environment other than Production' {
@@ -273,11 +273,11 @@ Describe 'Deploy-AnnotationGrpc helpers' {
         }
         It 'takes Production in any case, as the script''s ValidateSet does' {
             $out = @(Get-TemplateLinesForEnvironment $sample 'production')
-            $out[1] | Should BeExactly '# IdentityServer__Endpoint=http://devtest/'
-            $out[3] | Should BeExactly 'IdentityServer__Endpoint=https://prod/'
+            $out[1] | Should BeExactly '# VIKING_IDENTITY_URL=http://devtest/'
+            $out[3] | Should BeExactly 'VIKING_IDENTITY_URL=https://prod/'
         }
         It 'leaves a line alone when the IdentityServer__ key is not at its start' {
-            $midLine = @('Other=1 # IdentityServer__Endpoint=https://prod/', 'Note=IdentityServer__Endpoint=http://devtest/')
+            $midLine = @('Other=1 # VIKING_IDENTITY_URL=https://prod/', 'Note=VIKING_IDENTITY_URL=http://devtest/')
             (@(Get-TemplateLinesForEnvironment $midLine 'Production') -join "`n") | Should BeExactly ($midLine -join "`n")
         }
     }
@@ -294,9 +294,9 @@ Describe 'Deploy-AnnotationGrpc helpers' {
             @($v.Keys) -join ',' | Should BeExactly 'GRPC_ANNOTATION_HTTPS_PORT,GRPC_ANNOTATION_ENV_FILE'
             foreach ($value in $v.Values) { $value.GetType().Name | Should Be 'String' }
         }
-        It 'leaves GRPC_ANNOTATION_CORRECTIONS_PATH and ANNOTATION_SQL_* unset' {
+        It 'leaves VIKING_CORRECTIONS_DIR and ANNOTATION_SQL_* unset' {
             $v = Get-ComposeVariables 5011 'C:\x.env'
-            $v.Contains('GRPC_ANNOTATION_CORRECTIONS_PATH') | Should Be $false
+            $v.Contains('VIKING_CORRECTIONS_DIR') | Should Be $false
             @($v.Keys | Where-Object { $_ -like 'ANNOTATION_SQL_*' }).Count | Should Be 0
         }
     }
@@ -636,7 +636,7 @@ Describe 'Deploy-AnnotationGrpc start step (docker faked)' {
         if ($a -contains 'up') { $global:LASTEXITCODE = 1 }
     }
     $envPath = Join-Path $TestDrive 'Pester.env'
-    Set-Content -LiteralPath $envPath -Value @('ConnectionStrings__AnnotationConnection=Server=s;Database=Pester;Password=x', 'IdentityServer__Endpoint=https://identity.example/')
+    Set-Content -LiteralPath $envPath -Value @('ConnectionStrings__AnnotationConnection=Server=s;Database=Pester;Password=x', 'VIKING_IDENTITY_URL=https://identity.example/', 'VIKING_ANNOTATION_CLIENT_SECRET=x')
     $composeCalls = { @($calls | Where-Object { $_.args[0] -eq 'compose' } | ForEach-Object { $_.args[5..($_.args.Count - 1)] -join ' ' }) }
 
     It '-WhatIf checks the configuration and skips up' {
@@ -701,7 +701,7 @@ Describe 'Deploy-AnnotationGrpc start step (docker faked)' {
         $out = & $scriptPath -Database Pester -Environment Production -ConfirmProduction -EnvFile $newEnv -WhatIf 6>&1 | Out-String
         $out | Should Match '(?m)^  ConnectionStrings__AnnotationConnection\r?$'
         $out | Should Match '(?m)^  IdentityServer__ClientId\r?$'
-        $out | Should Match '(?m)^  IdentityServer__ClientSecret\r?$'
+        $out | Should Match '(?m)^  VIKING_ANNOTATION_CLIENT_SECRET\r?$'
         $out | Should Not Match 'DevTest'
         Test-Path -LiteralPath $newEnv | Should Be $false
         @(& $composeCalls).Count | Should Be 0
@@ -711,8 +711,8 @@ Describe 'Deploy-AnnotationGrpc start step (docker faked)' {
         $newEnv = Join-Path $TestDrive 'WrittenProduction.env'
         & $scriptPath -Database Pester -Environment Production -ConfirmProduction -EnvFile $newEnv 6>$null
         $written = @(Get-Content -LiteralPath $newEnv)
-        @($written | Where-Object { $_ -match '^IdentityServer__Endpoint=' }) -join '|' | Should BeExactly 'IdentityServer__Endpoint=https://identity.codepharm.net:5001/'
-        @($written | Where-Object { $_ -match '^# IdentityServer__Endpoint=http://host\.docker\.internal:5020/$' }).Count | Should Be 1
+        @($written | Where-Object { $_ -match '^VIKING_IDENTITY_URL=' }) -join '|' | Should BeExactly 'VIKING_IDENTITY_URL=https://identity.codepharm.net:5001/'
+        @($written | Where-Object { $_ -match '^# VIKING_IDENTITY_URL=http://host\.docker\.internal:5020/$' }).Count | Should Be 1
         @($written | Where-Object { $_ -match '^ConnectionStrings__AnnotationConnection=.*Database=Pester;' }).Count | Should Be 1
         @(& $composeCalls).Count | Should Be 0
     }
@@ -845,7 +845,7 @@ Describe 'Deploy-AnnotationGrpc host settings' {
     $hostEnv = Join-Path $dir 'host.env'
     $dbEnv = Join-Path $dir 'db.env'
     Set-Content -LiteralPath $hostEnv -Value @('# comment', 'VIKING_DOMAIN="example.org"', 'VIKING_HOSTNAME_IDENTITY=id.example.org', 'EMPTY=REPLACE_WITH_X')
-    Set-Content -LiteralPath $dbEnv -Value @('IdentityServer__Endpoint=https://db-issuer/')
+    Set-Content -LiteralPath $dbEnv -Value @('VIKING_IDENTITY_URL=https://db-issuer/')
 
     It 'reads keys, strips quotes and skips comments and placeholders' {
         $v = Read-EnvFileValues $hostEnv
@@ -859,20 +859,28 @@ Describe 'Deploy-AnnotationGrpc host settings' {
     It 'takes host.env values and does not need the env file issuer when host.env has one' {
         $v = Get-HostComposeVariables $hostEnv $dbEnv
         $v['VIKING_HOSTNAME_IDENTITY'] | Should Be 'id.example.org'
-        $v.Contains('IdentityServer__Endpoint') | Should Be $false
+        $v.Contains('VIKING_IDENTITY_URL') | Should Be $false
     }
     It 'falls back to the env file issuer when host.env has none' {
         $v = Get-HostComposeVariables (Join-Path $dir 'none.env') $dbEnv
-        $v['IdentityServer__Endpoint'] | Should Be 'https://db-issuer/'
+        $v['VIKING_IDENTITY_URL'] | Should Be 'https://db-issuer/'
     }
-    It 'reports a missing issuer and accepts one given in the variables' {
+    It 'takes the introspection secret from the env file' {
+        Set-Content -LiteralPath $dbEnv -Value @('VIKING_IDENTITY_URL=https://db-issuer/', 'VIKING_ANNOTATION_CLIENT_SECRET=s')
+        $saved = [Environment]::GetEnvironmentVariable('VIKING_ANNOTATION_CLIENT_SECRET')
+        [Environment]::SetEnvironmentVariable('VIKING_ANNOTATION_CLIENT_SECRET', $null)
+        try { (Get-HostComposeVariables $hostEnv $dbEnv)['VIKING_ANNOTATION_CLIENT_SECRET'] | Should Be 's' }
+        finally { [Environment]::SetEnvironmentVariable('VIKING_ANNOTATION_CLIENT_SECRET', $saved) }
+    }
+    It 'reports a missing issuer and secret and accepts them given in the variables' {
         $saved = @{}
-        foreach ($n in 'IdentityServer__Endpoint', 'VIKING_IDENTITY_URL', 'VIKING_HOSTNAME_IDENTITY') {
+        foreach ($n in 'VIKING_IDENTITY_URL', 'VIKING_ANNOTATION_CLIENT_SECRET', 'VIKING_HOSTNAME_IDENTITY') {
             $saved[$n] = [Environment]::GetEnvironmentVariable($n); [Environment]::SetEnvironmentVariable($n, $null)
         }
         try {
-            @(Get-MissingComposeInputs ([ordered]@{})).Count | Should Be 1
-            @(Get-MissingComposeInputs ([ordered]@{ VIKING_IDENTITY_URL = 'https://x/' })).Count | Should Be 0
+            @(Get-MissingComposeInputs ([ordered]@{})).Count | Should Be 2
+            @(Get-MissingComposeInputs ([ordered]@{ VIKING_IDENTITY_URL = 'https://x/' })).Count | Should Be 1
+            @(Get-MissingComposeInputs ([ordered]@{ VIKING_IDENTITY_URL = 'https://x/'; VIKING_ANNOTATION_CLIENT_SECRET = 's' })).Count | Should Be 0
         }
         finally { foreach ($n in $saved.Keys) { [Environment]::SetEnvironmentVariable($n, $saved[$n]) } }
     }

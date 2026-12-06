@@ -98,7 +98,7 @@ integrations for FastAPI, Django, and Starlette work the same way.
     from authlib.integrations.flask_client import OAuth
     from flask import Flask, redirect, session, url_for
 
-    IDENTITY_AUTHORITY = "https://identity.codepharm.net:5001/"
+    VIKING_IDENTITY_URL = "https://identity.codepharm.net:5001/"
 
     app = Flask(__name__)
     app.secret_key = os.environ["FLASK_SECRET_KEY"]
@@ -108,7 +108,7 @@ integrations for FastAPI, Django, and Starlette work the same way.
         name="viking",
         client_id="sbfsem-tools",
         client_secret=os.environ["VIKING_CLIENT_SECRET"],
-        server_metadata_url=f"{IDENTITY_AUTHORITY}.well-known/openid-configuration",
+        server_metadata_url=f"{VIKING_IDENTITY_URL}.well-known/openid-configuration",
         client_kwargs={
             "scope": "openid profile Viking.Annotation offline_access",
             "code_challenge_method": "S256",
@@ -139,7 +139,7 @@ If you prefer to drive the flow manually, the exchange is a standard form post:
     import httpx
 
     response = httpx.post(
-        f"{IDENTITY_AUTHORITY}connect/token",
+        f"{VIKING_IDENTITY_URL}connect/token",
         data={
             "grant_type": "authorization_code",
             "code": code,
@@ -160,7 +160,7 @@ and can renew silently:
 .. code-block:: python
 
     tokens = httpx.post(
-        f"{IDENTITY_AUTHORITY}connect/token",
+        f"{VIKING_IDENTITY_URL}connect/token",
         data={
             "grant_type": "refresh_token",
             "refresh_token": session["refresh_token"],

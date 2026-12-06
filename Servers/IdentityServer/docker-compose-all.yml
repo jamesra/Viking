@@ -97,14 +97,13 @@ services:
       # identity.codepharm.net with ports; these environment variables win over them.
       # The issuer and WebApi URLs are the host-wide VIKING_IDENTITY_URL / VIKING_IDENTITY_API_URL that
       # every identity client also uses (default https://<VIKING_HOSTNAME_IDENTITY>/ and .../webapi/).
-      # IDENTITY_AUTHORITY / IDENTITY_WEBAPI_PUBLIC_URL in this stack's run env still win over them.
-      # To go back to direct-port URLs, set those and IDENTITY_MANAGEMENT_PUBLIC_URL, and clear the
-      # two *_PATH_BASE values.
-      - VikingIdentityServerOptions__Authority=${IDENTITY_AUTHORITY:-${VIKING_IDENTITY_URL:-https://${VIKING_HOSTNAME_IDENTITY:-identity.${VIKING_DOMAIN:?VIKING_DOMAIN must be set}}/}}
+      # A stack's run env may set them too (it wins over host.env). To go back to direct-port URLs, set
+      # them and IDENTITY_MANAGEMENT_PUBLIC_URL, and clear the two *_PATH_BASE values.
+      - VikingIdentityServerOptions__Authority=${VIKING_IDENTITY_URL:-https://${VIKING_HOSTNAME_IDENTITY:-identity.${VIKING_DOMAIN:?VIKING_DOMAIN must be set}}/}
       - VikingIdentityServerOptions__ManagementPublicUrl=${IDENTITY_MANAGEMENT_PUBLIC_URL:-https://${VIKING_HOSTNAME_IDENTITY:-identity.${VIKING_DOMAIN}}/manage/}
-      - JwtBearerOptions__Authority=${IDENTITY_AUTHORITY:-${VIKING_IDENTITY_URL:-https://${VIKING_HOSTNAME_IDENTITY:-identity.${VIKING_DOMAIN}}/}}
-      - OAuth2IntrospectionOptions__Authority=${IDENTITY_AUTHORITY:-${VIKING_IDENTITY_URL:-https://${VIKING_HOSTNAME_IDENTITY:-identity.${VIKING_DOMAIN}}/}}
-      - WebApiOptions__BaseUrl=${IDENTITY_WEBAPI_PUBLIC_URL:-${VIKING_IDENTITY_API_URL:-https://${VIKING_HOSTNAME_IDENTITY:-identity.${VIKING_DOMAIN}}/webapi/}}
+      - JwtBearerOptions__Authority=${VIKING_IDENTITY_URL:-https://${VIKING_HOSTNAME_IDENTITY:-identity.${VIKING_DOMAIN}}/}
+      - OAuth2IntrospectionOptions__Authority=${VIKING_IDENTITY_URL:-https://${VIKING_HOSTNAME_IDENTITY:-identity.${VIKING_DOMAIN}}/}
+      - WebApiOptions__BaseUrl=${VIKING_IDENTITY_API_URL:-https://${VIKING_HOSTNAME_IDENTITY:-identity.${VIKING_DOMAIN}}/webapi/}
       # Path prefixes the proxy keeps on the request; each app strips its own with UsePathBase.
       - IDENTITY_MANAGEMENT_PATH_BASE=${IDENTITY_MANAGEMENT_PATH_BASE-/manage}
       - IDENTITY_WEBAPI_PATH_BASE=${IDENTITY_WEBAPI_PATH_BASE-/webapi}
@@ -123,11 +122,14 @@ services:
       - IDENTITY_SERVER_API_SECRET=${IDENTITY_SERVER_API_SECRET}
       - IDENTITY_SERVER_MVC_SECRET=${IDENTITY_SERVER_MVC_SECRET}
       - IDENTITY_SERVER_RO_VIKING_SECRET=${IDENTITY_SERVER_RO_VIKING_SECRET}
-      - SBFSEM_TOOLS_CLIENT_SECRET=${SBFSEM_TOOLS_CLIENT_SECRET:-}
-      - CORRECTION_SERVICE_CLIENT_SECRET=${CORRECTION_SERVICE_CLIENT_SECRET:-}
-      - SEGMENTATION_SERVICE_CLIENT_SECRET=${SEGMENTATION_SERVICE_CLIENT_SECRET:-}
-      - GALLERY_TEM_CLIENT_SECRET=${GALLERY_TEM_CLIENT_SECRET:-}
-      - GALLERY_SEM_CLIENT_SECRET=${GALLERY_SEM_CLIENT_SECRET:-}
+      # Client secrets shared with the consuming stacks: generated once into the host secrets.env
+      # (Run/_host/secrets/secrets.env), which every stack's environment merges, under the same name.
+      # sbfsem-tools is a third-party client: empty leaves it unregistered.
+      - VIKING_SBFSEM_TOOLS_CLIENT_SECRET=${VIKING_SBFSEM_TOOLS_CLIENT_SECRET:-}
+      - VIKING_CORRECTIONS_CLIENT_SECRET=${VIKING_CORRECTIONS_CLIENT_SECRET:?set by stack.ps1 secrets new viking-identity}
+      - VIKING_SEGMENTATION_CLIENT_SECRET=${VIKING_SEGMENTATION_CLIENT_SECRET:?set by stack.ps1 secrets new viking-identity}
+      - VIKING_GALLERY_TEM_CLIENT_SECRET=${VIKING_GALLERY_TEM_CLIENT_SECRET:?set by stack.ps1 secrets new viking-identity}
+      - VIKING_GALLERY_SEM_CLIENT_SECRET=${VIKING_GALLERY_SEM_CLIENT_SECRET:?set by stack.ps1 secrets new viking-identity}
       # Port configuration for applications
       - IDENTITY_WEBAPI_HTTPS_PORT=${IDENTITY_WEBAPI_HTTPS_PORT:-6001}
       - IDENTITY_MANAGEMENT_HTTPS_PORT=${IDENTITY_MANAGEMENT_HTTPS_PORT:-4001}

@@ -11,7 +11,9 @@
 #   ComposeFiles  relative to the repo root, forward slashes (compose resolves paths inside a file
 #                 relative to that file's folder)
 #   Profiles      compose profiles stack.ps1 turns on by default
-#   Required      env keys (host.env + run env) that must be non-empty
+#   Required      env keys (host.env + run env + host secrets.env) that must be non-empty
+#   GeneratedSecrets  secret keys `stack.ps1 secrets new <stack>` generates; VIKING_<CLIENT>_CLIENT_SECRET keys go to
+#                 the host secrets.env (Run/_host/secrets/secrets.env) so the consuming stack reads the same name
 #   Example       run env template to copy to Run/<stack>/<stack>.run.env
 #   Secrets       files expected in STACK_SECRETS_DIR
 #   HealthUrl     checked after `up`; {VAR} is replaced from the env. Empty = no HTTP check.
@@ -86,6 +88,11 @@
                 'IDENTITY_SERVER_SECRET', 'IDENTITY_SERVER_API_SECRET', 'IDENTITY_SERVER_MVC_SECRET',
                 'IDENTITY_SERVER_RO_VIKING_SECRET'
             )
+            # Clients other stacks use; each consumer lists its own in Required.
+            GeneratedSecrets = @(
+                'VIKING_CORRECTIONS_CLIENT_SECRET', 'VIKING_SEGMENTATION_CLIENT_SECRET',
+                'VIKING_GALLERY_TEM_CLIENT_SECRET', 'VIKING_GALLERY_SEM_CLIENT_SECRET'
+            )
             Example      = 'deploy/examples/example.viking-identity.run.env'
             Secrets      = @('secrets.json', 'Duende_License.key')
             HealthUrl    = 'https://{VIKING_HOSTNAME_IDENTITY}/.well-known/openid-configuration'
@@ -103,7 +110,7 @@
             Required     = @(
                 'VIKING_HOSTNAME_ANNOTATION', 'TLS_CERT_NAME',
                 'ConnectionStrings__AnnotationConnection',
-                'IdentityServer__ClientId', 'IdentityServer__ClientSecret'
+                'IdentityServer__ClientId', 'VIKING_ANNOTATION_CLIENT_SECRET'
             )
             Example      = 'deploy/examples/example.viking-annotation.run.env'
             Secrets      = @()
@@ -120,7 +127,7 @@
             Profiles     = @()
             Required     = @(
                 'VIKING_HOSTNAME_CORRECTIONS', 'TLS_CERT_NAME',
-                'IdentityServer__ClientSecret', 'CorrectionService__Name'
+                'VIKING_CORRECTIONS_CLIENT_SECRET', 'CorrectionService__Name'
             )
             Example      = 'deploy/examples/example.viking-corrections.run.env'
             Secrets      = @()

@@ -84,7 +84,7 @@ namespace GrpcSectionCorrectionService.Tests
                     .ListVolumes(new Empty(), new CallContext(CancellationToken.None)));
 
             Assert.AreEqual(StatusCode.Unavailable, ex.StatusCode);
-            StringAssert.Contains(ex.Status.Detail, "IdentityServer__ClientSecret");
+            StringAssert.Contains(ex.Status.Detail, "VIKING_CORRECTIONS_CLIENT_SECRET");
         }
 
         /// <summary>Cancellation of the call itself is not reported as UNAVAILABLE.</summary>

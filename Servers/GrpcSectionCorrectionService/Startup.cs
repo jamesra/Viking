@@ -11,7 +11,7 @@ namespace Viking.GrpcSectionCorrectionService
 {
     /// <summary>
     /// Correction catalog, rebuild hosted service, and AnnotateSectionCorrections. The contexts to correct come from
-    /// Identity (<see cref="IdentityAssignmentClient"/>) when IdentityServer settings and CorrectionService:Name are
+    /// Identity (<see cref="IdentityAssignmentClient"/>) when the Identity URL, client secret and CorrectionService:Name are
     /// configured, else from the Identity database directly. gRPC itself is anonymous; callers are not authenticated.
     /// </summary>
     public class Startup

@@ -37,12 +37,15 @@ environment; ASP.NET Core reads ``Section__Key`` as ``Section:Key``:
 * ``ConnectionStrings__AnnotationConnection``: SQL auth (the Linux container has no Windows identity).
   Production points at the external annotation SQL Server (:doc:`sql`); ``local-sql`` uses
   ``Server=annotation-sql,1433``.
-* ``IdentityServer__Endpoint`` / ``ClientId`` / ``ClientSecret``: a confidential client registered in
-  Identity with introspection rights for ``Viking.Annotation``. A token from one issuer is a 401
-  against another.
+* ``VIKING_IDENTITY_URL`` (``host.env``, shared by every stack): the token issuer. A token from one issuer
+  is a 401 against another.
+* ``IdentityServer__ClientId`` and ``VIKING_ANNOTATION_CLIENT_SECRET``: a confidential client registered in
+  Identity with introspection rights for ``Viking.Annotation``. ``stack.ps1 secrets new viking-annotation``
+  writes the secret to the host secrets.env (``Run/_host/secrets/secrets.env``); enter the same value for
+  the client in the Identity management site.
 * ``VIKING_CORRECTIONS_DIR`` (``host.env``, shared with ``viking-corrections``): host folder whose
   ``corrections`` subfolder ``viking-corrections`` publishes (default
-  ``<root>/Data/viking-corrections``). ``GRPC_ANNOTATION_CORRECTIONS_PATH`` is the older per-stack name.
+  ``<root>/Data/viking-corrections``).
 
 One deployment per annotation database
 ======================================
@@ -61,10 +64,11 @@ hostname and proxy upstream if it is reached through the proxy.
    name (and ``-SqlServer``) filled in, then stops and lists the keys that still hold a
    ``REPLACE_WITH_`` placeholder. The file is ``D:\Docker\Builds\GrpcAnnotationService\<database>.env``
    unless ``-EnvFile`` names another; it must be outside the repo because it holds credentials.
-   Fill in those keys and the ``IdentityServer__*`` values (see Configuration above). ``-Environment``
+   Fill in those keys and the Identity values (see Configuration above). ``-Environment``
    picks the Identity block: ``Test`` keeps the DevTest Identity Server; ``Production`` makes the
    identity.codepharm.net block active and lists its ``IdentityServer__ClientId`` and
-   ``IdentityServer__ClientSecret`` among the keys to fill in.
+   ``VIKING_ANNOTATION_CLIENT_SECRET`` among the keys to fill in. The script passes the env file's
+   ``VIKING_IDENTITY_URL`` (unless host.env names an issuer) and ``VIKING_ANNOTATION_CLIENT_SECRET`` to compose.
 3. Run the command again. It refuses to go on while a placeholder is left; otherwise it checks the
    configuration with ``docker compose config --quiet``, runs
    ``docker compose up -d --build grpc-annotation-service``, waits up to 120 s for the service to

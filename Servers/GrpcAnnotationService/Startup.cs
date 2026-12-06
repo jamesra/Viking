@@ -59,6 +59,12 @@ namespace gRPCAnnotationService
 
         private const string ProtectedScopePolicy = "protectedScope";
 
+        /// <summary>Configuration key of the Identity issuer URL (host-wide, same in every Viking container).</summary>
+        public const string IdentityUrlKey = "VIKING_IDENTITY_URL";
+
+        /// <summary>Configuration key of the introspection client's secret.</summary>
+        public const string ClientSecretKey = "VIKING_ANNOTATION_CLIENT_SECRET";
+
         /// <summary>Application configuration (connection strings, IdentityServer settings).</summary>
         public IConfiguration Configuration { get; }
 
@@ -103,10 +109,13 @@ namespace gRPCAnnotationService
                 return catalog;
             });
 
+            // The issuer URL and the introspection client's secret use the host-wide names every Viking container
+            // reads (VIKING_IDENTITY_URL, VIKING_<CLIENT>_CLIENT_SECRET); the client id and HTTP switches stay in
+            // the IdentityServer section.
             var identityServer = Configuration.GetSection("IdentityServer");
-            var authority = identityServer["Endpoint"];
+            var authority = Configuration[IdentityUrlKey];
             if (string.IsNullOrWhiteSpace(authority))
-                throw new InvalidOperationException("IdentityServer:Endpoint is not configured.");
+                throw new InvalidOperationException($"{IdentityUrlKey} is not configured.");
 
             services.AddAuthorization(options =>
                 options.AddPolicy(ProtectedScopePolicy,
@@ -122,7 +131,7 @@ namespace gRPCAnnotationService
                 {
                     options.Authority = authority;
                     options.ClientId = identityServer["ClientId"];
-                    options.ClientSecret = identityServer["ClientSecret"];
+                    options.ClientSecret = Configuration[ClientSecretKey];
                     // Caching is on by default (backed by HybridCache) as of Duende.AspNetCore.Authentication.OAuth2Introspection 7.x;
                     // see options.SetCacheEntryFlags to tune or disable it.
                     options.SaveToken = true;

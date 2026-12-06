@@ -201,19 +201,21 @@ function Get-UnfilledKeys([string[]] $Lines) {
 
 <#
 .SYNOPSIS
-    Returns the env template lines with the IdentityServer__* block that the environment selects made active.
+    Returns the env template lines with the Identity block that the environment selects made active.
 .DESCRIPTION
     Pure. Test (or any other value) returns the lines unchanged: the template's active block is the
-    DevTest Identity Server. Production swaps the IdentityServer__* lines: each active one is commented
-    out and each commented one (the template's identity.codepharm.net block, whose client id and secret
-    are REPLACE_WITH_ placeholders) becomes active, so Get-UnfilledKeys asks for the introspection client
+    DevTest Identity Server. Production swaps the Identity lines (VIKING_IDENTITY_URL,
+    VIKING_ANNOTATION_CLIENT_SECRET and IdentityServer__*): each active one is commented out and each
+    commented one (the template's identity.codepharm.net block, whose client id and secret are
+    REPLACE_WITH_ placeholders) becomes active, so Get-UnfilledKeys asks for the introspection client
     instead of the DevTest values being kept. No value is read or invented.
 #>
 function Get-TemplateLinesForEnvironment([string[]] $Lines, [string] $Environment) {
     if ($Environment -ne 'Production') { return $Lines }
+    $key = '(?:IdentityServer__[^=\s]+|VIKING_IDENTITY_URL|VIKING_ANNOTATION_CLIENT_SECRET)'
     return @($Lines | ForEach-Object {
-            if ($_ -match '^\s*#\s*(IdentityServer__[^=\s]+\s*=.*)$') { $Matches[1] }
-            elseif ($_ -match '^\s*IdentityServer__[^=\s]+\s*=') { "# $_" }
+            if ($_ -match "^\s*#\s*($key\s*=.*)$") { $Matches[1] }
+            elseif ($_ -match "^\s*$key\s*=") { "# $_" }
             else { $_ }
         })
 }
@@ -223,7 +225,7 @@ function Get-TemplateLinesForEnvironment([string[]] $Lines, [string] $Environmen
     Returns the compose variables Servers/GrpcAnnotationService/docker-compose.yml reads for one per-database project.
 .DESCRIPTION
     Pure: maps the host HTTPS port and env file to GRPC_ANNOTATION_HTTPS_PORT and GRPC_ANNOTATION_ENV_FILE (forward slashes,
-    as compose files write paths). GRPC_ANNOTATION_CORRECTIONS_PATH is left unset so every
+    as compose files write paths). VIKING_CORRECTIONS_DIR is left to host.env so every
     project mounts the shared corrections folder. The ANNOTATION_SQL_* variables are not
     set: they belong to the local-sql profile (annotation-sql), the local test SQL, which
     a per-database deployment does not use; its database is named in the env file's
@@ -258,23 +260,25 @@ function Read-EnvFileValues([string] $Path) {
 
 <#
 .SYNOPSIS
-    Returns the host-wide compose variables to set for the call: host.env values, then the env file's Identity issuer.
+    Returns the compose variables to set for the call: host.env values, then the env file's Identity issuer and secret.
 .DESCRIPTION
     Pure apart from reading the two files. A name already set in the process environment is
-    left alone (it wins, as with stack.ps1). IdentityServer__Endpoint falls back to the
-    per-database env file's own value when neither the process nor host.env supplies an issuer.
+    left alone (it wins, as with stack.ps1). VIKING_IDENTITY_URL falls back to the per-database
+    env file's own value when neither the process nor host.env supplies an issuer.
+    VIKING_ANNOTATION_CLIENT_SECRET comes from the env file unless the process has it: compose
+    interpolates it into the container environment, and stack.ps1's host secrets.env is not read here.
 #>
 function Get-HostComposeVariables([string] $HostEnvPath, [string] $EnvFilePath) {
     $vars = [ordered]@{}
     foreach ($pair in (Read-EnvFileValues $HostEnvPath).GetEnumerator()) {
         if (-not [Environment]::GetEnvironmentVariable($pair.Key)) { $vars[$pair.Key] = $pair.Value }
     }
-    $issuerNames = 'IdentityServer__Endpoint', 'VIKING_IDENTITY_URL', 'VIKING_HOSTNAME_IDENTITY'
+    $fromEnvFile = Read-EnvFileValues $EnvFilePath
+    $issuerNames = 'VIKING_IDENTITY_URL', 'VIKING_HOSTNAME_IDENTITY'
     $haveIssuer = $issuerNames | Where-Object { $vars.Contains($_) -or [Environment]::GetEnvironmentVariable($_) }
-    if (-not $haveIssuer) {
-        $fromEnvFile = (Read-EnvFileValues $EnvFilePath)['IdentityServer__Endpoint']
-        if ($fromEnvFile) { $vars['IdentityServer__Endpoint'] = $fromEnvFile }
-    }
+    if (-not $haveIssuer -and $fromEnvFile['VIKING_IDENTITY_URL']) { $vars['VIKING_IDENTITY_URL'] = $fromEnvFile['VIKING_IDENTITY_URL'] }
+    $secretName = 'VIKING_ANNOTATION_CLIENT_SECRET'
+    if (-not [Environment]::GetEnvironmentVariable($secretName) -and $fromEnvFile[$secretName]) { $vars[$secretName] = $fromEnvFile[$secretName] }
     return $vars
 }
 
@@ -282,15 +286,18 @@ function Get-HostComposeVariables([string] $HostEnvPath, [string] $EnvFilePath) 
 .SYNOPSIS
     Returns a description of each compose input that is still missing, so one message can list them all.
 .DESCRIPTION
-    Compose needs a token issuer (IdentityServer__Endpoint, VIKING_IDENTITY_URL or
-    VIKING_HOSTNAME_IDENTITY). The Docker root and certificate folder are defaulted by
+    Compose needs a token issuer (VIKING_IDENTITY_URL or VIKING_HOSTNAME_IDENTITY) and the
+    introspection client's secret (VIKING_ANNOTATION_CLIENT_SECRET). The Docker root and certificate folder are defaulted by
     Invoke-ComposeService, so they are never missing. Variables are those about to be set.
 #>
 function Get-MissingComposeInputs([System.Collections.IDictionary] $Variables) {
     $missing = @()
-    $issuerNames = 'IdentityServer__Endpoint', 'VIKING_IDENTITY_URL', 'VIKING_HOSTNAME_IDENTITY'
+    $issuerNames = 'VIKING_IDENTITY_URL', 'VIKING_HOSTNAME_IDENTITY'
     if (-not ($issuerNames | Where-Object { $Variables.Contains($_) -or [Environment]::GetEnvironmentVariable($_) })) {
-        $missing += 'Identity issuer: set one of IdentityServer__Endpoint, VIKING_IDENTITY_URL or VIKING_HOSTNAME_IDENTITY (host.env, the environment, or IdentityServer__Endpoint in the env file)'
+        $missing += 'Identity issuer: set VIKING_IDENTITY_URL or VIKING_HOSTNAME_IDENTITY (host.env, the environment, or VIKING_IDENTITY_URL in the env file)'
+    }
+    if (-not ($Variables.Contains('VIKING_ANNOTATION_CLIENT_SECRET') -or [Environment]::GetEnvironmentVariable('VIKING_ANNOTATION_CLIENT_SECRET'))) {
+        $missing += 'Introspection client secret: set VIKING_ANNOTATION_CLIENT_SECRET (the env file or the environment)'
     }
     return $missing
 }
@@ -565,7 +572,7 @@ if (-not (Test-Path -LiteralPath $envFull)) {
     Write-Host 'Fill in these keys in the env file, then re-run:'
     Get-UnfilledKeys $lines | ForEach-Object { Write-Host "  $_" }
     if ($Environment -ne 'Production') {
-        Write-Host '  IdentityServer__* : point at the real Identity issuer (template defaults are the retired DevTest instance).'
+        Write-Host '  VIKING_IDENTITY_URL, IdentityServer__*, VIKING_ANNOTATION_CLIENT_SECRET : point at the real Identity issuer (template defaults are the retired DevTest instance).'
     }
     return
 }
