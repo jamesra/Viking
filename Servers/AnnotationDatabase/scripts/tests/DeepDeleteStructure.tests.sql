@@ -37,13 +37,15 @@ INSERT dbo.PermittedStructureLink (SourceTypeID, TargetTypeID, Bidirectional) VA
 -- Chain: cell @Base+1 > child @Base+2 > grandchild @Base+3 > great-grandchild @Base+4, plus a second child @Base+5.
 -- Bystanders that must survive: unrelated cell @Base+11 with child @Base+12.
 -- Cycle: @Base+21 and @Base+22 are each other's parent (FK_Structure_Structure allows it).
+-- Middle of a tree: cell @Base+31 > children @Base+32 and @Base+33, grandchild @Base+34 under @Base+32. Deleting
+-- @Base+32 takes @Base+34 only: its parent and its sibling stay.
 SET IDENTITY_INSERT dbo.Structure ON;
 INSERT dbo.Structure (ID, TypeID, ParentID) VALUES
-    (@Base + 1, @Base, NULL), (@Base + 11, @Base, NULL), (@Base + 21, @Base, NULL);
+    (@Base + 1, @Base, NULL), (@Base + 11, @Base, NULL), (@Base + 21, @Base, NULL), (@Base + 31, @Base, NULL);
 INSERT dbo.Structure (ID, TypeID, ParentID) VALUES
     (@Base + 2, @Base, @Base + 1), (@Base + 5, @Base, @Base + 1), (@Base + 12, @Base, @Base + 11),
-    (@Base + 22, @Base, @Base + 21);
-INSERT dbo.Structure (ID, TypeID, ParentID) VALUES (@Base + 3, @Base, @Base + 2);
+    (@Base + 22, @Base, @Base + 21), (@Base + 32, @Base, @Base + 31), (@Base + 33, @Base, @Base + 31);
+INSERT dbo.Structure (ID, TypeID, ParentID) VALUES (@Base + 3, @Base, @Base + 2), (@Base + 34, @Base, @Base + 32);
 INSERT dbo.Structure (ID, TypeID, ParentID) VALUES (@Base + 4, @Base, @Base + 3);
 SET IDENTITY_INSERT dbo.Structure OFF;
 UPDATE dbo.Structure SET ParentID = @Base + 22 WHERE ID = @Base + 21;
@@ -57,12 +59,14 @@ INSERT dbo.Location (ParentID, Z, MosaicShape, VolumeShape) VALUES
 DECLARE @L1 bigint = (SELECT MIN(ID) FROM dbo.Location WHERE ParentID = @Base + 3);
 DECLARE @L2 bigint = (SELECT MAX(ID) FROM dbo.Location WHERE ParentID = @Base + 3);
 DECLARE @LOutside bigint = (SELECT ID FROM dbo.Location WHERE ParentID = @Base + 12);
--- The second link has only its A end in the chain, so each of the procedure's two LocationLink deletes is needed.
-INSERT dbo.LocationLink (A, B) VALUES (@L1, @L2), (@L2, @LOutside);
+-- The second link has only its A end in the chain and the third only its B end, so each of the procedure's two
+-- LocationLink deletes is needed.
+INSERT dbo.LocationLink (A, B) VALUES (@L1, @L2), (@L2, @LOutside), (@LOutside, @L1);
 
--- A structure link from the grandchild to the bystander child, and one between the bystanders.
+-- A structure link from the grandchild to the bystander child, one from the bystander cell to the great-grandchild
+-- (only its target is in the chain), and one between the bystanders.
 INSERT dbo.StructureLink (SourceID, TargetID, Bidirectional) VALUES
-    (@Base + 3, @Base + 12, 0), (@Base + 11, @Base + 12, 0);
+    (@Base + 3, @Base + 12, 0), (@Base + 11, @Base + 4, 0), (@Base + 11, @Base + 12, 0);
 
 DECLARE @Id bigint = @Base + 1;
 EXEC dbo.DeepDeleteStructure @DeleteID = @Id;
@@ -73,7 +77,7 @@ IF EXISTS (SELECT 1 FROM dbo.Location WHERE ParentID BETWEEN @Base + 1 AND @Base
     THROW 50002, N'DeepDeleteStructure left a location of the deleted chain.', 1;
 IF EXISTS (SELECT 1 FROM dbo.LocationLink WHERE A IN (@L1, @L2) OR B IN (@L1, @L2))
     THROW 50003, N'DeepDeleteStructure left a location link of the deleted chain.', 1;
-IF EXISTS (SELECT 1 FROM dbo.StructureLink WHERE SourceID = @Base + 3)
+IF EXISTS (SELECT 1 FROM dbo.StructureLink WHERE SourceID = @Base + 3 OR TargetID = @Base + 4)
     THROW 50004, N'DeepDeleteStructure left a structure link of the deleted chain.', 1;
 IF (SELECT COUNT(*) FROM dbo.DeletedStructures WHERE ID BETWEEN @Base + 1 AND @Base + 5 AND DeletedOn >= @Start) <> 5
     THROW 50005, N'DeepDeleteStructure did not log all five structures of the chain as deleted.', 1;
@@ -88,6 +92,14 @@ SET @Id = @Base + 21;
 EXEC dbo.DeepDeleteStructure @DeleteID = @Id;
 IF EXISTS (SELECT 1 FROM dbo.Structure WHERE ID IN (@Base + 21, @Base + 22))
     THROW 50007, N'DeepDeleteStructure left a structure of a parent cycle.', 1;
+
+-- Only what is below the deleted structure goes: its parent and its sibling stay.
+SET @Id = @Base + 32;
+EXEC dbo.DeepDeleteStructure @DeleteID = @Id;
+IF EXISTS (SELECT 1 FROM dbo.Structure WHERE ID IN (@Base + 32, @Base + 34))
+    THROW 50008, N'DeepDeleteStructure left the deleted structure or its child.', 1;
+IF (SELECT COUNT(*) FROM dbo.Structure WHERE ID IN (@Base + 31, @Base + 33)) <> 2
+    THROW 50009, N'DeepDeleteStructure removed the parent or a sibling of the deleted structure.', 1;
 
 ROLLBACK;
 PRINT N'DeepDeleteStructure tests passed.';
