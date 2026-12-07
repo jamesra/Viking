@@ -5,10 +5,12 @@
 .DESCRIPTION
     This script automates the deployment of the DataExport application to IIS. It:
     - Removes any existing Export application from IIS under the specified parent folder
-    - Creates a new Export folder structure with required subfolders (logs, Output, Resources)
+    - Replaces the application files in the Export folder, keeping logs\ and Output\ (users' exports), or creates
+      the folder with its subfolders (logs, Output, Resources) when it is new
     - Copies and configures web.config and appsettings.json files
     - Updates configuration URLs based on the parent folder name and URL base
-    - Creates an IIS application using the net9 application pool
+    - Creates an IIS application using the net9-<volume> application pool, creating that pool only when it is
+      missing (an existing pool's settings are never reset)
 
 .PARAMETER RelativePath
     The relative path under the root folder where the Export application will be deployed.
@@ -236,42 +238,39 @@ if ($null -ne $ExistingApp) {
     }
 }
 
-# SECOND: Delete existing Export folder if it exists
+# SECOND: Replace the application files in an existing Export folder. logs\ and Output\ are kept: Output may hold
+# users' exports, and logs are the only record of past failures. Everything else (web.config, appsettings.json,
+# Content\, Resources\) is rewritten below from SourceFolder.
+$KeptFolders = @("logs", "Output")
 if (Test-Path $ExportFolder) {
-    Write-Host "Removing existing Export folder at: $ExportFolder"
-    
-    # Try multiple times with increasing delays
+    Write-Host "Replacing application files in: $ExportFolder (keeping $($KeptFolders -join ', '))"
+    $ToRemove = Get-ChildItem -Path $ExportFolder -Force | Where-Object { $KeptFolders -notcontains $_.Name }
+
+    # Retry while IIS releases its locks
     $MaxAttempts = 3
-    $Attempt = 1
-    do {
-        try {
-            Remove-Item -Path $ExportFolder -Recurse -Force -ErrorAction Stop
-            Write-Host "Existing Export folder removed."
-            break
-        } catch {
-            if ($Attempt -lt $MaxAttempts) {
-                Write-Host "Folder still locked, waiting longer... (attempt $Attempt/$MaxAttempts)"
-                Start-Sleep -Seconds 2
-                $Attempt++
-            } else {
-                Write-Warning "Could not remove folder after $MaxAttempts attempts: $_"
-                Write-Host "Trying to force remove individual files..."
-                try {
-                    Get-ChildItem -Path $ExportFolder -Recurse | Remove-Item -Force -ErrorAction SilentlyContinue
-                    Remove-Item -Path $ExportFolder -Force -ErrorAction SilentlyContinue
-                    Write-Host "Folder force-removed."
-                } catch {
-                    Write-Error "Failed to remove folder completely. Please manually delete: $ExportFolder"
+    foreach ($Item in $ToRemove) {
+        for ($Attempt = 1; $Attempt -le $MaxAttempts; $Attempt++) {
+            try {
+                Remove-Item -LiteralPath $Item.FullName -Recurse -Force -ErrorAction Stop
+                break
+            } catch {
+                if ($Attempt -eq $MaxAttempts) {
+                    Write-Error "Could not remove '$($Item.FullName)' after $MaxAttempts attempts: $_"
                     exit 1
                 }
+                Write-Host "'$($Item.Name)' still locked, waiting... (attempt $Attempt/$MaxAttempts)"
+                Start-Sleep -Seconds 2
             }
         }
-    } while ($Attempt -le $MaxAttempts)
+    }
+    Write-Host "Old application files removed."
 }
 
-# Create new Export folder
-Write-Host "Creating Export folder at: $ExportFolder"
-New-Item -ItemType Directory -Path $ExportFolder -Force | Out-Null
+# Create the Export folder if it is new
+if (-not (Test-Path $ExportFolder)) {
+    Write-Host "Creating Export folder at: $ExportFolder"
+    New-Item -ItemType Directory -Path $ExportFolder -Force | Out-Null
+}
 
 # Create required subfolders
 $SubFolders = @("logs", "Output", "Resources")
@@ -330,24 +329,30 @@ Write-Host "  ODataURL: $ODataURL"
 # Create/ensure the application pool exists (unique per volume)
 $AppPoolName = "net9-$VolumeName"
 
-# Create/ensure the application pool exists (unique per volume)
-Write-Host "Creating application pool: $AppPoolName"
-try {
-    New-WebAppPool -Name $AppPoolName -Force -ErrorAction Stop | Out-Null
-    Write-Host "Application pool created successfully"
-    $PoolJustCreated = $true
-} catch {
-    # If creation fails, it might already exist - this is fine
-    if ($_.Exception.Message -like "*duplicate*" -or $_.Exception.Message -like "*already exists*") {
-        Write-Host "Application pool '$AppPoolName' already exists."
-        $PoolJustCreated = $false
-    } else {
+# Create the application pool only when it is missing. An existing pool is left exactly as it is (identity, recycling,
+# limits): New-WebAppPool -Force would replace it with a default one.
+$PoolFilter = "system.applicationHost/applicationPools/add[@name='$AppPoolName']"
+$ExistingPool = Get-WebConfiguration -PSPath 'MACHINE/WEBROOT/APPHOST' -Filter $PoolFilter -ErrorAction SilentlyContinue
+if ($null -ne $ExistingPool) {
+    Write-Host "Application pool '$AppPoolName' exists; its settings are left unchanged."
+    if ($ExistingPool.managedRuntimeVersion) {
+        Write-Warning "Pool '$AppPoolName' has managedRuntimeVersion '$($ExistingPool.managedRuntimeVersion)'; .NET 9 needs 'No Managed Code'. Change it in IIS Manager if Export fails to start."
+    }
+    $PoolJustCreated = $false
+} else {
+    Write-Host "Creating application pool: $AppPoolName"
+    try {
+        New-WebAppPool -Name $AppPoolName -ErrorAction Stop | Out-Null
+        Write-Host "Application pool created successfully"
+        $PoolJustCreated = $true
+    } catch {
         Write-Error "Failed to create application pool: $_"
         exit 1
     }
 }
 
-# Configure the application pool for .NET 9 (no managed runtime version)
+# Configure a new application pool for .NET 9 (no managed runtime version)
+if ($PoolJustCreated) {
 Write-Host "Configuring application pool for .NET 9 (No Managed Code)..."
 try {
     # Use Set-WebConfigurationProperty which works in compatibility mode
@@ -375,6 +380,7 @@ try {
     } else {
         Write-Warning "You MUST manually set the application pool '$AppPoolName' to 'No Managed Code' in IIS Manager"
     }
+}
 }
 
 # Create the IIS application
