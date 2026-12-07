@@ -139,6 +139,9 @@ namespace WebAnnotation.UI.Actions
                 return;
             }
 
+            if (!WebAnnotation.UI.AutoPolygonize.OutlineOverlapClip.ClipBeforeSave(Location, Transform, original_mosaic_polygon, Location.TypeCode, AnnotationOverlay.CurrentOverlay?.Parent))
+                return;
+
             if (AnnotationOverlay.SaveLocationsWithMessageBoxOnError())
                 UndoManager.PushLocationShape("Change Contour", Location, Transform, original_mosaic_polygon, Location.TypeCode);
             else

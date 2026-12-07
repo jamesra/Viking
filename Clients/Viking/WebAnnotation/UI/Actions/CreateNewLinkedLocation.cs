@@ -82,6 +82,9 @@ namespace WebAnnotation.UI.Actions
 
                 // Mosaic is saved; the stored volume shape is derived by the forward owner under the default transform.
                 newLoc.SetShapeFromGeometryInSection(Transform, NewMosaicShape.ToSqlGeometry());
+                if (!WebAnnotation.UI.AutoPolygonize.OutlineOverlapClip.ClipBeforeSave(newLoc, Transform, undoShape: null, newLoc.TypeCode,
+                        AnnotationOverlay.CurrentOverlay?.Parent))
+                    return;
 
                 LocationObj NewLocation = Store.Locations.Create(newLoc, [ExistingLocID])
                     ?? throw new InvalidOperationException("The server did not create the location.");

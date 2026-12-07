@@ -11,6 +11,7 @@ using VikingXNAGraphics;
 using VikingXNAWinForms;
 using Viking.DependencyInjection;
 using Viking.Services.Grpc;
+using WebAnnotation.UI.AutoPolygonize;
 using WebAnnotation.UI.Commands;
 using WebAnnotation.UI.Commands.Segmentation;
 using WebAnnotation.ViewModel;
@@ -371,6 +372,10 @@ namespace WebAnnotation
                                                                             return;
                                                                         }
 
+                                                                        // A move that would overlap another structure of the same type asks before the overlap is cut off.
+                                                                        if (!OutlineOverlapClip.ClipBeforeSave(loc, Parent.Section.ActiveSectionToVolumeTransform, undoShape, loc.TypeCode, Parent, wholeOutlineMove: true))
+                                                                            return;
+
                                                                         if (AnnotationOverlay.SaveLocationsWithMessageBoxOnError())
                                                                             UndoManager.PushLocationShape("Move", loc, Parent.Section.ActiveSectionToVolumeTransform, undoShape, loc.TypeCode);
                                                                     })
@@ -459,6 +464,9 @@ namespace WebAnnotation
                             try
                             {
                                 newLoc.SetShapeFromGeometryInSection(Parent.Section.ActiveSectionToVolumeTransform, placedMosaicPolygon.ToSqlGeometry());
+                                if (!OutlineOverlapClip.ClipBeforeSave(newLoc, Parent.Section.ActiveSectionToVolumeTransform, undoShape: null, newLoc.TypeCode, Parent))
+                                    return;
+
                                 Parent.CommandQueue.EnqueueCommand(typeof(CreateNewLinkedLocationCommand), [Parent, loc, newLoc]);
                             }
                             catch (ArgumentException e)
@@ -535,6 +543,8 @@ namespace WebAnnotation
                                                                      RetraceAndReplacePathCommand cmd = (RetraceAndReplacePathCommand)sender;
 
                                                                      Action? recordUndo = null;
+                                                                     SqlGeometry undoShape = loc.MosaicShape;
+                                                                     LocationType undoType = loc.TypeCode;
                                                                      try
                                                                      {
                                                                          recordUndo = cmd.ApplyCut(loc);
@@ -543,6 +553,9 @@ namespace WebAnnotation
                                                                      {
                                                                          ShowPolygonSaveError(Parent, e);
                                                                      }
+
+                                                                     if (!OutlineOverlapClip.ClipBeforeSave(loc, Parent.Section.ActiveSectionToVolumeTransform, undoShape, undoType, Parent))
+                                                                         return;
 
 
                                                                      if (AnnotationOverlay.SaveLocationsWithMessageBoxOnError())
@@ -599,6 +612,9 @@ namespace WebAnnotation
             {
                 SqlGeometry undoShape = loc.MosaicShape;
                 loc.SetShapeFromGeometryInSection(Parent.Section.ActiveSectionToVolumeTransform, MosaicPolygon.ToSqlGeometry());
+                if (!OutlineOverlapClip.ClipBeforeSave(loc, Parent.Section.ActiveSectionToVolumeTransform, undoShape, loc.TypeCode, Parent))
+                    return;
+
                 if (AnnotationOverlay.SaveLocationsWithMessageBoxOnError())
                     UndoManager.PushLocationShape("Edit Shape", loc, Parent.Section.ActiveSectionToVolumeTransform, undoShape, loc.TypeCode);
                 else

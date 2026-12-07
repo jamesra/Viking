@@ -76,6 +76,9 @@ namespace WebAnnotation.UI.Actions
             Location.TypeCode = LocationType.CURVEPOLYGON;
             Location.SetShapeFromGeometryInSection(Transform, mosaic_polygon.ToSqlGeometry());
 
+            if (!OutlineOverlapClip.ClipBeforeSave(Location, Transform, original_mosaic_polygon, originalType, AnnotationOverlay.CurrentOverlay?.Parent))
+                return;
+
             if (!AnnotationOverlay.SaveLocationsWithMessageBoxOnError())
             {
                 Location.TypeCode = originalType;

@@ -77,6 +77,9 @@ namespace WebAnnotation.UI.Actions
 
 
             newLocation.SetShapeFromGeometryInSection(Transform, mosaic_polygon.ToSqlGeometry());
+            if (!WebAnnotation.UI.AutoPolygonize.OutlineOverlapClip.ClipBeforeSave(newLocation, Transform, undoShape: null, newLocation.TypeCode,
+                    WebAnnotation.AnnotationOverlay.CurrentOverlay?.Parent))
+                return;
 
             if (TypeObj.Parent != null)
             {
