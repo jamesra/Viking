@@ -891,6 +891,7 @@ namespace Viking.VolumeModel
             if (stosGroupElem.HasAttributeCaseInsensitive("zip"))
             {
                 string zipFileName = stosGroupElem.GetAttributeCaseInsensitive("zip").Value;
+                StosGroupZipPaths[groupName] = zipFileName;
                 workerThread?.Report(new ProgressInfo($"Loading compressed transform file {zipFileName}", 0));
                 using (LoadStageTimings.Start(LoadStageTimings.StosZipFetch, groupName))
                 {
@@ -945,6 +946,27 @@ namespace Viking.VolumeModel
             listSectionLoadingTasks.Add(newSection.InitializeFromXML(elem, token));
         }
 
+        /// <summary>Each StosGroup's <c>zip</c> attribute (volume-relative), for <see cref="GroupFolderStosUri"/>.</summary>
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> StosGroupZipPaths = new(StringComparer.Ordinal);
+
+        /// <summary>
+        /// Where Nornir keeps a group's .stos files: <c>{zip folder}/{group name}/{file}</c> (the zip is
+        /// <c>{Block}/{group}.zip</c>, the files <c>{Block}/{group}/</c>). The VikingXML <c>stos/@path</c> is the bare file name,
+        /// which the volume root does not serve, so without this a group whose zip could not be fetched failed entirely
+        /// (Docs RC, 2026-12-06, RC1). Null when the group has no zip or the name is not a bare file name.
+        /// </summary>
+        internal static Uri? GroupFolderStosUri(string host, string? zipRelativePath, string? groupName, string stosFileName)
+        {
+            if (string.IsNullOrWhiteSpace(zipRelativePath) || string.IsNullOrWhiteSpace(groupName)
+                || stosFileName.IndexOfAny(['/', '\\']) >= 0)
+                return null;
+
+            string zipFolder = zipRelativePath!.Replace('\\', '/');
+            int slash = zipFolder.LastIndexOf('/');
+            zipFolder = slash < 0 ? string.Empty : zipFolder.Substring(0, slash + 1);
+            return new Uri(VolumePath.Combine(host, zipFolder + groupName + "/" + stosFileName));
+        }
+
         /// <summary>Limits concurrent .stos downloads from the server.</summary>
         private static readonly SemaphoreSlim StosServerFetchSemaphore = new(32);
 
@@ -984,6 +1006,17 @@ namespace Viking.VolumeModel
                     try
                     {
                         result = await LoadStosResult.LoadAsync(stosPath, this.UserCredentials, elem).ConfigureAwait(false);
+
+                        // ParseStos answers a 404 with a null transform: try the group's own folder next to its zip.
+                        if (result?.Transform is null
+                            && stosGroupName is not null
+                            && StosGroupZipPaths.TryGetValue(stosGroupName, out string? zipPath)
+                            && GroupFolderStosUri(this.Host, zipPath, stosGroupName, stosFileName) is Uri groupFolderPath)
+                        {
+                            Trace.WriteLine($"{stosPath} did not load; trying {groupFolderPath}");
+                            stosPath = groupFolderPath;
+                            result = await LoadStosResult.LoadAsync(stosPath, this.UserCredentials, elem).ConfigureAwait(false);
+                        }
                     }
                     catch (Exception e)
                     {
