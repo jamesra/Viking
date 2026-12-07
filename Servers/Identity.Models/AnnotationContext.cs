@@ -43,8 +43,10 @@ namespace Viking.Identity.Models
         public virtual Volume Volume { get; set; }
 
         /// <summary>
-        /// Slice-to-slice transform group (VikingXML StosGroup) used to align the volume with the
-        /// annotation database. Null uses the VikingXML default; "None" means the images are already in volume space.
+        /// Slice-to-slice transform group (VikingXML StosGroup) of this context. Viking uses it only to match the
+        /// context to its volume (it draws with the transform the user picks, and caches volume positions under the
+        /// VikingXML default); the section-correction service builds and serves corrections for this group.
+        /// Null uses the VikingXML default; "None" means the images are already in volume space.
         /// </summary>
         [MaxLength(128)]
         [Display(Name = "Registration", Description = "StosGroup name. Empty uses the VikingXML default; None means no slice-to-slice warp")]
