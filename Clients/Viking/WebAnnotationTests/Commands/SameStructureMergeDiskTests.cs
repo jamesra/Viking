@@ -27,5 +27,37 @@ namespace WebAnnotationTests.Commands
         [TestMethod]
         public void NoDisksWhenCirclesAreExcluded() =>
             Assert.IsFalse(SameStructureMerge.JoinsAsDisk(Location(LocationType.CIRCLE), includeCircles: false));
+
+        [TestMethod]
+        public async System.Threading.Tasks.Task MergeCarriesTheVictimsEndMarksToTheSurvivor()
+        {
+            LocationObj survivor = Location(LocationType.POLYGON);
+            await survivor.ToggleAttribute("Untraceable");
+            LocationObj terminalCircle = Location(LocationType.CIRCLE);
+            terminalCircle.Terminal = true;
+            await terminalCircle.ToggleAttribute("Varicosity Cap");
+            await terminalCircle.ToggleAttribute("Untraceable");
+            LocationObj offEdgeCircle = Location(LocationType.CIRCLE);
+            offEdgeCircle.OffEdge = true;
+
+            await SameStructureMerge.CarryMarksAsync(survivor, [terminalCircle, offEdgeCircle]);
+
+            Assert.IsTrue(survivor.Terminal);
+            Assert.IsTrue(survivor.OffEdge);
+            Assert.IsTrue(survivor.VericosityCap);
+            Assert.AreEqual(2, survivor.Attributes.Count, "a tag both had is kept once");
+        }
+
+        [TestMethod]
+        public async System.Threading.Tasks.Task MergeOfUnmarkedLocationsChangesNoMarks()
+        {
+            LocationObj survivor = Location(LocationType.POLYGON);
+
+            await SameStructureMerge.CarryMarksAsync(survivor, [Location(LocationType.CIRCLE)]);
+
+            Assert.IsFalse(survivor.Terminal);
+            Assert.IsFalse(survivor.OffEdge);
+            Assert.AreEqual(0, survivor.Attributes.Count);
+        }
     }
 }

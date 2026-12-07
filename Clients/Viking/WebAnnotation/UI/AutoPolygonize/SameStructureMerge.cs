@@ -31,13 +31,15 @@ namespace WebAnnotation.UI.AutoPolygonize
         internal readonly record struct Piece(LocationObj Location, Polygon Polygon, bool IsCircle = false);
 
         /// <summary>
-        /// Gives the survivor the Z-links the victims had that it lacks, deletes the victims and saves.
-        /// Same-section group members are skipped as link targets because they cannot be linked to each other.
+        /// Gives the survivor the Z-links and marks (<see cref="CarryMarksAsync"/>) the victims had that it lacks, deletes the
+        /// victims and saves. Same-section group members are skipped as link targets because they cannot be linked to each other.
         /// </summary>
         /// <param name="groupIds">Every location of the group: the survivor and the victims.</param>
         /// <returns>True when victims were deleted.</returns>
         public static async Task<bool> TransferLinksAndRemoveAsync(LocationObj survivor, IReadOnlyList<LocationObj> victims, IReadOnlyCollection<long> groupIds)
         {
+            await CarryMarksAsync(survivor, victims);
+
             IReadOnlyList<long> toLink = LocationSiblingMerge.UniqueNeighborIdsToTransfer(
                 survivor.LinksCopy,
                 groupIds,
@@ -53,6 +55,24 @@ namespace WebAnnotation.UI.AutoPolygonize
 
             await AnnotationOverlay.SaveLocationsWithMessageBoxOnError();
             return true;
+        }
+
+        /// <summary>
+        /// Gives the survivor every end mark a victim had: Terminal, Off Edge, and location tags (Varicosity Cap, Untraceable, ...)
+        /// whose name the survivor lacks. Without this a merge dropped a marked circle's end mark silently.
+        /// </summary>
+        internal static async Task CarryMarksAsync(LocationObj survivor, IReadOnlyList<LocationObj> victims)
+        {
+            if (victims.Any(victim => victim.Terminal))
+                survivor.Terminal = true;
+            if (victims.Any(victim => victim.OffEdge))
+                survivor.OffEdge = true;
+
+            foreach (LocationObj victim in victims)
+            {
+                foreach (ObjAttribute tag in await victim.CopyAttributesAsync())
+                    await survivor.AddAttributeAsync(tag); // no change when the survivor has a tag of that name
+            }
         }
 
         /// <summary>
