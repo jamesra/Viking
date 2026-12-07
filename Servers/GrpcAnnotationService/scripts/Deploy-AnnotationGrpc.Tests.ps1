@@ -44,7 +44,7 @@ $helperNames = 'Get-ProjectName', 'Find-FreePort', 'Get-UnfilledKeys', 'Get-Comp
                'Invoke-ComposeService', 'Get-PublishedPort', 'Get-ServicePorts', 'Test-HttpsRoot',
                'Wait-ServiceReady', 'Start-ComposeProject', 'Get-StatusLine',
                'Read-EnvFileValues', 'Get-HostComposeVariables', 'Get-MissingComposeInputs',
-               'Get-TemplateLinesForEnvironment', 'Get-ProductionTargets'
+               'Get-TemplateLinesForEnvironment', 'Get-ProductionTargets', 'Get-SourceRevision'
 $helperSource = $ast.FindAll({
         param($node)
         $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $helperNames -contains $node.Name
@@ -146,8 +146,8 @@ function Stop-LoopbackTlsServer($Server) {
 }
 
 Describe 'Deploy-AnnotationGrpc helper loading' {
-    It 'finds all sixteen helpers and all five settings in the script' {
-        @($helperSource).Count | Should Be 16
+    It 'finds all seventeen helpers and all five settings in the script' {
+        @($helperSource).Count | Should Be 17
         @($settingSource).Count | Should Be 5
     }
 }
@@ -282,6 +282,27 @@ Describe 'Deploy-AnnotationGrpc helpers' {
         It 'leaves a line alone when the IdentityServer__ key is not at its start' {
             $midLine = @('Other=1 # VIKING_IDENTITY_URL=https://prod/', 'Note=VIKING_IDENTITY_URL=http://devtest/')
             (@(Get-TemplateLinesForEnvironment $midLine 'Production') -join "`n") | Should BeExactly ($midLine -join "`n")
+        }
+    }
+
+    Context 'Get-SourceRevision' {
+        It 'returns STACK_SOURCE_REVISION from the environment when set' {
+            $saved = $env:STACK_SOURCE_REVISION
+            try { $env:STACK_SOURCE_REVISION = 'abc123'; Get-SourceRevision $TestDrive | Should BeExactly 'abc123' }
+            finally { $env:STACK_SOURCE_REVISION = $saved }
+        }
+        It 'returns the checkout HEAD (40 hex, optional -dirty) for the repo' {
+            $saved = $env:STACK_SOURCE_REVISION
+            try {
+                $env:STACK_SOURCE_REVISION = $null
+                Get-SourceRevision (Split-Path $scriptPath -Parent) | Should Match '^[0-9a-f]{40}(-dirty)?$'
+            }
+            finally { $env:STACK_SOURCE_REVISION = $saved }
+        }
+        It 'returns an empty string outside git' {
+            $saved = $env:STACK_SOURCE_REVISION
+            try { $env:STACK_SOURCE_REVISION = $null; Get-SourceRevision $env:SystemRoot | Should BeExactly '' }
+            finally { $env:STACK_SOURCE_REVISION = $saved }
         }
     }
 

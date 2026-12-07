@@ -95,6 +95,13 @@ $stackDefaults = [ordered]@{
     STACK_DATA_DIR          = Join-Path $DockerRoot "Data\viking-annotation-test"
     STACK_LOGS_DIR          = Join-Path $DockerRoot "Logs\viking-annotation-test"
     DOCKER_CERTS_DIR        = Join-Path $DockerRoot "Certs"
+    # The image's org.opencontainers.image.revision label, as stack.ps1 stamps it: HEAD, -dirty when tracked
+    # files are modified.
+    STACK_SOURCE_REVISION   = $(
+        $sha = git -C $RepoRoot rev-parse HEAD 2>$null
+        if ($LASTEXITCODE -eq 0 -and $sha) {
+            "$($sha.Trim())$(if (git -C $RepoRoot status --porcelain --untracked-files=no 2>$null) { '-dirty' })"
+        } else { '' })
 }
 # The test stack has its own port, never a volume's (Deploy-AnnotationGrpc.ps1 gives volumes 5011 and up and reserves
 # 5019). The tests in WebAnnotationModel.gRPC.Tests and gRPC_Tests aim at it, and run only when the server answers

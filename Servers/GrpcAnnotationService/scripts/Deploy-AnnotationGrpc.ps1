@@ -245,6 +245,22 @@ function Get-ComposeVariables([int] $HttpsPort, [string] $EnvFilePath) {
 
 <#
 .SYNOPSIS
+    Returns the commit to stamp as the image's org.opencontainers.image.revision: HEAD of the checkout, with -dirty
+    when tracked files are modified; '' outside git. STACK_SOURCE_REVISION in the environment wins.
+.DESCRIPTION
+    Same rule as connectomes-deploy StackLib Get-SourceRevision, which stack.ps1 exports as STACK_SOURCE_REVISION.
+#>
+function Get-SourceRevision([string] $Path) {
+    if ($env:STACK_SOURCE_REVISION) { return $env:STACK_SOURCE_REVISION }
+    if (-not (Get-Command git -ErrorAction SilentlyContinue)) { return '' }
+    $sha = & git -C $Path rev-parse HEAD 2>$null
+    if ($LASTEXITCODE -ne 0 -or -not $sha) { return '' }
+    $dirty = & git -C $Path status --porcelain --untracked-files=no 2>$null
+    return "$($sha.Trim())$(if ($dirty) { '-dirty' })"
+}
+
+<#
+.SYNOPSIS
     Returns the uncommented KEY=VALUE pairs of an env file as an ordered dictionary (empty when the file is missing).
 .DESCRIPTION
     Values lose one pair of surrounding quotes; a value still holding REPLACE_WITH_ is skipped.
@@ -635,6 +651,9 @@ if ($productionTargets.Count -gt 0 -and -not $ConfirmProduction) {
 }
 
 $composeVars = Get-ComposeVariables $Port $envFull
+# The image's org.opencontainers.image.revision label, as stack.ps1 stamps it (connectomes-deploy StackLib
+# Get-SourceRevision): HEAD, with -dirty when tracked files are modified.
+$composeVars['STACK_SOURCE_REVISION'] = Get-SourceRevision $repoRoot
 Write-Host 'Compose variables:'
 $composeVars.GetEnumerator() | ForEach-Object { Write-Host "  $($_.Key)=$($_.Value)" }
 
