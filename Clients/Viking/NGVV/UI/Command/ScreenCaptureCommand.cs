@@ -27,7 +27,7 @@ namespace Viking.UI.Commands
                     MyRect = form.Rect;
 
                     double Downsample = form.Downsample;
-                    _ = ExportImageReportingErrorsAsync(form.Filename, MyRect, Parent.Section.Number, Downsample, form.IncludeOverlays);
+                    _ = ExportImageReportingErrorsAsync(form.Filename, MyRect, Parent.Section.Number, Downsample, form.IncludeOverlays, form.ScaleBar);
                 }
             }
 
@@ -38,11 +38,12 @@ namespace Viking.UI.Commands
         /// Runs the export without blocking the UI thread and shows a failure (for example a PNG that cannot be written)
         /// instead of leaving it in an unobserved task.
         /// </summary>
-        private async Task ExportImageReportingErrorsAsync(string filename, Geometry.Rectangle rect, int z, double downsample, bool includeOverlays)
+        private async Task ExportImageReportingErrorsAsync(string filename, Geometry.Rectangle rect, int z, double downsample, bool includeOverlays,
+            Viking.Common.CaptureScaleBarOptions scaleBar)
         {
             try
             {
-                await Parent.ExportImage(filename, rect, z, downsample, includeOverlays);
+                await Parent.ExportImage(filename, rect, z, downsample, includeOverlays, scaleBar);
             }
             catch (Exception ex)
             {

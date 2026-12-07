@@ -206,6 +206,54 @@ namespace Viking.Properties {
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool LastScreenshotScaleBar {
+            get {
+                return ((bool)(this["LastScreenshotScaleBar"]));
+            }
+            set {
+                this["LastScreenshotScaleBar"] = value;
+            }
+        }
+        
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool LastScreenshotScaleBarFile {
+            get {
+                return ((bool)(this["LastScreenshotScaleBarFile"]));
+            }
+            set {
+                this["LastScreenshotScaleBarFile"] = value;
+            }
+        }
+        
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool ExportFramesScaleBar {
+            get {
+                return ((bool)(this["ExportFramesScaleBar"]));
+            }
+            set {
+                this["ExportFramesScaleBar"] = value;
+            }
+        }
+        
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool ExportFramesScaleBarFile {
+            get {
+                return ((bool)(this["ExportFramesScaleBarFile"]));
+            }
+            set {
+                this["ExportFramesScaleBarFile"] = value;
+            }
+        }
+        
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
         public bool LastScreenshotUseViewersDownsampleLevel {
             get {
                 return ((bool)(this["LastScreenshotUseViewersDownsampleLevel"]));

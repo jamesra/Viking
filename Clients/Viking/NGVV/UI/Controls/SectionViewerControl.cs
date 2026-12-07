@@ -121,6 +121,12 @@ namespace Viking.UI.Controls
         public bool ShowOverlays = true;
 
         /// <summary>
+        /// False while a figure export (<see cref="ExportImage"/>) renders a tile: the viewer's scale bar is sized for one tile,
+        /// so the export adds one bar for the whole image itself (<see cref="CaptureScaleBarOptions"/>).
+        /// </summary>
+        public bool DrawScaleBarOverlay { get; private set; } = true;
+
+        /// <summary>
         /// When true, only the overlays are rendered and section images are hidden
         /// </summary>
         public bool ShowOnlyOverlays = false;
@@ -1375,8 +1381,10 @@ namespace Viking.UI.Controls
         /// <param name="MyRect">Volume-space rectangle to export.</param>
         /// <param name="Z">Section number to export.</param>
         /// <param name="Downsample">Volume-space pixels per output pixel.</param>
-        /// <param name="IncludeOverlays">True to draw annotation overlays on each tile.</param>
-        public async Task ExportImage(string Filename, Geometry.Rectangle MyRect, int Z, double Downsample, bool IncludeOverlays)
+        /// <param name="IncludeOverlays">True to draw annotation overlays on each tile (never the viewer's per-tile scale bar).</param>
+        /// <param name="ScaleBar">Where the whole image's scale bar goes; see <see cref="CaptureScaleBarOptions"/>.</param>
+        public async Task ExportImage(string Filename, Geometry.Rectangle MyRect, int Z, double Downsample, bool IncludeOverlays,
+            CaptureScaleBarOptions ScaleBar = CaptureScaleBarOptions.None)
         {
             Debug.Assert(MyRect.Left < MyRect.Right);
             Debug.Assert(MyRect.Bottom < MyRect.Top);
@@ -1391,6 +1399,7 @@ namespace Viking.UI.Controls
 
             List<Task> listTasks = [];
             int MaxActiveExports = 2;
+            string? bottomRightFile = null;
             {
                 GraphicsDevice? graphicsDevice = this.graphicsDeviceService.GraphicsDevice;
 
@@ -1409,7 +1418,10 @@ namespace Viking.UI.Controls
 
                         // Always rendered: a file of the same name may hold an older picture (taken with overlays, or before
                         // an edit), and its name does not record the overlay setting.
-                        listTasks.Add(ExportTileToFileAsync(TileScene, (float)X, (float)Y, Z, IncludeOverlays, false, tile_filename));
+                        if (iCol == plan.NumTilesX - 1 && iRow == 0)
+                            bottomRightFile = tile_filename; // row 0 is the lowest Y, the bottom of the image
+
+                        listTasks.Add(ExportTileToFileAsync(TileScene, (float)X, (float)Y, Z, IncludeOverlays, false, tile_filename, drawScaleBarOverlay: false));
 
                         await TaskChaining.DrainToAsync(listTasks, MaxActiveExports);
 
@@ -1421,7 +1433,52 @@ namespace Viking.UI.Controls
 
                 await TaskChaining.DrainToAsync(listTasks, 0);
             }
+
+            if (ScaleBar != CaptureScaleBarOptions.None)
+                AddScaleBar(Filename, bottomRightFile, plan, Downsample, ScaleBar);
         }
+
+        /// <summary>
+        /// Adds the whole image's scale bar after an export: stamped into the lower-right corner of
+        /// <paramref name="bottomRightFile"/>, at the viewer's corner margins (<see cref="ScaleBarCornerFractions"/>) of the whole
+        /// image, and/or saved beside <paramref name="filename"/> as <c>&lt;name&gt;_scalebar.png</c>. Traced and skipped when
+        /// the volume's scale is unknown.
+        /// </summary>
+        private static void AddScaleBar(string filename, string? bottomRightFile, FrameExportPlan plan, double downsample, CaptureScaleBarOptions options)
+        {
+            using System.Drawing.Bitmap? bar = State.CaptureScaleBar?.Invoke(plan.FinalImageWidth, plan.FinalImageHeight, downsample);
+            if (bar is null)
+            {
+                Trace.WriteLine("No scale bar added to the capture: the volume's scale is unknown (Measurement > Set Scale)", "Capture");
+                return;
+            }
+
+            if (options.HasFlag(CaptureScaleBarOptions.SeparateFile))
+            {
+                string barFile = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(filename) ?? "",
+                    System.IO.Path.GetFileNameWithoutExtension(filename) + "_scalebar.png");
+                bar.Save(barFile, System.Drawing.Imaging.ImageFormat.Png);
+            }
+
+            if (options.HasFlag(CaptureScaleBarOptions.OnImage) && bottomRightFile is not null)
+            {
+                // Read into memory first: a Bitmap opened from a file keeps it locked, and the file is overwritten here.
+                using System.IO.MemoryStream stream = new(System.IO.File.ReadAllBytes(bottomRightFile));
+                using System.Drawing.Image saved = System.Drawing.Image.FromStream(stream);
+                using System.Drawing.Bitmap tile = new(saved);
+                using (System.Drawing.Graphics g = System.Drawing.Graphics.FromImage(tile))
+                {
+                    int x = (int)Math.Round(tile.Width - (plan.FinalImageWidth * ScaleBarCornerFractions.X) - bar.Width);
+                    int y = (int)Math.Round(tile.Height - (plan.FinalImageHeight * ScaleBarCornerFractions.Y) - bar.Height);
+                    g.DrawImage(bar, Math.Max(0, x), Math.Max(0, y), bar.Width, bar.Height);
+                }
+
+                tile.Save(bottomRightFile, System.Drawing.Imaging.ImageFormat.Png);
+            }
+        }
+
+        /// <summary>A captured figure's scale-bar margins from its right and bottom edges, as fractions of the image (the viewer's).</summary>
+        public static readonly (double X, double Y) ScaleBarCornerFractions = (0.01, 0.05);
 
 
         /// <summary>
@@ -1600,14 +1657,14 @@ namespace Viking.UI.Controls
             }
         }
 
-        private async Task ExportTileToFileAsync(VikingXNA.Scene TileScene, float CenterX, float CenterY, int sectionNumber, bool showOverlays, bool asyncTextureLoad, string filename, CancellationToken token = default)
+        private async Task ExportTileToFileAsync(VikingXNA.Scene TileScene, float CenterX, float CenterY, int sectionNumber, bool showOverlays, bool asyncTextureLoad, string filename, CancellationToken token = default, bool drawScaleBarOverlay = true)
         {
-            var tex = await RenderSceneToTexture(TileScene, CenterX, CenterY, sectionNumber, showOverlays, asyncTextureLoad, token);
+            var tex = await RenderSceneToTexture(TileScene, CenterX, CenterY, sectionNumber, showOverlays, asyncTextureLoad, token, drawScaleBarOverlay);
             if (tex != null)
                 await tex.SaveAsync(filename, System.Drawing.Imaging.ImageFormat.Png);
         }
 
-        public async Task<RenderTarget2D> RenderSceneToTexture(VikingXNA.Scene TileScene, float CenterX, float CenterY, int Z, bool showOverlays, bool asyncTextureLoad, CancellationToken token)
+        public async Task<RenderTarget2D> RenderSceneToTexture(VikingXNA.Scene TileScene, float CenterX, float CenterY, int Z, bool showOverlays, bool asyncTextureLoad, CancellationToken token, bool drawScaleBarOverlay = true)
         {
             if (token.IsCancellationRequested)
                 return null;
@@ -1660,6 +1717,7 @@ namespace Viking.UI.Controls
                     try
                     {
                         this.ShowOverlays = showOverlays;
+                        this.DrawScaleBarOverlay = drawScaleBarOverlay;
                         Draw(TileScene, renderTargetTile);
                         //Obtain texture from renderTarget
                         graphicsDevice.SetRenderTarget(null);
@@ -1673,6 +1731,7 @@ namespace Viking.UI.Controls
                     finally
                     {
                         this.ShowOverlays = originalShowOverlays;
+                        this.DrawScaleBarOverlay = true;
                         this.Scene = originalScene;
                     }
                 }));
@@ -3392,7 +3451,7 @@ namespace Viking.UI.Controls
                     int Z = (int)Math.Round(frame.Z);
                     if (State.volume.SectionViewModels.ContainsKey(Z) == false)
                         continue;
-                    await this.ExportImage(frame.Filename, frame.Rect, Z, frame.downsample, frame.IncludeOverlay);
+                    await this.ExportImage(frame.Filename, frame.Rect, Z, frame.downsample, frame.IncludeOverlay, frame.ScaleBar);
                     progressForm.ShowProgress("Exported frame: " + frame.Filename, (double)i / (double)form.Frames.Length);
                     if (progressForm.DialogResult == DialogResult.Cancel)
                         break;

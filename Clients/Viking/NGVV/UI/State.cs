@@ -29,6 +29,11 @@ namespace Viking.UI
         /// </summary>
         public static Viking.UI.Controls.SectionViewerControl? ViewerControl => ViewerForm?.SectionControl;
 
+        /// <summary>
+        /// The scale bar of a captured figure (image width, image height, downsample → a black bar on transparent, or null when
+        /// the volume's scale is unknown). Set by the Measurement extension, which knows the scale; null without it.
+        /// </summary>
+        public static Func<int, int, double, System.Drawing.Bitmap?>? CaptureScaleBar { get; set; }
 
         public static string CurrentMode = "";
 

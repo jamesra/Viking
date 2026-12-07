@@ -19,6 +19,7 @@ gained from about 2026-10-20 on. Earlier changes are not listed.
 
 ## 1.2.111 — not yet released
 
+* **Scale bar for figures.** Capture Screen and Export Frames have two new choices: **Scale bar** draws one bar, sized for the whole image, in its lower-right corner (on the bottom-right file when a large capture is split), and **Scale bar as a separate transparent file** saves `<name>_scalebar.png`, the bar in black on a transparent background, to place anywhere in a figure. **Include overlays** no longer adds a bar to every piece of a split capture.
 * **Fix: Export Tiles no longer makes a folder named "%UserProfile%".** It starts in your user folder, and Export Frames starts in Pictures instead of Viking's own folder.
 * **Export Frames takes a pasted Ctrl+C position.** Paste `X: … Y: … Z: … DS: …` into the frame list and it fills X, Y, Z and the downsample.
 * **Fix: Capture Screen and Export Frames always draw the picture again.** A file of the same name used to be kept, so exporting again with overlays off could leave the old picture with annotations.

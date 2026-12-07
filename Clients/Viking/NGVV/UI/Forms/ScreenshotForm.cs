@@ -60,6 +60,9 @@ namespace Viking.UI.Forms
         /// 
         public bool IncludeOverlays = false;
 
+        /// <summary>Where the capture's scale bar goes, from the two Scale bar check boxes (set by OK).</summary>
+        public Viking.Common.CaptureScaleBarOptions ScaleBar = Viking.Common.CaptureScaleBarOptions.None;
+
         private readonly int _Z;
 
         public ScreenshotForm(Rectangle myRect, double Downsample, int Z)
@@ -136,6 +139,8 @@ namespace Viking.UI.Forms
 
             ScreenshotForm.LastDownsampleValue = this.Downsample;
             this.IncludeOverlays = this.checkOverlays.Checked;
+            this.ScaleBar = (this.checkScaleBar.Checked ? Viking.Common.CaptureScaleBarOptions.OnImage : Viking.Common.CaptureScaleBarOptions.None)
+                          | (this.checkScaleBarFile.Checked ? Viking.Common.CaptureScaleBarOptions.SeparateFile : Viking.Common.CaptureScaleBarOptions.None);
 
             //Write down the filename and remove the automatically appended number if needed
             ScreenshotForm.LastFileNamePrefix = StringCaptureNumberFromName(this.textFilename.Text);
