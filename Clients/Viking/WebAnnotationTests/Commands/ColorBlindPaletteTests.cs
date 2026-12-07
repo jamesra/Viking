@@ -17,7 +17,7 @@ namespace WebAnnotationTests.Commands
         public void OffKeepsTheHashedColour()
         {
             StructureObj.ColorBlindPalette = false;
-            Assert.AreEqual((uint)42L.ToString().GetHashCode() | 0xFF0707FF, StructureObj.ColorForId(42));
+            Assert.AreEqual((uint)StructureObj.StableStringHash("42") | 0xFF0707FF, StructureObj.ColorForId(42));
         }
 
         [TestMethod]
