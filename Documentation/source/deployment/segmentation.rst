@@ -44,8 +44,9 @@ Field                             Meaning
 ``mac``, ``ip``,                  macvlan only: the DHCP-reserved MAC and IP, and the name sent with the request
 ``dhcpHostname``
 ``identitySegmentationService``   Identity SegmentationService resource name (local tilesets, below)
-``cacheMaxMemoryBytes``           cap on the GPU cache of encoded tiles (server default 16 GiB); set it for a
-                                  server that shares the GPU with training
+``cacheMaxMemoryBytes``           cap on the cache's host memory: encoded tiles plus embeddings moved off the
+                                  GPU (server default 8 GiB); lower it when several model containers share one
+                                  host's RAM
 ================================  ===========================================================================
 
 How the proxy reaches a model server
