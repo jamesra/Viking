@@ -60,13 +60,18 @@ namespace Viking.Identity.Server.Standalone
                                .AddEnvironmentVariables() // last: the environment wins over a leftover user secret
                                .EnableSubstitutions("${", "}", UnresolvedVariableBehaviour.Throw);
 
-                // Configure Serilog
+                // Configure Serilog. In Docker the file goes to the mounted log folder (docker-compose-all.yml maps
+                // /var/log/supervisor/identity-standalone to <root>/Logs/<stack>/identity-standalone), as the management
+                // site does; the working folder is not mounted, so a recreated container lost the file.
+                string apiLogPath = Environment.GetEnvironmentVariable("HOSTING_ENVIRONMENT") == "Docker"
+                    ? "/var/log/supervisor/identity-standalone/IdentityServerApiLogs.json"
+                    : "IdentityServerApiLogs.json";
                 builder.Host.UseSerilog((context, services, configuration) => configuration
                     .ReadFrom.Configuration(context.Configuration)
                     .ReadFrom.Services(services)
-                    .Enrich.FromLogContext() 
-                    .WriteTo.Console() 
-                    .WriteTo.File("IdentityServerApiLogs.json", Serilog.Events.LogEventLevel.Verbose, rollingInterval: RollingInterval.Day)
+                    .Enrich.FromLogContext()
+                    .WriteTo.Console()
+                    .WriteTo.File(apiLogPath, Serilog.Events.LogEventLevel.Verbose, rollingInterval: RollingInterval.Day)
                 );
 
                 Log.Information("Starting IdentityServer {Version}...", ServiceVersion.Current);
