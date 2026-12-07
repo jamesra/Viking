@@ -1371,8 +1371,8 @@ namespace Viking.UI.Controls
         /// <summary>
         /// Exports the volume-space rectangle <paramref name="MyRect"/> of section <paramref name="Z"/> as PNG tiles next to
         /// <paramref name="Filename"/>, rendered with <see cref="Viking.Common.FrameExportPlan"/>: one tile when the frame fits, otherwise a grid
-        /// whose tile size is capped at 4096 pixels on HiDef devices and 2048 otherwise. Each tile file name appends the section, tile center,
-        /// and downsample to the base name. A tile whose file already exists is rendered again and replaced. At most two tiles render and
+        /// whose tile size is capped at 4096 pixels on HiDef devices and 2048 otherwise. The image takes exactly the typed name (a grid's
+        /// tiles add _r&lt;row&gt;c&lt;column&gt;), and <c>name.txt</c> beside it describes where it came from (<see cref="CaptureFiles"/>). A tile whose file already exists is rendered again and replaced. At most two tiles render and
         /// save at a time. May leave the viewer on section <paramref name="Z"/>: <see cref="RenderSceneToTexture"/> switches it per tile and
         /// puts back the section it saw, which with two tiles in flight can be the other tile's. The frame capture export, its caller,
         /// restores the viewed section once all frames are written.
@@ -1413,8 +1413,7 @@ namespace Viking.UI.Controls
 
                         VikingXNA.Scene TileScene = new(new Viewport(0, 0, plan.CapturedTileSizeX, plan.CapturedTileSizeY), camera);
                         TileScene.Camera.LookAt = new Vector2((float)X, (float)Y);
-                        string tile_filename = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(Filename),
-                            $"{System.IO.Path.GetFileNameWithoutExtension(Filename)}_Z{Z}_X{X}_Y{Y}_W{Width}_H{Height}_DS{Downsample}.png");
+                        string tile_filename = CaptureFiles.TileFileName(Filename, plan, iCol, iRow);
 
                         // Always rendered: a file of the same name may hold an older picture (taken with overlays, or before
                         // an edit), and its name does not record the overlay setting.
@@ -1436,6 +1435,10 @@ namespace Viking.UI.Controls
 
             if (ScaleBar != CaptureScaleBarOptions.None)
                 AddScaleBar(Filename, bottomRightFile, plan, Downsample, ScaleBar);
+
+            System.IO.File.WriteAllText(CaptureFiles.DescriptionFileName(Filename),
+                CaptureFiles.Description(Filename, plan, MyRect.Center.X, MyRect.Center.Y, MyRect.Width, MyRect.Height, Z, Downsample,
+                    State.VolumePixelSize?.Invoke()));
         }
 
         /// <summary>

@@ -47,6 +47,7 @@ namespace MeasurementExtension
                 return false;
 
             Viking.UI.State.CaptureScaleBar = CaptureScaleBar.Create;
+            Viking.UI.State.VolumePixelSize = () => ScaleKnown ? (UnitsPerPixel, UnitOfMeasure.ToString()) : null;
 
             if (GetScaleFromXML(volume.VolumeElement))
                 return true;
