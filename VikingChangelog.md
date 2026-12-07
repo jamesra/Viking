@@ -19,6 +19,7 @@ gained from about 2026-10-20 on. Earlier changes are not listed.
 
 ## 1.2.111 — not yet released
 
+* **Merge Structures explains a shared link.** When both structures are linked to the same structure (duplicate ribbons linked to the same postsynapses, for example), the server cannot merge them. Viking now names the shared partners and says to delete the merged structure's link to each, instead of showing a general merge error.
 * **Reset to Defaults gives a new install's values.** In Viewer Preferences: 4 section numbers, acceleration 1, opacity 1, minimum opacity 0.3, the default motion settings, tile sort interval 500 ms. In Annotation Preferences: segmentation point radius 8, polygon point radius 10.
 * **Scale bar label fits.** The measurement scale bar grows until its label fits inside it.
 * **Pen Mode "to line" buttons name their location**, as the "to polygon" buttons do.

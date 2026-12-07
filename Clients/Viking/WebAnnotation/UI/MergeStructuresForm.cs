@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using WebAnnotationModel;
@@ -55,6 +57,24 @@ namespace WebAnnotation.UI
                 return;
             }
 
+            StructureObj keep = await Store.Structures.GetObjectByID(KeepID);
+            StructureObj merge = await Store.Structures.GetObjectByID(MergeID);
+            if (keep is not null && merge is not null)
+            {
+                long[] shared = SharedLinkPartners(KeepID, MergeID,
+                    keep.LinksCopy.Select(l => (l.SourceID, l.TargetID)),
+                    merge.LinksCopy.Select(l => (l.SourceID, l.TargetID)));
+                if (shared.Length > 0)
+                {
+                    MessageBox.Show(
+                        $"Structures #{KeepID} and #{MergeID} are both linked to {string.Join(", ", shared.Select(id => "#" + id))}. " +
+                        $"The server cannot merge them while #{MergeID} has its own copy of those links. " +
+                        $"Delete #{MergeID}'s link to each of them, then merge again.",
+                        "Merge Structures", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+            }
+
             try
             {
                 await Store.Structures.Merge(KeepID, MergeID);
@@ -65,6 +85,23 @@ namespace WebAnnotation.UI
                 return;
             }
             Close();
+        }
+
+        /// <summary>
+        /// Partners that both structures link to in the same direction. MergeStructures re-points the merged structure's
+        /// links to the kept one, and the unique (SourceID, TargetID) constraint on StructureLink then fails the whole
+        /// merge with only a generic error (Docs RC, 2026-12-06: RC1 ribbons 40654 and 125090 of cell 595).
+        /// </summary>
+        internal static long[] SharedLinkPartners(long keepID, long mergeID,
+            IEnumerable<(long Source, long Target)> keepLinks, IEnumerable<(long Source, long Target)> mergeLinks)
+        {
+            var keepSet = new HashSet<(long, long)>(keepLinks);
+            return [.. mergeLinks
+                .Select(l => l.Source == mergeID ? (Source: keepID, l.Target) : l.Target == mergeID ? (l.Source, Target: keepID) : l)
+                .Where(moved => keepSet.Contains(moved) && moved.Source != moved.Target)
+                .Select(moved => moved.Source == keepID ? moved.Target : moved.Source)
+                .Distinct()
+                .OrderBy(id => id)];
         }
 
         private void btnCancel_Click(object sender, EventArgs e) => Close();
