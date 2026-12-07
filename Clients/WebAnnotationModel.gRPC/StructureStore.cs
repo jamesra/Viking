@@ -105,15 +105,22 @@ namespace WebAnnotationModel.gRPC
 
         /// <summary>
         /// Asks the server how many locations the structure has and, when there are none, deletes the structure on the server.
-        /// Does not touch the local cache. Server errors propagate, including a failed delete.
+        /// Does not touch the local cache. Server errors propagate, including a failed delete. A structure with child structures
+        /// is kept: the database refuses to delete a parent (FK_Structure_Structure has no cascade).
         /// </summary>
         public async Task TryRemoveIfOrphan(long ID)
         {
             var client = StructureClientFactory.GetOrCreate();
             var numLocs = await NumberOfLocations(ID);
-            
+
             if (numLocs == 0)
             {
+                if ((await client.GetChildStructures(ID)).Any())
+                {
+                    Trace.WriteLine($"Keeping structure without locations, it has child structures: {ID}", "WebAnnotation");
+                    return;
+                }
+
                 try
                 {
                     await client.Delete(ID, CancellationToken.None);
