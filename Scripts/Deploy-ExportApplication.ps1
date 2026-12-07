@@ -111,7 +111,8 @@ if ([string]::IsNullOrEmpty($RootFolder)) {
     try {
         $DefaultSite = Get-Website | Where-Object { $_.Name -eq "Default Web Site" } | Select-Object -First 1
         if ($DefaultSite) {
-            $RootFolder = $DefaultSite.PhysicalPath
+            # IIS's own default is %SystemDrive%\inetpub\wwwroot; expand it so the path works on disk.
+            $RootFolder = [Environment]::ExpandEnvironmentVariables($DefaultSite.PhysicalPath)
             Write-Host "Using IIS Default Web Site root: $RootFolder"
         } else {
             # Fall back to standard IIS root
@@ -192,7 +193,7 @@ $SiteName = $null
 # Get all IIS sites and find which one contains our parent folder
 $Sites = Get-Website
 foreach ($Site in $Sites) {
-    $PhysicalPath = $Site.PhysicalPath.TrimEnd('\')
+    $PhysicalPath = [Environment]::ExpandEnvironmentVariables($Site.PhysicalPath).TrimEnd('\')
     if ($ParentFolder.StartsWith($PhysicalPath, [StringComparison]::OrdinalIgnoreCase)) {
         $SiteName = $Site.Name
         # The Export application's name relative to the site root, e.g. "RC1/Export". Every IIS call below uses

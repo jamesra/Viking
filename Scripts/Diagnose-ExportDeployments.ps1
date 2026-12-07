@@ -277,17 +277,23 @@ foreach ($app in $exportApps) {
             $subPath = Join-Path $targetRoot $sub
             if (-not (Test-Path $subPath)) { New-Item -ItemType Directory -Path $subPath -Force | Out-Null }
         }
-        foreach ($payload in @("Content", "Resources")) {
-            $src = Join-Path $BinariesFolder $payload
-            if (Test-Path $src) { Copy-Item -Path $src -Destination $targetRoot -Recurse -Force }
-        }
-
         # web.config must launch the binaries from the shared folder while the content root stays local.
         # An existing web.config keeps its arguments: a test set (/<volume>Test/Export) runs the Debug
-        # binaries on purpose, and must not be moved onto -BinariesFolder.
+        # binaries on purpose, and must not be moved onto -BinariesFolder. Content and Resources come from
+        # the same folder as the DLL the application runs, so a test set gets the Debug copies.
         $srcWebConfig = Join-Path $BinariesFolder "web.config"
         $dstWebConfig = Join-Path $targetRoot "web.config"
         $newWebConfig = (Test-Path $srcWebConfig) -and -not (Test-Path $dstWebConfig)
+        $appBinaries = $BinariesFolder
+        if (-not $newWebConfig -and (Test-Path $dstWebConfig)) {
+            $m = [regex]::Match((Get-Content $dstWebConfig -Raw), 'arguments="([^"]+\.dll)"')
+            if ($m.Success) { $appBinaries = Split-Path $m.Groups[1].Value -Parent }
+        }
+        foreach ($payload in @("Content", "Resources")) {
+            $src = Join-Path $appBinaries $payload
+            if (Test-Path $src) { Copy-Item -Path $src -Destination $targetRoot -Recurse -Force }
+        }
+
         if ($newWebConfig) {
             Copy-Item -Path $srcWebConfig -Destination $dstWebConfig -Force
         }
@@ -315,13 +321,14 @@ foreach ($app in $exportApps) {
             $s | ConvertTo-Json -Depth 10 | Set-Content -Path $dstSettings -Force
         }
 
-        # One application per pool, with no managed runtime.
+        # One application per pool, with no managed runtime. An existing pool is not reconfigured: it may
+        # host other applications; a wrong runtime on it is reported above as pool-runtime.
         if (-not (Test-Path "IIS:\AppPools\$dedicatedPool")) {
-            New-WebAppPool -Name $dedicatedPool -Force | Out-Null
+            New-WebAppPool -Name $dedicatedPool | Out-Null
+            Set-WebConfigurationProperty -PSPath 'MACHINE/WEBROOT/APPHOST' `
+                -Filter "system.applicationHost/applicationPools/add[@name='$dedicatedPool']" `
+                -Name "managedRuntimeVersion" -Value "" -ErrorAction SilentlyContinue
         }
-        Set-WebConfigurationProperty -PSPath 'MACHINE/WEBROOT/APPHOST' `
-            -Filter "system.applicationHost/applicationPools/add[@name='$dedicatedPool']" `
-            -Name "managedRuntimeVersion" -Value "" -ErrorAction SilentlyContinue
 
         $appcmdErrors = @()
         if (Test-Path $appcmd) {

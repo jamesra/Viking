@@ -157,6 +157,12 @@ foreach ($a in $Action) {
             Assert-Setting 'DeployRoot' $DeployRoot 'VIKING_IIS_DEPLOY_ROOT'
             Assert-Setting 'UrlBase' $UrlBase 'VIKING_IIS_URL_BASE or VIKING_HOSTNAME_WEBSVC'
             if (-not $Volume) { throw 'No volumes. Pass -Volume RC1,RC2 or set VIKING_IIS_VOLUMES.' }
+            # Each web.config's arguments= is this folder's DataExport.dll, which IIS loads locally. A UNC
+            # path (the example VIKING_IIS_DEPLOY_ROOT is one, for -Action Annotation from the build
+            # machine) would make every Export application load its DLL over the network.
+            if ($ExportSourceFolder -like '\\*') {
+                throw "ExportSourceFolder '$ExportSourceFolder' is a UNC path. -Action Export runs on the IIS host: pass -ExportSourceFolder (or VIKING_IIS_EXPORT_SOURCE) as the local path, e.g. C:\Services\Release\Export."
+            }
             $script = Join-Path $repo 'Scripts\Deploy-ExportApplication.ps1'
             foreach ($v in $Volume) {
                 if ($PSCmdlet.ShouldProcess($v, 'Deploy DataExport application')) {
