@@ -90,9 +90,32 @@ namespace WebAnnotationModel
         /// Packed ARGB for a cell, stable for one structure id. Location views, segmentation, and autoseg call this so a cell and its mask share one hue. The mask forces opaque alpha and a little blue so a zero hash stays visible.
         /// With <see cref="ColorBlindPalette"/> on, the same hash picks one of the <see cref="OkabeItoColors"/>.
         /// </summary>
+        /// <summary>
+        /// .NET Framework's 64-bit <c>string.GetHashCode</c>, written out so a cell's colour is the same in every process and on
+        /// every runtime. Viking (x64, net48) has always coloured cells with it; on .NET Core and later the built-in hash is
+        /// randomised per process, which gave the gRPC client new colours each session.
+        /// </summary>
+        public static int StableStringHash(string text)
+        {
+            unchecked
+            {
+                int hash1 = 5381;
+                int hash2 = hash1;
+                for (int i = 0; i < text.Length; i += 2)
+                {
+                    hash1 = ((hash1 << 5) + hash1) ^ text[i];
+                    if (i + 1 >= text.Length)
+                        break;
+                    hash2 = ((hash2 << 5) + hash2) ^ text[i + 1];
+                }
+
+                return hash1 + (hash2 * 1566083941);
+            }
+        }
+
         public static uint ColorForId(long structureId)
         {
-            int hash = structureId.ToString().GetHashCode();
+            int hash = StableStringHash(structureId.ToString(System.Globalization.CultureInfo.InvariantCulture));
             if (!ColorBlindPalette)
                 return (uint)hash | 0xFF0707FF;
 

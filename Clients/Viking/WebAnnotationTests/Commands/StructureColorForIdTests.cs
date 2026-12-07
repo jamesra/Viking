@@ -12,6 +12,26 @@ namespace WebAnnotationTests.Commands
     [TestClass]
     public class StructureColorForIdTests
     {
+        /// <summary>The written-out hash is .NET Framework's 64-bit string hash, so Net4.8 users keep their colours.</summary>
+        [TestMethod]
+        public void StableStringHash_MatchesNetFramework64BitHash()
+        {
+            if (!System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription.StartsWith(".NET Framework") || !System.Environment.Is64BitProcess)
+                Assert.Inconclusive("Only .NET Framework x64 has the reference hash.");
+
+            foreach (string id in new[] { "", "1", "42", "180", "1281873", "9223372036854775807", "-5" })
+                Assert.AreEqual(id.GetHashCode(), StructureObj.StableStringHash(id), id);
+        }
+
+        /// <summary>Fixed values, so a runtime with a randomised string hash still gets the same colour every session.</summary>
+        [TestMethod]
+        public void StableStringHash_IsFixed()
+        {
+            // Values of .NET Framework x64 "42".GetHashCode() and "180".GetHashCode() (checked by the test above on net48).
+            Assert.AreEqual(-1063954652, StructureObj.StableStringHash("42"));
+            Assert.AreEqual(-251703787, StructureObj.StableStringHash("180"));
+        }
+
         [TestMethod]
         public void ColorForId_SameIdIsStableAndDifferentIdsDiffer()
         {
