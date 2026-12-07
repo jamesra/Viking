@@ -38,7 +38,7 @@ Contents
 .. toctree::
    :maxdepth: 2
 
-   User Documentation <Client/toctree>
+   User Documentation <client/toctree>
    Exporting Data <export/toctree>
    Developer Documentation <developerdocs/toctree>
    Server Operation Documentation <server/toctree>
