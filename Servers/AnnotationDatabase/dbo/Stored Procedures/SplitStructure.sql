@@ -53,8 +53,15 @@
 				THROW 50000, N'The split structure is connected to the entire keep cell.  Break a location link to create two subgraphs and try again', 1;
 
 			--We have built the list of annotations to be used for the old and new structure.  Create a new structure for the split and capture the ID
+			--The new structure's Notes record the split, after any notes copied from the kept structure (DBVersion 110).
+			--SplitStructure gets no user name from its callers, so the line names the SQL login that ran it.
+			DECLARE @SplitLine nvarchar(400) = '*****SPLIT FROM ' + CONVERT(nvarchar(80), @KeepStructureID)
+				+ ' at ' + CONVERT(nvarchar(19), getutcdate(), 120) + ' UTC by SQL login ' + ISNULL(SUSER_SNAME(), N'unknown') + '*****'
+
 			INSERT INTO Structure (TypeID, Notes, Verified, Tags, Confidence, ParentID, Created, Label, Username, LastModified)
-				SELECT TypeID, Notes, Verified, Tags, Confidence, ParentID, Created, Label, Username, LastModified from Structure S where
+				SELECT TypeID,
+					CASE WHEN Notes IS NULL OR Notes = N'' THEN @SplitLine ELSE Notes + CHAR(13) + CHAR(10) + @SplitLine END,
+					Verified, Tags, Confidence, ParentID, Created, Label, Username, LastModified from Structure S where
 					S.ID = @KeepStructureID
 			set @SplitStructureID = SCOPE_IDENTITY()
 

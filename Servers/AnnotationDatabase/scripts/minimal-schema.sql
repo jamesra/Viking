@@ -481,8 +481,14 @@ BEGIN
         IF (SELECT COUNT(*) FROM #LocationsInKeepSubGraph) = 0
             THROW 50000, N''The split structure is connected to the entire keep cell. Break a location link to create two subgraphs and try again'', 1;
 
+        -- The new structure''s Notes record the split (DBVersion 110); the procedure gets no user name, so it names the SQL login.
+        DECLARE @SplitLine nvarchar(400) = ''*****SPLIT FROM '' + CONVERT(nvarchar(80), @KeepStructureID)
+            + '' at '' + CONVERT(nvarchar(19), getutcdate(), 120) + '' UTC by SQL login '' + ISNULL(SUSER_SNAME(), N''unknown'') + ''*****'';
+
         INSERT INTO dbo.Structure (TypeID, Notes, Verified, Tags, Confidence, ParentID, Created, Label, Username, LastModified)
-        SELECT TypeID, Notes, Verified, Tags, Confidence, ParentID, Created, Label, Username, LastModified
+        SELECT TypeID,
+            CASE WHEN Notes IS NULL OR Notes = N'''' THEN @SplitLine ELSE Notes + CHAR(13) + CHAR(10) + @SplitLine END,
+            Verified, Tags, Confidence, ParentID, Created, Label, Username, LastModified
         FROM dbo.Structure WHERE ID = @KeepStructureID;
         SET @SplitStructureID = SCOPE_IDENTITY();
 
