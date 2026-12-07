@@ -683,7 +683,7 @@ namespace WebAnnotationModel
             get
             {
 
-                _Attributes ??= ObjAttribute.Parse(Data.AttributesXml);
+                _Attributes ??= ObjAttribute.Parse(Data.AttributesXml, "location", Data.ID);
 
                 return _Attributes;
             }

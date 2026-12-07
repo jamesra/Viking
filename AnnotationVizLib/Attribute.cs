@@ -81,20 +81,52 @@ namespace AnnotationVizLib
         /// </summary>
         /// <param name="serverXml"></param>
         /// <returns></returns>
-        public static List<ObjAttribute> Parse(string serverXml)
+        /// <param name="kind">What carries the tags ("location", "structure", ...), for the log line.</param>
+        /// <param name="id">Its ID, for the log line.</param>
+        /// <remarks>
+        /// The Tags column is SQL xml, which also stores fragments and text (RC1 location 591402 holds ";"). Tags that
+        /// cannot be read are treated as no tags, and the object is traced once, so one bad row cannot fail an export.
+        /// </remarks>
+        public static List<ObjAttribute> Parse(string serverXml, string kind = null, long? id = null)
         {
             if (serverXml is null)
                 return [];
 
-            if (serverXml.StartsWith("<"))
+            try
             {
-                return ObjAttribute.FromXml(serverXml);
+                return serverXml.StartsWith("<")
+                    ? ObjAttribute.FromXml(serverXml)
+                    : ObjAttribute.TagStringsToList(serverXml.Split(';'));
             }
-            else
+            catch (XmlException e)
             {
-                return ObjAttribute.TagStringsToList(serverXml.Split(';'));
+                LogUnreadableOnce(kind, id, e.Message);
+                return [];
+            }
+        }
+
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> loggedUnreadable = new();
+
+        private static void LogUnreadableOnce(string kind, long? id, string reason)
+        {
+            string who = id.HasValue ? $"{kind ?? "object"} {id.Value}" : (kind ?? "an object without an ID");
+            if (loggedUnreadable.TryAdd(who, 0))
+                System.Diagnostics.Trace.TraceWarning($"Ignoring unreadable tags on {who}: {reason}");
+        }
+
+        /// <summary>
+        /// Name to value; a name listed twice keeps its first value instead of throwing.
+        /// </summary>
+        public static Dictionary<string, string> ToDictionary(IEnumerable<ObjAttribute> attributes)
+        {
+            Dictionary<string, string> dict = [];
+            foreach (ObjAttribute a in attributes)
+            {
+                if (a.Name is not null && !dict.ContainsKey(a.Name))
+                    dict.Add(a.Name, a.Value);
             }
 
+            return dict;
         }
 
         private static List<ObjAttribute> FromXml(string XMLString)
@@ -113,9 +145,9 @@ namespace AnnotationVizLib
         /// </summary>
         /// <param name="xml"></param>
         /// <returns></returns>
-        public static string AttributesToString(string xml)
+        public static string AttributesToString(string xml, string kind = null, long? id = null)
         {
-            List<ObjAttribute> listAttribs = [.. ObjAttribute.Parse(xml).Where(a => !string.IsNullOrEmpty(a.Name))];
+            List<ObjAttribute> listAttribs = [.. ObjAttribute.Parse(xml, kind, id).Where(a => !string.IsNullOrEmpty(a.Name))];
 
             StringBuilder sb = new();
             bool FirstRow = true;
@@ -141,7 +173,12 @@ namespace AnnotationVizLib
             List<ObjAttribute> listAttrib = [];
             foreach (XElement attribElem in structureElem.Elements("Attrib"))
             {
-                ObjAttribute a = new(attribElem.Attribute("Name").Value);
+                // An Attrib without a Name is skipped rather than throwing.
+                XAttribute name = attribElem.Attribute("Name");
+                if (name is null)
+                    continue;
+
+                ObjAttribute a = new(name.Value);
                 if (attribElem.Attribute("Value") != null)
                 {
                     a.Value = attribElem.Attribute("Value").Value;

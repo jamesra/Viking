@@ -17,7 +17,7 @@ namespace AnnotationVizLib.OData
 
         public ulong? ParentID => (ulong?)type.ParentID;
 
-        public string[] Tags => [.. ObjAttribute.Parse(type.Tags).Select(a => a.ToString())];
+        public string[] Tags => [.. ObjAttribute.Parse(type.Tags, "structure type", type.ID).Select(a => a.ToString())];
 
         public bool Equals(IStructureTypeReadOnly other)
         {

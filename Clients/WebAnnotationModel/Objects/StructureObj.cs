@@ -148,7 +148,7 @@ namespace WebAnnotationModel
         {
             get
             {
-                _AttributesCache ??= [.. ObjAttribute.Parse(Data.AttributesXml)];
+                _AttributesCache ??= [.. ObjAttribute.Parse(Data.AttributesXml, "structure", Data.ID)];
                 return _AttributesCache;
             }
             set

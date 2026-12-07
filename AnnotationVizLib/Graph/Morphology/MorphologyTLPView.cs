@@ -61,8 +61,8 @@ namespace AnnotationVizLib
             NodeAttribs.Add("OffEdge", node.Location.OffEdge ? "true" : "false");
             NodeAttribs.Add("Untraceable", node.Location.IsUntraceable ? "true" : "false");
             NodeAttribs.Add("Vericosity Cap", node.Location.IsVericosityCap ? "true" : "false");
-            NodeAttribs.Add("StructureTags", ObjAttribute.AttributesToString(node.Graph.structure.TagsXML));
-            NodeAttribs.Add("Tags", ObjAttribute.AttributesToString(node.Location.TagsXml));
+            NodeAttribs.Add("StructureTags", ObjAttribute.AttributesToString(node.Graph.structure.TagsXML, "structure", (long)node.Graph.structure.ID));
+            NodeAttribs.Add("Tags", ObjAttribute.AttributesToString(node.Location.TagsXml, "location", (long)node.Location.ID));
 
             NodeAttribs.Add("StructureURL", ODataLinkBuilder.Location(this.VolumeURL, node.Location.ID));
 

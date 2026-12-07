@@ -6,7 +6,7 @@ namespace AnnotationVizLib.WCFClient
 {
     static class WCFLocationExtensions
     {
-        public static List<ObjAttribute> Attributes(this Location loc) => ObjAttribute.Parse(loc.AttributesXml);
+        public static List<ObjAttribute> Attributes(this Location loc) => ObjAttribute.Parse(loc.AttributesXml, "location", loc.ID);
 
         /// <summary>
         /// True when the location carries the varicosity cap tag. Viking writes "Varicosity Cap"; the misspelling

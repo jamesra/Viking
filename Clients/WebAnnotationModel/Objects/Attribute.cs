@@ -80,21 +80,32 @@ namespace WebAnnotationModel
         /// </summary>
         /// <param name="serverXml"></param>
         /// <returns></returns>
-        public static List<ObjAttribute> Parse(string serverXml)
+        /// <remarks>
+        /// The Tags column is SQL xml, which also stores fragments and text (RC1 location 591402 holds ";"). Tags that cannot
+        /// be read are treated as no tags and traced once per object, so one bad row cannot fail drawing or a refresh
+        /// (same rule as AnnotationVizLib's ObjAttribute.Parse, Viking dev 9b2ffc1b).
+        /// </remarks>
+        public static List<ObjAttribute> Parse(string serverXml, string kind = null, long? id = null)
         {
             if (serverXml is null)
                 return [];
 
-            if (serverXml.StartsWith("<"))
+            try
             {
-                return ObjAttribute.FromXml(serverXml);
+                return serverXml.StartsWith("<")
+                    ? ObjAttribute.FromXml(serverXml)
+                    : ObjAttribute.TagStringsToList(serverXml.Split(';'));
             }
-            else
+            catch (System.Xml.XmlException e)
             {
-                return ObjAttribute.TagStringsToList(serverXml.Split(';'));
+                string who = id.HasValue ? $"{kind ?? "object"} {id.Value}" : (kind ?? "an object without an ID");
+                if (LoggedUnreadable.TryAdd(who, 0))
+                    System.Diagnostics.Trace.TraceWarning($"Ignoring unreadable tags on {who}: {e.Message}");
+                return [];
             }
-
         }
+
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> LoggedUnreadable = new();
 
         private static List<ObjAttribute> FromXml(string XMLString)
         {
