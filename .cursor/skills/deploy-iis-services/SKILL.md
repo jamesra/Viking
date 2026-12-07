@@ -33,12 +33,21 @@ Use PowerShell for the UNC paths (Git Bash `ls //host/share` fails).
 ```
 Services\
   Release\  OData\  AnnotationService\  Export\      <- what the volume apps run (RC1 uses Release)
-  Debug\    OData\  AnnotationService\  Export\      <- the test sets (/RC1Test, /RC2Test) where they use Debug
+  Debug\    OData\  AnnotationService\  Export\      <- some test apps (see below)
   Sites\RC1\                                         <- empty; the live per-volume folders are C:\inetpub\wwwroot\<volume>
   _<service>-<config>-backup-<yyyyMMdd-HHmmss>\      <- backups taken before each deploy
 ```
 
 Always deploy **both** Debug and Release builds, each to its own folder.
+
+Who runs Debug (applicationHost.config, 2026-12-07): OData `/RC1Test/OData`; Export `/RC1Test/Export` and
+`/RC1Empty/Export`; Annotation `/Neitz`, `/NeitzTemporalMonkeyDebug`, `/NeitzTemporalMonkeyTokenTest` and the
+`/Neitz*/Annotation2` apps. Everything else, including all of `/RC2Test`, runs Release. To re-check, read
+`\\OPR-MARC-WEBSV2\C$\Windows\System32\inetsrv\config\applicationHost.config` (readable over the share).
+
+**Disk space.** The host's C: was down to 80 MB free on 2026-12-07 and robocopy failed with ERROR 112. Check
+`cmd /c dir \\OPR-MARC-WEBSV2\C$\` before backing up: one round of backups takes about 3 GB (Export Release alone
+1.2 GB). If space is short, move this deploy's Export backups to `D:\Backups\OPR-MARC-WEBSV2` and say so.
 
 | Service | Project | Build | Output to copy | Target | Keep on target (never overwrite) | Check |
 |---|---|---|---|---|---|---|
@@ -68,6 +77,12 @@ assembly's types with `System.Reflection.Metadata`) rather than trusting a times
 
 ## 3. Compare before copying
 
+0. **Database version.** The volume databases lag the dev script (RC1 at DBVersion 83, RC2 at 85 on 2026-12-07;
+   dev goes past 110). Grep the service and `ConnectomeDataModel` for procedures, functions, tables and columns
+   added after the oldest volume's version in `Servers/SQL/DatabaseCreateUpdate/CreateUpdateDatabase.sql`, and
+   compare with the build that is deployed now (its commit is in the DLL's ProductVersion). Don't deploy a build that
+   needs objects those databases lack.
+
 For each config, in PowerShell:
 
 1. **Binding redirects** (net48 services): the server's `Web.config` is kept, so its `<runtime>` redirects must
@@ -94,6 +109,31 @@ $global:LASTEXITCODE = 0
   the source contains them (Export's publish output has its own `web.config` and `appsettings.json`).
 - robocopy exit codes 0-7 are success (1 copied, 2 extra files on target, 3 both); 8 or more is failure.
 - Copying into `bin` recycles the application; the first requests after a deploy can fail while it starts.
+- Annotation: the build output holds its own `web.config`; copy with `/XF web.config webText.config`.
+- Export runs in-process (ANCM), so `DataExport.dll` is locked while any Export app runs. Write `app_offline.htm`
+  into every app folder whose `web.config` names that config's DLL (`C:\inetpub\wwwroot\<volume>\Export`, found by
+  `Select-String -SimpleMatch 'C:\Services\<Config>\Export\DataExport.dll'`), wait until the DLL opens for write,
+  copy with `/XF web.config appsettings*.json /XD logs Output Resources`, then delete every `app_offline.htm` in a
+  `finally`. No admin rights needed.
+- The server `appsettings.json` has no `Corrections` section, so Morphology exports are uncorrected (a blank
+  `Corrections:StosGroup` applies no correction, by design).
+
+## 4a. No error detail to clients (James, 2026-12-07, #220)
+
+The server configs were changed so clients get short error messages and errors are logged on the server. Keep
+them that way; a config copied from the repo or an old backup must not bring these back:
+
+- Every volume root `C:\inetpub\wwwroot\<volume>\web.config` and both OData `Web.config`s: `customErrors
+  mode="RemoteOnly"` (never `Off`). The OData apps inherit from the volume root as well.
+- Annotation `web.config` (Release and Debug): `includeExceptionDetailInFaults="false"`, `messageLogging` all
+  `false`, no `System.ServiceModel.MessageLogging` listener, and a `System.ServiceModel` source at `Warning` writing
+  `C:\Logs\WCFAnnotation-<Config>-errors.svclog` (errors only, no message bodies).
+- No Failed Request Tracing rules (`<traceFailedRequests>` `<add path="*">`) in any of these files.
+- Export: `ASPNETCORE_ENVIRONMENT=Production` in every Export `web.config`.
+
+Check after a deploy: a bad `$filter` on `/RC1/OData/Structures` answers 400 with only a message, and
+`/RC1/OData/ResidualFieldLocations(MinLocations=3)` (RC1 lacks that DBVersion 84 procedure) answers 500
+"An error has occurred." with no `innererror`.
 
 ## 5. Verify
 
