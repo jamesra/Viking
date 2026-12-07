@@ -19,6 +19,8 @@ gained from about 2026-10-20 on. Earlier changes are not listed.
 
 ## 1.2.111 — not yet released
 
+* **Lists sort by value.** Clicking a list column sorts dates by date and numbers inside names (IDs) as numbers, not as text.
+* **Pen Input window** is titled "Pen Input" and opens at the main viewer's position and zoom instead of the whole section.
 * **Fix: Section > Channel.** A channel with only one mosaic can be chosen from the menu again.
 * **Fix: Show Stos Mesh point numbers.** Every control and mapped point is numbered again; an unseen legend had overwritten two of the numbers.
 * **Show Tile Mesh** labels each tile with its file name instead of its full storage address.

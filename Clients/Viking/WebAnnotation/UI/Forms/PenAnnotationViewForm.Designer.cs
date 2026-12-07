@@ -56,7 +56,7 @@ namespace WebAnnotation.UI.Forms
             this.ClientSize = new System.Drawing.Size(800, 450);
             this.Controls.Add(this.SectionView);
             this.Name = "PenAnnotationViewForm";
-            this.Text = "PenAnnotationViewForm";
+            this.Text = "Pen Input";
             this.ResumeLayout(false);
 
         }

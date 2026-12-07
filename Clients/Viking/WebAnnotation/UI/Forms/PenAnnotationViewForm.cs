@@ -28,6 +28,21 @@ namespace WebAnnotation.UI.Forms
             InitializeComponent();
 
             SectionView.Section = section;
+            MatchMainViewer();
+        }
+
+        /// <summary>
+        /// Opens on the main viewer's position and zoom instead of the designer's downsample 256, which showed the whole
+        /// section (Docs RC, 2026-12-06).
+        /// </summary>
+        private void MatchMainViewer()
+        {
+            Viking.UI.Controls.SectionViewerControl? main = Viking.UI.State.ViewerControl;
+            if (main is null)
+                return;
+
+            SectionView.Camera.LookAt = main.Camera.LookAt;
+            SectionView.Camera.Downsample = main.Camera.Downsample;
         }
 
         /// <summary>
@@ -53,6 +68,7 @@ namespace WebAnnotation.UI.Forms
             else
             {
                 form.Section = section;
+                form.MatchMainViewer();
             }
 
             form.WindowState = FormWindowState.Maximized;
