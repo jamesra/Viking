@@ -25,19 +25,31 @@ namespace Viking.UI.WPF.Forms
         public const double MaxAcceleration = 100.0;
 
         /// <summary>
+        /// Default number of section numbers shown above and below the current section.
+        /// </summary>
+        /// <remarks>
+        /// This and the other <c>Default*</c> overlay and PID values are what Reset to Defaults restores. They must equal
+        /// the <c>DefaultSettingValueAttribute</c> in VikingCore's Settings.Designer.cs, which is what a new install starts
+        /// with: VikingCore is a library, so .NET never reads its app.config (VikingCore.dll.config). Settings.settings and
+        /// that app.config are kept equal too; <c>ViewerPreferencesDialogViewModelTests</c> checks that all four agree.
+        /// The count was briefly 25 (1.2.142 to 1.2.144), which drew the wheel's numbers about six times smaller.
+        /// </remarks>
+        public const int DefaultSectionNumberOverlayCount = 4;
+
+        /// <summary>
         /// Default acceleration value
         /// </summary>
-        public const double DefaultAcceleration = 50;
+        public const double DefaultAcceleration = 1.0;
 
         /// <summary>
         /// Default opacity value
         /// </summary>
-        public const double DefaultOpacity = 0.7;
+        public const double DefaultOpacity = 1.0;
 
         /// <summary>
         /// Default minimum opacity for non-center section numbers (0 to 0.8)
         /// </summary>
-        public const double DefaultMinOpacityNonCenter = 0.5;
+        public const double DefaultMinOpacityNonCenter = 0.3;
         public const double MaxMinOpacityNonCenter = 0.8;
 
         /// <summary>
@@ -52,19 +64,19 @@ namespace Viking.UI.WPF.Forms
         public const double MaxCenterMagnification = 4.0;
 
         // PID Parameter Defaults and Ranges
-        public const double DefaultPidProportionalGain = 2500.0;
+        public const double DefaultPidProportionalGain = 500.0;
         public const double MinProportionalGain = 0.1;
         public const double MaxProportionalGain = 3000;
-        public const double DefaultPidDerivativeGain = 4500;
+        public const double DefaultPidDerivativeGain = 300;
         public const double MinDerivativeGain = 1.0;
         public const double MaxDerivativeGain = 10000;
-        public const double DefaultPidIntegralGain = 40;
+        public const double DefaultPidIntegralGain = 0.01;
         public const double MinIntegralGain = 0.0;
         public const double MaxIntegralGain = 100;
         public const double DefaultPidVelocityThreshold = 0.01;
         public const double MinVelocityThreshold = 0.001;
         public const double MaxVelocityThreshold = 0.1;
-        public const double DefaultPidPositionThreshold = 0.02;
+        public const double DefaultPidPositionThreshold = 0.01;
         public const double MinPositionThreshold = 0.001;
         public const double MaxPositionThreshold = 0.1;
 
@@ -75,7 +87,7 @@ namespace Viking.UI.WPF.Forms
         public const int DefaultMinTexturesToLoadFromQueue = 3;
         public const int MinMinTexturesToLoadFromQueue = 1;
         public const int MaxMinTexturesToLoadFromQueue = 100;
-        public const int DefaultVisibleTileSortIntervalMs = 1000;
+        public const int DefaultVisibleTileSortIntervalMs = 500;
         public const int MinVisibleTileSortIntervalMs = 200;
         public const int MaxVisibleTileSortIntervalMs = 10000;
         /// <summary>
@@ -612,7 +624,7 @@ namespace Viking.UI.WPF.Forms
         public void ResetToDefaults()
         {
             SectionNumberOverlayEnabled = true;
-            SectionNumberOverlayCount = 25;
+            SectionNumberOverlayCount = DefaultSectionNumberOverlayCount;
             SectionNumberOverlayAcceleration = DefaultAcceleration;
             SectionNumberOverlayEdge = "Left";
             SectionNumberOverlayOpacity = DefaultOpacity;

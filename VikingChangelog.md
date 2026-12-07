@@ -19,6 +19,7 @@ gained from about 2026-10-20 on. Earlier changes are not listed.
 
 ## 1.2.111 — not yet released
 
+* **Reset to Defaults gives a new install's values.** In Viewer Preferences: 4 section numbers, acceleration 1, opacity 1, minimum opacity 0.3, the default motion settings, tile sort interval 500 ms. In Annotation Preferences: segmentation point radius 8, polygon point radius 10.
 * **Scale bar label fits.** The measurement scale bar grows until its label fits inside it.
 * **Pen Mode "to line" buttons name their location**, as the "to polygon" buttons do.
 * **Review Changes hint** now says double-click or Enter opens a card.

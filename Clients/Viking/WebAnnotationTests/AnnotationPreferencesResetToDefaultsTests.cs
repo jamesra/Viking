@@ -24,19 +24,14 @@ namespace WebAnnotationTests
         /// </summary>
         private static readonly string[] BuildDependentDefaults = { "AutoPolygonizeOverlayMasks", "AutoPolygonizeOverlayPrompts" };
 
-        /// <summary>
-        /// Shipped defaults that disagree with each other and are waiting on a decision (ledger D-PrefDesignerDefaults):
-        /// Settings.settings, Global.AnnotationSettings.ResetToDefaults and the view model say 5, 6 and 0.5, but
-        /// Settings.Designer.cs, which is what a new install gets, says 8, 10 and 1.0.
-        /// </summary>
-        private static readonly string[] UndecidedDefaults = { "SegmentationPointRadius", "PolygonPointRadius", "SmallestRenderedSize" };
-
         /// <summary>Settings the regression this test was written for got wrong; they must take part in the comparison.</summary>
         private static readonly string[] RequiredMatches =
         {
             nameof(AnnotationPreferencesDialogViewModel.NumClosedCurveInterpolationPointsForDisplay),
             nameof(AnnotationPreferencesDialogViewModel.PenSimplifyThreshold),
             nameof(AnnotationPreferencesDialogViewModel.AutoPolygonizeMaxDownsample),
+            nameof(AnnotationPreferencesDialogViewModel.SegmentationPointRadius),
+            nameof(AnnotationPreferencesDialogViewModel.SmallestRenderedSize),
         };
 
         private static AnnotationPreferencesDialogViewModel ResetViewModel()
@@ -55,7 +50,7 @@ namespace WebAnnotationTests
             foreach (PropertyInfo setting in typeof(AnnotationSettingsStore).GetProperties(BindingFlags.Public | BindingFlags.Instance))
             {
                 var defaultAttribute = setting.GetCustomAttribute<DefaultSettingValueAttribute>();
-                if (defaultAttribute is null || BuildDependentDefaults.Contains(setting.Name) || UndecidedDefaults.Contains(setting.Name))
+                if (defaultAttribute is null || BuildDependentDefaults.Contains(setting.Name))
                     continue;
 
                 PropertyInfo vmProperty = typeof(AnnotationPreferencesDialogViewModel).GetProperty(setting.Name);

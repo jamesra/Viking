@@ -1507,7 +1507,7 @@ namespace WebAnnotation.WPF.Forms
             _polygonOpacityWithParent = 0.33;
             _circleOpacityParentless = 0.5;
             _circleOpacityWithParent = 1.0;
-            _segmentationPointRadius = 5.0;
+            _segmentationPointRadius = 8.0;
             _segmentationHoleDropFraction = DefaultSegmentationHoleDropFraction;
             _segmentationEdgeCleanupRadius = DefaultSegmentationEdgeCleanupRadius;
             _segmentationMaskThreshold = DefaultSegmentationMaskThreshold;

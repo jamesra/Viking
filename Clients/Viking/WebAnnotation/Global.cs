@@ -231,14 +231,14 @@ namespace WebAnnotation
             private const double DEFAULT_CIRCLE_OPACITY_WITH_PARENT = 1.0;
             private const double MIN_SEGMENTATION_POINT_RADIUS = 1.0;
             private const double MAX_SEGMENTATION_POINT_RADIUS = 15.0;
-            private const double DEFAULT_SEGMENTATION_POINT_RADIUS = 5.0;
+            private const double DEFAULT_SEGMENTATION_POINT_RADIUS = 8.0;
             private const double MIN_SEGMENTATION_HOLE_DROP_FRACTION = 0.0;
             private const double MAX_SEGMENTATION_HOLE_DROP_FRACTION = 1.0;
             private const int MIN_SEGMENTATION_EDGE_CLEANUP_RADIUS = 0;
             private const int MAX_SEGMENTATION_EDGE_CLEANUP_RADIUS = 32;
             private const double MIN_POLYGON_POINT_RADIUS = 1.0;
             private const double MAX_POLYGON_POINT_RADIUS = 50.0;
-            private const double DEFAULT_POLYGON_POINT_RADIUS = 6.0;
+            private const double DEFAULT_POLYGON_POINT_RADIUS = 10.0;
             private const double MIN_POLYGON_POINT_DIAMETER = 2.0;
             private const double MAX_POLYGON_POINT_DIAMETER = 100.0;
             private const double DEFAULT_POLYGON_POINT_DIAMETER = 12.0;

@@ -94,7 +94,7 @@ namespace VikingCoreTests
                 "the newest heading is the version being built; rename it when Viking.csproj's version changes");
         }
 
-        private static string FindRepositoryRoot()
+        internal static string FindRepositoryRoot()
         {
             for (DirectoryInfo dir = new(AppDomain.CurrentDomain.BaseDirectory); dir is not null; dir = dir.Parent)
             {
