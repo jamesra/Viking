@@ -71,7 +71,10 @@ namespace MeasurementExtension
         /// </summary>
         /// <param name="distance"></param>
         /// <returns>A string describing the distance in human readable units</returns>
-        private static string DistanceToString(LengthMeasurement distance) => LengthMeasurement.ConvertToReadableUnits(distance).ToString(3, PreserveNonSignificant: true);
+        private static string DistanceToString(LengthMeasurement distance) =>
+            Global.ScaleKnown
+                ? LengthMeasurement.ConvertToReadableUnits(distance).ToString(3, PreserveNonSignificant: true)
+                : $"{distance.Length:G3} px (no scale: use Set Scale)";
 
         /// <summary>
         /// 
@@ -82,7 +85,7 @@ namespace MeasurementExtension
         {
             if (distance.HasValue)
             {
-                return LengthMeasurement.ConvertToReadableUnits(distance.Value).ToString(3, PreserveNonSignificant: true);
+                return DistanceToString(distance.Value);
             }
 
             return null;

@@ -123,7 +123,7 @@ The keep ID will be retained.
 The merge ID will be lost.
 The structures must have the same type.
 
-This operation requires administrator permission level.
+This operation requires Review access to the volume.
 </value>
   </data>
 </root>

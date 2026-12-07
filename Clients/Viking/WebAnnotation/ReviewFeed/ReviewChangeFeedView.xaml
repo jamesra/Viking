@@ -17,7 +17,7 @@
                 ToolTip="Hide deleted locations, hide your own changes, watch specific users, or filter by cell/label" />
         <TextBlock Foreground="#FFCCCCCC"
                    FontSize="11"
-                   Text="Recent changes in the volume. Click a card to go there."
+                   Text="Recent changes in the volume. Double-click a card, or select it and press Enter, to go there."
                    TextWrapping="Wrap"
                    VerticalAlignment="Center" />
       </DockPanel>

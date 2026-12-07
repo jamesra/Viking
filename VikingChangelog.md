@@ -19,6 +19,11 @@ gained from about 2026-10-20 on. Earlier changes are not listed.
 
 ## 1.2.111 — not yet released
 
+* **Scale bar label fits.** The measurement scale bar grows until its label fits inside it.
+* **Pen Mode "to line" buttons name their location**, as the "to polygon" buttons do.
+* **Review Changes hint** now says double-click or Enter opens a card.
+* **Measuring without a scale.** In a volume with no scale, measurements show pixels and suggest **Set Scale** instead of a meaningless tiny unit.
+* **Merge and Split** say they need Review access to the volume, as the server requires.
 * **Fix: restored section registrations reach every viewer.** When a volume's registrations were rolled back to earlier versions, Viking kept using the newer copies it had saved, and computers in time zones east of UTC could keep using out-of-date cached copies. Viking now checks the registration contents instead of file dates. The first time a volume opens after this update, Viking rebuilds its cached volume transforms once, so that first open is slower.
 * **Fix: a missing section transform no longer misplaces saves on the sections after it.** When a section transform (.stos) could not be loaded, only that section refused saves. The sections registered through it could still be saved and refreshed by **Update Volume Positions**, which wrote wrong volume positions. Those sections now refuse saves as well, and the **Transforms Missing** warning lists every section that cannot be saved. Reopening the volume usually loads the transform.
 * **Fix: deleted annotations stay deleted.** Deleting an annotation from a window or tool that was opened before Viking reloaded that annotation from the server, or before its section was unloaded, removed it from the screen but did not delete it on the server, so it came back the next time the section loaded. The delete is now saved.

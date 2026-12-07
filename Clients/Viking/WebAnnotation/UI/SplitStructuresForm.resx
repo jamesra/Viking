@@ -122,7 +122,7 @@
 The Keep ID will retain the same structure number. 
 Location IDs can be found in the context menu of annotations.
 
-This operation requires administrator permission level.
+This operation requires Review access to the volume.
 
 </value>
   </data>

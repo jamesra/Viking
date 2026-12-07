@@ -20,6 +20,7 @@ namespace MeasurementExtension
             {
                 Global._UnitsPerPixel = form.UnitsPerPixel;
                 Global._UnitOfMeasure = form.UnitOfMeasure;
+                Global._ScaleKnown = true;
             }
         }
 
