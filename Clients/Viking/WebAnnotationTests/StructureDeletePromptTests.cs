@@ -97,6 +97,14 @@ namespace WebAnnotationTests
         }
 
         [TestMethod]
+        public void LastLocationRefusal_SaysTheStructureWouldGo()
+        {
+            string message = StructureDeletePrompt.LastLocationRefusalMessage("Cell #180", "jamesan");
+            StringAssert.StartsWith(message, "This is the last location of Cell #180; deleting it would delete the structure.");
+            StringAssert.Contains(message, "Review access");
+        }
+
+        [TestMethod]
         public void RefusalMessage_BlankOwner() =>
             StringAssert.StartsWith(StructureDeletePrompt.RefusalMessage("Cell #180", " "), "Cell #180 has no recorded user.");
     }

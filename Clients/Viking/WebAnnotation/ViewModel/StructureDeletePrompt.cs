@@ -34,6 +34,14 @@ namespace WebAnnotation.ViewModel
                    "This permanently erases the structure and every one of its locations from the annotation database. It cannot be undone.";
         }
 
+        /// <summary>
+        /// Shown instead of deleting a structure's last location when <see cref="MayDelete"/> is false: removing it would
+        /// remove the structure too (<c>StructureStore.CheckForOrphan</c>), which needs the same rights as deleting it.
+        /// </summary>
+        public static string LastLocationRefusalMessage(string structureName, string? structureUsername) =>
+            $"This is the last location of {structureName}; deleting it would delete the structure. " +
+            RefusalMessage(structureName, structureUsername);
+
         /// <summary>Shown instead of the question when <see cref="MayDelete"/> is false.</summary>
         public static string RefusalMessage(string structureName, string? structureUsername)
         {

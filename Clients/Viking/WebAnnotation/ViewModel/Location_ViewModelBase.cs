@@ -185,6 +185,18 @@ namespace WebAnnotation.ViewModel
 
         public override void Delete()
         {
+            // The last location takes its structure with it (CheckForOrphan), so it needs the structure delete's rights check.
+            if (ParentID.HasValue
+                && Store.Structures.GetObjectByID(ParentID.Value, false) is StructureObj structure
+                && !StructureDeletePrompt.MayDelete(structure.Username, Viking.UI.State.UserCredentials?.UserName, VolumeAccessRoles.HasReviewAccess())
+                && Store.Structures.NumberOfLocations(structure.ID) is not > 1)
+            {
+                string name = StructureDeletePrompt.Name(structure.Type?.Name, structure.ID, structure.Label);
+                MessageBox.Show(StructureDeletePrompt.LastLocationRefusalMessage(name, structure.Username), "Delete location",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
             Store.Locations.Remove(modelObj);
             AnnotationOverlay.SaveLocationsWithMessageBoxOnError();
 
