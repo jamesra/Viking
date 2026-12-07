@@ -7,6 +7,9 @@
 		<AssemblyName>WebAnnotationModelTest</AssemblyName>
 		<Deterministic>true</Deterministic>
 		<WarningLevel>4</WarningLevel>
+		<!-- Tests tagged IntegrationTest call live services; dotnet test skips them unless a filter is given
+		     (run them with: dotnet test, filter TestCategory=IntegrationTest). -->
+		<VSTestTestCaseFilter Condition="'$(VSTestTestCaseFilter)' == ''">TestCategory!=IntegrationTest</VSTestTestCaseFilter>
 	</PropertyGroup>
 	<PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
 		<DefineConstants>DEBUG;TRACE</DefineConstants>
