@@ -183,7 +183,17 @@ namespace Viking.AU
         {
             var parse_result = CommandLine.Parser.Default.ParseArguments<CommandLineOptions>(args);
             parse_result.WithNotParsed(e => ShowErrorsAsync(parse_result, e));
-            await parse_result.WithParsedAsync(RunAsync);
+            try
+            {
+                await parse_result.WithParsedAsync(RunAsync);
+            }
+            catch (PasswordSource.MissingPasswordException e)
+            {
+                Console.Error.WriteLine(e.Message);
+                Environment.ExitCode = PasswordSource.ExitCode;
+                return;
+            }
+
             if (UpdateFailures > 0)
                 Environment.ExitCode = UpdateFailedExitCode;
 
