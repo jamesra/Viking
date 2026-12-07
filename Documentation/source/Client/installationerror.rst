@@ -11,7 +11,7 @@ New Installations
 
 	Common installation issues:
 
-		* Missing the requirements listed under :doc:`Viking Client Installation </index>`, such as .NET Framework 4.8 on a version of Windows older than Windows 10 1903
+		* Missing a requirement: 64-bit Windows with .NET Framework 4.8 (included in Windows 10 version 1903 or later and in Windows 11; earlier versions must install it first), a GPU with DirectX 11 support, and an internet connection
 		* Missing critical hardware such as a GPU
 		* Very rarely environmental issues such as IT departments blocking connections
     
