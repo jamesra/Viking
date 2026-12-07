@@ -69,6 +69,72 @@ namespace WebAnnotation.UI
             return null;
         }
 
+        /// <summary>Chains longer than this show their first and last <see cref="ChainEndsShown"/> locations only.</summary>
+        internal const int ChainShownWhole = 10;
+
+        /// <summary>Locations shown at each end of a chain longer than <see cref="ChainShownWhole"/>.</summary>
+        internal const int ChainEndsShown = 4;
+
+        /// <summary>
+        /// What the Split window says after it removed only the link <paramref name="keep"/>-<paramref name="split"/> because
+        /// <paramref name="path"/> (from <see cref="OtherPath"/>, split end first) still joins the two ends (James, 2026-12-07:
+        /// the client deletes the link instead of calling the server's split). The chain is listed from the kept end, one
+        /// location per line with its section from <paramref name="sections"/> where known.
+        /// </summary>
+        public static string LinkRemovedMessage(long keep, long split, IReadOnlyList<long> path, IReadOnlyDictionary<long, int> sections)
+        {
+            string nl = System.Environment.NewLine;
+            return $"The link between locations #{keep} and #{split} was removed, but the structure was not split.{nl}{nl}" +
+                   $"The two locations are still joined by another chain of {path.Count} locations, so they are still one structure:{nl}" +
+                   ChainText(path, sections) + nl + nl +
+                   "To split the structure, find the link on this chain that should not be there, right-click it and choose " +
+                   "Split structure. Splitting at that link removes it and splits the structure if no other chain is left.";
+        }
+
+        /// <summary>
+        /// What the Split window says when it found another chain (see <see cref="LinkRemovedMessage"/>) but the server did not
+        /// delete the link <paramref name="keep"/>-<paramref name="split"/>.
+        /// </summary>
+        public static string LinkNotRemovedMessage(long keep, long split, IReadOnlyList<long> path, IReadOnlyDictionary<long, int> sections)
+        {
+            string nl = System.Environment.NewLine;
+            return $"Nothing was changed. The structure was not split, and the link between locations #{keep} and #{split} " +
+                   $"could not be removed.{nl}{nl}" +
+                   $"The two locations are joined by another chain of {path.Count} locations, so splitting at this link alone " +
+                   $"would not divide the structure:{nl}" +
+                   ChainText(path, sections) + nl + nl +
+                   "Check that you are connected, then try again.";
+        }
+
+        /// <summary>
+        /// One line per location of <paramref name="path"/>, kept end (the last element) first; a long chain keeps its first
+        /// and last <see cref="ChainEndsShown"/> lines and says how many are left out.
+        /// </summary>
+        internal static string ChainText(IReadOnlyList<long> path, IReadOnlyDictionary<long, int> sections)
+        {
+            List<long> fromKeep = [.. path];
+            fromKeep.Reverse();
+
+            string Line(long id) => sections.TryGetValue(id, out int section) ? $"  #{id} (section {section})" : $"  #{id}";
+
+            List<string> lines = [];
+            if (fromKeep.Count <= ChainShownWhole)
+            {
+                foreach (long id in fromKeep)
+                    lines.Add(Line(id));
+            }
+            else
+            {
+                for (int i = 0; i < ChainEndsShown; i++)
+                    lines.Add(Line(fromKeep[i]));
+                lines.Add($"  ... {fromKeep.Count - 2 * ChainEndsShown} more locations ...");
+                for (int i = fromKeep.Count - ChainEndsShown; i < fromKeep.Count; i++)
+                    lines.Add(Line(fromKeep[i]));
+            }
+
+            return string.Join(System.Environment.NewLine, lines);
+        }
+
         /// <summary>The locations reachable from <paramref name="start"/> without crossing the link a-b.</summary>
         private static HashSet<long> Reach(long start, long a, long b, IReadOnlyDictionary<long, IEnumerable<long>> links)
         {

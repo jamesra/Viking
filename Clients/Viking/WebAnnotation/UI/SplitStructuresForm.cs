@@ -160,10 +160,22 @@ namespace WebAnnotation.UI
                 return;
             }
 
-            if (FindOtherPath(KeepLocID, MergeLocID) is { } path)
+            // Another chain still joins the two ends: the server's split would move both sides, so only the chosen link is
+            // deleted, through the store so views update, and the structure is left as it is (James, 2026-12-07).
+            if (FindOtherPath(KeepLocID, MergeLocID, out IReadOnlyDictionary<long, int> sections) is { } path)
             {
-                MessageBox.Show(StillConnectedMessage(KeepLocID, MergeLocID, path),
-                    "Split refused", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                if (Store.LocationLinks.DeleteLink(KeepLocID, MergeLocID))
+                {
+                    MessageBox.Show(SplitSides.LinkRemovedMessage(KeepLocID, MergeLocID, path, sections),
+                        "Link removed, structure not split", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    Close();
+                }
+                else
+                {
+                    MessageBox.Show(SplitSides.LinkNotRemovedMessage(KeepLocID, MergeLocID, path, sections),
+                        "Split error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+
                 return;
             }
 
@@ -190,10 +202,14 @@ namespace WebAnnotation.UI
         /// <summary>
         /// The other chain of links between the two locations, read from the server, or null when the link is the only one.
         /// The server's split follows links from the split end, so with a second path it would move the kept end as well.
+        /// <paramref name="sections"/> gets the section of every location of the structure, for the message.
         /// When the locations cannot be read the split goes ahead as before (the server call would report the error).
         /// </summary>
-        private static IReadOnlyList<long>? FindOtherPath(long keepLocID, long splitLocID)
+        private static IReadOnlyList<long>? FindOtherPath(long keepLocID, long splitLocID, out IReadOnlyDictionary<long, int> sections)
         {
+            Dictionary<long, int> sectionOf = [];
+            sections = sectionOf;
+
             long? structureID = Store.Locations.GetObjectByID(keepLocID)?.ParentID;
             if (!structureID.HasValue)
                 return null;
@@ -204,7 +220,10 @@ namespace WebAnnotation.UI
             {
                 Dictionary<long, IEnumerable<long>> graph = [];
                 foreach (LocationObj loc in Store.Locations.GetLocationsForStructure(structureID.Value))
+                {
                     graph[loc.ID] = [.. loc.Links];
+                    sectionOf[loc.ID] = loc.Section;
+                }
                 return SplitSides.OtherPath(keepLocID, splitLocID, graph);
             }
             catch (Exception ex)
@@ -216,21 +235,6 @@ namespace WebAnnotation.UI
             {
                 Cursor.Current = old;
             }
-        }
-
-        /// <summary>The refusal shown when cutting the link would not separate the two locations.</summary>
-        internal static string StillConnectedMessage(long keepLocID, long splitLocID, IReadOnlyList<long> path)
-        {
-            const int maxShown = 12;
-            string chain = path.Count <= maxShown
-                ? string.Join(" - ", path.Select(id => $"#{id}"))
-                : string.Join(" - ", path.Take(maxShown / 2).Select(id => $"#{id}")) + " - ... - " +
-                  string.Join(" - ", path.Skip(path.Count - maxShown / 2).Select(id => $"#{id}"));
-
-            return $"Locations #{keepLocID} and #{splitLocID} are also connected by another chain of links:{Environment.NewLine}" +
-                   $"{chain}{Environment.NewLine}{Environment.NewLine}" +
-                   "Cutting only this link would not divide the structure, and the split would move both sides to the new " +
-                   "structure. Delete a link on the other chain first, then split again.";
         }
 
         private void btnCancel_Click(object sender, EventArgs e) => Close();

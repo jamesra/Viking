@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using WebAnnotation.UI;
@@ -63,7 +64,8 @@ namespace WebAnnotationTests
 
         /// <summary>
         /// Regression (#ai-requests 1796673431.594789): with a loop through the link, the server's walk from the split end
-        /// reached the kept end and the whole cell got the new ID. The other chain is found so the split can be refused.
+        /// reached the kept end and the whole cell got the new ID. The other chain is found so the Split window removes only the
+        /// link instead.
         /// </summary>
         [TestMethod]
         public void ALoopThroughTheLinkGivesTheOtherChain()
@@ -77,19 +79,47 @@ namespace WebAnnotationTests
         public void AnUnknownEndHasNoOtherPath() =>
             Assert.IsNull(SplitSides.OtherPath(1, 2, Graph((1, 3))));
 
+        /// <summary>
+        /// With another chain left, the Split window removes only the link and says so (James, 2026-12-07): both ends, that
+        /// the structure was not split, the chain from the kept end with sections, and what to do next.
+        /// </summary>
         [TestMethod]
-        public void TheRefusalNamesBothLocationsAndShortensALongChain()
+        public void TheLinkRemovedMessageListsAShortChainFromTheKeptEndWithSections()
+        {
+            // OtherPath gives the split end first: 2, 3, 4, 1.
+            Dictionary<long, int> sections = new() { [1] = 50, [2] = 51, [3] = 52, [4] = 51 };
+            string text = SplitSides.LinkRemovedMessage(1, 2, [2, 3, 4, 1], sections);
+
+            StringAssert.Contains(text, "The link between locations #1 and #2 was removed, but the structure was not split.");
+            StringAssert.Contains(text, "another chain of 4 locations");
+            StringAssert.Contains(text,
+                string.Join(Environment.NewLine, "  #1 (section 50)", "  #4 (section 51)", "  #3 (section 52)", "  #2 (section 51)"));
+            StringAssert.Contains(text, "choose Split structure");
+            Assert.IsFalse(text.Contains("more locations"));
+        }
+
+        [TestMethod]
+        public void ALongChainShowsItsEndsAndHowManyAreLeftOut()
         {
             List<long> path = [];
             for (long id = 100; id < 130; id++)
                 path.Add(id);
 
-            string text = SplitStructuresForm.StillConnectedMessage(129, 100, path);
+            string text = SplitSides.LinkRemovedMessage(129, 100, path, new Dictionary<long, int> { [129] = 7 });
             StringAssert.Contains(text, "#129 and #100");
-            StringAssert.Contains(text, "#100 - #101");
-            StringAssert.Contains(text, " - ... - ");
-            StringAssert.Contains(text, "#128 - #129");
+            StringAssert.Contains(text, "another chain of 30 locations");
+            StringAssert.Contains(text, string.Join(Environment.NewLine,
+                "  #129 (section 7)", "  #128", "  #127", "  #126", "  ... 22 more locations ...", "  #103", "  #102", "  #101", "  #100"));
             Assert.IsFalse(text.Contains("#110"));
+        }
+
+        [TestMethod]
+        public void TheLinkNotRemovedMessageSaysNothingChanged()
+        {
+            string text = SplitSides.LinkNotRemovedMessage(1, 2, [2, 3, 1], new Dictionary<long, int>());
+            StringAssert.StartsWith(text, "Nothing was changed.");
+            StringAssert.Contains(text, "the link between locations #1 and #2 could not be removed");
+            StringAssert.Contains(text, string.Join(Environment.NewLine, "  #1", "  #3", "  #2"));
         }
     }
 }

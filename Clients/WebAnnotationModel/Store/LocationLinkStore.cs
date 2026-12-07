@@ -57,8 +57,14 @@ namespace WebAnnotationModel
             }
         }
 
-        public void DeleteLink(long A, long B)
+        /// <summary>
+        /// Deletes the link A-B on the server, then drops it from the store and raises the delete event so views update.
+        /// Returns false when the server call failed (the error is traced, not thrown, and the store is left unchanged), so a
+        /// caller that tells the user what happened can say the link is still there.
+        /// </summary>
+        public bool DeleteLink(long A, long B)
         {
+            bool deleted = false;
             //lock (LockObject)
             {
                 LocationLinkObj deletedLink = null;
@@ -72,6 +78,7 @@ namespace WebAnnotationModel
                     {
                         var client = CreateProxy();
                         ((IAnnotateLocations)client).DeleteLocationLink(A, B);
+                        deleted = true;
 
                         deletedLink = InternalDelete(new LocationLinkKey(A, B));
                     }
@@ -87,6 +94,8 @@ namespace WebAnnotationModel
                     CallOnCollectionChangedForDelete(new LocationLinkObj[] { deletedLink });
                 }
             }
+
+            return deleted;
         }
 
         #region GetLocationLinksForSection
