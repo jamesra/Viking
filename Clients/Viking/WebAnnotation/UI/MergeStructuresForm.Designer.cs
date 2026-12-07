@@ -156,7 +156,7 @@
             this.Controls.Add(this.labelKeepID);
             this.Controls.Add(this.labelInstructions);
             this.Name = "MergeStructuresForm";
-            this.Text = "Merge Structures (Administrators Only)";
+            this.Text = "Merge Structures";
             this.ResumeLayout(false);
             this.PerformLayout();
 
