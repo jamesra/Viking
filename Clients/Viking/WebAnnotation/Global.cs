@@ -1523,6 +1523,14 @@ namespace WebAnnotation
             Properties.Settings.Default.Save(); //Persist the updated list
         }
 
+        /// <summary>The shared settings file a volume without <c>&lt;DefaultWebAnnotationUserSettings&gt;</c> uses.</summary>
+        private const string FallbackUserSettingsUri = "http://rogue1.codepharm.net/RABBIT/WebAnnotationUserSettings.xml";
+
+        /// <summary>
+        /// The settings file to download: the volume's <c>&lt;DefaultWebAnnotationUserSettings Uri&gt;</c>, else
+        /// <see cref="FallbackUserSettingsUri"/>. Never null, so the cached copy is refreshed and re-downloaded when deleted
+        /// for the fallback too (Docs RC, 2026-12-06: with a null Uri a deleted cache file was never downloaded again).
+        /// </summary>
         private static Uri UserSettingsUri
         {
             get
@@ -1540,7 +1548,7 @@ namespace WebAnnotation
                     }
                 }
 
-                return null;
+                return new Uri(FallbackUserSettingsUri);
             }
         }
 
@@ -1865,7 +1873,16 @@ namespace WebAnnotation
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            TryLoadLocalUserSettings();
+            try
+            {
+                TryLoadLocalUserSettings();
+            }
+            catch (Exception e) when (e is Xml.Schema.Linq.LinqToXsdException or System.Xml.XmlException)
+            {
+                // A served file that does not parse must not keep the volume from opening its annotations; hotkeys and
+                // structure actions are then missing until the file is fixed.
+                Trace.WriteLine($"The downloaded user settings ({UserSettingsUri}) could not be read; annotation hotkeys are off: {e.Message}");
+            }
         }
 
         /// <summary>
@@ -1998,7 +2015,6 @@ namespace WebAnnotation
         {
             //Try to download the default user settings file
             Uri uri = UserSettingsUri;
-            uri ??= new Uri("http://rogue1.codepharm.net/RABBIT/WebAnnotationUserSettings.xml");
 
             try
             {
@@ -2034,7 +2050,6 @@ namespace WebAnnotation
 
         }
 
-        public static void SaveUserSettings() => Global._userSettingsDoc.Save(UserSettingsFilePath);
 
         #endregion
     }
