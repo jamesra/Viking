@@ -208,20 +208,6 @@ namespace ConnectomeODataV4
             NetworkIDsFuncConfig.Parameter<int>("Hops");
             NetworkIDsFuncConfig.ReturnsCollectionFromEntitySet<Structure>("Structures");
             NetworkIDsFuncConfig.Namespace = null;
-            /*            
-                        var NetworkCellsFuncConfig = builder.Function("NetworkCells");
-                        NetworkCellsFuncConfig.CollectionParameter<long>("IDs");
-                        NetworkCellsFuncConfig.Parameter<int>("Hops");
-                        NetworkCellsFuncConfig.ReturnsCollectionFromEntitySet<Structure>("Structures");
-                        NetworkCellsFuncConfig.Namespace = null;
-            */
-            /*
-            var StructuresNetworkFuncConfig = builder.EntityType<Structure>().Collection.Function("Network");
-            StructuresNetworkFuncConfig.CollectionParameter<long>("IDs");
-            StructuresNetworkFuncConfig.Parameter<int>("Hops");
-            StructuresNetworkFuncConfig.ReturnsCollectionFromEntitySet<Structure>("Structures");
-            StructuresNetworkFuncConfig.Namespace = null;
-            */
 
             var NetworkChildStructuresFuncConfig = builder.Function("NetworkChildStructures");
             NetworkChildStructuresFuncConfig.CollectionParameter<long>("IDs");

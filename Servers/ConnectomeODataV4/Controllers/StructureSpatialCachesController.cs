@@ -187,38 +187,6 @@ namespace ConnectomeODataV4.Controllers
             return _db.SelectNetworkStructureSpatialData(IDs, 0);
         }
 
-        /*
-        [HttpGet]
-        [EnableQuery()]
-        [ODataRoute("NetworkCells(IDs={IDs},Hops={Hops})")]
-        public IQueryable<Structure> GetNetworkCells([FromODataUri] ICollection<long> IDs, [FromODataUri] int Hops)
-        {
-            Request.ODataProperties().Path = GetRequestPath(); 
-            return db.SelectNetworkStructures(IDs, Hops);
-        }
-        */
-
-        /*
-        [HttpGet]
-        [EnableQuery(PageSize = 2048)]
-        //[ODataRoute("Structures/Network(IDs={IDs},Hops={Hops})")]
-        //[ODataRoute("Network(IDs={IDs},Hops={Hops})")]
-        public IQueryable<Structure> Network([FromODataUri] long[] IDs, [FromODataUri] int Hops)
-        {
-            //db.ConfigureAsReadOnly();
-
-            IQueryable<Structure> Structures = db.SelectNetworkStructures(IDs, Hops);
-
-            // https://github.com/OData/WebApi/issues/255
-            
-            //ODataPath path = new DefaultODataPathHandler().Parse(System.Web.HttpContext.Current.Request.Url.GetLeftPart(System.UriPartial.Path), "Structures");
-
-            //Request.ODataProperties().Path = path;
-
-            return Structures;
-        }
-        */
-
 
         [HttpGet]
         [EnableQuery()]
