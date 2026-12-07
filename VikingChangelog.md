@@ -19,6 +19,7 @@ gained from about 2026-10-20 on. Earlier changes are not listed.
 
 ## 1.2.111 — not yet released
 
+* **Scaled and mirrored registrations open.** A section aligned by Nornir with a rigid registration that also scales (CenteredSimilarity2D) or is mirrored (FixedCenterOfRotationAffine) used to have no transform, or stopped the volume loading; Viking now reads both exactly as Nornir maps them. Legendre polynomial registrations are still not read, and the log now says which section that leaves unaligned.
 * **Pen Mode: Linked location over circles.** A closed loop over the arrow of a circle from the adjacent section now offers **Linked location**, as the help says; before, only outlines on the adjacent section offered it.
 * **Pen Mode: link buttons name what they link, once.** A stroke offered the same link once per annotation it crossed, as identical "Link locations" or "Link structures" buttons. Each link is now offered once, captioned with its IDs ("Link 345950 and 345970", "Link #11942 to #11949").
 * **Segmentation paint and foreground points are blue, not green.** Green and red look alike to many colour-blind users, and green paint faded into an orange result; blue stays distinct from red, orange and yellow. The paint is now drawn above the proposed outline, so you can compare what you painted with what came back.
