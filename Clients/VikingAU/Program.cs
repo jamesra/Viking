@@ -844,7 +844,12 @@ namespace Viking.AU
 #if NETFRAMEWORK
                     channelOpts.HttpHandler = CreateWinHttpHandler();
 #else
-                    channelOpts.HttpHandler = Viking.Common.GrpcHttpHandlers.CreateSocketsHttpHandler();
+                    // Same loopback-only rule as the net48 handler and AnnotationBootstrap: the dev box's self-signed
+                    // certificate is accepted only for localhost, 127.0.0.1 and ::1.
+                    channelOpts.HttpHandler = Viking.Common.GrpcHttpHandlers.CreateSocketsHttpHandler(
+                        (sender, certificate, chain, errors) =>
+                            errors == System.Net.Security.SslPolicyErrors.None
+                            || IsLoopbackHost((sender as System.Net.Security.SslStream)?.TargetHostName));
 #endif
                 });
 
@@ -870,14 +875,16 @@ namespace Viking.AU
                     if (errors == System.Net.Security.SslPolicyErrors.None)
                         return true;
 
-                    var host = request?.RequestUri?.Host;
-                    return string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
-                        || host == "127.0.0.1"
-                        || host == "::1";
+                    return IsLoopbackHost(request?.RequestUri?.Host);
                 }
             };
         }
 #endif
+
+        static bool IsLoopbackHost(string host) =>
+            string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
+            || host == "127.0.0.1"
+            || host == "::1";
 
         private sealed class VikingAuAnnotationAccessTokenProvider : IAnnotationAccessTokenProvider
         {
