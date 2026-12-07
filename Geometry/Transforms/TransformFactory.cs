@@ -822,10 +822,15 @@ namespace Geometry.Transforms
             return new GridTransform(mapPoints, new Rectangle(0, ImageWidth, 0, ImageHeight), 2, 2, info);
         }
 
-        /// <summary>The message traced when a .stos holds a transform type Viking cannot read; that section gets no transform.</summary>
+        /// <summary>
+        /// The message traced when a .stos or a .mosaic tile holds a transform type Viking cannot read; that section (or tile) gets
+        /// no transform.
+        /// </summary>
         public static string UnsupportedStosMessage(string transformName, TransformBasicInfo info) =>
-            $"Viking cannot read the transform type {transformName} in the registration {info?.ToString() ?? "(unknown sections)"}; " +
-            "that section is not aligned. Viking reads Grid, Mesh, Rigid2D, CenteredSimilarity2D and FixedCenterOfRotationAffine transforms.";
+            (info is TileTransformInfo tile
+                ? $"Viking cannot read the transform type {transformName} of tile {tile.TileFileName}; that tile is not placed. "
+                : $"Viking cannot read the transform type {transformName} in the registration {info?.ToString() ?? "(unknown sections)"}; that section is not aligned. ") +
+            "Viking reads Grid, Mesh, Rigid2D, CenteredSimilarity2D and FixedCenterOfRotationAffine transforms.";
 
         /// <summary><c>CenteredSimilarity2DTransform_double_2_2 vp 6 scale angle cx cy tx ty fp 0</c> (Nornir's rigid with a scale).</summary>
         private static ITransform ParseCenteredSimilarityTransform(TransformParameters transform, TransformBasicInfo info)
