@@ -334,6 +334,7 @@ namespace Viking.AU
             }
 
             List<string> overlaps = NewCellOverlaps(changed, current.Values);
+            List<LocationObj> addedSinceExport = AddedSinceExport(file, current);
 
             string reportPath = options.ReportFile ?? options.InputFile + ".report.txt";
             string droppedLogPath = options.DroppedLogFile ?? Path.ChangeExtension(reportPath, ".dropped.json");
@@ -385,7 +386,7 @@ namespace Viking.AU
             if (logged)
                 DroppedLocations.Write(droppedLog, droppedLogPath);
 
-            string report = BuildReport(options, file, newMosaic, changed.Count, retiled, droppedLog.Clipped.Count, skipped, shifts, disagreements, overlaps, saved)
+            string report = BuildReport(options, file, newMosaic, changed.Count, retiled, droppedLog.Clipped.Count, skipped, shifts, disagreements, overlaps, addedSinceExport, saved)
                             + string.Join(Environment.NewLine, DroppedLocations.ReportLines(droppedLog, droppedLogPath))
                             + (logged ? Environment.NewLine : string.Empty);
             File.WriteAllText(reportPath, report);
@@ -515,7 +516,7 @@ namespace Viking.AU
 
         private static string BuildReport(RemapFromTilesOptions options, TileRemapFile file, MosaicTileLocator newMosaic, int changedCount, int retiled,
                                           int clippedCount, List<(long Id, string Reason)> skipped, List<double> shifts, List<double> disagreements,
-                                          List<string> overlaps, bool saved)
+                                          List<string> overlaps, List<LocationObj> addedSinceExport, bool saved)
         {
             static string F(double v) => v.ToString("F2", CultureInfo.InvariantCulture);
             static double Percentile(List<double> sorted, double p) => sorted.Count == 0 ? double.NaN : sorted[(int)Math.Min(sorted.Count - 1, Math.Round(p * (sorted.Count - 1)))];
@@ -537,6 +538,15 @@ namespace Viking.AU
             r.AppendLine($"Vertex shift px (locations moved whole): median {F(Percentile(sortedShifts, 0.5))}, p95 {F(Percentile(sortedShifts, 0.95))}, max {F(sortedShifts.Count == 0 ? double.NaN : sortedShifts[sortedShifts.Count - 1])} over {sortedShifts.Count} vertices (a circle counts its centre)");
             r.AppendLine($"Vertices in a tile overlap: {disagreements.Count}; overlapping tiles disagree by > {DisagreementReportPixels} px at {disagreements.Count(d => d > DisagreementReportPixels)}");
             r.AppendLine($"New overlaps between different cells: {overlaps.Count}");
+            r.AppendLine($"Locations added since export (not in the tile coordinates, NOT moved): {addedSinceExport.Count}");
+
+            if (addedSinceExport.Count > 0)
+            {
+                r.AppendLine();
+                r.AppendLine("Added since export, still placed for the old mosaic (move by hand, or export and remap again):");
+                foreach (LocationObj loc in addedSinceExport)
+                    r.AppendLine($"  {loc.ID}: structure {loc.ParentID?.ToString(CultureInfo.InvariantCulture) ?? "none"}, last modified {loc.LastModified:o} by {loc.Username}");
+            }
 
             if (skipped.Count > 0)
             {
@@ -555,6 +565,17 @@ namespace Viking.AU
             }
 
             return r.ToString();
+        }
+
+        /// <summary>
+        /// The section's locations that step 1 never saw: in neither the tile coordinates nor its skipped list, so they were
+        /// created after the export. The remap does not move them; the report lists them so the operator can (Docs RC,
+        /// 2026-12-07).
+        /// </summary>
+        private static List<LocationObj> AddedSinceExport(TileRemapFile file, Dictionary<long, LocationObj> current)
+        {
+            HashSet<long> exported = [.. file.Locations.Select(l => l.Id), .. file.Skipped.Select(s => s.Id)];
+            return [.. current.Values.Where(l => !exported.Contains(l.ID)).OrderBy(l => l.ID)];
         }
 
         private static string Sha256(string path)

@@ -19,6 +19,7 @@ gained from about 2026-10-20 on. Earlier changes are not listed.
 
 ## 1.2.111 — not yet released
 
+* **VikingAU remap-from-tiles lists locations added since the export.** Locations created on the section after `remap-to-tiles` wrote the tile coordinates are not moved; the report now lists them (ID, structure, last modified, user) with a count, so they can be fixed by hand.
 * **Open Last Modified Location says when it finds nothing.** It used to do nothing; now it says no location was found under your name or the server could not answer, and shows a network error if one happens.
 * **Enter works after Backspace.** Returning to your last edited location with Backspace keeps it as the last edited one, so Enter carries on from it. Other jumps (F12, Ctrl+G, Open Last Modified Location) still clear it.
 * **Segment prompt points show + and -.** Foreground points carry a "+" and background points a "-", so they differ by shape as well as colour.
