@@ -185,22 +185,30 @@ namespace Viking.AU
             parse_result.WithNotParsed(e => ShowErrorsAsync(parse_result, e));
 
             int exitCode = 0;
-            await parse_result.WithParsedAsync<CommandLineOptions>(async o =>
+            try
             {
-                await RunAsync(o);
-                exitCode = UpdateFailures > 0 ? UpdateFailedExitCode : 0;
-            });
-            await parse_result.WithParsedAsync<RemapToTilesOptions>(async o =>
+                await parse_result.WithParsedAsync<CommandLineOptions>(async o =>
+                {
+                    await RunAsync(o);
+                    exitCode = UpdateFailures > 0 ? UpdateFailedExitCode : 0;
+                });
+                await parse_result.WithParsedAsync<RemapToTilesOptions>(async o =>
+                {
+                    // Mosaic to tiles only: no section-to-volume transform is needed.
+                    await ConnectAsync(o, loadSectionsAndTransforms: false);
+                    exitCode = await MosaicRemap.RemapToTilesAsync(o, CancellationToken.None);
+                });
+                await parse_result.WithParsedAsync<RemapFromTilesOptions>(async o =>
+                {
+                    await ConnectAsync(o);
+                    exitCode = await MosaicRemap.RemapFromTilesAsync(o, CancellationToken.None);
+                });
+            }
+            catch (PasswordSource.MissingPasswordException e)
             {
-                // Mosaic to tiles only: no section-to-volume transform is needed.
-                await ConnectAsync(o, loadSectionsAndTransforms: false);
-                exitCode = await MosaicRemap.RemapToTilesAsync(o, CancellationToken.None);
-            });
-            await parse_result.WithParsedAsync<RemapFromTilesOptions>(async o =>
-            {
-                await ConnectAsync(o);
-                exitCode = await MosaicRemap.RemapFromTilesAsync(o, CancellationToken.None);
-            });
+                Console.Error.WriteLine(e.Message);
+                return PasswordSource.ExitCode;
+            }
 
             return exitCode;
         }

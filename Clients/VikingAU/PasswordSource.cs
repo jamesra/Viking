@@ -10,6 +10,11 @@ namespace Viking.AU
     /// </summary>
     static class PasswordSource
     {
+        /// <summary>No password could be found; Main prints the message alone and exits with <see cref="ExitCode"/>.</summary>
+        public sealed class MissingPasswordException(string message) : Exception(message) { }
+
+        public const int ExitCode = 1;
+
         public const string EnvironmentVariable = "VIKING_PASSWORD";
         public const string AnonymousUser = "Anonymous";
         public const string AnonymousPassword = "connectome";
@@ -18,7 +23,7 @@ namespace Viking.AU
             Resolve(commandLine, username, Environment.GetEnvironmentVariable(EnvironmentVariable),
                 interactive: !Console.IsInputRedirected, prompt: () => ReadHidden($"Password for {username}: "));
 
-        /// <summary>The testable rule; throws <see cref="ArgumentException"/> when a named user has no password and no console.</summary>
+        /// <summary>The testable rule; throws <see cref="MissingPasswordException"/> when a named user has no password and no console.</summary>
         public static string Resolve(string commandLine, string username, string environment, bool interactive, Func<string> prompt)
         {
             if (commandLine is not null)
@@ -30,7 +35,7 @@ namespace Viking.AU
             if (interactive)
                 return prompt();
 
-            throw new ArgumentException($"No password for {username}: set {EnvironmentVariable}, or run VikingAU in a console to be asked for it.");
+            throw new MissingPasswordException($"No password for {username}: set {EnvironmentVariable}, or run VikingAU in a console to be asked for it.");
         }
 
         /// <summary>Reads a line from the console without echoing it.</summary>
