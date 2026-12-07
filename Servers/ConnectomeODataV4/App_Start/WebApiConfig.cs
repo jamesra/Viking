@@ -40,6 +40,7 @@ namespace ConnectomeODataV4
 
             // Configure OData query options
             config.Count().Filter().OrderBy().Expand().Select().MaxTop(null);
+            config.Filters.Add(new RejectSelectWithApplyFilter());
 
             // Location.Created / LastModified are UTC wall times in timezone-less SQL datetime.
             // Without this, OData labels them with the host's local offset (Pacific), which
