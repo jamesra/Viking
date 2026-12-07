@@ -75,7 +75,8 @@
 .PARAMETER EnvFile
     Per-database env file. Default: D:\Docker\Builds\GrpcAnnotationService\<Database>.env.
     A relative path is resolved against the current PowerShell location.
-    Must be outside the repo; it holds credentials.
+    Must be outside the repo; it holds credentials. With -Remove it is only read, to decide whether the project
+    reaches production and so needs -ConfirmProduction.
 
 .PARAMETER Remove
     Stops and removes the viking-annotation-<database> compose project (docker compose down,
@@ -127,6 +128,7 @@ param(
     [switch] $ConfirmProduction,
 
     [Parameter(ParameterSetName = 'Deploy')]
+    [Parameter(ParameterSetName = 'Remove')]
     [string] $EnvFile,
 
     [Parameter(Mandatory = $true, ParameterSetName = 'Remove')]
@@ -532,6 +534,14 @@ if ($Status) {
 $project = Get-ProjectName $Database
 
 if ($Remove) {
+    # Same rule as a deployment: a project whose env file reaches production needs -ConfirmProduction to remove.
+    $removeEnv = if ($EnvFile) { $EnvFile } else { Join-Path $defaultEnvDir "$Database.env" }
+    $removeEnv = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($removeEnv)
+    $removeTargets = @(Get-ProductionTargets (Read-EnvFileValues $removeEnv))
+    if ($removeTargets.Count -gt 0 -and -not $ConfirmProduction) {
+        throw ("Refusing to remove ${project}: $removeEnv reaches production ($($removeTargets -join ', ')). " +
+            'Re-run with -ConfirmProduction if that is intended.')
+    }
     Assert-Docker
     if ($PSCmdlet.ShouldProcess($project, 'docker compose down (volumes kept)')) {
         docker compose --project-name $project down

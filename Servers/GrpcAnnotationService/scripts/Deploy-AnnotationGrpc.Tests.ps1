@@ -678,6 +678,15 @@ Describe 'Deploy-AnnotationGrpc start step (docker faked)' {
         { & $scriptPath -Database Pester -EnvFile $labEnvPath -WhatIf 6>$null } | Should Throw 'reaches production (SQL server 192.168.0.110)'
         @(& $composeCalls).Count | Should Be 0
     }
+    It 'refuses -Remove of a project whose env file reaches production, under the default -Environment Test' {
+        $calls.Clear(); $fake.ps = ''
+        { & $scriptPath -Database Pester -EnvFile $labEnvPath -Remove -WhatIf 6>$null } | Should Throw 'Refusing to remove viking-annotation-pester'
+        @($calls).Count | Should Be 0
+    }
+    It 'removes a test project without -ConfirmProduction' {
+        $calls.Clear(); $fake.ps = ''
+        { & $scriptPath -Database Pester -EnvFile $envPath -Remove -WhatIf 6>$null } | Should Not Throw
+    }
     It 'accepts that env file with -ConfirmProduction' {
         $calls.Clear(); $fake.ps = ''
         & $scriptPath -Database Pester -EnvFile $labEnvPath -ConfirmProduction -WhatIf 6>$null
