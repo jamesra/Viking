@@ -802,10 +802,37 @@ namespace Viking
         private const int AttachParentProcess = -1;
         private const int StdOutputHandle = -11;
 
+        /// <summary>Session logs kept in the Logs folder, this run's included (as <c>UiHangWatchdog</c> keeps its captures).</summary>
+        internal const int KeepSessionLogs = 50;
+
+        /// <summary>
+        /// Deletes all but the newest <paramref name="keep"/> session logs (<c>MM.dd.yyyy HH.mm.ss.log</c>, by last write time)
+        /// in <paramref name="logPath"/>. They were never deleted, and a workstation had 613 (Docs RC, 2026-12-06). A log
+        /// another running Viking still writes cannot be deleted and is skipped. Other files in the folder are not touched.
+        /// </summary>
+        internal static void PruneSessionLogs(string logPath, int keep)
+        {
+            try
+            {
+                var logs = new DirectoryInfo(logPath).GetFiles("??.??.???? ??.??.??.log")
+                    .OrderByDescending(f => f.LastWriteTimeUtc)
+                    .Skip(Math.Max(0, keep));
+                foreach (FileInfo old in logs)
+                {
+                    try { old.Delete(); }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+                }
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+
         private static void CreateDebugListener()
         {
             string LogPath = System.Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) + "\\Viking\\Logs";
             Directory.CreateDirectory(LogPath);
+            PruneSessionLogs(LogPath, KeepSessionLogs - 1);
 
             string FileName = LogPath + "\\" + DateTime.Now.ToString("MM.dd.yyyy HH.mm.ss") + ".log";
 
