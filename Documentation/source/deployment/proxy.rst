@@ -30,8 +30,8 @@ Port 80
 Configuration
 =============
 
-``nginx.conf`` includes ``conf.d/stream.conf`` inside ``stream {}`` and ``conf.d/http.conf`` plus
-``conf.d/identity.conf`` inside ``http {}``. The nginx image renders both from ``templates/*.template`` with envsubst at container
+``nginx.conf`` includes ``conf.d/stream.conf`` inside ``stream {}`` and ``conf.d/http.conf``,
+``conf.d/identity.conf`` and ``conf.d/landing.conf`` inside ``http {}``. The nginx image renders them from ``templates/*.template`` with envsubst at container
 start (only ``VIKING_*``, ``PROXY_*`` and ``TLS_CERT_NAME``), so a change of hostname or upstream needs only
 ``stack.ps1 restart viking-proxy``.
 
@@ -68,16 +68,16 @@ The ``viking-docs`` stack (``Servers/docs/``) serves the documentation site on t
 terminates TLS on port 8450 with the shared certificate (``/certs/<TLS_CERT_NAME>/``) and is reached
 only by the proxy, by name on the proxy's network; no host port is published. ``viking-docs-sync``
 fetches ``DOCS_BRANCH`` of ``DOCS_REPO`` (a built site) every ``DOCS_INTERVAL`` seconds into
-``Data/viking-docs/releases/<sha>`` and switches the ``current`` link to it, keeping three releases. A
+``Data/viking-docs/releases/<sha>`` and switches the ``current`` link to it, keeping the served release and the five newest others. A
 failed fetch keeps the current site. With ``DOCS_REPO`` empty it serves only the placeholder, a copy of
 the proxy's landing page (``Servers/docs/placeholder/``).
 
 #. Start ``viking-proxy`` first (``viking-docs`` joins its network), then ``stack.ps1 up viking-docs``.
 #. In ``Run/viking-proxy/viking-proxy.run.env`` set ``VIKING_UPSTREAM_LANDING=viking-docs:8450``, then
-   ``stack.ps1 restart viking-proxy``. Leave ``VIKING_UPSTREAM_DEFAULT`` on the landing page
-   (``127.0.0.1:8444``): the Pitt load balancers re-encrypt to the proxy without SNI and over HTTP/1.1
-   only, so their connections arrive with no name and take the default; with any other default every
-   load-balancer connection is refused.
+   ``stack.ps1 restart viking-proxy``. The Pitt load balancers re-encrypt to the proxy without SNI and
+   over HTTP/1.1 only, so their connections arrive with no name and take ``VIKING_UPSTREAM_DEFAULT``.
+   Set it to ``viking-docs:8450`` as well, so those connections get the documentation site (the web
+   host does this; a request without SNI answers 200 with the docs site).
 #. Check: ``openssl s_client -connect <host>:443 -servername <domain> </dev/null`` shows the
    certificate, and ``curl -sI https://<domain>/`` returns 200.
 

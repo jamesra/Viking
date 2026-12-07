@@ -16,14 +16,18 @@ KEEP=6
 
 log() { echo "$(date -u +%FT%TZ) $*"; }
 
+# A setup step that failed (e.g. Permission denied on /data): say which, and exit; the container restarts and retries.
+fail() { log "FAILED: $*"; exit 1; }
+
 # Seed the placeholder once, so a fresh host serves the landing page before any site is published.
 seed_placeholder() {
   [ -d "$D/releases/placeholder" ] && return 0
   tmp="$D/releases/.placeholder.tmp"
-  rm -rf "$tmp"; mkdir -p "$tmp"
-  sed "s/\${VIKING_HOSTNAME_LANDING}/${VIKING_HOSTNAME_LANDING}/g" /placeholder/index.html.template > "$tmp/index.html"
-  cp /placeholder/robots.txt "$tmp/robots.txt"
-  mv "$tmp" "$D/releases/placeholder"
+  rm -rf "$tmp"; mkdir -p "$tmp" || fail "mkdir $tmp"
+  sed "s/\${VIKING_HOSTNAME_LANDING}/${VIKING_HOSTNAME_LANDING}/g" /placeholder/index.html.template > "$tmp/index.html" \
+    || fail "writing $tmp/index.html"
+  cp /placeholder/robots.txt "$tmp/robots.txt" || fail "copying robots.txt"
+  mv "$tmp" "$D/releases/placeholder" || fail "mv $tmp $D/releases/placeholder"
   log "seeded releases/placeholder"
 }
 
@@ -36,9 +40,9 @@ prune_releases() {
     | while read -r old; do rm -rf "$old"; done
 }
 
-mkdir -p "$D/releases"
+mkdir -p "$D/releases" || fail "mkdir $D/releases"
 seed_placeholder
-[ -L "$D/current" ] || { ln -sfn releases/placeholder "$D/current"; log "current -> releases/placeholder"; }
+[ -L "$D/current" ] || { ln -sfn releases/placeholder "$D/current" || fail "ln $D/current"; log "current -> releases/placeholder"; }
 
 while :; do
   DOCS_BRANCH=${DOCS_BRANCH:-site}
@@ -51,10 +55,13 @@ while :; do
         tmp="$D/releases/.$sha.tmp"
         rm -rf "$tmp"; mkdir -p "$tmp"
         if git --git-dir="$D/repo.git" --work-tree="$tmp" checkout -q -f "$sha" -- . ; then
-          rm -rf "$D/releases/$sha"; mv "$tmp" "$D/releases/$sha"
-          ln -sfn "releases/$sha" "$D/current"
-          log "published $sha from $DOCS_REPO $DOCS_BRANCH"
-          prune_releases
+          rm -rf "$D/releases/$sha"
+          if mv "$tmp" "$D/releases/$sha" && ln -sfn "releases/$sha" "$D/current"; then
+            log "published $sha from $DOCS_REPO $DOCS_BRANCH"
+            prune_releases
+          else
+            log "installing $sha failed; current is $(readlink "$D/current")"; rm -rf "$tmp"
+          fi
         else
           log "checkout of $sha failed; still serving $cur"; rm -rf "$tmp"
         fi
