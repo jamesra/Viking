@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Starts annotation-sql + grpc-annotation-service (viking-annotation stack, profile local-sql) for
+    Starts annotation-sql + grpc-annotation-service (compose project viking-annotation-test, profile local-sql) for
     local gRPC annotation integration tests, on a freshly reset AnnotationTest database.
 
 .DESCRIPTION
@@ -89,11 +89,11 @@ if (-not (Test-Path $composeFile)) {
 # Same variables stack.ps1 exports; only filled when the caller has not set them.
 $stackDefaults = [ordered]@{
     NORNIR_DOCKER_USER_ROOT = $DockerRoot
-    STACK_NAME              = "viking-annotation"
-    STACK_RUN_DIR           = Join-Path $DockerRoot "Run\viking-annotation"
-    STACK_SECRETS_DIR       = Join-Path $DockerRoot "Run\viking-annotation\secrets"
-    STACK_DATA_DIR          = Join-Path $DockerRoot "Data\viking-annotation"
-    STACK_LOGS_DIR          = Join-Path $DockerRoot "Logs\viking-annotation"
+    STACK_NAME              = "viking-annotation-test"
+    STACK_RUN_DIR           = Join-Path $DockerRoot "Run\viking-annotation-test"
+    STACK_SECRETS_DIR       = Join-Path $DockerRoot "Run\viking-annotation-test\secrets"
+    STACK_DATA_DIR          = Join-Path $DockerRoot "Data\viking-annotation-test"
+    STACK_LOGS_DIR          = Join-Path $DockerRoot "Logs\viking-annotation-test"
     DOCKER_CERTS_DIR        = Join-Path $DockerRoot "Certs"
 }
 # The test stack has its own port, never a volume's (Deploy-AnnotationGrpc.ps1 gives volumes 5011 and up and reserves
@@ -155,6 +155,27 @@ if ($connection -notmatch '(?i)(^|;|=)\s*(Server|Data Source)\s*=\s*(tcp:)?annot
 }
 $env:GRPC_ANNOTATION_ENV_FILE = $GrpcEnvFile.Replace('\', '/')
 
+# The test stack's compose project. Not "viking-annotation": that is the production stack's key in deploy/stacks.psd1,
+# and stack.ps1 uses the key as the project name, so `stack.ps1 viking-annotation` would act on these containers.
+# Servers/IdentityServer/DevTest/docker-compose.yml names the same project.
+$testProject = "viking-annotation-test"
+
+# One-time move: until 2026-12-07 this stack ran as project viking-annotation. Its containers have fixed names
+# (viking-annotation-sql, identity-devtest), so they must go before the new project can create them. Only containers
+# this stack makes are removed; named volumes are kept, and the database is reset below anyway.
+$oldProjectContainers = @(docker ps -a --filter "label=com.docker.compose.project=viking-annotation" --format '{{.Names}}' 2>$null |
+    Where-Object { $_ })
+$ownNames = 'viking-annotation-sql', 'identity-devtest', 'viking-annotation-grpc-annotation-service-1'
+$foreign = @($oldProjectContainers | Where-Object { $ownNames -notcontains $_ })
+if ($foreign.Count -gt 0) {
+    throw "Project viking-annotation holds containers this script did not make ($($foreign -join ', ')); move or remove them by hand first."
+}
+if ($oldProjectContainers.Count -gt 0) {
+    Write-Host "Moving the test stack from project viking-annotation to $testProject (removing: $($oldProjectContainers -join ', '))"
+    docker container rm -f @oldProjectContainers | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Could not remove the old test stack containers (exit $LASTEXITCODE)." }
+}
+
 # identity-devtest first: it creates the certificate volume the annotation container mounts.
 $identityCompose = Join-Path $RepoRoot "Servers\IdentityServer\DevTest\docker-compose.yml"
 $testIdentityOverride = Join-Path $RepoRoot "Servers\GrpcAnnotationService\docker-compose.test-identity.yml"
@@ -167,7 +188,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 $composeBase = @(
-    "-p", "viking-annotation",
+    "-p", $testProject,
     "--env-file", $AnnotationSqlEnv,
     "-f", $composeFile,
     "-f", $testIdentityOverride,
@@ -222,7 +243,7 @@ finally {
 $testCertPath = Join-Path ([System.IO.Path]::GetTempPath()) 'viking-annotation-test-stack.pem'
 $certSaved = $false
 for ($i = 0; $i -lt 30 -and -not $certSaved; $i++) {
-    docker compose -p viking-annotation -f $composeFile cp 'grpc-annotation-service:/tmp/https/cert.pem' $testCertPath 2>$null
+    docker compose -p $testProject -f $composeFile cp 'grpc-annotation-service:/tmp/https/cert.pem' $testCertPath 2>$null
     $certSaved = ($LASTEXITCODE -eq 0) -and (Test-Path $testCertPath)
     if (-not $certSaved) { Start-Sleep -Seconds 2 }
 }

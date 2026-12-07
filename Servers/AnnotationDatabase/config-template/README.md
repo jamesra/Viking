@@ -17,11 +17,11 @@ Production SQL is external (see `Documentation/source/deployment/sql.rst`); this
    .\Servers\GrpcAnnotationService\scripts\Start-AnnotationTestStack.ps1
    ```
 
-   Or manually (the viking-annotation stack with profile `local-sql`; the script also sets the stack
-   variables stack.ps1 normally exports):
+   Or manually (compose project `viking-annotation-test`, not the production stack key `viking-annotation`, with
+   profile `local-sql`; the script also sets the stack variables stack.ps1 normally exports):
 
    ```powershell
-   docker compose -p viking-annotation --env-file D:/Docker/Builds/AnnotationSql/.env `
+   docker compose -p viking-annotation-test --env-file D:/Docker/Builds/AnnotationSql/.env `
      -f Servers/GrpcAnnotationService/docker-compose.yml --profile local-sql `
      up --build -d annotation-sql grpc-annotation-service
    ```
