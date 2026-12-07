@@ -254,31 +254,7 @@ namespace Viking.Identity.Server.Standalone
             }); 
 
             // Add logging for each configuration step
-            Log.Information("Adding InMemory ApiScopes...");
-            var apiScopes = Config.GetApiScopes(serverOptions);
-            Log.Information("ApiScopes count: {Count}", apiScopes?.Count() ?? 0);
-            builder.AddInMemoryApiScopes(apiScopes);
-
-            Log.Information("Adding InMemory ApiResources...");
-            var apiResources = Config.GetApiResources(serverOptions);
-            Log.Information("ApiResources count: {Count}", apiResources?.Count() ?? 0);
-            builder.AddInMemoryApiResources(apiResources);
-
-            Log.Information("Adding InMemory Clients...");
-            var clients = Config.GetClients(serverOptions);
-            Log.Information("Clients count: {Count}", clients?.Count() ?? 0);
-            builder.AddInMemoryClients(clients);
-
-            Log.Information("Adding InMemory IdentityResources...");
-            var identityResources = Config.GetIdentityResources();
-            Log.Information("IdentityResources count: {Count}", identityResources?.Count() ?? 0);
-            builder.AddInMemoryIdentityResources(identityResources);
-
-            Log.Information("Adding Resource Store...");
-            builder.AddResourceStore<IdentityServerCustomResourceStore>();
-
-            Log.Information("Adding Client Store...");
-            builder.AddClientStore<IdentityServerVikingClientStore>();
+            AddConfigurationStores(builder, serverOptions);
 
             Log.Information("Adding Operational Store...");
             builder.AddOperationalStore(options =>
@@ -302,6 +278,35 @@ namespace Viking.Identity.Server.Standalone
 
             // Configure SSL certificate and signing credentials
             ConfigureSigningCredentials(builder, sslCert);
+        }
+
+        /// <summary>
+        /// The resource and client stores. Clients come only from <see cref="IdentityServerVikingClientStore"/>,
+        /// which builds every client per lookup from the options and the live scopes: no in-memory client list is
+        /// registered (one used to be, and was shadowed by this store, which is registered later and wins).
+        /// </summary>
+        public static void AddConfigurationStores(IIdentityServerBuilder builder, VikingIdentityServerOptions serverOptions)
+        {
+            Log.Information("Adding InMemory ApiScopes...");
+            var apiScopes = Config.GetApiScopes(serverOptions);
+            Log.Information("ApiScopes count: {Count}", apiScopes?.Count() ?? 0);
+            builder.AddInMemoryApiScopes(apiScopes);
+
+            Log.Information("Adding InMemory ApiResources...");
+            var apiResources = Config.GetApiResources(serverOptions);
+            Log.Information("ApiResources count: {Count}", apiResources?.Count() ?? 0);
+            builder.AddInMemoryApiResources(apiResources);
+
+            Log.Information("Adding InMemory IdentityResources...");
+            var identityResources = Config.GetIdentityResources();
+            Log.Information("IdentityResources count: {Count}", identityResources?.Count() ?? 0);
+            builder.AddInMemoryIdentityResources(identityResources);
+
+            Log.Information("Adding Resource Store...");
+            builder.AddResourceStore<IdentityServerCustomResourceStore>();
+
+            Log.Information("Adding Client Store...");
+            builder.AddClientStore<IdentityServerVikingClientStore>();
         }
 
         /// <summary>

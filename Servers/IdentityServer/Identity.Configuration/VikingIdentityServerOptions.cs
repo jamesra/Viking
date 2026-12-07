@@ -154,7 +154,7 @@ namespace Viking.Identity.Server
             {
                 "Viking" => (Secret, nameof(Secret)),
                 "api" => (ApiSecret, nameof(ApiSecret)),
-                "mvc" or "web" => (MvcSecret, nameof(MvcSecret)),
+                "mvc" =>(MvcSecret, nameof(MvcSecret)),
                 "ro.viking" => (RoVikingSecret, nameof(RoVikingSecret)),
                 "sbfsem-tools" => (SbfsemToolsClientSecret, nameof(SbfsemToolsClientSecret)),
                 "correction" => (CorrectionServiceClientSecret, nameof(CorrectionServiceClientSecret)),
