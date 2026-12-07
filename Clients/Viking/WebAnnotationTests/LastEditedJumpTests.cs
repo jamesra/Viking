@@ -10,6 +10,13 @@ namespace WebAnnotationTests
     [TestClass]
     public class LastEditedJumpTests
     {
+        /// <summary>
+        /// AnnotationOverlay's type initializer reads Global, whose type initializer needs a volume name; without it a
+        /// failed initializer breaks every later test that touches Global.
+        /// </summary>
+        [TestInitialize]
+        public void EnsureGlobalCanInitialize() => SegmentationServiceSessionTests.EnsureVolumeCachePathAvailable();
+
         [TestMethod]
         public void BackspaceKeepsTheLastEditedLocation()
         {

@@ -11,7 +11,7 @@ Notes for whoever updates this file. Comments like this one are not shown in Vik
   changes, rename the unreleased heading to the new version; when a version ships, replace "not yet released" with the date
   and channel, for example "2026-10-26 (Viking Test, unsigned)".
 
-Committed application version: 1.2.157.0. Last Viking Test build: 1.2.156 (2026-12-04).
+Committed application version: 1.2.157.0. Last Viking Test build: 1.2.157 (2026-12-07).
 1.2.70, 1.2.75 and 1.2.143 were intermediate bumps and have no section of their own (1.2.143's change is listed under 1.2.144). Neither do the builds between 1.2.78 and 1.2.109;
 their changes are listed under 1.2.109. Builds 1.2.128 and 1.2.129 are listed under 1.2.129 (it went out as Viking Test
 and as a signed release on 2026-10-27). Viking Test builds 1.2.130 to 1.2.136 were folded into the 1.2.136 release on
@@ -30,11 +30,11 @@ version recorded in Clients/Viking/Viking/Viking.csproj when that work shipped. 
 Documentation/source/Client/versionhistory.rst.
 -->
 
-## 1.2.157 — not yet released
+## 1.2.157 — 2026-12-07 (Viking Test, unsigned)
 
 * **Fix: Split no longer moves the whole cell.** When the two locations of the link you split are also joined by another chain of links, **Split structure** used to cut the link and then give both sides the new ID. It now refuses and lists the other chain, so you can delete a link on it first and split again. <!-- The server's SplitStructure walks from the split end after deleting the link; a loop reaches the keep end. The SQL guard (THROW when the walk reaches the keep location) is a server change raised in #ai. -->
 * **A retired segmentation service is no longer used silently.** If Identity no longer lists your last segmentation service, the picker says so and does not preselect it, and opening from a link or launch code shows the picker instead of connecting to it.
-* **"Segmentation service didn't answer" names the service.** A segmentation server that can't be reached now says which one and that the operator should check its proxy route, instead of "Unavailable: failed to connect to all addresses".
+* **"Segmentation service didn't answer" names the service.** A segmentation server that can't be reached now says which one and that the operator should check its proxy route (or its DNS record, when the name does not resolve), instead of "Unavailable: failed to connect to all addresses".
 * **Open Last Modified Location says when it finds nothing.** It used to do nothing; now it says no location was found under your name or the server could not answer, and shows a network error if one happens.
 * **Enter works after Backspace.** Returning to your last edited location with Backspace keeps it as the last edited one, so Enter carries on from it. Other jumps (F12, Ctrl+G, Open Last Modified Location) still clear it.
 * **Segment prompt points show + and -.** Foreground points carry a "+" and background points a "-", so they differ by shape as well as colour.
@@ -49,6 +49,11 @@ Documentation/source/Client/versionhistory.rst.
 * **Deleting another person's cell through its last location needs Review access**, the same as deleting the cell itself. Removing a cell's last location removes the cell, and that path skipped the check.
 * **Split from a link keeps the bigger part.** The Split window opened from a link's menu now fills **Keep ID** with the end of the link that has more locations once the link is cut, so splitting a small wrong branch off a cell needs no **Flip**. Before, it always kept the higher location number.
 * **Shortcuts that cannot work now say so.** A shortcut whose annotation type is misspelt used to place a circle, and one asking for Polygon, Polyline, Point or Ellipse placed nothing; both now show a message naming the shortcut. A tag shortcut with `SetValueToUsername="1"` now fills in your user name, as `Value="@Username"` does.
+* **Fix: two shortcuts with the same name no longer stop hotkeys.** A shortcuts file that gives two actions the same name showed "Error with hotkeys"; the first of them is now used.
+* **Fix: annotations with unreadable tags load.** A location or structure whose stored tags are not valid XML (RC1 location 591402, for example) now shows with no tags instead of an error.
+* **Fix: Varicosity Cap in Tulip exports.** The export's Vericosity Cap column is now true for locations tagged **Varicosity Cap**, the spelling Viking writes; it only matched the old spelling.
+* **Fix: a section registration missing from its group's zip still loads.** Viking now also looks for the registration file in the group's folder beside the zip, as Nornir lays volumes out, instead of failing the whole group.
+<!-- 682ddb8b0 AnnotationOverlay.OnKeyDown FirstOrDefault; 3ff86f30f ObjAttribute.Parse returns no tags (port of dev 9b2ffc1b); c091e6c16 IsVericosityCap both spellings (port of dev 85e06aef); dc8a36dbd Volume group-folder .stos fallback. -->
 * **Bookmarks and settings survive an uninstall.** Bookmarks, section references and crushed-channel contrast settings now live in `%APPDATA%\Viking` (`Volumes\<volume>\Bookmarks\`, `Volumes\<volume>\section-references.json`, `CrushContrast.xml`), apart from the install folder and the image cache. Viking moves them there by itself the first time it starts; a newer file already there is never overwritten. Downloaded images and logs stay in `%LOCALAPPDATA%\Viking`.
 * **File > Export settings... and Import settings...** save your preferences, bookmarks, section references and contrast settings to one .zip and load them on another computer. Import asks first, then restarts Viking. Annotation hotkeys are not included: Viking downloads them for each volume.
 * **Scaled and mirrored registrations open.** A section aligned by Nornir with a rigid registration that also scales (CenteredSimilarity2D) or is mirrored (FixedCenterOfRotationAffine) used to have no transform, or stopped the volume loading; Viking now reads both exactly as Nornir maps them. Legendre polynomial registrations are still not read, and the log now says which section that leaves unaligned.
