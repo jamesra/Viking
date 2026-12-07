@@ -419,6 +419,54 @@ public class MorphologyControllerTest
         }
     }
 
+    /// <summary>
+    /// An exported cell carries its child structures (synapses, gap junctions), as files.rst says. Regression: the
+    /// controller loaded with include_children: false, so Children was always empty. RC1 cell 180 has hundreds.
+    /// </summary>
+    [TestMethod]
+    [TestCategory("IntegrationTest")]
+    public async Task TestMorphologyJsonCarriesChildStructures()
+    {
+        var mockEnv = CreateMockEnvironment();
+        var config = CreateConfiguration();
+
+        string? odataUrl = config["AppSettings:ODataURL"];
+        if (string.IsNullOrEmpty(odataUrl) || !IsODataServiceConfigured(odataUrl))
+        {
+            Assert.Inconclusive("OData service not configured or not accessible. Configure AppSettings:ODataURL in appsettings.json to run this test.");
+            return;
+        }
+
+        MorphologyController controller = new(mockEnv.Object, config, NullLogger<MorphologyController>.Instance, new MorphologyExportCache())
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = CreateMockHttpContext("?id=180", new Dictionary<string, StringValues> { { "id", "180" } })
+            }
+        };
+
+        FileResult fileResult;
+        try
+        {
+            fileResult = (FileResult)await controller.GetJSON();
+        }
+        catch (Exception ex) when (ex.Message.Contains("OData") || ex.Message.Contains("network") || ex.GetType().Name.Contains("Http"))
+        {
+            Assert.Inconclusive($"OData service connection failed. Error: {ex.Message}");
+            return;
+        }
+
+        string outputPath = TestOutputHelper.GetOutputPath("Morphology", "JsonChildren", "json", config);
+        await TestOutputHelper.SaveFileResultAsync(fileResult, outputPath);
+
+        using System.Text.Json.JsonDocument doc = System.Text.Json.JsonDocument.Parse(await System.IO.File.ReadAllTextAsync(outputPath));
+        System.Text.Json.JsonElement cell = doc.RootElement.GetProperty("Morphology").EnumerateArray()
+            .Single(s => s.GetProperty("StructureID").GetUInt64() == 180);
+        System.Text.Json.JsonElement[] children = [.. cell.GetProperty("Children").EnumerateArray()];
+        Assert.IsTrue(children.Length > 100, $"cell 180 exported {children.Length} child structures");
+        Assert.IsTrue(children.All(c => c.GetProperty("Nodes").GetArrayLength() > 0), "every child carries its locations");
+    }
+
     private static bool IsODataServiceConfigured(string odataUrl)
     {
         // Basic check - could be enhanced with actual connectivity test

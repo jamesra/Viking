@@ -139,11 +139,73 @@ namespace AnnotationVizLib
             return NearestNode(node, nodes_to_compare, out min_distance);
         }
 
+        /// <summary>
+        /// The node nearest to <paramref name="shape_to_check"/> in 3D (XY geometry distance combined with Z distance);
+        /// among equal distances, the lowest key. Exact: the same answer as comparing every node. Nodes are visited in
+        /// order of Z distance and the search stops once the Z distance alone exceeds the best distance found, so a
+        /// cell with thousands of locations does not pay a geometry distance per node for each of its synapses (RC1
+        /// cell 514: 1235 children, 4720 locations).
+        /// </summary>
         private ulong NearestNode(IGeometry shape_to_check, out double min_distance)
         {
-            //Use the RTree to estimate which nodes to check
-            SortedSet<ulong> candidates = FindNearestCandidatesFromRTree(this.RTree, shape_to_check);
-            return NearestNode(shape_to_check, [.. this.Nodes.Keys], out min_distance);
+            min_distance = double.MaxValue;
+            ulong nearest = ulong.MaxValue;
+
+            (double[] zs, ulong[] keys) = NodesByZ;
+            double z = shape_to_check.Z;
+            int hi = LowerBound(zs, z);
+            int lo = hi - 1;
+            while (lo >= 0 || hi < keys.Length)
+            {
+                double dzLo = lo >= 0 ? z - zs[lo] : double.MaxValue;
+                double dzHi = hi < keys.Length ? zs[hi] - z : double.MaxValue;
+                int i;
+                double z_distance;
+                if (dzHi <= dzLo)
+                {
+                    i = hi++;
+                    z_distance = dzHi;
+                }
+                else
+                {
+                    i = lo--;
+                    z_distance = dzLo;
+                }
+
+                //Every node after this one is at least as far in Z, so none can beat the minimum
+                if (z_distance > min_distance)
+                    break;
+
+                ulong compare_id = keys[i];
+                double pair_distance = shape_to_check.Geometry.STDistance(this.Nodes[compare_id].Geometry).Value;
+                if (pair_distance > min_distance)
+                    continue;
+
+                double pair_distance_3D = Math.Sqrt((pair_distance * pair_distance) + (z_distance * z_distance));
+                if (pair_distance_3D < min_distance || (pair_distance_3D == min_distance && compare_id < nearest))
+                {
+                    min_distance = pair_distance_3D;
+                    nearest = compare_id;
+                }
+            }
+
+            return nearest;
+        }
+
+        /// <summary>Index of the first element of the sorted <paramref name="sorted"/> that is not below <paramref name="value"/>.</summary>
+        private static int LowerBound(double[] sorted, double value)
+        {
+            int lo = 0, hi = sorted.Length;
+            while (lo < hi)
+            {
+                int mid = lo + ((hi - lo) / 2);
+                if (sorted[mid] < value)
+                    lo = mid + 1;
+                else
+                    hi = mid;
+            }
+
+            return lo;
         }
 
         /// <summary>
@@ -456,6 +518,7 @@ namespace AnnotationVizLib
                 CurveFitProcessChain(graph, process, nodesBySection, options);
 
             graph._RTree = null;
+            graph._NodesByZ = null;
             graph.ResetCachedMeasurements();
 
             foreach (MorphologyGraph subgraph in graph.Subgraphs.Values)
@@ -1015,6 +1078,7 @@ namespace AnnotationVizLib
                 n.Geometry = n.Geometry.Translate(offset);
 
             subgraph._RTree = null;
+            subgraph._NodesByZ = null;
             subgraph.ResetCachedMeasurements();
 
             foreach (MorphologyGraph nested in subgraph.Subgraphs.Values)

@@ -259,6 +259,31 @@ namespace AnnotationVizLib.OData
         }
 
         /// <summary>
+        /// Loads every child structure of <paramref name="parentID"/> (with locations, type and children) in one
+        /// paged query.
+        /// </summary>
+        private static async Task<List<Structure>> LoadChildStructuresAsync(
+            Container container,
+            long parentID,
+            CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                return await Task.Run(() => ExecuteStructureQuery(container,
+                    (DataServiceQuery<Structure>)container.Structures
+                        .Expand(s => s.Locations)
+                        .Expand(s => s.Type)
+                        .Expand(s => s.Children)
+                        .Where(s => s.ParentID == parentID),
+                    cancellationToken), cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                throw new InvalidOperationException($"Failed to load child structures of {parentID}: {ex.Message}", ex);
+            }
+        }
+
+        /// <summary>
         /// Loads multiple structures by their type IDs in parallel
         /// </summary>
         private static async Task<List<Structure>> LoadStructuresByTypeIDsAsync(
@@ -332,8 +357,16 @@ namespace AnnotationVizLib.OData
         {
             try
             {
+                // A link joins two locations of the structure, so one with fewer than two (most synapses) has none;
+                // skipping its request halves the requests for a cell's children.
+                foreach (Structure s in structures.Where(s => (s.LocationLinks is null || !s.LocationLinks.Any()) &&
+                                                             (s.Locations is null || s.Locations.Count < 2)))
+                {
+                    s.LocationLinks = new DataServiceCollection<LocationLink>(null, TrackingMode.None);
+                }
+
                 await RunThrottledAsync(
-                    structures.Where(s => s.LocationLinks is null || !s.LocationLinks.Any()),
+                    structures.Where(s => s.Locations is { Count: >= 2 } && (s.LocationLinks is null || !s.LocationLinks.Any())),
                     s =>
                     {
                         List<LocationLink> links = ExecuteAllPagesWithRetry(container, container.StructureLocationLinks(s.ID), cancellationToken);
@@ -982,9 +1015,9 @@ namespace AnnotationVizLib.OData
 
                 if (include_children && s.Children != null && s.Children.Any())
                 {
-                    // Load child structures
-                    List<long> childIds = [.. s.Children.Select(c => (long)c.ID)];
-                    var childStructures = await LoadStructuresByIDsAsync(container, childIds, cancellationToken);
+                    // One paged query for all children: a cell can have over a thousand (RC1 514 has 1235), and a
+                    // request per child made the export about eight times slower to load.
+                    var childStructures = await LoadChildStructuresAsync(container, s.ID, cancellationToken);
 
                     // Load location links for children
                     await LoadStructureLocationLinksAsync(container, childStructures, cancellationToken);

@@ -277,7 +277,7 @@ public class MorphologyController(IWebHostEnvironment env, IConfiguration config
     {
         MorphologyGraph graph = await ODataMorphologyFactory.FromODataAsync(
             requestIDs,
-            include_children: false,
+            include_children: true,
             GetODataUrl(),
             scale,
             HttpContext.RequestAborted);

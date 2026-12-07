@@ -33,6 +33,21 @@ namespace AnnotationVizLib
 
         private RTree<ulong> RTree => _RTree ??= CreateRTree(this);
 
+        /// <summary>Node Z values in ascending order with their keys, for <c>NearestNode</c>. Z is fixed per location, so
+        /// only adding or removing nodes invalidates it.</summary>
+        [field: NonSerialized()]
+        private (double[] Z, ulong[] Keys)? _NodesByZ = null;
+
+        internal (double[] Z, ulong[] Keys) NodesByZ => _NodesByZ ??= SortNodesByZ();
+
+        private (double[] Z, ulong[] Keys) SortNodesByZ()
+        {
+            ulong[] keys = [.. Nodes.Keys];
+            double[] zs = [.. keys.Select(k => Nodes[k].Z)];
+            Array.Sort(zs, keys);
+            return (zs, keys);
+        }
+
         /// <summary>
         /// Graph this subgraph was added under. Null for a factory root. Not serialized (parent/child cycle).
         /// </summary>
@@ -105,6 +120,7 @@ namespace AnnotationVizLib
         public override void AddNode(MorphologyNode node)
         {
             _RTree = null;
+            _NodesByZ = null;
             base.AddNode(node);
             ResetCachedMeasurements();
         }
@@ -112,6 +128,7 @@ namespace AnnotationVizLib
         public override void RemoveNode(ulong key)
         {
             _RTree = null;
+            _NodesByZ = null;
             base.RemoveNode(key);
             ResetCachedMeasurements();
         }

@@ -453,6 +453,7 @@ namespace AnnotationVizLib
             });
 
             root._RTree = null;
+            root._NodesByZ = null;
             root.ResetCachedMeasurements();
             Console.WriteLine($"Residual-field correction: handled {handled.Count} annotations ({nodesTranslated} translated)");
             return new NeighborCorrectionResult(true, [.. handled]);
@@ -486,6 +487,7 @@ namespace AnnotationVizLib
             });
 
             root._RTree = null;
+            root._NodesByZ = null;
             root.ResetCachedMeasurements();
             Console.WriteLine($"Residual-field correction (published): handled {handled.Count} annotations ({nodesTranslated} translated)");
             return new NeighborCorrectionResult(true, [.. handled]);
@@ -522,6 +524,7 @@ namespace AnnotationVizLib
             }
 
             cell._RTree = null;
+            cell._NodesByZ = null;
             cell.ResetCachedMeasurements();
             return translated;
         }
