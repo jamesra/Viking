@@ -3982,7 +3982,8 @@ namespace Viking.UI.Controls
                 Trace.WriteLine($"Imported settings from {dialog.FileName}: {result.SettingsApplied} settings, {result.SettingsSkipped} skipped, {result.UserFiles} files", "Viking");
                 System.Windows.Forms.Application.Restart();
             }
-            catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException || ex is Newtonsoft.Json.JsonException)
+            catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException || ex is Newtonsoft.Json.JsonException
+                                       || ex is System.IO.InvalidDataException) // not a zip, or a newer archive format
             {
                 System.Windows.Forms.MessageBox.Show(this, "Viking could not import the settings: " + ex.Message, "Import settings",
                     System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Error);
