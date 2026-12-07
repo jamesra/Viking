@@ -157,28 +157,10 @@ namespace WebAnnotation.ViewModel
         public override void Delete()
         {
             Store.StructureLinks.Remove(modelObj);
-            try
-            {
-                Store.StructureLinks.Save();
-            }
-            catch (System.ServiceModel.FaultException e)
-            {
-                AnnotationOverlay.ShowFaultExceptionMsgBox(e);
-            }
-
+            AnnotationOverlay.SaveStructureLinksWithMessageBoxOnError();
         }
 
-        public override void Save()
-        {
-            try
-            {
-                Store.StructureLinks.Save();
-            }
-            catch (System.ServiceModel.FaultException e)
-            {
-                AnnotationOverlay.ShowFaultExceptionMsgBox(e);
-            }
-        }
+        public override void Save() => AnnotationOverlay.SaveStructureLinksWithMessageBoxOnError();
 
 
         /// <summary>

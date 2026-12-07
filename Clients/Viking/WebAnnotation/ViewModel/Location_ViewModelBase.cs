@@ -198,11 +198,13 @@ namespace WebAnnotation.ViewModel
             }
 
             Store.Locations.Remove(modelObj);
-            AnnotationOverlay.SaveLocationsWithMessageBoxOnError();
+            if (!AnnotationOverlay.SaveLocationsWithMessageBoxOnError())
+                return; // the location is still on the server, so its structure is not empty
 
             if (ParentID.HasValue)
             {
-                Store.Structures.CheckForOrphan(ParentID.Value);
+                long parentID = ParentID.Value;
+                AnnotationOverlay.SaveWithMessageBoxOnError(() => Store.Structures.CheckForOrphan(parentID), () => Store.Structures.LastSaveFault);
             }
         }
 
@@ -455,17 +457,15 @@ namespace WebAnnotation.ViewModel
             bool oldTerminal = modelObj.Terminal;
             bool oldOffEdge = modelObj.OffEdge;
             modelObj.Terminal = !modelObj.Terminal;
-            try
+            if (AnnotationOverlay.SaveLocationsWithMessageBoxOnError())
             {
-                Store.Locations.Save();
                 UndoManager.PushLocationFlags("Toggle Terminal", modelObj, oldTerminal, oldOffEdge);
                 if (modelObj.Terminal)
                     AnnotationOverlay.CurrentOverlay?.PlayFlagFeedback(UI.FlagFeedbackKind.Celebration, modelObj.VolumeCenter());
             }
-            catch (System.ServiceModel.FaultException ex)
+            else
             {
-                AnnotationOverlay.ShowFaultExceptionMsgBox(ex);
-                modelObj.Terminal = !modelObj.Terminal;
+                modelObj.Terminal = oldTerminal;
             }
         }
 
@@ -546,7 +546,7 @@ namespace WebAnnotation.ViewModel
             try
             {
                 if (edit(transform))
-                    Store.Locations.Save();
+                    AnnotationOverlay.SaveLocationsWithMessageBoxOnError();
             }
             catch (ArgumentException ex)
             {
@@ -889,17 +889,15 @@ namespace WebAnnotation.ViewModel
             bool oldTerminal = modelObj.Terminal;
             bool oldOffEdge = modelObj.OffEdge;
             modelObj.OffEdge = !modelObj.OffEdge;
-            try
+            if (AnnotationOverlay.SaveLocationsWithMessageBoxOnError())
             {
-                Store.Locations.Save();
                 UndoManager.PushLocationFlags("Toggle OffEdge", modelObj, oldTerminal, oldOffEdge);
                 if (modelObj.OffEdge)
                     AnnotationOverlay.CurrentOverlay?.PlayFlagFeedback(UI.FlagFeedbackKind.Frown, modelObj.VolumeCenter());
             }
-            catch (System.ServiceModel.FaultException ex)
+            else
             {
-                AnnotationOverlay.ShowFaultExceptionMsgBox(ex);
-                modelObj.OffEdge = !modelObj.OffEdge;
+                modelObj.OffEdge = oldOffEdge;
             }
         }
 

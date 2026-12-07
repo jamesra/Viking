@@ -599,16 +599,14 @@ namespace WebAnnotation
             {
                 SqlGeometry undoShape = loc.MosaicShape;
                 loc.SetShapeFromGeometryInSection(Parent.Section.ActiveSectionToVolumeTransform, MosaicPolygon.ToSqlGeometry());
-                Store.Locations.Save();
-                UndoManager.PushLocationShape("Edit Shape", loc, Parent.Section.ActiveSectionToVolumeTransform, undoShape, loc.TypeCode);
+                if (AnnotationOverlay.SaveLocationsWithMessageBoxOnError())
+                    UndoManager.PushLocationShape("Edit Shape", loc, Parent.Section.ActiveSectionToVolumeTransform, undoShape, loc.TypeCode);
+                else
+                    loc.SetShapeFromGeometryInSection(Parent.Section.ActiveSectionToVolumeTransform, undoShape);
             }
             catch (ArgumentException e)
             {
                 ShowPolygonSaveError(Parent, e);
-            }
-            catch (System.ServiceModel.FaultException e)
-            {
-                AnnotationOverlay.ShowFaultExceptionMsgBox(e);
             }
         }
 

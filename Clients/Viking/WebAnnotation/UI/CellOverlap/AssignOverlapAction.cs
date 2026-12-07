@@ -120,7 +120,13 @@ namespace WebAnnotation.UI.CellOverlap
                 return false;
             }
 
-            Store.Locations.Save();
+            if (!AnnotationOverlay.SaveLocationsWithMessageBoxOnError())
+            {
+                loser.TypeCode = oldType;
+                loser.SetShapeFromGeometryInSection(transform, oldShape);
+                return false;
+            }
+
             ReviewChangeFeedIngress.PushUpsert(loser);
 
             List<LocationObj> created = [];

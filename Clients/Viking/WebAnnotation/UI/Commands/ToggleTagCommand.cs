@@ -18,15 +18,8 @@ namespace WebAnnotation.UI.Commands
         {
             target.ToggleAttribute(tag, value);
 
-            try
-            {
-                Store.Structures.Save();
-            }
-            catch (FaultException ex)
-            {
-                AnnotationOverlay.ShowFaultExceptionMsgBox(ex);
+            if (!AnnotationOverlay.SaveStructuresWithMessageBoxOnError())
                 target.ToggleAttribute(tag, value);
-            }
 
             base.Execute();
         }
@@ -45,15 +38,8 @@ namespace WebAnnotation.UI.Commands
         protected override void Execute()
         {
             target.ToggleAttribute(tag, value);
-            try
-            {
-                Store.Locations.Save();
-            }
-            catch (System.ServiceModel.FaultException ex)
-            {
-                AnnotationOverlay.ShowFaultExceptionMsgBox(ex);
+            if (!AnnotationOverlay.SaveLocationsWithMessageBoxOnError())
                 target.ToggleAttribute(tag, value);
-            }
 
             base.Execute();
         }

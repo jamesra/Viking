@@ -111,12 +111,17 @@ namespace WebAnnotation
                 entry.Undo();
                 return true;
             }
-            catch (System.ServiceModel.FaultException e)
+            catch (Exception e) when (e is System.ServiceModel.FaultException || e is UndoNotSavedException)
             {
-                AnnotationOverlay.ShowFaultExceptionMsgBox(e);
+                // Keep the step so Ctrl+Z can try it again once the server answers.
+                Entries.AddLast(entry);
+                AnnotationOverlay.ShowFaultExceptionMsgBox(e.InnerException ?? e);
                 return false;
             }
         }
+
+        /// <summary>The restored annotation could not be saved; the store reported it by returning false, not by throwing.</summary>
+        private sealed class UndoNotSavedException(Exception cause) : Exception("The undo was not saved: " + cause.Message, cause) { }
 
         /// <summary>
         /// The location object may have been replaced by a refresh since the edit, so look it up again by ID.
@@ -130,7 +135,8 @@ namespace WebAnnotation
             }
 
             restore(loc);
-            Store.Locations.Save();
+            if (ViewModel.StructureDeletePrompt.SaveFailure(Store.Locations.Save, () => Store.Locations.LastSaveFault) is Exception failure)
+                throw new UndoNotSavedException(failure);
             Global.LastEditedAnnotationID = id;
             AnnotationOverlay.CurrentOverlay?.InvalidateParent();
         }

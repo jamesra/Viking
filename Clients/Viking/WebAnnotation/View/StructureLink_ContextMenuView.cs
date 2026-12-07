@@ -103,7 +103,7 @@ namespace WebAnnotation.View
         public void Delete()
         {
             Store.StructureLinks.Remove(modelObj);
-            Store.StructureLinks.Save();
+            AnnotationOverlay.SaveStructureLinksWithMessageBoxOnError();
         }
     }
 }

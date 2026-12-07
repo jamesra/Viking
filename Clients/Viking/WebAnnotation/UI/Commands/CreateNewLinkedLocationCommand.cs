@@ -33,12 +33,19 @@ namespace WebAnnotation.UI.Commands
                     return;
                 }
 
-                LocationObj NewLocation = Store.Locations.Create(NewLoc, [ExistingLoc.ID]);
+                LocationObj NewLocation = Store.Locations.Create(NewLoc, [ExistingLoc.ID])
+                    ?? throw new InvalidOperationException("The server did not create the location.");
                 Global.LastEditedAnnotationID = NewLocation.ID;
             }
             catch (ArgumentOutOfRangeException)
             {
                 MessageBox.Show("The chosen point is outside mappable volume space, location not created", "Recoverable Error");
+                return;
+            }
+            catch (Exception e) when (e is System.ServiceModel.CommunicationException || e is TimeoutException || e is InvalidOperationException)
+            {
+                // A network or server failure used to reach the generic "Viking error" window (Docs RC).
+                AnnotationOverlay.ShowFaultExceptionMsgBox(e);
                 return;
             }
 

@@ -390,6 +390,14 @@ namespace WebAnnotation
         /// <param name="e"></param>
         public static void ShowFaultExceptionMsgBox(Exception e)
         {
+            // Saves made off the UI thread show the box on it, owned by the viewer.
+            Form viewer = Viking.UI.State.ViewerForm;
+            if (viewer is not null && !viewer.IsDisposed && viewer.InvokeRequired)
+            {
+                viewer.BeginInvoke((System.Action)(() => ShowFaultExceptionMsgBox(e)));
+                return;
+            }
+
             MessageBox.Show(
                 "The server did not confirm this change, so it was probably not saved.\n\n" +
                 "Check your network connection, then make the change again. If it fails again, press Ctrl+C to copy this message and send it to the Viking developers.\n\n" +
@@ -402,23 +410,80 @@ namespace WebAnnotation
         /// <param name="maxSize">The new maximum cache size</param>
         public static void UpdateCacheSize(int maxSize) => cacheSectionAnnotations.MaxCacheSize = maxSize;
 
-        public static bool SaveLocationsWithMessageBoxOnError()
+        /// <summary>
+        /// Saves the location store and shows "Change not saved" when it fails. The store reports a failed save (server fault,
+        /// network error) by returning false with <c>LastSaveFault</c> set, not by throwing; before 2026-12-07 that return value
+        /// was ignored here, so failed saves were silent (Docs RC).
+        /// </summary>
+        public static bool SaveLocationsWithMessageBoxOnError() => SaveWithMessageBoxOnError(Store.Locations.Save, () => Store.Locations.LastSaveFault);
+
+        /// <summary>As <see cref="SaveLocationsWithMessageBoxOnError"/>, for the structure store.</summary>
+        public static bool SaveStructuresWithMessageBoxOnError() => SaveWithMessageBoxOnError(Store.Structures.Save, () => Store.Structures.LastSaveFault);
+
+        /// <summary>As <see cref="SaveLocationsWithMessageBoxOnError"/>, for the location link store.</summary>
+        public static bool SaveLocationLinksWithMessageBoxOnError() => SaveWithMessageBoxOnError(Store.LocationLinks.Save, () => Store.LocationLinks.LastSaveFault);
+
+        /// <summary>As <see cref="SaveLocationsWithMessageBoxOnError"/>, for the structure link store (which throws on failure).</summary>
+        public static bool SaveStructureLinksWithMessageBoxOnError() => SaveWithMessageBoxOnError(Store.StructureLinks.Save, () => Store.StructureLinks.LastSaveFault);
+
+        /// <summary>Runs <paramref name="save"/>; on failure (false or an exception) shows the cause and returns false.</summary>
+        public static bool SaveWithMessageBoxOnError(Func<bool> save, Func<Exception> lastSaveFault) =>
+            WebAnnotation.ViewModel.UnsavedChanges.SaveOrShow(save, lastSaveFault, failure =>
+            {
+                Trace.WriteLine("Save failed: " + failure, "WebAnnotation");
+                ShowFaultExceptionMsgBox(failure);
+            });
+
+        /// <summary>Changes in the annotation stores that the server has not confirmed (a failed save re-queues them).</summary>
+        private static IEnumerable<int> PendingChangeCounts() =>
+        [
+            Store.Locations.PendingChangeCount,
+            Store.Structures.PendingChangeCount,
+            Store.LocationLinks.PendingChangeCount,
+            Store.StructureLinks.PendingChangeCount,
+        ];
+
+        /// <summary>
+        /// Closing the viewer with unconfirmed changes: tries one save of every store, then asks whether to close and lose
+        /// what is still not saved (No keeps Viking open).
+        /// </summary>
+        private void OnViewerFormClosing(object sender, FormClosingEventArgs e)
         {
-            try
-            {
-                using (WebAnnotation.View.PolygonViewTimingLog.Measure("save"))
-                {
-                    Store.Locations.Save();
-                }
+            if (e.Cancel)
+                return;
 
-                return true;
-            }
-            catch (System.ServiceModel.FaultException e)
+            e.Cancel = !WebAnnotation.ViewModel.UnsavedChanges.MayClose(PendingChangeCounts, () =>
             {
-                ShowFaultExceptionMsgBox(e);
+                Store.Locations.Save();
+                Store.Structures.Save();
+                Store.LocationLinks.Save();
+                Store.StructureLinks.Save();
+            }, question => MessageBox.Show(sender as System.Windows.Forms.IWin32Window, question, "Unsaved changes",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes);
+        }
+
+        /// <summary>Subscribes <see cref="OnViewerFormClosing"/> to the viewer's form, once it has one.</summary>
+        private void HookViewerFormClosing()
+        {
+            Form form = _Parent.FindForm();
+            if (form is null)
+            {
+                _Parent.HandleCreated -= OnParentHandleCreated;
+                _Parent.HandleCreated += OnParentHandleCreated;
+                return;
             }
 
-            return false;
+            form.FormClosing -= OnViewerFormClosing;
+            form.FormClosing += OnViewerFormClosing;
+        }
+
+        private void OnParentHandleCreated(object sender, EventArgs e)
+        {
+            if (_Parent.FindForm() is null)
+                return;
+
+            _Parent.HandleCreated -= OnParentHandleCreated;
+            HookViewerFormClosing();
         }
 
         /// <summary>Draw the viewer again because something changed. Safe from any thread; repeated calls post one redraw.</summary>
@@ -832,6 +897,7 @@ namespace WebAnnotation
             //I'm only expecting this to be set once
             Debug.Assert(_Parent == null, "Not expecting parent to be set twice, OK to ignore, but annotation display may be incorrect");
             _Parent = parent;
+            HookViewerFormClosing();
 
             //Load the locations for the current sections
             _Parent.OnSectionChanged += new SectionChangedEventHandler(OnSectionChanged);

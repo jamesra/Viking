@@ -139,16 +139,10 @@ namespace WebAnnotation.UI.Actions
                 return;
             }
 
-            try
-            {
-                Store.Locations.Save();
+            if (AnnotationOverlay.SaveLocationsWithMessageBoxOnError())
                 UndoManager.PushLocationShape("Change Contour", Location, Transform, original_mosaic_polygon, Location.TypeCode);
-            }
-            catch (System.ServiceModel.FaultException e)
-            {
-                AnnotationOverlay.ShowFaultExceptionMsgBox(e);
+            else
                 Location.SetShapeFromGeometryInSection(Transform, original_mosaic_polygon);
-            }
         }
 
         public bool Equals(IAction other)
@@ -236,16 +230,10 @@ namespace WebAnnotation.UI.Actions
                 return;
             }
 
-            try
-            {
-                Store.Locations.Save();
+            if (AnnotationOverlay.SaveLocationsWithMessageBoxOnError())
                 UndoManager.PushLocationShape("Change Contour", Location, Transform, originalShape, Location.TypeCode);
-            }
-            catch (System.ServiceModel.FaultException e)
-            {
-                AnnotationOverlay.ShowFaultExceptionMsgBox(e);
+            else
                 Location.SetShapeFromGeometryInSection(Transform, originalShape);
-            }
         }
 
         public bool Equals(IAction other)

@@ -32,6 +32,9 @@ Documentation/source/Client/versionhistory.rst.
 
 ## 1.2.157 — not yet released
 
+* **Failed saves now say so.** When the server does not confirm an annotation change (a network drop, a refused edit), Viking shows **Change not saved** and puts the annotation back as the server has it. Before, many edits (shape changes, Terminal and Off Edge, tags, new structures and linked locations, link deletes, undo) failed without a word. A failed undo stays on the undo list, so Ctrl+Z can try it again.
+* **Closing with unsaved changes asks first.** If some changes could still not be saved when you close Viking, it tries once more, then asks whether to close and lose them; **No** keeps Viking open.
+<!-- StoreBaseWithIndexKey.Save swallows every exception and returns false with LastSaveFault; callers ignored the return or caught only FaultException. All Store.*.Save() sites in WebAnnotation now go through AnnotationOverlay.Save*WithMessageBoxOnError (UnsavedChanges.SaveOrShow); StructureStore.Create sets LastSaveFault; close check is UnsavedChanges.MayClose on the viewer form's FormClosing. Found by Docs RC, 2026-12-07. -->
 * **Ctrl+Z undoes moving or resizing a circle**, as it already did for moving an outline.
 * **Deleting another person's cell through its last location needs Review access**, the same as deleting the cell itself. Removing a cell's last location removes the cell, and that path skipped the check.
 * **Split from a link keeps the bigger part.** The Split window opened from a link's menu now fills **Keep ID** with the end of the link that has more locations once the link is cut, so splitting a small wrong branch off a cell needs no **Flip**. Before, it always kept the higher location number.

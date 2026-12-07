@@ -38,6 +38,8 @@ namespace WebAnnotation.ViewModel
             if (modelObj is null || volumePolygon is null || parent?.Section is null)
                 return false;
 
+            Microsoft.SqlServer.Types.SqlGeometry oldShape = modelObj.MosaicShape;
+            Viking.AnnotationServiceTypes.Interfaces.LocationType oldType = modelObj.TypeCode;
             try
             {
                 AssignSimplifiedVolumePolygon(
@@ -46,7 +48,15 @@ namespace WebAnnotation.ViewModel
                     parent.Section.ActiveSectionToVolumeTransform,
                     parent.Downsample,
                     mustContain);
-                Store.Locations.Save();
+                if (!AnnotationOverlay.SaveLocationsWithMessageBoxOnError())
+                {
+                    // The store returns false (it does not throw); put the shape back so the screen shows what the server has.
+                    modelObj.TypeCode = oldType;
+                    if (oldShape is not null)
+                        modelObj.SetShapeFromGeometryInSection(parent.Section.ActiveSectionToVolumeTransform, oldShape);
+                    return false;
+                }
+
                 // In-place shape updates do not raise Location CollectionChanged Add/Replace.
                 ReviewChangeFeedIngress.PushUpsert(modelObj);
                 Debug.WriteLine($"Successfully converted location {modelObj.ID} to polygon");

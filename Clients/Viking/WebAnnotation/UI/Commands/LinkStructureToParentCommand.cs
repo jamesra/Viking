@@ -233,12 +233,13 @@ namespace WebAnnotation.UI.Commands
         {
             long? oldParentID = putativeStruct.ParentID;
             putativeStruct.Parent = newParent;
-            try
+            // The structure store reports a failure by returning false (LastSaveFault), not by throwing.
+            System.Exception ex = ViewModel.StructureDeletePrompt.SaveFailure(Store.Structures.Save, () => Store.Structures.LastSaveFault);
+            if (ex is null)
             {
-                Store.Structures.Save();
                 System.Diagnostics.Trace.WriteLine($"Structure {putativeStruct.ID}: parent changed from {oldParentID} to {newParent.ID}", "WebAnnotation");
             }
-            catch (System.Exception ex) when (ex is System.ServiceModel.CommunicationException || ex is System.TimeoutException)
+            else
             {
                 MessageBox.Show(Parent,
                     $"The server did not confirm the new parent of structure {putativeStruct.ID}, so it was probably not changed (it was #{oldParentID}).\n\n" +

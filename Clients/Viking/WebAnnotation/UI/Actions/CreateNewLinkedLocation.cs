@@ -83,12 +83,17 @@ namespace WebAnnotation.UI.Actions
                 // Mosaic is saved; the stored volume shape is derived by the forward owner under the default transform.
                 newLoc.SetShapeFromGeometryInSection(Transform, NewMosaicShape.ToSqlGeometry());
 
-                LocationObj NewLocation = Store.Locations.Create(newLoc, [ExistingLocID]);
+                LocationObj NewLocation = Store.Locations.Create(newLoc, [ExistingLocID])
+                    ?? throw new InvalidOperationException("The server did not create the location.");
                 Global.LastEditedAnnotationID = NewLocation.ID;
             }
             catch (ArgumentException)
             {
                 Trace.WriteLine("The chosen point is outside mappable volume space, location not created", "Recoverable Error");
+            }
+            catch (Exception e) when (e is System.ServiceModel.CommunicationException || e is TimeoutException || e is InvalidOperationException)
+            {
+                AnnotationOverlay.ShowFaultExceptionMsgBox(e);
             }
         }
 

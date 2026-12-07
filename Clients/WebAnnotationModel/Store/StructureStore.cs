@@ -156,20 +156,24 @@ namespace WebAnnotationModel
         /// <summary>
         /// Deletes the cached structure <paramref name="ID"/> without asking when the server reports it has no locations left.
         /// Called after a location is deleted. Does nothing when neither the cache nor the server knows the structure; a failed location count
-        /// shows the standard error message and deletes nothing. Exceptions from <c>Save</c> reach the caller.
+        /// shows the standard error message and deletes nothing.
         /// </summary>
-        public void CheckForOrphan(long ID)
+        /// <returns>False only when the empty structure's delete was not saved (cause in <c>LastSaveFault</c>).</returns>
+        public bool CheckForOrphan(long ID)
         {
             StructureObj obj = GetObjectByID(ID);
             if (obj is null)
-                return;
+                return true;
 
             if (NumberOfLocations(ID) == 0)
             {
                 Remove(obj);
-                Save();
+                if (!Save())
+                    return false;
                 Trace.WriteLine("Removing childless structure: " + obj.ToString(), "WebAnnotation");
             }
+
+            return true;
         }
 
         /// <summary>
@@ -190,8 +194,13 @@ namespace WebAnnotationModel
             }
         }
 
+        /// <summary>
+        /// Creates the structure and its first location on the server. Returns null when that fails, with the cause in
+        /// <see cref="StoreBaseWithKey{PROXY, INTERFACE, KEY, OBJECT, WCFOBJECT}.LastSaveFault"/> for the caller to show.
+        /// </summary>
         public StructureObj Create(StructureObj newStruct, LocationObj newLocation, out LocationObj created_loc)
         {
+            LastSaveFault = null;
 
             created_loc = null;
             try
@@ -218,6 +227,7 @@ namespace WebAnnotationModel
             catch (Exception e)
             {
                 ShowStandardExceptionMessage(e);
+                LastSaveFault = e;
                 StructureObj deletedObj = InternalDelete(newStruct.ID);
                 if (deletedObj != null)
                     CallOnCollectionChangedForDelete(new StructureObj[] { deletedObj });

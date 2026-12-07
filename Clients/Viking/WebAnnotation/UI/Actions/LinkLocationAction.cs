@@ -50,16 +50,12 @@ namespace WebAnnotation.UI.Actions
 
         public void OnExecute()
         {
-            try
+            // The link store throws on any failure (not only FaultException); the helper shows each one.
+            AnnotationOverlay.SaveWithMessageBoxOnError(() =>
             {
                 Store.LocationLinks.CreateLink(A.ID, B.ID);
-                //This save was here when I added the exceptions... but it appears redundant looking at the code
-                Store.LocationLinks.Save();
-            }
-            catch (System.ServiceModel.FaultException e)
-            {
-                AnnotationOverlay.ShowFaultExceptionMsgBox(e);
-            }
+                return Store.LocationLinks.Save();
+            }, () => null);
         }
 
         public void CreateDefaultVisuals()

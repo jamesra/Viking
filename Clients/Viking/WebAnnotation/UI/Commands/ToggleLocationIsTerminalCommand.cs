@@ -16,17 +16,15 @@ namespace WebAnnotation.UI.Commands
             bool previous = target.Terminal;
             bool previousOffEdge = target.OffEdge;
             target.Terminal = !target.Terminal;
-            try
+            if (AnnotationOverlay.SaveLocationsWithMessageBoxOnError())
             {
-                Store.Locations.Save();
                 // Ctrl+Z undoes it, as it does the context menu's Terminal toggle (Docs RC 2026-12-06).
                 UndoManager.PushLocationFlags("Toggle Terminal", target, previous, previousOffEdge);
                 if (target.Terminal)
                     AnnotationOverlay.CurrentOverlay?.PlayFlagFeedback(FlagFeedbackKind.Celebration, target.VolumeCenter());
             }
-            catch (FaultException ex)
+            else
             {
-                AnnotationOverlay.ShowFaultExceptionMsgBox(ex);
                 target.Terminal = previous;
             }
 

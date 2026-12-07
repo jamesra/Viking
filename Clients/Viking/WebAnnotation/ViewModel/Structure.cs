@@ -163,18 +163,7 @@ namespace WebAnnotation.ViewModel
             }
         }
 
-        public override void Save()
-        {
-            try
-            {
-                Store.Structures.Save();
-            }
-            catch (System.ServiceModel.FaultException e)
-            {
-                AnnotationOverlay.ShowFaultExceptionMsgBox(e);
-            }
-
-        }
+        public override void Save() => AnnotationOverlay.SaveStructuresWithMessageBoxOnError();
 
         public override Viking.UI.Controls.GenericTreeNode CreateNode() => new Viking.UI.Controls.GenericTreeNode(this);
 

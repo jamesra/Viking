@@ -22,8 +22,12 @@ namespace WebAnnotation.UI.Commands
         protected override void Execute()
         {
             //Create the new structure
-            Store.Structures.Create(newStruct, newLoc, out LocationObj unused);
-            if (unused != null)
+            if (Store.Structures.Create(newStruct, newLoc, out LocationObj unused) is null)
+            {
+                // The store only logged the failure; the new structure is not on the server and is removed from the screen.
+                AnnotationOverlay.ShowFaultExceptionMsgBox(Store.Structures.LastSaveFault ?? new InvalidOperationException("The server did not create the structure."));
+            }
+            else if (unused != null)
             {
                 Global.LastEditedAnnotationID = unused.ID;
             }

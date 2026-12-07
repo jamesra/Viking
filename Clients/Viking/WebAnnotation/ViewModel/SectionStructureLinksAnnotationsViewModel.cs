@@ -181,14 +181,7 @@ namespace WebAnnotation.ViewModel
             {
                 Trace.WriteLine("Something is wrong on the server, struct ID links to itself: " + structLinkObj.SourceID.ToString());
                 Store.StructureLinks.Remove(structLinkObj);
-                try
-                {
-                    Store.StructureLinks.Save();
-                }
-                catch (System.ServiceModel.FaultException e)
-                {
-                    AnnotationOverlay.ShowFaultExceptionMsgBox(e);
-                }
+                AnnotationOverlay.SaveStructureLinksWithMessageBoxOnError();
                 return null;
             }
 
