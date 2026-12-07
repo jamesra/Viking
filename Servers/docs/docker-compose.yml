@@ -54,9 +54,11 @@ services:
       DOCS_BRANCH: ${DOCS_BRANCH:-site}
       DOCS_INTERVAL: ${DOCS_INTERVAL:-300}
       VIKING_HOSTNAME_LANDING: ${VIKING_HOSTNAME_LANDING:-${VIKING_DOMAIN}}
-    entrypoint: ["/bin/sh", "/sync.sh"]
+    entrypoint: ["/bin/sh", "/opt/sync/sync.sh"]
     volumes:
-      - ./sync.sh:/sync.sh:ro
+      # The folder, not the file: git replaces a changed file (new inode), and a single-file bind mount keeps
+      # showing the old one, so a pull plus restart would still run the old script.
+      - ./sync:/opt/sync:ro
       - ./placeholder:/placeholder:ro
       - ${STACK_DATA_DIR}:/data
     networks: [proxy]
