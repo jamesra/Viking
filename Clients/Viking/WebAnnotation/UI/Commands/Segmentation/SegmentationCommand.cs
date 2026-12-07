@@ -478,14 +478,16 @@ namespace WebAnnotation.UI.Commands.Segmentation
             {
                 foregroundPointsView = new PointSetView(ForegroundPromptColor, WebAnnotation.Global.AnnotationSettings.SegmentationPointRadius * Parent.Downsample)
                 {
-                    Points = []
+                    Points = [],
+                    PointGlyph = "+" // shape as well as colour (Docs RC colour-blind check)
                 };
             }
             if (backgroundPointsView == null)
             {
                 backgroundPointsView = new PointSetView(Color.Red, WebAnnotation.Global.AnnotationSettings.SegmentationPointRadius * Parent.Downsample)
                 {
-                    Points = []
+                    Points = [],
+                    PointGlyph = "-" // ASCII: the sprite font may not hold U+2212
                 };
             }
 

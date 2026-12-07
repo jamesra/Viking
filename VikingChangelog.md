@@ -19,6 +19,7 @@ gained from about 2026-10-20 on. Earlier changes are not listed.
 
 ## 1.2.111 — not yet released
 
+* **Segment prompt points show + and -.** Foreground points carry a "+" and background points a "-", so they differ by shape as well as colour.
 * **Failed saves now say so.** When the server does not confirm an annotation change (a network drop, a refused edit), Viking shows an error and puts the annotation back as the server has it. Before, shape changes, Off Edge, link changes, new structures and new linked locations could fail without a word.
 * **Closing with unsaved changes asks first.** If some changes could still not be saved when you close Viking, it tries once more, then asks whether to close and lose them; **No** keeps Viking open.
 <!-- gRPC StoreBaseWithKey.Save returns false (LastSaveFault) on a failed update; callers ignored it. All WebAnnotation Store.*.Save() sites go through AnnotationOverlay.Save*WithMessageBoxOnError (UnsavedChanges.SaveOrShow); fire-and-forget create commands now catch; IStore.PendingChangeCount + UnsavedChanges.MayClose on the viewer form's FormClosing. Mirrors Net4.8 6d3f00401. Docs RC, 2026-12-07. -->
