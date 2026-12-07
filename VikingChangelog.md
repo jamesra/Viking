@@ -19,6 +19,8 @@ gained from about 2026-10-20 on. Earlier changes are not listed.
 
 ## 1.2.111 — not yet released
 
+* **Fix: the image cache no longer deletes bookmarks or settings.** When the cache of downloaded images grew past its limit, Viking could delete any old file in the volume's cache folder, including bookmarks, section references and annotation settings. It now trims only downloaded images.
+* **Fix: a section's channel settings survive its General page.** Saving a section's Properties with the default reference sections no longer erases the channels saved for that section.
 * **Merge Structures explains a shared link.** When both structures are linked to the same structure (duplicate ribbons linked to the same postsynapses, for example), the server cannot merge them. Viking now names the shared partners and says to delete the merged structure's link to each, instead of showing a general merge error.
 * **Reset to Defaults gives a new install's values.** In Viewer Preferences: 4 section numbers, acceleration 1, opacity 1, minimum opacity 0.3, the default motion settings, tile sort interval 500 ms. In Annotation Preferences: segmentation point radius 8, polygon point radius 10.
 * **Scale bar label fits.** The measurement scale bar grows until its label fits inside it.

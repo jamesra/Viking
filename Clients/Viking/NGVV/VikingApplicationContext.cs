@@ -321,7 +321,7 @@ namespace Viking
 
             //Start loading textures, this does not need to be done before launching the main app.
             DateTime TextureCacheLoadStart = DateTime.UtcNow;
-            var textureCacheTask = Global.TextureCache.PopulateCache(UI.State.GetVolumeCachePath(Volume.Name), token);
+            var textureCacheTask = Global.TextureCache.PopulateCache(UI.State.GetTextureCachePath(Volume.Name), token);
 
             DateTime stopVolume = DateTime.UtcNow;
             var elapsedTime = stopVolume - startVolume;

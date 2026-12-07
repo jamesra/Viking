@@ -66,7 +66,17 @@ namespace Viking.UI
 
         public static string GetVolumeCachePath(string VolumeName) => System.IO.Path.Combine(CachePath, VolumeName);
 
-        public static string TextureCachePath => System.IO.Path.Combine(State.VolumeCachePath, "Textures");
+        public static string TextureCachePath => System.IO.Path.Combine(State.VolumeCachePath, TextureCacheFolderName);
+
+        /// <summary>Name of the texture cache folder inside a volume's cache folder.</summary>
+        public const string TextureCacheFolderName = "Textures";
+
+        /// <summary>
+        /// The texture cache folder of <paramref name="VolumeName"/>. Only this folder may be indexed by the texture cache:
+        /// trimming the cache deletes the files it indexed, and the volume folder also holds bookmarks, section references
+        /// and annotation user settings (Docs RC, 2026-12-06).
+        /// </summary>
+        public static string GetTextureCachePath(string VolumeName) => System.IO.Path.Combine(GetVolumeCachePath(VolumeName), TextureCacheFolderName);
 
         public static void ClearVolumeTextureCache()
         {
