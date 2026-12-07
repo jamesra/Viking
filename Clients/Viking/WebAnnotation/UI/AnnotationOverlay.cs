@@ -561,7 +561,11 @@ namespace WebAnnotation
             }
         }
 
-        public static async Task GoToLocation(long locID)
+        public static Task GoToLocation(long locID) => GoToLocation(locID, keepLastEdited: false);
+
+        /// <param name="keepLastEdited">True for Backspace (return to the last edited location), so Enter still carries on
+        /// from it; every other jump forgets it.</param>
+        public static async Task GoToLocation(long locID, bool keepLastEdited)
         {
             LocationObj loc = await Store.Locations.GetObjectByID(locID);
             if (loc is null)
@@ -569,10 +573,14 @@ namespace WebAnnotation
                 return;
             }
 
-            GoToLocation(loc);
+            GoToLocation(loc, keepLastEdited);
         }
 
-        public static void GoToLocation(LocationObj loc)
+        public static void GoToLocation(LocationObj loc) => GoToLocation(loc, keepLastEdited: false);
+
+        /// <param name="keepLastEdited">True for Backspace (return to the last edited location), so Enter still carries on
+        /// from it; every other jump forgets it.</param>
+        public static void GoToLocation(LocationObj loc, bool keepLastEdited)
         {
             if (loc is null)
             {
@@ -594,8 +602,11 @@ namespace WebAnnotation
             //BUG: This is because the way I handle commands changed dramatically between Plantmap and Viking.  I need to
             //set selected object to null to keep the UI from doing strange things
             Viking.UI.State.SelectedObject = null;
-            Global.LastEditedAnnotationID = null;
+            Global.LastEditedAnnotationID = NextLastEditedAnnotationID(Global.LastEditedAnnotationID, keepLastEdited);
         }
+
+        /// <summary>The last-edited id after a jump: kept for Backspace, forgotten for F12, Ctrl+G and the other jumps.</summary>
+        internal static long? NextLastEditedAnnotationID(long? current, bool keepLastEdited) => keepLastEdited ? current : null;
 
         public int CurrentSectionNumber => _Parent.Section.Number;
 
@@ -716,14 +727,36 @@ namespace WebAnnotation
 
             Task task = new(async () =>
             {
-                WebAnnotationModel.Objects.LocationObj lastLocation = await WebAnnotationModel.Store.Locations.GetLastModifiedLocation();
-                if (lastLocation != null)
+                WebAnnotationModel.Objects.LocationObj lastLocation;
+                try
                 {
-                    Viking.UI.State.MainThreadDispatcher.Invoke(() => AnnotationOverlay.GoToLocation(lastLocation));
+                    lastLocation = await WebAnnotationModel.Store.Locations.GetLastModifiedLocation();
                 }
+                catch (Exception e)
+                {
+                    // A network or service fault used to die unobserved in this task.
+                    Trace.WriteLine("Open Last Modified Location failed: " + e, "WebAnnotation");
+                    Viking.UI.State.MainThreadDispatcher.Invoke(() => MessageBox.Show(
+                        $"Could not ask the server for your last edited location.\n\nDetails:\n{e.Message}",
+                        "Open Last Modified Location", MessageBoxButtons.OK, MessageBoxIcon.Warning));
+                    return;
+                }
+
+                if (lastLocation is null)
+                {
+                    Viking.UI.State.MainThreadDispatcher.Invoke(() => MessageBox.Show(
+                        LastModifiedNotFoundMessage, "Open Last Modified Location", MessageBoxButtons.OK, MessageBoxIcon.Information));
+                    return;
+                }
+
+                Viking.UI.State.MainThreadDispatcher.Invoke(() => AnnotationOverlay.GoToLocation(lastLocation));
             });
             task.Start();
         }
+
+        /// <summary>Shown when the server returns no last modified location (none under the user's name, or a server error it swallowed).</summary>
+        internal const string LastModifiedNotFoundMessage =
+            "No last edited location found under your name, or the server could not answer.";
 
         /// <summary>
         /// LocationCanvasView hits only (no links). Position is volume/world. Null if the section view is not cached yet.
@@ -1906,7 +1939,7 @@ break;
                     return;
                 case Keys.Back:
                     if (Global.LastEditedAnnotationID.HasValue)
-                        _ = GoToLocation(Global.LastEditedAnnotationID.Value);
+                        _ = GoToLocation(Global.LastEditedAnnotationID.Value, keepLastEdited: true);
                     else
                         GotoLastModifiedLocation();
                     return;

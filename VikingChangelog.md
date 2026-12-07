@@ -19,6 +19,8 @@ gained from about 2026-10-20 on. Earlier changes are not listed.
 
 ## 1.2.111 — not yet released
 
+* **Open Last Modified Location says when it finds nothing.** It used to do nothing; now it says no location was found under your name or the server could not answer, and shows a network error if one happens.
+* **Enter works after Backspace.** Returning to your last edited location with Backspace keeps it as the last edited one, so Enter carries on from it. Other jumps (F12, Ctrl+G, Open Last Modified Location) still clear it.
 * **Segment prompt points show + and -.** Foreground points carry a "+" and background points a "-", so they differ by shape as well as colour.
 * **Failed saves now say so.** When the server does not confirm an annotation change (a network drop, a refused edit), Viking shows an error and puts the annotation back as the server has it. Before, shape changes, Off Edge, link changes, new structures and new linked locations could fail without a word.
 * **Closing with unsaved changes asks first.** If some changes could still not be saved when you close Viking, it tries once more, then asks whether to close and lose them; **No** keeps Viking open.
