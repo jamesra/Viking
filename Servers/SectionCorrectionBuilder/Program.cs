@@ -72,7 +72,7 @@ namespace Viking.SectionCorrectionBuilder
         [Option("cache", HelpText = "Local stos/section cache directory.")]
         public string CachePath { get; set; }
 
-        [Option("force", Default = false, HelpText = "Rebuild even when the annotation watermark has not moved.")]
+        [Option("force", Default = false, HelpText = "Rebuild every group, skipping all up-to-date checks (manifest settings, changed sections, quiet period). Does not refresh the stos cache: clear --cache for that.")]
         public bool Force { get; set; }
 
         [Option("skip-quiver", Default = false, HelpText = "Do not write preview/*.quiver.svg or preview/index.png.")]
