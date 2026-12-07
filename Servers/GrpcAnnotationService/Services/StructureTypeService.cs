@@ -58,12 +58,16 @@ namespace gRPCAnnotationService
         /// <summary>Single type by Id; throws RpcException NotFound (not Internal) when it does not exist.</summary>
         public override async Task<GetStructureTypeByIDResponse> GetStructureTypeByID(GetStructureTypeByIDRequest request, ServerCallContext context)
         {
-            var obj = await _context.StructureTypes.AsNoTracking()
-                .FirstOrDefaultAsync(t => t.Id == request.Id, context.CancellationToken);
-            if (obj == null)
-                throw new RpcException(new Status(StatusCode.NotFound, $"Structure Type ID {request.Id} not found"));
+            try
+            {
+                var obj = await _context.StructureTypes.AsNoTracking()
+                    .FirstOrDefaultAsync(t => t.Id == request.Id, context.CancellationToken);
+                if (obj == null)
+                    throw new RpcException(new Status(StatusCode.NotFound, $"Structure Type ID {request.Id} not found"));
 
-            return new GetStructureTypeByIDResponse { Result = obj.ToProtobufMessage() };
+                return new GetStructureTypeByIDResponse { Result = obj.ToProtobufMessage() };
+            }
+            catch (Exception e) { throw AnnotationRpc.Failure(_logger, nameof(GetStructureTypeByID), e, context); }
         }
 
         /// <summary>Entire type table. Clients must CallOnCollectionChanged so RootObjects/Children wire.</summary>

@@ -45,15 +45,19 @@ namespace gRPCAnnotationService
         /// </summary>
         public override async Task<GetLocationByIDResponse> GetLocationByID(GetLocationByIDRequest request, ServerCallContext context)
         {
-            var ct = context.CancellationToken;
-            var obj = await _context.Locations.AsNoTracking()
-                .FirstOrDefaultAsync(l => l.Id == request.Id, ct);
-            if (obj == null)
-                throw new RpcException(new Status(StatusCode.NotFound, $"Location ID {request.Id} not found"));
+            try
+            {
+                var ct = context.CancellationToken;
+                var obj = await _context.Locations.AsNoTracking()
+                    .FirstOrDefaultAsync(l => l.Id == request.Id, ct);
+                if (obj == null)
+                    throw new RpcException(new Status(StatusCode.NotFound, $"Location ID {request.Id} not found"));
 
-            var result = obj.ToProtobufMessage();
-            await AttachLocationLinksAsync(new[] { result }, ct);
-            return new GetLocationByIDResponse { Result = result };
+                var result = obj.ToProtobufMessage();
+                await AttachLocationLinksAsync(new[] { result }, ct);
+                return new GetLocationByIDResponse { Result = result };
+            }
+            catch (Exception e) { throw AnnotationRpc.Failure(_logger, nameof(GetLocationByID), e, context); }
         }
 
         /// <summary>
