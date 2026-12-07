@@ -236,7 +236,8 @@ namespace WebAnnotation
                 Global.AnnotationSettings.AutoPolygonizeButtonConfirmDelayMs,
                 Global.AnnotationSettings.AutoPolygonizeButtonConfirmTimeoutSeconds,
                 Global.AnnotationSettings.PenHideButtonsEnabled,
-                Global.AnnotationSettings.HideFadeOutMs
+                Global.AnnotationSettings.HideFadeOutMs,
+                colorBlindCellColors: Global.AnnotationSettings.ColorBlindCellColors
             );
 
             VikingXNA.Scene? scene = AnnotationOverlay.CurrentOverlay?.Parent?.Scene;
@@ -436,6 +437,8 @@ namespace WebAnnotation
                 () => Global.AnnotationSettings.LocationLinkVisibilityPercent = viewModel.LocationLinkVisibilityPercent);
             Drawn(nameof(viewModel.LocationLinkLabels),
                 () => Global.AnnotationSettings.LocationLinkLabels = viewModel.LocationLinkLabels);
+            Drawn(nameof(viewModel.ColorBlindCellColors),
+                () => Global.AnnotationSettings.ColorBlindCellColors = viewModel.ColorBlindCellColors);
             Drawn(nameof(viewModel.LocationLinkWaistPixels),
                 () => Global.AnnotationSettings.LocationLinkWaistPixels = viewModel.LocationLinkWaistPixels);
             Drawn(nameof(viewModel.LocationLinkDrawUnderMarkers),
@@ -765,6 +768,7 @@ namespace WebAnnotation
             Global.AnnotationSettings.LocationLinkDrawUnderMarkers = viewModel.LocationLinkDrawUnderMarkers;
             Global.AnnotationSettings.LocationLinkVisibilityPercent = viewModel.LocationLinkVisibilityPercent;
             Global.AnnotationSettings.LocationLinkLabels = viewModel.LocationLinkLabels;
+            Global.AnnotationSettings.ColorBlindCellColors = viewModel.ColorBlindCellColors;
             Global.AnnotationSettings.HideAnnotationSeconds = viewModel.HideAnnotationSeconds;
             Global.AnnotationSettings.LabelOutlineEnabled = viewModel.LabelOutlineEnabled;
             Global.AnnotationSettings.LabelOutlineWhiteText = viewModel.LabelOutlineWhiteText;

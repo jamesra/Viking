@@ -57,6 +57,16 @@ namespace WebAnnotation.Properties
             set => this[nameof(LocationLinkLabels)] = value;
         }
 
+        /// <summary>True colours cells from the colour-blind-safe Okabe-Ito palette instead of a hashed hue (opt-in).</summary>
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool ColorBlindCellColors
+        {
+            get => (bool)this[nameof(ColorBlindCellColors)];
+            set => this[nameof(ColorBlindCellColors)] = value;
+        }
+
         /// <summary>True draws annotation text with a thin outline so it stays readable over light and dark images.</summary>
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
