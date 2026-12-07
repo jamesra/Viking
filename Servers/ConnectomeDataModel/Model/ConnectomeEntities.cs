@@ -348,7 +348,9 @@ namespace ConnectomeDataModel
             ObjectParameter NewStructureIDParam = new("SplitStructureID", typeof(long));
 
             int retval = ((IObjectContextAdapter)this).ObjectContext.ExecuteFunction("SplitStructureAtLocationLink", LocationIDOfKeepStructureParameter, LocationIDOfSplitStructureParameter, NewStructureIDParam);
-            NewStructureID = retval != 0 ? -1 : (long)NewStructureIDParam.Value;
+            // retval is the affected-row count, -1 under the procedure's SET NOCOUNT ON, so it says nothing about
+            // success; a refused split throws instead. The new structure's ID is the OUTPUT parameter.
+            NewStructureID = NewStructureIDParam.Value is long id ? id : -1;
 
             return retval;
         }
