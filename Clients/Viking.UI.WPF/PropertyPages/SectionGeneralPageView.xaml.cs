@@ -157,15 +157,10 @@ namespace Viking.UI.WPF.PropertyPages
                     return null;
                 }
 
-                // Access the Volume object through the ViewModel
-                dynamic volumeModel = volume.Volume;
-                if (volumeModel is null)
-                {
-                    return null;
-                }
-
                 // Section references are user data: %APPDATA%\Viking\Volumes\<volume> (q000965), not the image cache.
-                string name = volumeModel.Name as string;
+                // VolumeViewModel.Name, not .Volume.Name: the view model has no Volume member, so that threw here and
+                // nothing was saved or loaded (James, review q000962).
+                string name = volume.Name as string;
                 return string.IsNullOrEmpty(name) ? null : Viking.Common.UserDataPaths.VolumeFolder(name);
             }
             catch (Exception ex)
