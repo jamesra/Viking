@@ -38,6 +38,10 @@ namespace Viking.UI
 
             string message = UnexpectedErrorGuidance + "\r\n\r\nDetails:\r\n" +
                 (e?.Exception?.ToString() ?? "Unhandled UI exception");
+
+            // The session log is what a bug report carries; the dialog alone left no trace of the error there.
+            System.Diagnostics.Trace.WriteLine($"Unhandled UI exception: {e?.Exception}");
+            System.Diagnostics.Trace.Flush();
             try
             {
                 Viking.UI.Forms.ErrorDialog.Show(null, "Viking error", message);

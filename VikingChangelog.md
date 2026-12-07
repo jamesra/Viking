@@ -32,6 +32,7 @@ Documentation/source/Client/versionhistory.rst.
 
 ## 1.2.157 — not yet released
 
+* **Better session logs for bug reports.** The session log (in %LOCALAPPDATA%\Viking\Logs) now records the details of errors shown in the Viking error window, and it keeps the last lines when Viking is closed by force.
 * **Fix: shared shortcuts update for every volume.** For volumes that use the shared shortcuts file (RC1, for example), Viking kept its first downloaded copy for good, and if that copy was deleted, no annotation shortcuts worked. It now downloads the file again whenever it changes or is missing. A shortcuts file that cannot be read no longer keeps the annotations from loading.
 * **Fix: segmentation errors name the real problem.** When the segmentation server refused a request because it could not read the section or the volume (for example, a section with no images), Viking said the server was serving a different model. It now shows the server's own reason; the model message is kept for a real model change.
 * **Merge Structures explains a shared link.** When both structures are linked to the same structure (duplicate ribbons linked to the same postsynapses, for example), the server cannot merge them. Viking now names the shared partners and says to delete the merged structure's link to each, instead of showing a general merge error.

@@ -288,6 +288,7 @@ namespace Viking
             VikingSingleInstance.StopListening();
             VikingApplicationContext.ShutdownAfterMessageLoop();
 
+            LogFlushTimer?.Dispose();
             SynchronizedDebugWriter?.Close();
             DebugLogFile?.Close();
 
@@ -844,7 +845,19 @@ namespace Viking
             Trace.Listeners.Add(Listener);
 
             Trace.UseGlobalLock = true;
+
+            // Flush every two seconds rather than on every line (Trace.AutoFlush would add disk I/O under the global
+            // lock to each Trace call): a hard kill or Stop Debugging then loses at most the last two seconds.
+            LogFlushTimer = new System.Threading.Timer(_ =>
+            {
+                try { SynchronizedDebugWriter?.Flush(); }
+                catch (ObjectDisposedException) { }
+                catch (IOException) { }
+            }, null, LogFlushInterval, LogFlushInterval);
         }
+
+        private static readonly TimeSpan LogFlushInterval = TimeSpan.FromSeconds(2);
+        private static System.Threading.Timer? LogFlushTimer;
 
         /// <summary>
         /// Records where Release launch traces went. Called from Main after CreateDebugListener.
