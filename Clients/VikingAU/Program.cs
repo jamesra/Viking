@@ -29,19 +29,13 @@ namespace Viking.AU
         [Option('p', "password", Required = false, HelpText = "Password for the annotation server")]
         public string Password { get; set; } = "connectome";
 
-        [Option('c', "closed_interpolation_points", Required = false, HelpText = "Number of closed curve interpolation points")]
-        public int NumClosedInterpolationPoints { get; set; } = 10;
-
-        [Option('o', "open_interpolation_points", Required = false, HelpText = "Number of open curve interpolation points")]
-        public int NumOpenInterpolationPoints { get; set; } = 3;
-
         [Option('s', "sections", Required = false, HelpText = "Section Numbers to update")]
         public string SectionNumbersString { get; set; } = null;
 
         [Option('t', "threads", Required = false, HelpText = "Number of threads to process and submit updates on.  If VikingAU is reporting timeout errors lower this number.  If VikingAU isn't using 100% of the CPU you can try raising it.  Default value is the number of cores on the machine + 1")]
         public int? NumThreads { get; set; } = null;
 
-        [Option('m', "translate", Required = false, HelpText = "Translation file, json each array entry is <section #> <X> <Y> <datetime>")]
+        [Option('m', "translate", Required = false, HelpText = "Translation file (JSON object): {\"DefaultTranslateBefore\": <datetime, optional>, \"Sections\": {\"<section #>\": {\"X\": <x>, \"Y\": <y>, \"TranslateBefore\": <datetime, optional>}}}. Only locations last modified before the date are moved; the default date is the file's last write time.")]
         public string TranslateFile { get; set; } = null;
 
         public IList<long> Sections
@@ -251,7 +245,7 @@ namespace Viking.AU
 
             State.MappingsManager = new MappingManager(State.Volume);
 
-            Console.Write($"Endpoint: {State.Volume.Endpoint.EndpointURL}");
+            Console.WriteLine($"Endpoint: {State.Volume.Endpoint.EndpointURL}");
 
             WebAnnotationModel.State.Endpoint = State.Volume.Endpoint.EndpointURL;
             WebAnnotationModel.State.UserCredentials = new System.Net.NetworkCredential(options.Username, options.Password);
