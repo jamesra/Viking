@@ -32,7 +32,7 @@ namespace Viking.AU
         [Option('p', "password", Required = false, HelpText = "Password")]
         public string Password { get; set; } = "connectome";
 
-        [Option("identity-server-url", Required = false, HelpText = "Identity server URL (default from config or https://identity.codepharm.net:5001/)")]
+        [Option("identity-server-url", Required = false, HelpText = "Identity server URL (default https://identity.codepharm.net:5001/)")]
         public string IdentityServerUrl { get; set; } = null;
     }
 
