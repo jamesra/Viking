@@ -32,6 +32,7 @@ Documentation/source/Client/versionhistory.rst.
 
 ## 1.2.157 — not yet released
 
+* **Fix: restored section registrations reach every viewer.** When a volume's registrations were rolled back to earlier versions, Viking kept using the newer copies it had saved, and computers in time zones east of UTC could keep using out-of-date cached copies. Viking now checks the registration contents instead of file dates. The first time a volume opens after this update, Viking rebuilds its cached volume transforms once, so that first open is slower.
 * **Better session logs for bug reports.** The session log (in %LOCALAPPDATA%\Viking\Logs) now records the details of errors shown in the Viking error window, and it keeps the last lines when Viking is closed by force.
 * **Fix: shared shortcuts update for every volume.** For volumes that use the shared shortcuts file (RC1, for example), Viking kept its first downloaded copy for good, and if that copy was deleted, no annotation shortcuts worked. It now downloads the file again whenever it changes or is missing. A shortcuts file that cannot be read no longer keeps the annotations from loading.
 * **Fix: segmentation errors name the real problem.** When the segmentation server refused a request because it could not read the section or the volume (for example, a section with no images), Viking said the server was serving a different model. It now shows the server's own reason; the model message is kept for a real model change.

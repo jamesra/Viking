@@ -12,6 +12,15 @@ namespace Viking.VolumeModel
             hour: 00, minute: 00, second: 00, DateTimeKind.Utc);
 
         /// <summary>
+        /// Caches derived from .stos transforms (section-to-volume warps, composed transforms) written before this are rebuilt
+        /// once. Before it, the stos zip cache compared zone-less zip times (UTC written, read as local), so a viewer east of
+        /// UTC could keep a derived cache older than its registration; the zip cache now compares content
+        /// (<see cref="Volume.UpdateCachedStosEntry"/>).
+        /// </summary>
+        public static readonly DateTime OldestValidStosDerivedCache = new(year: 2026, month: 12, day: 7,
+            hour: 00, minute: 00, second: 00, DateTimeKind.Utc);
+
+        /// <summary>
         /// Caches tiles, should call ReduceMemoryFootprint occasionally if memory use is a concern
         /// </summary>
         public static TileCache TileCache = new();
