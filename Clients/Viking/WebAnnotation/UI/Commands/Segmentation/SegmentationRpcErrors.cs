@@ -24,12 +24,16 @@ namespace WebAnnotation.UI.Commands.Segmentation
         /// server's earlier "This server serves model" text); the server also uses it for an unreadable VikingXML or
         /// section, a missing OData root or tileset and a missing result cache, so those show the server's own text.
         /// </remarks>
-        public static string? Describe(RpcException error)
+        /// <param name="endpoint">The segmentation service address, named in the <see cref="StatusCode.Unavailable"/> text.</param>
+        public static string? Describe(RpcException error, string? endpoint = null)
         {
             string detail = (error.Status.Detail ?? string.Empty).Trim();
             string suffix = detail.Length == 0 ? string.Empty : $" ({detail})";
             return error.StatusCode switch
             {
+                // Everything after DNS (no route at the proxy, unknown container, refused port, wrong certificate)
+                // arrives as Unavailable "failed to connect to all addresses"; the raw status stays in the trace log.
+                StatusCode.Unavailable => UnavailableMessage(endpoint),
                 StatusCode.DeadlineExceeded =>
                     "the segmentation request timed out; try again" + suffix,
                 StatusCode.ResourceExhausted =>
@@ -40,6 +44,28 @@ namespace WebAnnotation.UI.Commands.Segmentation
                     "the segmentation server cannot do this request" + (detail.Length == 0 ? string.Empty : ": " + detail),
                 _ => null
             };
+        }
+
+        /// <summary>
+        /// "The service didn't answer" naming the service by its host (and port), so the operator knows which proxy route
+        /// to check. Lower case first: it follows "Segment failed: ".
+        /// </summary>
+        public static string UnavailableMessage(string? endpoint)
+        {
+            string name = ServiceName(endpoint);
+            return name.Length == 0
+                ? "the segmentation service didn't answer; ask the operator to check its proxy route"
+                : $"the segmentation service {name} didn't answer; ask the operator to check the proxy route for {name}";
+        }
+
+        private static string ServiceName(string? endpoint)
+        {
+            string text = (endpoint ?? string.Empty).Trim();
+            if (text.Length == 0)
+                return string.Empty;
+            return Uri.TryCreate(text, UriKind.Absolute, out Uri? uri) && !string.IsNullOrEmpty(uri.Host)
+                ? (uri.IsDefaultPort ? uri.Host : $"{uri.Host}:{uri.Port}")
+                : text;
         }
 
         private static bool IsModelMismatch(string detail) =>

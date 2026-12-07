@@ -217,13 +217,28 @@
             </Grid>
         </Expander>
 
-        <!-- Status Message -->
-        <TextBlock Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="3"
-                   Text="{Binding StatusMessage}" 
-                   Foreground="Gray"
-                   TextWrapping="Wrap"
-                   Margin="0,5,0,10"
-                   MinHeight="20"/>
+        <!-- Status Message, with a warning above it when the saved service is no longer listed by Identity -->
+        <StackPanel Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="3" Margin="0,5,0,10">
+            <TextBlock Text="{Binding UnlistedSavedEndpointWarning}"
+                       Foreground="DarkOrange"
+                       FontWeight="SemiBold"
+                       TextWrapping="Wrap"
+                       Margin="0,0,0,4">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding SavedEndpointNeedsPicker}" Value="False">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+            <TextBlock Text="{Binding StatusMessage}"
+                       Foreground="Gray"
+                       TextWrapping="Wrap"
+                       MinHeight="20"/>
+        </StackPanel>
 
         <!-- Buttons: None on the left so click-through from Login/Volume (Select in the same
              right-hand slot) keeps the last-used service instead of hitting None. -->

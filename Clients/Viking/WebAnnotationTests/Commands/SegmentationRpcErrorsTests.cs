@@ -42,9 +42,29 @@ namespace WebAnnotationTests.Commands
             Assert.IsFalse(text.Contains("()"));
         }
 
+        [TestMethod]
+        public void UnavailableNamesTheServiceAndTheProxyRoute()
+        {
+            string? text = SegmentationRpcErrors.Describe(
+                Failure(StatusCode.Unavailable, "failed to connect to all addresses"), "https://seg-rc1.example.org:8443/");
+
+            Assert.AreEqual(
+                "the segmentation service seg-rc1.example.org:8443 didn't answer; ask the operator to check the proxy route for seg-rc1.example.org:8443",
+                text);
+        }
+
+        [TestMethod]
+        public void UnavailableWithoutAnEndpointStillSaysWhatToCheck()
+        {
+            Assert.AreEqual(
+                "the segmentation service didn't answer; ask the operator to check its proxy route",
+                SegmentationRpcErrors.Describe(Failure(StatusCode.Unavailable, "x")));
+            StringAssert.Contains(SegmentationRpcErrors.UnavailableMessage("seg.example.org:443"), "seg.example.org:443");
+            StringAssert.Contains(SegmentationRpcErrors.UnavailableMessage("https://seg.example.org"), "for seg.example.org");
+        }
+
         [DataTestMethod]
         [DataRow(StatusCode.NotFound)]
-        [DataRow(StatusCode.Unavailable)]
         [DataRow(StatusCode.Internal)]
         public void OtherStatusesKeepTheGenericHandling(StatusCode code)
         {

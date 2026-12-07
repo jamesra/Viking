@@ -307,16 +307,64 @@ namespace VikingCoreTests
             Assert.AreEqual("http://b/Seg", vm.SelectedService.Service.Endpoint);
         }
 
+        /// <summary>A saved address Identity no longer lists (retired) is flagged, not preselected, so Select can't reach it.</summary>
         [TestMethod]
-        public void PreselectService_NoMatch_KeepsEndpointAsManualEntry()
+        public void PreselectService_NotListedByIdentity_IsFlaggedNotPreselected()
         {
             var vm = Preloaded(new Dictionary<long, object> { [1] = Svc("A", "http://a") });
 
             vm.PreselectService("http://elsewhere");
 
             Assert.IsNull(vm.SelectedService);
-            Assert.AreEqual("http://elsewhere", vm.ManualServiceEndpoint);
-            Assert.AreEqual("http://elsewhere", vm.SelectedServiceEndpoint);
+            Assert.AreEqual(string.Empty, vm.ManualServiceEndpoint);
+            Assert.AreEqual("http://elsewhere", vm.UnlistedSavedEndpoint);
+            Assert.IsTrue(vm.SavedEndpointNeedsPicker);
+            StringAssert.Contains(vm.UnlistedSavedEndpointWarning, "http://elsewhere");
+            StringAssert.Contains(vm.UnlistedSavedEndpointWarning, "not listed by Identity");
+        }
+
+        /// <summary>The launch/link path: a preloaded list without the saved address means the picker is shown.</summary>
+        [TestMethod]
+        public void Constructor_PreloadedWithoutSavedEndpoint_NeedsPickerAndLeavesNoManualEntry()
+        {
+            var vm = Preloaded(new Dictionary<long, object> { [1] = Svc("A", "http://a"), [2] = Svc("B", "http://b") }, "http://retired");
+
+            Assert.IsTrue(vm.SavedEndpointNeedsPicker);
+            Assert.AreEqual("http://retired", vm.UnlistedSavedEndpoint);
+            Assert.IsTrue(string.IsNullOrEmpty(vm.ManualServiceEndpoint));
+            Assert.AreNotEqual("http://retired", vm.SelectedServiceEndpoint);
+        }
+
+        [TestMethod]
+        public void Constructor_PreloadedWithSavedEndpoint_NeedsNoPicker()
+        {
+            var vm = Preloaded(new Dictionary<long, object> { [1] = Svc("A", "http://a") }, "http://a");
+
+            Assert.IsFalse(vm.SavedEndpointNeedsPicker);
+            Assert.IsNull(vm.UnlistedSavedEndpoint);
+            Assert.AreEqual(string.Empty, vm.UnlistedSavedEndpointWarning);
+            Assert.AreEqual("http://a", vm.SelectedServiceEndpoint);
+        }
+
+        /// <summary>With no list to compare against (not signed in, list failed), the saved address stays the manual entry.</summary>
+        [TestMethod]
+        public void Constructor_NoListedServices_SavedEndpointIsNotFlagged()
+        {
+            var vm = NoToken("http://local-test");
+
+            Assert.IsFalse(vm.SavedEndpointNeedsPicker);
+            Assert.AreEqual("http://local-test", vm.ManualServiceEndpoint);
+        }
+
+        [TestMethod]
+        public void PreselectService_ListedAfterUnlisted_ClearsTheFlag()
+        {
+            var vm = Preloaded(new Dictionary<long, object> { [1] = Svc("A", "http://a") });
+
+            vm.PreselectService("http://elsewhere");
+            vm.PreselectService("http://a");
+
+            Assert.IsFalse(vm.SavedEndpointNeedsPicker);
         }
 
         [TestMethod]

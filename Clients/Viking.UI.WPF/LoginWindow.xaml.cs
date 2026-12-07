@@ -554,8 +554,10 @@ namespace Viking.UI.WPF
             _segmentationServiceSelectionViewModel.SegmentationSelectionSkipped += OnSegmentationSelectionSkipped;
             _segmentationServiceSelectionViewModel.SelectionCancelled += OnSegmentationSelectionCancelled;
 
-            // Launch-code path: auto-complete without showing the segmentation picker.
-            if (!string.IsNullOrWhiteSpace(InitialApiToken) || AutoAdvanceFromDeepLink)
+            // Launch-code path: auto-complete without showing the segmentation picker, unless the saved service is one
+            // Identity no longer lists (retired); then the user picks, instead of Viking connecting to a dead address.
+            if ((!string.IsNullOrWhiteSpace(InitialApiToken) || AutoAdvanceFromDeepLink)
+                && !_segmentationServiceSelectionViewModel.SavedEndpointNeedsPicker)
             {
                 await AutoCompleteSegmentationForLaunchAsync(preselectedEndpoint, servicesDict);
                 return;

@@ -687,9 +687,10 @@ namespace WebAnnotation.UI.Commands.Segmentation
                     RecordSkip(SegmentationSkipKind.Error, rpcEx.Status.Detail);
                     return;
 
-                case RpcException rpcEx when SegmentationRpcErrors.Describe(rpcEx) is string reason:
+                case RpcException rpcEx when SegmentationRpcErrors.Describe(rpcEx, SegmentationServiceSession.CurrentEndpoint()) is string reason:
                     // A timeout or a server limit says nothing is wrong with the request, so the user is
-                    // told that trying again can work instead of being shown the raw gRPC status.
+                    // told that trying again can work instead of being shown the raw gRPC status. An unreachable
+                    // server is named, with the proxy route to check; the raw status stays in this log line.
                     SegmentationDiag.Log($"{caller} req={requestId} {rpcEx.StatusCode}: {rpcEx.Status.Detail}");
                     if (rpcEx.StatusCode == StatusCode.FailedPrecondition)
                     {

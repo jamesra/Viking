@@ -32,6 +32,8 @@ Documentation/source/Client/versionhistory.rst.
 
 ## 1.2.157 — not yet released
 
+* **A retired segmentation service is no longer used silently.** If Identity no longer lists your last segmentation service, the picker says so and does not preselect it, and opening from a link or launch code shows the picker instead of connecting to it.
+* **"Segmentation service didn't answer" names the service.** A segmentation server that can't be reached now says which one and that the operator should check its proxy route, instead of "Unavailable: failed to connect to all addresses".
 * **Open Last Modified Location says when it finds nothing.** It used to do nothing; now it says no location was found under your name or the server could not answer, and shows a network error if one happens.
 * **Enter works after Backspace.** Returning to your last edited location with Backspace keeps it as the last edited one, so Enter carries on from it. Other jumps (F12, Ctrl+G, Open Last Modified Location) still clear it.
 * **Segment prompt points show + and -.** Foreground points carry a "+" and background points a "-", so they differ by shape as well as colour.

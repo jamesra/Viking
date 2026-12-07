@@ -81,7 +81,9 @@ namespace Viking.UI.WPF.ViewModels
                 _loadCompletedTcs.TrySetResult(true);
             }
 
-            if (!string.IsNullOrWhiteSpace(_preselectedEndpoint))
+            // Before the list arrives (or when there is none) the saved address is the manual entry. With a preloaded
+            // list, PreselectService above has already decided, including flagging an address Identity no longer lists.
+            if (!string.IsNullOrWhiteSpace(_preselectedEndpoint) && ServiceNodes.Count == 0)
             {
                 ManualServiceEndpoint = _preselectedEndpoint;
             }
@@ -247,6 +249,42 @@ namespace Viking.UI.WPF.ViewModels
             }
         }
 
+        /// <summary>Text shown in the picker for a saved address Identity no longer lists.</summary>
+        public static string UnlistedEndpointMessage(string endpoint) =>
+            $"Your last service, {endpoint}, is not listed by Identity (retired?). Pick another, or type it under " +
+            "\"Advanced\" to use it anyway.";
+
+        private string _unlistedSavedEndpoint;
+
+        /// <summary>
+        /// The saved (last-used or linked) address when Identity lists segmentation services but not this one, else null.
+        /// It is not preselected; a launch that would have used it shows the picker instead (<see cref="SavedEndpointNeedsPicker"/>).
+        /// </summary>
+        public string UnlistedSavedEndpoint
+        {
+            get => _unlistedSavedEndpoint;
+            private set
+            {
+                if (_unlistedSavedEndpoint != value)
+                {
+                    _unlistedSavedEndpoint = value;
+                    OnPropertyChanged();
+                    OnPropertyChanged(nameof(UnlistedSavedEndpointWarning));
+                    OnPropertyChanged(nameof(SavedEndpointNeedsPicker));
+                }
+            }
+        }
+
+        /// <summary>The picker's warning line for <see cref="UnlistedSavedEndpoint"/>, empty when there is none.</summary>
+        public string UnlistedSavedEndpointWarning =>
+            string.IsNullOrWhiteSpace(_unlistedSavedEndpoint) ? string.Empty : UnlistedEndpointMessage(_unlistedSavedEndpoint);
+
+        /// <summary>True when a launch (link or launch code) must ask instead of connecting to the saved address.</summary>
+        public bool SavedEndpointNeedsPicker => !string.IsNullOrWhiteSpace(_unlistedSavedEndpoint);
+
+        private bool ListsAnyService =>
+            ServiceNodes.SelectMany(NodesWithDescendants).Any(n => !string.IsNullOrWhiteSpace(n.Service?.Endpoint));
+
         public void PreselectService(string endpoint)
         {
             if (string.IsNullOrWhiteSpace(endpoint))
@@ -259,6 +297,16 @@ namespace Viking.UI.WPF.ViewModels
             var node = ServiceNodes
                 .SelectMany(NodesWithDescendants)
                 .FirstOrDefault(n => string.Equals(n.Service?.Endpoint, endpoint, StringComparison.OrdinalIgnoreCase));
+
+            UnlistedSavedEndpoint = null;
+            if (node is null && ListsAnyService)
+            {
+                // Identity lists services but not this one: it was probably retired. Keep it visible (a user may run a
+                // local test server on purpose) but don't preselect it, or Select would connect to a dead address.
+                ManualServiceEndpoint = string.Empty;
+                UnlistedSavedEndpoint = endpoint;
+                return;
+            }
 
             if (node != null)
             {
