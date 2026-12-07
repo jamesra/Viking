@@ -58,7 +58,8 @@ namespace AnnotationVizLib
                 JSONView.Nodes.Add(new
                 {
                     ID = node.Key,
-                    Shape = node.Location.Geometry().STAsText().ToSqlString().Value
+                    // node.Geometry carries the section correction and curve fit; Location.Geometry() is the stored shape.
+                    Shape = node.Geometry.STAsText().ToSqlString().Value
                 });
             }
 

@@ -1,6 +1,7 @@
 using AnnotationVizLib;
 using Microsoft.SqlServer.Types;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using SqlGeometryUtils;
 using System.Collections.Generic;
 using System.Data.SqlTypes;
 using System.Globalization;
@@ -119,6 +120,30 @@ namespace AnnotationVizLibTests
                 Assert.AreEqual(xs[i], p.STX.Value, $"X of vertex {i}");
                 Assert.AreEqual(ys[i], p.STY.Value, $"Y of vertex {i}");
             }
+        }
+
+        /// <summary>
+        /// The JSON Shape and the TLP layout follow the node's geometry, which the section correction and curve fit
+        /// move; the TLP's Viking location stays on the stored shape. Regression: both writers read the stored shape,
+        /// so a configured correction never reached the export.
+        /// </summary>
+        [TestMethod]
+        public void ExportedPosition_FollowsCorrectedNodeGeometry()
+        {
+            MorphologyGraph root = new(0, TestScale);
+            MorphologyGraph cell = new(10, TestScale);
+            MorphologyNode node = new(1, Square(1, 10, 100, 200, 1), cell);
+            cell.AddNode(node);
+            root.AddSubgraph(cell);
+
+            string storedVikingLocation = MorphologyTLPView.NodeVikingLocation(node);
+            node.Geometry = node.Geometry.Translate(new Geometry.Vector2(30, -40));
+
+            Geometry.Vector2 centre = ExportedShape(root, structureId: 10, locationId: 1).Centroid();
+            Assert.AreEqual(130, centre.X, 1e-9);
+            Assert.AreEqual(160, centre.Y, 1e-9);
+            StringAssert.StartsWith(MorphologyTLPView.NodeLayout(node), "(130,160,");
+            Assert.AreEqual(storedVikingLocation, MorphologyTLPView.NodeVikingLocation(node));
         }
 
         /// <summary>

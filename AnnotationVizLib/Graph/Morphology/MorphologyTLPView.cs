@@ -100,9 +100,14 @@ namespace AnnotationVizLib
             return string.Format(CultureInfo.InvariantCulture, "X:{0} Y:{1} Z:{2}", pos.X / node.Graph.scale.X.Value, pos.Y / node.Graph.scale.Y.Value, node.UnscaledZ);
         }
 
+        /// <summary>
+        /// The node's layout position from <see cref="MorphologyNode.Geometry"/>, which carries the section correction
+        /// and curve fit. <see cref="NodeVikingLocation"/> stays on the stored shape: it is where Viking shows the
+        /// annotation.
+        /// </summary>
         public static string NodeLayout(MorphologyNode node)
         {
-            Vector2 pos = node.Location.Geometry().Centroid();
+            Vector2 pos = node.Geometry.Centroid();
             return string.Format(CultureInfo.InvariantCulture, "({0},{1},{2})", pos.X, pos.Y, node.Z);
         }
 
