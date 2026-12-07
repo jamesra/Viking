@@ -87,21 +87,15 @@ namespace MonogameTestbed
 
             using CorrectionCatalog catalog = new(options.CorrectionsDirectory);
             catalog.Load();
-            PublishedCorrectionSet set = null;
-            if (!string.IsNullOrWhiteSpace(options.CorrectionStosGroup))
+            // A set belongs to one StosGroup; another group's set would shift positions, so none is guessed.
+            if (string.IsNullOrWhiteSpace(options.CorrectionStosGroup))
             {
-                if (!catalog.TryGet(options.CorrectionStosGroup, out set))
-                    throw new InvalidOperationException($"No published correction set '{options.CorrectionStosGroup}' under {options.CorrectionsDirectory}.");
+                Console.WriteLine($"Published corrections not used: no --stos-group given for {options.CorrectionsDirectory}");
+                return false;
             }
-            else
-            {
-                set = catalog.Sets.OrderBy(s => s.StosGroup, StringComparer.OrdinalIgnoreCase).FirstOrDefault();
-                if (set is null)
-                {
-                    Console.WriteLine($"No published correction sets under {options.CorrectionsDirectory}");
-                    return false;
-                }
-            }
+
+            if (!catalog.TryGet(options.CorrectionStosGroup, out PublishedCorrectionSet set))
+                throw new InvalidOperationException($"No published correction set '{options.CorrectionStosGroup}' under {options.CorrectionsDirectory}.");
 
             LoadedPublishedSet = set;
             Console.WriteLine($"Loaded published residual field {set.StosGroup} ({set.Sections.Count} sections) from {options.CorrectionsDirectory}");
@@ -119,6 +113,15 @@ namespace MonogameTestbed
             {
                 LogCorrectionService(
                     "Correction service omitted (--correction-url empty). " +
+                    "Residual field will use --corrections-dir if set, otherwise OData neighbor rebuild.");
+                return false;
+            }
+
+            // A set belongs to one StosGroup; taking another group's set would shift positions, so none is guessed.
+            if (string.IsNullOrWhiteSpace(options.CorrectionStosGroup))
+            {
+                LogCorrectionService(
+                    "Correction service not used: no StosGroup given (pass the group the positions are in). " +
                     "Residual field will use --corrections-dir if set, otherwise OData neighbor rebuild.");
                 return false;
             }
@@ -150,9 +153,7 @@ namespace MonogameTestbed
                 (explicitVolume != null
                     ? $" volume={explicitVolume}"
                     : $" (auto volume from ListVolumes; hint={volumeHint ?? "none"}, uri={morphologyUri?.AbsoluteUri ?? "none"})") +
-                (string.IsNullOrWhiteSpace(options.CorrectionStosGroup)
-                    ? " (first StosGroup)"
-                    : $" stos={options.CorrectionStosGroup}"));
+                $" stos={options.CorrectionStosGroup}");
 
             try
             {

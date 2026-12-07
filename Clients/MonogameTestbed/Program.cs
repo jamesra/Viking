@@ -194,7 +194,7 @@ namespace MonogameTestbed
             [Option("correction-volume", HelpText = "Correction-set volume key (annotation database name). When omitted, auto-resolved from the correction service ListVolumes using -e.")]
             public string CorrectionVolume { get; set; }
 
-            [Option("stos-group", HelpText = "StosGroup under --correction-url or --corrections-dir (default: first set for that volume/directory).")]
+            [Option("stos-group", HelpText = "StosGroup under --correction-url or --corrections-dir : the group the positions are in. Required to use either; no set is guessed.")]
             public string CorrectionStosGroup { get; set; }
 
             [Option("show-correction-field", Default = false, HelpText = "Draw the published/service residual quiver on BajajTest 2D views.")]
