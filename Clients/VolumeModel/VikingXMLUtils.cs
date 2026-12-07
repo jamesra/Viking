@@ -15,7 +15,7 @@ namespace Viking.VolumeModel
             }
 
             string UnitsOfMeasure = scale_elem.GetAttributeCaseInsensitive("UnitsOfMeasure").Value;
-            double UnitsPerPixel = Convert.ToDouble(scale_elem.GetAttributeCaseInsensitive("UnitsPerPixel").Value);
+            double UnitsPerPixel = Convert.ToDouble(scale_elem.GetAttributeCaseInsensitive("UnitsPerPixel").Value, System.Globalization.CultureInfo.InvariantCulture);
 
             return new UnitsAndScale.AxisUnits(UnitsPerPixel, UnitsOfMeasure);
         }
