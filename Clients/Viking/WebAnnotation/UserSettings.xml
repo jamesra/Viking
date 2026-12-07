@@ -10,7 +10,7 @@
 		<CreateStructureCommandAction TypeID="35" Name="Annotate Bipolar Cell Conventional Post-Synaptic Density" Tags="Bipolar;Conventional;Glutamate" AnnotationType="OpenCurve"/>
 		<CreateStructureCommandAction TypeID="73" Name="Annotate Ribbon Synapse" AnnotationType="OpenCurve"/>
 		<CreateStructureCommandAction TypeID="189" Name="Annotate Bipolar Cell Conventional Synapse" AnnotationType="OpenCurve"/>
-		<CreateStructureCommandAction TypeID="225" Name="Annotate Multivesicular Body" AnnotationType="OpenCurve"/>
+		<CreateStructureCommandAction TypeID="225" Name="Annotate Multivesicular Body" AnnotationType="Circle"/>
 		<CreateStructureCommandAction TypeID="244" Name="Annotate Unknown Structure" AnnotationType="OpenCurve"/>
 		<CreateStructureCommandAction TypeID="245" Name="Annotate Nucleolus"/>
 		<CreateStructureCommandAction TypeID="243" Name="Annotate Neuroglial Adherens" AnnotationType="OpenCurve"/>
@@ -19,7 +19,7 @@
 		<CreateStructureCommandAction TypeID="236" Name="Annotate Plaque" AnnotationType="OpenCurve"/>
 		<CreateStructureCommandAction TypeID="181" Name="Annotate Cistern Pre" AnnotationType="OpenCurve"/>
 		<CreateStructureCommandAction TypeID="182" Name="Annotate Cistern Post" AnnotationType="OpenCurve"/>
-		<CreateStructureCommandAction TypeID="183" Name="Annotate Cilium" AnnotationType="OpenCurve"/>
+		<CreateStructureCommandAction TypeID="183" Name="Annotate Cilium" AnnotationType="Circle"/>
 		<CreateStructureCommandAction TypeID="229" Name="Annotate Touch" AnnotationType="OpenCurve"/>
 		<CreateStructureCommandAction TypeID="237" Name="Annotate Axon"/>
 		<CreateStructureCommandAction TypeID="220" Name="Annotate Endocytosis"/>
