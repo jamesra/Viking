@@ -24,6 +24,8 @@ public class MorphologyExportCacheTest
                 ["AppSettings:ODataURL"] = "http://127.0.0.1:1/OData",
                 ["Corrections:ServiceUrl"] = "",
                 ["Corrections:RootDirectory"] = "",
+                // A blank group stops before the directory step this file counts (MorphologyCorrectionGroupTest).
+                ["Corrections:StosGroup"] = "SliceToVolume1",
             }));
             builder.ConfigureLogging(logging => logging.AddProvider(logs));
         });

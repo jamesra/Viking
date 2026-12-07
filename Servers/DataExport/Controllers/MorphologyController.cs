@@ -307,6 +307,18 @@ public class MorphologyController(IWebHostEnvironment env, IConfiguration config
 
     private async Task<NeighborResidualField?> LoadResidualFieldAsync(CancellationToken cancellationToken)
     {
+        // A correction set is built for one StosGroup, and the stored positions are cached under the volume's
+        // default transform. Picking a set by name order when none is configured could apply another group's
+        // correction, which shifts positions instead of correcting them. So no group means no correction. The
+        // result (null) is cached per application, so this is logged once per volume.
+        if (string.IsNullOrWhiteSpace(_configuration["Corrections:StosGroup"]))
+        {
+            _logger.LogWarning(
+                "Morphology positions are exported uncorrected: Corrections:StosGroup is not set. " +
+                "Set it to the StosGroup this volume's positions are cached under (its default transform).");
+            return null;
+        }
+
         NeighborResidualField? fromService = await TryLoadServiceResidualFieldAsync(cancellationToken)
             .ConfigureAwait(false);
         return fromService ?? TryLoadDiskResidualField();
@@ -332,7 +344,7 @@ public class MorphologyController(IWebHostEnvironment env, IConfiguration config
         }
 
         string? explicitVolume = _configuration["Corrections:VolumeName"];
-        string? stosGroup = _configuration["Corrections:StosGroup"];
+        string stosGroup = _configuration["Corrections:StosGroup"]!.Trim();
         Uri odataUri = GetODataUrl();
 
         var loader = new GrpcPublishedCorrectionLoader(uri =>
@@ -342,7 +354,7 @@ public class MorphologyController(IWebHostEnvironment env, IConfiguration config
             "Downloading residual field from {ServiceUrl} volume={Volume} stos={StosGroup}",
             serviceUrl,
             string.IsNullOrWhiteSpace(explicitVolume) ? "(auto from ListVolumes / OData URL)" : explicitVolume,
-            string.IsNullOrWhiteSpace(stosGroup) ? "(first StosGroup)" : stosGroup);
+            stosGroup);
 
         try
         {
@@ -350,7 +362,7 @@ public class MorphologyController(IWebHostEnvironment env, IConfiguration config
                 .LoadAsync(
                     serviceUrl,
                     string.IsNullOrWhiteSpace(explicitVolume) ? null : explicitVolume.Trim(),
-                    string.IsNullOrWhiteSpace(stosGroup) ? null : stosGroup.Trim(),
+                    stosGroup,
                     volumeNameHint: string.IsNullOrWhiteSpace(explicitVolume) ? null : explicitVolume.Trim(),
                     annotationOrODataUri: odataUri,
                     cancellationToken: cancellationToken)
@@ -402,22 +414,10 @@ public class MorphologyController(IWebHostEnvironment env, IConfiguration config
 
         using Viking.SectionCorrection.CorrectionCatalog catalog = new(dir);
         catalog.Load();
-        Viking.SectionCorrection.PublishedCorrectionSet? set;
-        string? group = _configuration["Corrections:StosGroup"];
-        if (!string.IsNullOrWhiteSpace(group))
-        {
-            if (!catalog.TryGet(group, out set) || set is null)
-                throw new InvalidOperationException($"No published correction set '{group}' under {dir}.");
-        }
-        else
-        {
-            set = catalog.Sets.OrderBy(s => s.StosGroup, StringComparer.OrdinalIgnoreCase).FirstOrDefault();
-            if (set is null)
-            {
-                _logger.LogInformation("No published correction sets under {Directory}", dir);
-                return null;
-            }
-        }
+        // LoadResidualFieldAsync has already refused a blank StosGroup.
+        string group = _configuration["Corrections:StosGroup"]!.Trim();
+        if (!catalog.TryGet(group, out Viking.SectionCorrection.PublishedCorrectionSet? set) || set is null)
+            throw new InvalidOperationException($"No published correction set '{group}' under {dir}.");
 
         _logger.LogInformation(
             "Residual field: published directory {StosGroup} under {Directory} (correction service not used).",

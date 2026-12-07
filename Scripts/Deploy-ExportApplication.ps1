@@ -243,6 +243,17 @@ if ($null -ne $ExistingApp) {
 # users' exports, and logs are the only record of past failures. Everything else (web.config, appsettings.json,
 # Content\, Resources\) is rewritten below from SourceFolder.
 $KeptFolders = @("logs", "Output")
+# The Corrections section is per volume (Corrections:StosGroup pins the correction set to the transform this
+# volume's positions are cached under). Read it before the old appsettings.json is removed, so a redeploy keeps it.
+$KeptCorrections = $null
+$OldAppSettings = Join-Path $ExportFolder "appsettings.json"
+if (Test-Path $OldAppSettings) {
+    try {
+        $KeptCorrections = (Get-Content $OldAppSettings -Raw | ConvertFrom-Json).Corrections
+    } catch {
+        Write-Warning "Existing appsettings.json could not be read; its Corrections section is not kept: $_"
+    }
+}
 if (Test-Path $ExportFolder) {
     Write-Host "Replacing application files in: $ExportFolder (keeping $($KeptFolders -join ', '))"
     $ToRemove = Get-ChildItem -Path $ExportFolder -Force | Where-Object { $KeptFolders -notcontains $_.Name }
@@ -322,6 +333,12 @@ Copy-Item -Path $SourceAppSettings -Destination $DestAppSettings -Force
 $AppSettingsContent = Get-Content $DestAppSettings -Raw | ConvertFrom-Json
 $AppSettingsContent.AppSettings.VolumeURL = $VolumeURL
 $AppSettingsContent.AppSettings.ODataURL = $ODataURL
+if ($null -ne $KeptCorrections) {
+    $AppSettingsContent | Add-Member -NotePropertyName Corrections -NotePropertyValue $KeptCorrections -Force
+    Write-Host "  Corrections kept from the previous deployment (StosGroup '$($KeptCorrections.StosGroup)')"
+} else {
+    Write-Warning "No previous Corrections section: Corrections:StosGroup is blank, so Morphology exports are uncorrected until it is set."
+}
 $AppSettingsContent | ConvertTo-Json -Depth 10 | Set-Content -Path $DestAppSettings -Force
 Write-Host "appsettings.json updated:"
 Write-Host "  VolumeURL: $VolumeURL"
