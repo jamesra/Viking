@@ -12,8 +12,8 @@
 #   docker compose -p viking-corrections <env files> \
 #     -f Servers/GrpcSectionCorrectionService/docker-compose.yml up -d --build
 #
-# Data (defaults under STACK_DATA_DIR): <...>/corrections is the published output, also mounted by
-# viking-annotation; <...>/cache is the stos cache. The container environment is the stack run env.
+# Data (defaults under STACK_DATA_DIR): <...>/corrections is the published output;
+# <...>/cache is the stos cache. The container environment is the stack run env.
 
 services:
   section-correction-service:
@@ -36,7 +36,7 @@ services:
     volumes:
       - ./appsettings.json:/app/appsettings.json:ro
       - ./appsettings.Development.json:/app/appsettings.Development.json:ro
-      # Published maps go to the host-wide VIKING_CORRECTIONS_DIR, which viking-annotation also mounts.
+      # Published maps go to the host-wide VIKING_CORRECTIONS_DIR.
       - ${VIKING_CORRECTIONS_DIR:-${STACK_DATA_DIR:?STACK_DATA_DIR must be set (stack.ps1 exports it)}}/corrections:/corrections
       # Stos cache: VIKING_CORRECTIONS_CACHE_DIR is the cache folder itself (default <STACK_DATA_DIR>/cache).
       - ${VIKING_CORRECTIONS_CACHE_DIR:-${STACK_DATA_DIR}/cache}:/cache

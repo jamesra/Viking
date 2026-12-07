@@ -227,14 +227,27 @@ restart_labelled() {
   done
 }
 
-# Copies the certbot lineage into /certs/<name>/. Returns 0 when files changed, 2 when unchanged,
-# 1 when there is no lineage.
+# Prints a certificate file's notBefore as a sortable ISO 8601 string (empty when unreadable).
+cert_issued_at() {
+  openssl x509 -in "$1" -noout -startdate -dateopt iso_8601 2>/dev/null | cut -d= -f2
+}
+
+# Copies the certbot lineage into /certs/<name>/. Returns 0 when files changed, 2 when unchanged
+# (or when the published certificate was issued after the lineage's: one installed by hand or pushed
+# after a failed renewal is kept), 1 when there is no lineage.
 publish_lineage() {
   if [ ! -f "${LIVE_DIR}/fullchain.pem" ] || [ ! -f "${LIVE_DIR}/privkey.pem" ]; then
     log "No certbot lineage at ${LIVE_DIR}."
     return 1
   fi
   mkdir -p "${OUT_DIR}"
+  local lineage_issued published_issued
+  lineage_issued="$(cert_issued_at "${LIVE_DIR}/cert.pem")"
+  published_issued="$(cert_issued_at "${OUT_DIR}/fullchain.pem")"
+  if [ -n "${published_issued}" ] && [[ "${lineage_issued}" < "${published_issued}" ]]; then
+    log "Keeping the published certificate (issued ${published_issued}); the lineage's is older (${lineage_issued})."
+    return 2
+  fi
   local new_hash old_hash tmp f
   # The files are staged first, so the hash covers what is published, TLS_CHAIN_APPEND included.
   tmp="$(mktemp -d "${CERTS_ROOT}/.${TLS_CERT_NAME}.tmp.XXXXXX")" || return 1
@@ -385,7 +398,8 @@ acme_cycle() {
   log "certbot certonly (${TLS_MODE}) for ${TLS_HOSTNAMES} as lineage ${TLS_CERT_NAME}."
   if ! certbot certonly "${AUTH_ARGS[@]}" "${COMMON_ARGS[@]}"; then
     log "certbot failed; details in /var/log/letsencrypt/letsencrypt.log (STACK_LOGS_DIR on the host)."
-    # Still publish an existing lineage so an empty /certs gets the last good certificate.
+    # Still publish an existing lineage so an empty /certs gets the last good certificate; publish_lineage
+    # keeps a newer certificate already in /certs (installed by hand or pushed).
     publish_lineage
     rc=$?
     if [ ${rc} -eq 0 ]; then restart_labelled; fi

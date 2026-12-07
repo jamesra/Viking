@@ -115,7 +115,7 @@ By hand::
 Switching modes
 ===============
 
-#. Change ``TLS_MODE`` (and the mode's keys) in the run env.
+#. Change ``TLS_MODE`` (and the mode's keys) in ``host.env``.
 #. ``stack.ps1 certs <mode>``, or ``stack.ps1 restart viking-certs``. Either runs one renewal check
    (``--once``): it registers the account at the new authority at once, so a wrong EAB key fails
    here, but it reissues only when the certificate is due ("Certificate not yet due for renewal").
