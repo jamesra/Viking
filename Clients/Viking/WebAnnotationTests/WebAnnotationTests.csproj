@@ -179,6 +179,7 @@
     <Compile Include="MouseActionSupportTests.cs" />
     <Compile Include="MergeSharedLinkTests.cs" />
     <Compile Include="ShortcutAnnotationTypeTests.cs" />
+    <Compile Include="SplitSidesTests.cs" />
     <Compile Include="PathAnnotationInteractionTests.cs" />
     <Compile Include="VikingDeepLinkParserTests.cs" />
     <Compile Include="VikingLaunchExchangeParserTests.cs" />

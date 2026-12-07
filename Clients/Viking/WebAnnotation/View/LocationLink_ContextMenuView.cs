@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Viking.AnnotationServiceTypes;
@@ -15,26 +16,45 @@ namespace WebAnnotation.View
         }
 
         private static WebAnnotation.UI.SplitStructuresForm? SplitForm = null;
-        protected void ContextMenu_OnSplit(object sender, EventArgs e)
+        protected async void ContextMenu_OnSplit(object sender, EventArgs e)
         {
-            if (SplitForm is null)
-            {
-                if (sender is ToolStripMenuItem menuItem)
-                {
-                    if (menuItem.Tag is LocationLinkKey linkKey)
-                    {
+            if (SplitForm is not null || sender is not ToolStripMenuItem { Tag: LocationLinkKey linkKey })
+                return;
 
-                        SplitForm = new WebAnnotation.UI.SplitStructuresForm
-                        {
-                            SplitID = linkKey.A,
-                            KeepID = linkKey.B
-                        };
-                        SplitForm.FormClosed += OnSplitFormClosed;
-                        SplitForm.Show();
-                    }
+            SplitForm = new WebAnnotation.UI.SplitStructuresForm
+            {
+                SplitID = linkKey.A,
+                KeepID = linkKey.B
+            };
+            SplitForm.FormClosed += OnSplitFormClosed;
+            SplitForm.Show();
+
+            // Keep the end with more locations (q000967); one fetch of the structure's locations from the server.
+            WebAnnotation.UI.SplitStructuresForm form = SplitForm;
+            try
+            {
+                long? structureID = Store.Locations.TryGetObjectByID(linkKey.A, out WebAnnotationModel.Objects.LocationObj endA)
+                    ? endA.ParentID
+                    : (await Store.Locations.GetObjectByID(linkKey.A))?.ParentID;
+                if (!structureID.HasValue)
+                    return;
+
+                Dictionary<long, IEnumerable<long>> links = [];
+                foreach (WebAnnotationModel.Objects.LocationObj loc in await Store.Locations.GetStructureLocations(structureID.Value, QueryTargets.Server))
+                    links[loc.ID] = loc.LinksCopy;
+
+                (long keep, long split) = WebAnnotation.UI.SplitSides.Choose(linkKey.A, linkKey.B, links);
+                // Only if the user has not typed in the boxes meanwhile and the window is still open.
+                if (!form.IsDisposed && ReferenceEquals(form, SplitForm) && form.KeepID == linkKey.B && form.SplitID == linkKey.A)
+                {
+                    form.KeepID = keep;
+                    form.SplitID = split;
                 }
             }
-
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.WriteLine($"Split: could not count the locations on each side of link {linkKey.A}-{linkKey.B}: {ex.Message}");
+            }
         }
 
         private static void OnSplitFormClosed(object sender, FormClosedEventArgs e) => SplitForm = null;
