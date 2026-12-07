@@ -19,13 +19,15 @@ namespace WebAnnotation.UI.AutoPolygonize
     internal static class SameStructureMerge
     {
         /// <summary>
-        /// Gives the survivor the Z-links the victims had that it lacks, deletes the victims and saves.
-        /// Same-section group members are skipped as link targets because they cannot be linked to each other.
+        /// Gives the survivor the Z-links and marks (<see cref="CarryMarks"/>) the victims had that it lacks, deletes the victims
+        /// and saves. Same-section group members are skipped as link targets because they cannot be linked to each other.
         /// </summary>
         /// <param name="groupIds">Every location of the group: the survivor and the victims.</param>
         /// <returns>True when victims were deleted.</returns>
         public static bool TransferLinksAndRemove(LocationObj survivor, IReadOnlyList<LocationObj> victims, IReadOnlyCollection<long> groupIds)
         {
+            CarryMarks(survivor, victims);
+
             IReadOnlyList<long> toLink = LocationSiblingMerge.UniqueNeighborIdsToTransfer(
                 survivor.LinksCopy,
                 groupIds,
@@ -41,6 +43,28 @@ namespace WebAnnotation.UI.AutoPolygonize
 
             AnnotationOverlay.SaveLocationsWithMessageBoxOnError();
             return true;
+        }
+
+        /// <summary>
+        /// Gives the survivor every end mark a victim had: Terminal, Off Edge, and location tags (Varicosity Cap, Untraceable, ...)
+        /// whose name the survivor lacks. Without this a merge dropped a marked circle's end mark silently.
+        /// </summary>
+        internal static void CarryMarks(LocationObj survivor, IReadOnlyList<LocationObj> victims)
+        {
+            if (victims.Any(victim => victim.Terminal))
+                survivor.Terminal = true;
+            if (victims.Any(victim => victim.OffEdge))
+                survivor.OffEdge = true;
+
+            List<ObjAttribute> tags = [.. survivor.Attributes];
+            foreach (ObjAttribute tag in victims.SelectMany(victim => victim.Attributes))
+            {
+                if (tags.All(kept => kept.Name != tag.Name))
+                    tags.Add(tag);
+            }
+
+            if (tags.Count != survivor.Attributes.Count())
+                survivor.Attributes = tags;
         }
 
         /// <summary>

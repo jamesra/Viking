@@ -40,5 +40,37 @@ namespace WebAnnotationTests.Commands
         [TestMethod]
         public void NoDisksWhenCirclesAreExcluded() =>
             Assert.IsFalse(SameStructureMerge.JoinsAsDisk(Location(LocationType.CIRCLE), includeCircles: false));
+
+        [TestMethod]
+        public void MergeCarriesTheVictimsEndMarksToTheSurvivor()
+        {
+            LocationObj survivor = Location(LocationType.POLYGON);
+            survivor.ToggleAttribute("Untraceable");
+            LocationObj terminalCircle = Location(LocationType.CIRCLE);
+            terminalCircle.Terminal = true;
+            terminalCircle.ToggleAttribute("Varicosity Cap");
+            terminalCircle.ToggleAttribute("Untraceable");
+            LocationObj offEdgeCircle = Location(LocationType.CIRCLE);
+            offEdgeCircle.OffEdge = true;
+
+            SameStructureMerge.CarryMarks(survivor, [terminalCircle, offEdgeCircle]);
+
+            Assert.IsTrue(survivor.Terminal);
+            Assert.IsTrue(survivor.OffEdge);
+            Assert.IsTrue(survivor.VericosityCap);
+            Assert.AreEqual(2, System.Linq.Enumerable.Count(survivor.Attributes), "a tag both had is kept once");
+        }
+
+        [TestMethod]
+        public void MergeOfUnmarkedLocationsChangesNoMarks()
+        {
+            LocationObj survivor = Location(LocationType.POLYGON);
+
+            SameStructureMerge.CarryMarks(survivor, [Location(LocationType.CIRCLE)]);
+
+            Assert.IsFalse(survivor.Terminal);
+            Assert.IsFalse(survivor.OffEdge);
+            Assert.AreEqual(0, System.Linq.Enumerable.Count(survivor.Attributes));
+        }
     }
 }
