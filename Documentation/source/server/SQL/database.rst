@@ -17,7 +17,7 @@ Run `CreateUpdateDatabase.sql`_. Its header lists what to set first:
 - the database name (the template name ``John``) and the data directory;
 - the volume's scale, as sqlcmd variables ``XY_SCALE_NM`` (nm per mosaic pixel) and ``Z_SCALE_NM`` (section
   thickness in nm), for RC1 ``-v XY_SCALE_NM=2.176 Z_SCALE_NM=70``. Without them the script stops before creating
-  anything. See :doc:`/deployment/sql` (New volume databases).
+  anything. See :doc:`../../deployment/sql` (New volume databases).
 
 The same script upgrades an existing database; rerun it after pulling a new version.
 
