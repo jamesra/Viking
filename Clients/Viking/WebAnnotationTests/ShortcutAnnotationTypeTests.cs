@@ -19,7 +19,15 @@ namespace WebAnnotationTests
         public void AMisspellingIsNotACircle()
         {
             Assert.IsFalse(AnnotationExtensions.TryGetLocationType("Circel", out _));
-            Assert.IsFalse(AnnotationExtensions.TryGetLocationType(null, out _));
+        }
+
+        [TestMethod]
+        public void NoAnnotationTypeIsACircle()
+        {
+            Assert.IsTrue(AnnotationExtensions.TryGetLocationType(null, out LocationType type));
+            Assert.AreEqual(LocationType.CIRCLE, type);
+            Assert.IsTrue(AnnotationExtensions.TryGetLocationType("", out type));
+            Assert.AreEqual(LocationType.CIRCLE, type);
         }
 
         [TestMethod]

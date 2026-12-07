@@ -167,12 +167,16 @@ namespace WebAnnotation
 
     public static class AnnotationExtensions
     {
-        /// <summary>Reads a shortcuts-file AnnotationType; false for a name the schema does not have (a misspelling).</summary>
+        /// <summary>
+        /// Reads a shortcuts-file AnnotationType; false for a name the schema does not have (a misspelling). The attribute is
+        /// optional: without it (null or empty) a shortcut places a circle, as it always has (7 of the 33 create shortcuts in
+        /// the default UserSettings.xml leave it out).
+        /// </summary>
         public static bool TryGetLocationType(string annotationType, out Viking.AnnotationServiceTypes.Interfaces.LocationType type)
         {
             (bool known, type) = annotationType switch
             {
-                "Circle" => (true, Viking.AnnotationServiceTypes.Interfaces.LocationType.CIRCLE),
+                null or "" or "Circle" => (true, Viking.AnnotationServiceTypes.Interfaces.LocationType.CIRCLE),
                 "ClosedCurve" => (true, Viking.AnnotationServiceTypes.Interfaces.LocationType.CLOSEDCURVE),
                 "OpenCurve" => (true, Viking.AnnotationServiceTypes.Interfaces.LocationType.OPENCURVE),
                 "Polygon" => (true, Viking.AnnotationServiceTypes.Interfaces.LocationType.POLYGON),
