@@ -108,6 +108,14 @@ Commands
 ``stack.ps1 certs letsencrypt`` / ``stack.ps1 certs acme-eab``
    One issuance or renewal (``renew-loop.sh --once``); exits nonzero on failure.
 
+``stack.ps1 certs reissue``
+   A new certificate with a new private key now, due or not (``--once`` with ``TLS_REISSUE=1``), in any
+   ACME mode; refused in ``manual`` mode. The published files are first copied to
+   ``Certs/<name>/previous-<UTC stamp>/``; the new ones are published and the TLS services restarted as on
+   a renewal; then the old certificate is revoked (reason superseded). If the authority refuses the
+   revocation the run still succeeds and logs a warning: revoke it at the authority by hand. Use it after
+   a key may have leaked. ``TLS_REISSUE`` is ignored by the loop.
+
 By hand::
 
    docker compose -p viking-certs ... run --rm viking-certs --once

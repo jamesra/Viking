@@ -24,7 +24,10 @@ from the webroot the renewer writes (`<root>/Data/viking-certs/webroot`).
 Modes (`TLS_MODE`): `letsencrypt` (HTTP-01 webroot), `acme-eab` (`TLS_ACME_SERVER`, `TLS_EAB_KID`,
 `TLS_EAB_HMAC_KEY[_FILE]`, e.g. InCommon via Pitt IT), `manual` (PEMs dropped in by
 `stack.ps1 certs manual` or copied from the web host; the loop only derives `cert.pfx` and reloads).
-`renew-loop.sh --once` is the one-shot used by `stack.ps1 certs letsencrypt|acme-eab`. Old
+`renew-loop.sh --once` is the one-shot used by `stack.ps1 certs letsencrypt|acme-eab`. With
+`TLS_REISSUE=1` (`stack.ps1 certs reissue`) it forces a new certificate with a new key, backs the old
+files up to `<name>/previous-<stamp>/`, publishes, reloads, then revokes the old certificate (a refusal is
+logged, not fatal); ignored outside `--once`, refused in `manual`. Old
 `LETSENCRYPT_*` / `CERTBOT_*` / `ACME_*` names still work with a deprecation warning.
 
 ## Add TLS to a service

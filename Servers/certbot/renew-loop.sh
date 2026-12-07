@@ -22,6 +22,12 @@
 #   renew-loop.sh --once           issue/renew once, publish, exit nonzero on failure (stack.ps1 certs ...)
 #   renew-loop.sh --publish-only   publish the current lineage (or re-derive manual files) and exit
 #
+# TLS_REISSUE=1 with --once (stack.ps1 certs reissue) issues a new certificate with a new private key now, due or
+# not, in any ACME mode. The published files are first copied to /certs/<name>/previous-<UTC stamp>/ (the same
+# backup folder `stack.ps1 certs manual` makes); the new files are published and the labelled containers restarted
+# as usual, then the old certificate is revoked (reason superseded). A revocation the CA refuses is logged and the
+# run still succeeds. TLS_REISSUE is ignored outside --once and refused in manual mode.
+#
 set -uo pipefail
 
 RUN_MODE="loop"
@@ -77,6 +83,17 @@ TLS_WEBROOT="${TLS_WEBROOT:-/var/www/certbot}"
 CF_DNS_API_CREDENTIALS_FILE="${CF_DNS_API_CREDENTIALS_FILE:-/run/secrets/viking-certs/cloudflare.ini}"
 CF_DNS_PROPAGATION_SECONDS="${CF_DNS_PROPAGATION_SECONDS:-60}"
 case "${TLS_STAGING:-0}" in 1|true|TRUE|True|yes) TLS_STAGING=1 ;; *) TLS_STAGING=0 ;; esac
+case "${TLS_REISSUE:-0}" in 1|true|TRUE|True|yes) TLS_REISSUE=1 ;; *) TLS_REISSUE=0 ;; esac
+if [ "${TLS_REISSUE}" = "1" ]; then
+  if [ "${RUN_MODE}" != "once" ]; then
+    # The loop would otherwise reissue (and revoke) on every cycle.
+    log "TLS_REISSUE=1 is only honoured with --once (stack.ps1 certs reissue); ignoring it."
+    TLS_REISSUE=0
+  elif [ "${TLS_MODE}" = "manual" ]; then
+    log "TLS_REISSUE=1 needs an ACME mode (letsencrypt, acme-eab, dns-cloudflare); in manual mode install the new certificate with stack.ps1 certs manual."
+    exit 2
+  fi
+fi
 
 CERTS_ROOT="/certs"
 OUT_DIR="${CERTS_ROOT}/${TLS_CERT_NAME}"
@@ -234,8 +251,11 @@ cert_issued_at() {
 
 # Copies the certbot lineage into /certs/<name>/. Returns 0 when files changed, 2 when unchanged
 # (or when the published certificate was issued after the lineage's: one installed by hand or pushed
-# after a failed renewal is kept), 1 when there is no lineage.
+# after a failed renewal is kept), 1 when there is no lineage. With $1 = reissue the lineage replaces the
+# published certificate whatever their issue times: it was just issued on request, and a published one that looks
+# newer (installed by hand within the CA's notBefore backdating, or a skewed clock) is the one being replaced.
 publish_lineage() {
+  local force="${1:-}"
   if [ ! -f "${LIVE_DIR}/fullchain.pem" ] || [ ! -f "${LIVE_DIR}/privkey.pem" ]; then
     log "No certbot lineage at ${LIVE_DIR}."
     return 1
@@ -245,8 +265,12 @@ publish_lineage() {
   lineage_issued="$(cert_issued_at "${LIVE_DIR}/cert.pem")"
   published_issued="$(cert_issued_at "${OUT_DIR}/fullchain.pem")"
   if [ -n "${published_issued}" ] && [[ "${lineage_issued}" < "${published_issued}" ]]; then
-    log "Keeping the published certificate (issued ${published_issued}); the lineage's is older (${lineage_issued})."
-    return 2
+    if [ "${force}" = "reissue" ]; then
+      log "Reissue: replacing the published certificate (issued ${published_issued}) though the new one's notBefore is ${lineage_issued}."
+    else
+      log "Keeping the published certificate (issued ${published_issued}); the lineage's is older (${lineage_issued})."
+      return 2
+    fi
   fi
   local new_hash old_hash tmp f
   # The files are staged first, so the hash covers what is published, TLS_CHAIN_APPEND included.
@@ -316,8 +340,10 @@ publish_manual() {
 
 AUTH_ARGS=()
 COMMON_ARGS=()
+SERVER_ARGS=()   # the CA arguments alone (--server or --staging), for certbot revoke
 build_acme_args() {
   local hmac="" name
+  SERVER_ARGS=()
   refresh_hostnames
   if [ -z "${TLS_HOSTNAMES}" ]; then
     log "TLS_HOSTNAMES is empty and no VIKING_HOSTNAME_* is set; nothing to request."
@@ -344,10 +370,12 @@ build_acme_args() {
       if [ -n "${TLS_ACME_SERVER:-}" ]; then
         # Said out loud: a TLS_ACME_SERVER left over from acme-eab would otherwise renew from that CA silently.
         log "letsencrypt mode, but TLS_ACME_SERVER is set: using ${TLS_ACME_SERVER}, not Let's Encrypt."
-        COMMON_ARGS+=(--server "${TLS_ACME_SERVER}")
+        SERVER_ARGS=(--server "${TLS_ACME_SERVER}")
       elif [ "${TLS_STAGING}" = "1" ]; then
-        COMMON_ARGS+=(--staging --break-my-certs)
+        SERVER_ARGS=(--staging)
+        COMMON_ARGS+=(--break-my-certs)
       fi
+      COMMON_ARGS+=("${SERVER_ARGS[@]}")
       ;;
     acme-eab)
       # Same default as docker-compose.yml, so a bare docker run finds the key file too.
@@ -363,7 +391,8 @@ build_acme_args() {
       fi
       mkdir -p "${TLS_WEBROOT}"
       AUTH_ARGS=(--webroot --webroot-path "${TLS_WEBROOT}")
-      COMMON_ARGS+=(--server "${TLS_ACME_SERVER}" --eab-kid "${TLS_EAB_KID}" --eab-hmac-key "${hmac}")
+      SERVER_ARGS=(--server "${TLS_ACME_SERVER}")
+      COMMON_ARGS+=("${SERVER_ARGS[@]}" --eab-kid "${TLS_EAB_KID}" --eab-hmac-key "${hmac}")
       ;;
     dns-cloudflare)
       if [ ! -f "${CF_DNS_API_CREDENTIALS_FILE}" ]; then
@@ -373,7 +402,7 @@ build_acme_args() {
       cp "${CF_DNS_API_CREDENTIALS_FILE}" /tmp/cloudflare.ini && chmod 600 /tmp/cloudflare.ini
       AUTH_ARGS=(--dns-cloudflare --dns-cloudflare-credentials /tmp/cloudflare.ini
                  --dns-cloudflare-propagation-seconds "${CF_DNS_PROPAGATION_SECONDS}")
-      if [ "${TLS_STAGING}" = "1" ]; then COMMON_ARGS+=(--staging --break-my-certs); fi
+      if [ "${TLS_STAGING}" = "1" ]; then SERVER_ARGS=(--staging); COMMON_ARGS+=(--staging --break-my-certs); fi
       ;;
     *)
       log "Unsupported TLS_MODE '${TLS_MODE}'. Use letsencrypt, acme-eab, dns-cloudflare or manual."
@@ -387,6 +416,9 @@ build_acme_args() {
      && openssl x509 -in "${LIVE_DIR}/cert.pem" -noout -issuer 2>/dev/null | grep -qiE 'staging|fake'; then
     log "The current certificate is from a staging CA; forcing a production issuance."
     COMMON_ARGS+=(--force-renewal)
+  fi
+  if [ "${TLS_REISSUE}" = "1" ]; then
+    COMMON_ARGS+=(--force-renewal --new-key)
   fi
   return 0
 }
@@ -415,6 +447,89 @@ acme_cycle() {
   return 0
 }
 
+# TLS_REISSUE=1 (--once only): back up the published files, issue with a new key now, publish, restart the
+# labelled containers, then revoke the old certificate. Nothing is revoked unless the new one was published.
+reissue_cycle() {
+  local stamp bak src f old_fp new_fp old_key new_key rc n=0
+  build_acme_args || return 1
+  stamp="$(date -u +%Y%m%d-%H%M%S)"
+  bak="${OUT_DIR}/previous-${stamp}"
+  while [ -e "${bak}" ]; do n=$((n + 1)); bak="${OUT_DIR}/previous-${stamp}-${n}"; done
+  # The certificate being replaced: the published one, or the lineage's when nothing is published yet.
+  if [ -f "${OUT_DIR}/fullchain.pem" ] && [ -f "${OUT_DIR}/privkey.pem" ]; then
+    src="${OUT_DIR}"
+  elif [ -f "${LIVE_DIR}/fullchain.pem" ] && [ -f "${LIVE_DIR}/privkey.pem" ]; then
+    src="${LIVE_DIR}"
+  else
+    src=""
+  fi
+  if [ -n "${src}" ]; then
+    # Same layout as stack.ps1 certs manual: the old files, modes kept, in <name>/previous-<stamp>/.
+    mkdir -p "${bak}" || { log "Could not create ${bak}; not reissuing."; return 1; }
+    for f in cert.pem chain.pem cert.pfx .renewed-at privkey.pem fullchain.pem; do
+      if [ -f "${src}/${f}" ]; then cp -pL "${src}/${f}" "${bak}/${f}" || { log "Could not back up ${src}/${f}; not reissuing."; rm -rf -- "${bak:?}"; return 1; }; fi
+    done
+    [ -f "${bak}/cert.pem" ] || split_fullchain "${bak}/fullchain.pem" "${bak}"
+    set_cert_modes "${bak}"
+    chmod 755 "${bak}" 2>/dev/null || true
+    old_fp="$(cert_sha256 < "${bak}/cert.pem")"
+    old_key="$(openssl pkey -in "${bak}/privkey.pem" -pubout 2>/dev/null | sha256sum | awk '{print $1}')"
+    log "Reissue: saved the current files (${src}) to ${bak}."
+  else
+    log "Reissue: no published certificate or lineage yet; issuing the first one (nothing to revoke)."
+  fi
+
+  log "certbot certonly (${TLS_MODE}, reissue with a new key) for ${TLS_HOSTNAMES} as lineage ${TLS_CERT_NAME}."
+  if ! certbot certonly "${AUTH_ARGS[@]}" "${COMMON_ARGS[@]}"; then
+    log "certbot failed; details in /var/log/letsencrypt/letsencrypt.log (STACK_LOGS_DIR on the host). The published certificate is unchanged and nothing was revoked."
+    [ -n "${src}" ] && rm -rf -- "${bak:?}"
+    return 1
+  fi
+  new_fp="$(cert_sha256 < "${LIVE_DIR}/cert.pem")"
+  if [ -n "${src}" ] && [ "${new_fp}" = "${old_fp}" ]; then
+    log "certbot succeeded but the lineage still holds the old certificate (${old_fp}); not publishing or revoking."
+    rm -rf -- "${bak:?}"
+    return 1
+  fi
+  new_key="$(openssl pkey -in "${LIVE_DIR}/privkey.pem" -pubout 2>/dev/null | sha256sum | awk '{print $1}')"
+  if [ -n "${src}" ] && [ "${new_key}" = "${old_key}" ]; then
+    log "WARNING: the new certificate reuses the old private key (is reuse_key set in renewal/${TLS_CERT_NAME}.conf?)."
+  fi
+  publish_lineage reissue
+  rc=$?
+  if [ ${rc} -ne 0 ]; then
+    log "Reissue: publishing the new certificate failed (rc ${rc}); the old one was not revoked. Old files: ${bak}."
+    return 1
+  fi
+  restart_labelled
+  [ -n "${src}" ] || return 0
+  revoke_old "${bak}" "${old_fp}"
+  return 0
+}
+
+# Revokes the certificate in $1/cert.pem (reason superseded), first as the ACME account, then signed with the
+# certificate's own key (works for a certificate another account or host issued). A refusal is logged only: the
+# new certificate is already in place.
+revoke_old() {
+  local dir="$1" fp="$2" args
+  args=(--non-interactive --no-delete-after-revoke --reason superseded "${SERVER_ARGS[@]}" --cert-path "${dir}/cert.pem")
+  if [ "$(openssl x509 -in "${dir}/cert.pem" -noout -checkend 0 >/dev/null 2>&1; echo $?)" != "0" ]; then
+    log "Reissue: the old certificate (${fp}) has expired; not revoking it."
+    return 0
+  fi
+  log "Reissue: revoking the old certificate (${fp})."
+  if certbot revoke "${args[@]}"; then
+    log "Reissue: old certificate revoked."
+    return 0
+  fi
+  if certbot revoke "${args[@]}" --key-path "${dir}/privkey.pem"; then
+    log "Reissue: old certificate revoked (signed with its own key)."
+    return 0
+  fi
+  log "WARNING: the CA did not revoke the old certificate (${fp}); the new one is published. Revoke it at the CA by hand if it must not stay valid. Old files: ${dir}."
+  return 0
+}
+
 manual_cycle() {
   local rc
   publish_manual
@@ -427,10 +542,12 @@ manual_cycle() {
 }
 
 cycle() {
-  if [ "${TLS_MODE}" = "manual" ]; then manual_cycle; else acme_cycle; fi
+  if [ "${TLS_MODE}" = "manual" ]; then manual_cycle
+  elif [ "${TLS_REISSUE}" = "1" ]; then reissue_cycle
+  else acme_cycle; fi
 }
 
-log "mode=${TLS_MODE} cert=${TLS_CERT_NAME} names=${TLS_HOSTNAMES:-<none>} out=${OUT_DIR} staging=${TLS_STAGING}"
+log "mode=${TLS_MODE} cert=${TLS_CERT_NAME} names=${TLS_HOSTNAMES:-<none>} out=${OUT_DIR} staging=${TLS_STAGING} reissue=${TLS_REISSUE}"
 
 case "${RUN_MODE}" in
   once)
