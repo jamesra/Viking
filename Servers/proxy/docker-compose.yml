@@ -47,9 +47,8 @@ services:
       - "${PROXY_HTTPS_PORT:-443}:443"
     extra_hosts:
       - "host.docker.internal:host-gateway"
-    labels:
-      # Restarted by the cert renewer / `stack.ps1 certs reload` so the Identity listener picks up a new cert.
-      viking.tls-reload: "true"
+    # No viking.tls-reload label: ssl_certificate is a variable path (templates/identity.conf.template), so nginx
+    # reads /certs at each handshake and a renewal takes effect without a restart that would cut every name.
     environment:
       <<: *viking-hostnames
       # Web host services (identity, gRPC annotation, corrections, gallery-router).

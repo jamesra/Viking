@@ -27,8 +27,10 @@ the host over scp (connectomes-deploy ``certs push -From``) needs the group itse
 ``TLS_KEY_GID`` both files stay 644, as before.
 
 The proxy terminates TLS only for the Identity name (``templates/identity.conf.template``) and for its
-built-in landing page (``templates/landing.conf.template``), so it mounts ``DOCKER_CERTS_DIR`` and carries
-``viking.tls-reload``. Every other name is SNI passthrough: the service's own certificate is used.
+built-in landing page (``templates/landing.conf.template``), so it mounts ``DOCKER_CERTS_DIR``. It needs no
+``viking.tls-reload``: its ``ssl_certificate`` is a variable path that nginx reads at each handshake, so a
+renewal is served at once and no restart cuts the other names. Every other name is SNI passthrough: the
+service's own certificate is used.
 
 Cross-certificates for old gRPC clients
 =======================================

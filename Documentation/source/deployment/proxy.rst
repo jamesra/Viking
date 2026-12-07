@@ -10,7 +10,8 @@ Port 443
    terminates TLS with ``/certs/<TLS_CERT_NAME>/`` and routes by path: ``/manage/`` to
    ``VIKING_UPSTREAM_IDENTITY_MANAGEMENT``, ``/webapi/`` to ``VIKING_UPSTREAM_IDENTITY_WEBAPI``,
    everything else to ``VIKING_UPSTREAM_IDENTITY`` (see :doc:`identity`). The proxy therefore mounts
-   ``DOCKER_CERTS_DIR`` read-only and carries ``viking.tls-reload`` so a renewal restarts it.
+   ``DOCKER_CERTS_DIR`` read-only. Its ``ssl_certificate`` is a variable path, which nginx reads at each
+   handshake, so a renewed certificate is served at once with no restart (it carries no ``viking.tls-reload``).
    For the other names, ``ssl_preread`` reads the SNI name and the ``map`` in
    ``templates/stream.conf.template`` sends ``VIKING_HOSTNAME_<SERVICE>`` to
    ``VIKING_UPSTREAM_<SERVICE>`` (``host:port`` of the service's own TLS port). Unknown names go to
