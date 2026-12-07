@@ -296,7 +296,7 @@ namespace Viking.VolumeModel
             return output;
         }
 
-        private Volume(string path, string localCachePath, XDocument VolumeXML)
+        internal Volume(string path, string localCachePath, XDocument VolumeXML)
         {
             DefaultChannels = [];
 
@@ -434,6 +434,13 @@ namespace Viking.VolumeModel
                 return LoadHTTPAsync(path, UserCredentials, token);
             else
                 return LoadLocalAsync(uri.LocalPath, token);
+        }
+
+        /// <summary>True when <paramref name="path"/> names a VikingXML or XML file rather than a folder.</summary>
+        internal static bool IsVolumeDescriptionFile(string path)
+        {
+            string trimmed = path.Split('?', '#')[0];
+            return trimmed.EndsWith(".VikingXML", StringComparison.OrdinalIgnoreCase) || trimmed.EndsWith(".xml", StringComparison.OrdinalIgnoreCase);
         }
 
         static string RemoveXMLExtension(string path)
@@ -723,9 +730,12 @@ namespace Viking.VolumeModel
             }
             catch (XMLMissingDataException e) { Trace.WriteLine($"Optional {e}"); }
 
-            XAttribute VolumePathAttrib = volumeElement.GetAttributeCaseInsensitive("path");
-            if (VolumePathAttrib != null)
-                this._Host = VolumePathAttrib.Value;
+            // GetAttributeCaseInsensitive throws when the attribute is missing, so check first: without a path the volume's
+            // images are in the folder of its VikingXML (the address the constructor kept), as a fresh Nornir build writes it.
+            if (volumeElement.HasAttributeCaseInsensitive("path"))
+                this._Host = volumeElement.GetAttributeCaseInsensitive("path").Value;
+            else if (this._Host is not null && IsVolumeDescriptionFile(this._Host))
+                this._Host = RemoveXMLExtension(this._Host);
             else
             {
                 /* PORT
