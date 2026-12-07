@@ -94,7 +94,9 @@ Modes
 
 Names on the certificate: ``TLS_HOSTNAMES`` (comma list), or every ``VIKING_HOSTNAME_*`` when empty.
 With HTTP-01 each name must resolve to the web host, or the whole order fails; trim the list until
-DNS exists for every name.
+DNS exists for every name. Every standard ``VIKING_HOSTNAME_*`` has a default, so retiring a service does not
+drop its name from the certificate: write out ``TLS_HOSTNAMES`` without it before deleting its DNS record, or the
+next HTTP-01 renewal fails for every name.
 
 Commands
 ========
