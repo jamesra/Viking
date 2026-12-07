@@ -19,7 +19,7 @@ namespace AnnotationVizLib.OData
         public string Label => structure.Label;
 
         public IReadOnlyDictionary<string, string> Attributes =>
-            ObjAttribute.Parse(structure.Tags).ToDictionary(a => a.Name, a => a.Value);
+            ObjAttribute.ToDictionary(ObjAttribute.Parse(structure.Tags, "structure", structure.ID));
 
         public double Confidence => 0;
 

@@ -6,7 +6,7 @@ namespace AnnotationVizLib.OData
 {
     static class ODataLocationExtensions
     {
-        public static List<ObjAttribute> Attributes(this Location loc) => ObjAttribute.Parse(loc.Tags);
+        public static List<ObjAttribute> Attributes(this Location loc) => ObjAttribute.Parse(loc.Tags, "location", loc.ID);
 
         /// <summary>
         /// True when the location carries the varicosity cap tag. Viking writes "Varicosity Cap"; the misspelling

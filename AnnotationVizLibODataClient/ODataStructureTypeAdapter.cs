@@ -30,9 +30,9 @@ namespace AnnotationVizLib.OData
         public int AllowedShapes => 0;
 
         public IReadOnlyDictionary<string, string> Attributes =>
-            ObjAttribute.Parse(type.Tags).ToDictionary(a => a.Name, a => a.Value);
+            ObjAttribute.ToDictionary(ObjAttribute.Parse(type.Tags, "structure type", type.ID));
 
-        public string[] Tags => [.. ObjAttribute.Parse(type.Tags).Select(a => a.ToString())];
+        public string[] Tags => [.. ObjAttribute.Parse(type.Tags, "structure type", type.ID).Select(a => a.ToString())];
 
         public bool Equals(IStructureTypeReadOnly other)
         {
