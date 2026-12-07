@@ -120,5 +120,15 @@ namespace GeometryTests
             StringAssert.Contains(message, "2 to 1");
             StringAssert.Contains(message, "not aligned");
         }
+
+        [TestMethod]
+        public void UnsupportedMessageForATileNamesTheTile()
+        {
+            string message = TransformFactory.UnsupportedStosMessage("LegendrePolynomialTransform_double_2_2_1",
+                new TileTransformInfo("012.png", 12, System.DateTime.UtcNow, 100, 100));
+            StringAssert.Contains(message, "tile 012.png");
+            StringAssert.Contains(message, "not placed");
+            Assert.IsFalse(message.Contains("aligned"));
+        }
     }
 }
