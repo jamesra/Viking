@@ -11,7 +11,7 @@ New Installations
 
 	Common installation issues:
 
-		* Missing a requirement: 64-bit Windows with .NET Framework 4.8 (included in Windows 10 version 1903 or later and in Windows 11; earlier versions must install it first), a GPU with DirectX 11 support, and an internet connection
+		* Missing one of the requirements listed on the `install page <https://connectomes.pitt.edu/how-to/install-viking.html>`_
 		* Missing critical hardware such as a GPU
 		* Very rarely environmental issues such as IT departments blocking connections
     
