@@ -61,7 +61,7 @@ namespace WebAnnotation
 
         private static string Describe(RpcException error)
         {
-            string? friendly = SegmentationRpcErrors.Describe(error);
+            string? friendly = SegmentationRpcErrors.Describe(error, SegmentationServiceSession.CurrentEndpoint());
             if (friendly is not null)
                 return friendly;
 
