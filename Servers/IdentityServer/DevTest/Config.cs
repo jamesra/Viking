@@ -135,7 +135,8 @@ namespace DevTest
                     {
                         new Secret("CorrectHorseBatteryStaple".Sha256())
                     },
-                    AllowedScopes = { "openid", "api1", "Viking.Annotation" }
+                    // The volume rights scopes too: the gRPC annotation service requires AnnotationTest.Read/.Annotate.
+                    AllowedScopes = new[] { "openid", "api1", "Viking.Annotation" }.Concat(TestVolumeScopes()).ToList()
                 },
 
                 // Introspection client of the gRPC annotation service (IdentityServer__ClientId/ClientSecret

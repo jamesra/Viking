@@ -8,6 +8,8 @@ services:
     environment:
       - SSL_CERT_FILE=/identity-devtest-certs/cert.pem
       - TestStack__Enabled=true
+      # The rights scopes identity-devtest issues are AnnotationTest.Read/.Annotate/.Review (DevTest Config.cs).
+      - IdentityServer__AnnotationServerName=AnnotationTest
     volumes:
       - identity-devtest-certs:/identity-devtest-certs:ro
 

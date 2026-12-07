@@ -44,6 +44,12 @@ environment; ASP.NET Core reads ``Section__Key`` as ``Section:Key``:
   ``IDENTITY_SERVER_API_SECRET``. Nothing is registered in the management site. Copy that value by hand into
   the host secrets.env (``Run/_host/secrets/secrets.env``) before ``stack.ps1 secrets new viking-annotation``,
   which would otherwise generate a random value Identity does not know.
+* ``IdentityServer__AnnotationServerName`` (required): this server's name in Identity (its AnnotationServer
+  resource, e.g. ``RC1``). Rights are enforced here: a read needs the token scope ``<name>.Read`` (or
+  ``.Annotate``, ``.Review``, ``.admin``), a write (create, update, delete, merge, split) needs ``.Annotate``,
+  ``.Review`` or ``.admin``. Identity issues a scope only to a user who holds that right on the server, and
+  Viking and VikingAU ask for every right the user holds. A refused call is ``PermissionDenied`` and logged at
+  Information. The server does not start without the setting.
 
 One deployment per annotation database
 ======================================

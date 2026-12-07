@@ -90,11 +90,13 @@ namespace WebAnnotationModel.gRPC.Tests
                 sp, stores, accessToken, grpcUrl, identityUrl, userIdentity.UserName);
         }
 
-        private static async Task<string> RequestAccessTokenAsync(
+        /// <summary>Password-grant token for the test user; <paramref name="scope"/> replaces IdentityClient:Scope when given.</summary>
+        internal static async Task<string> RequestAccessTokenAsync(
             string identityServerUrl,
             IdentityClientSettings identityClient,
             UserIdentity userIdentity,
-            IConfiguration config)
+            IConfiguration config,
+            string scope = null)
         {
             using var http = new HttpClient(TestServerTls.CreateHandler(TestServerTls.LoadPinnedIdentityCertificate(config))) { BaseAddress = new Uri(identityServerUrl) };
             var disco = await http.GetDiscoveryDocumentAsync(new DiscoveryDocumentRequest
@@ -115,7 +117,7 @@ namespace WebAnnotationModel.gRPC.Tests
                 Password = userIdentity.Password,
                 ClientId = identityClient.ClientId,
                 ClientSecret = identityClient.ClientSecret,
-                Scope = identityClient.Scope,
+                Scope = scope ?? identityClient.Scope,
             }).ConfigureAwait(false);
 
             Assert.That(token.IsError, Is.False, token.Error);

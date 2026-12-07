@@ -2,6 +2,7 @@
 using System.Linq;
 using Duende.AspNetCore.Authentication.OAuth2Introspection;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -49,7 +50,8 @@ namespace gRPCAnnotationService
     }
 
     /// <summary>
-    /// AnnotationContext + JWT/introspection auth. Every mapped gRPC service requires Viking.Annotation.
+    /// AnnotationContext + JWT/introspection auth. Every mapped gRPC service requires Viking.Annotation and this
+    /// server's rights (VolumeRightsRequirement).
     /// Do not add UseHttpsRedirection — gRPC clients will not follow it.
     /// </summary>
     public class Startup
@@ -61,6 +63,12 @@ namespace gRPCAnnotationService
 
         /// <summary>Configuration key of the Identity issuer URL (host-wide, same in every Viking container).</summary>
         public const string IdentityUrlKey = "VIKING_IDENTITY_URL";
+
+        /// <summary>
+        /// Configuration key of this annotation server's name in Identity (e.g. RC1): the prefix of the
+        /// {name}.Read/.Annotate scopes the server requires. Required; the server does not start without it.
+        /// </summary>
+        public const string AnnotationServerNameKey = "IdentityServer:AnnotationServerName";
 
         /// <summary>Configuration key of the introspection client's secret.</summary>
         public const string ClientSecretKey = "VIKING_ANNOTATION_CLIENT_SECRET";
@@ -108,9 +116,13 @@ namespace gRPCAnnotationService
             if (string.IsNullOrWhiteSpace(authority))
                 throw new InvalidOperationException($"{IdentityUrlKey} is not configured.");
 
+            // Viking.Annotation and this server's rights ({server}.Read for reads, .Annotate for writes; see
+            // VolumeRightsRequirement). Rights are enforced here, on the annotation server, not by the client.
+            var volumeRights = new VolumeRightsRequirement(Configuration[AnnotationServerNameKey]);
+            services.AddSingleton<IAuthorizationHandler, VolumeRightsHandler>();
             services.AddAuthorization(options =>
                 options.AddPolicy(ProtectedScopePolicy,
-                    policy => policy.RequireClaim("scope", AnnotationScope)));
+                    policy => policy.RequireClaim("scope", AnnotationScope).AddRequirements(volumeRights)));
 
             services.AddAuthentication(options =>
                 {

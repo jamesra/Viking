@@ -32,6 +32,8 @@ ConnectionStrings__AnnotationConnection=Server=annotation-sql,1433;Database=Anno
 # inside this container. HTTPS only since b16c3b54 (Start-AnnotationTestStack.ps1 starts it).
 VIKING_IDENTITY_URL=https://host.docker.internal:5020/
 IdentityServer__ClientId=grpc-annotation
+# The server's name in Identity: it requires <name>.Read / <name>.Annotate scopes. DevTest issues AnnotationTest.*.
+IdentityServer__AnnotationServerName=AnnotationTest
 VIKING_ANNOTATION_CLIENT_SECRET=DevTestIntrospectionSecret
 IdentityServer__AllowHttpMetadata=false
 
@@ -40,6 +42,7 @@ IdentityServer__AllowHttpMetadata=false
 # management site); its secret is that Identity's IDENTITY_SERVER_API_SECRET.
 # VIKING_IDENTITY_URL=https://identity.codepharm.net:5001/
 # IdentityServer__ClientId=Viking.Annotation
+# IdentityServer__AnnotationServerName=RC1
 # VIKING_ANNOTATION_CLIENT_SECRET=REPLACE_WITH_IDENTITY_SERVER_API_SECRET
 # IdentityServer__AllowHttpMetadata=false
 
