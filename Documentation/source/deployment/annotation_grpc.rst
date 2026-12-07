@@ -39,10 +39,11 @@ environment; ASP.NET Core reads ``Section__Key`` as ``Section:Key``:
   ``Server=annotation-sql,1433``.
 * ``VIKING_IDENTITY_URL`` (``host.env``, shared by every stack): the token issuer. A token from one issuer
   is a 401 against another.
-* ``IdentityServer__ClientId`` and ``VIKING_ANNOTATION_CLIENT_SECRET``: a confidential client registered in
-  Identity with introspection rights for ``Viking.Annotation``. ``stack.ps1 secrets new viking-annotation``
-  writes the secret to the host secrets.env (``Run/_host/secrets/secrets.env``); enter the same value for
-  the client in the Identity management site.
+* ``IdentityServer__ClientId`` and ``VIKING_ANNOTATION_CLIENT_SECRET``: introspection authenticates as
+  Identity's API resource, so the client id is ``Viking.Annotation`` and the secret is viking-identity's
+  ``IDENTITY_SERVER_API_SECRET``. Nothing is registered in the management site. Copy that value by hand into
+  the host secrets.env (``Run/_host/secrets/secrets.env``) before ``stack.ps1 secrets new viking-annotation``,
+  which would otherwise generate a random value Identity does not know.
 
 One deployment per annotation database
 ======================================
