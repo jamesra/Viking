@@ -19,6 +19,8 @@ gained from about 2026-10-20 on. Earlier changes are not listed.
 
 ## 1.2.111 — not yet released
 
+* **Bookmarks and settings survive an uninstall.** Bookmarks and section references now live in `%APPDATA%\Viking` (`Volumes\<volume>\Bookmarks\`, `Volumes\<volume>\section-references.json`), apart from the install folder and the image cache. Viking moves them there by itself the first time it starts; a newer file already there is never overwritten. Downloaded images and logs stay in `%LOCALAPPDATA%\Viking`.
+* **File > Export settings... and Import settings...** save your preferences, bookmarks and section references to one .zip and load them on another computer. Import asks first, then restarts Viking. Annotation hotkeys are not included: Viking downloads them for each volume.
 * **Scaled and mirrored registrations open.** A section aligned by Nornir with a rigid registration that also scales (CenteredSimilarity2D) or is mirrored (FixedCenterOfRotationAffine) used to have no transform, or stopped the volume loading; Viking now reads both exactly as Nornir maps them. Legendre polynomial registrations are still not read, and the log now says which section that leaves unaligned.
 * **Pen Mode: Linked location over circles.** A closed loop over the arrow of a circle from the adjacent section now offers **Linked location**, as the help says; before, only outlines on the adjacent section offered it.
 * **Pen Mode: link buttons name what they link, once.** A stroke offered the same link once per annotation it crossed, as identical "Link locations" or "Link structures" buttons. Each link is now offered once, captioned with its IDs ("Link 345950 and 345970", "Link #11942 to #11949").

@@ -87,7 +87,7 @@ namespace Viking.ViewModels
         {
             try
             {
-                string? volumeLocalDir = _Volume?.LocalVolumeDir;
+                string? volumeLocalDir = string.IsNullOrEmpty(_Volume?.Name) ? null : Viking.Common.UserDataPaths.VolumeFolder(_Volume!.Name);
                 if (string.IsNullOrWhiteSpace(volumeLocalDir))
                 {
                     return;

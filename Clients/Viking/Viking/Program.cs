@@ -138,6 +138,10 @@ namespace Viking
             InitializeMathnet();
             Viking.UI.GpuExceptionHandling.Register();
 
+            // Bookmarks, section references and contrast settings move out of the install folder (q000965), before
+            // anything reads them; traced to the session log.
+            Viking.Common.UserDataMigration.RunAtStartup();
+
             Trace.WriteLine("Arguments: " + args.ToString(), "Viking");
             Trace.WriteLine("Current Directory: " + System.Environment.CurrentDirectory, "Viking");
             Trace.WriteLine("Application Directory: " + execAssembly.Location, "Viking");

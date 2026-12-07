@@ -544,6 +544,7 @@ namespace Viking.UI.Controls
             InternalReferenceSectionChanged = new ReferenceSectionChangedEventHandler(this.OnInternalReferenceSectionChanged);
             State.ItemSelected += ObjectSelectedHandler;
 
+            this.menuStrip.Items.Insert(0, CreateFileMenu());
             ExtensionManager.AddMenuItems(this.menuStrip);
             CommandQueue.OnCommandInjected += this.OnCommandInjected;
             CommandQueue.OnQueueChanged += this.OnCommandQueueChanged;
@@ -3917,6 +3918,77 @@ namespace Viking.UI.Controls
         /// <summary>
         /// Open the Viewer Preferences dialog
         /// </summary>
+        /// <summary>File menu: Export settings... and Import settings..., to carry Viking to another computer (q000966).</summary>
+        private System.Windows.Forms.ToolStripMenuItem CreateFileMenu()
+        {
+            System.Windows.Forms.ToolStripMenuItem file = new("File") { Name = "menuFile" };
+            file.DropDownItems.Add(new System.Windows.Forms.ToolStripMenuItem("Export settings...", null, (_, _) => ExportSettings())
+            {
+                ToolTipText = "Save preferences, bookmarks, section references and contrast settings to one .zip file"
+            });
+            file.DropDownItems.Add(new System.Windows.Forms.ToolStripMenuItem("Import settings...", null, (_, _) => ImportSettings())
+            {
+                ToolTipText = "Replace preferences, bookmarks, section references and contrast settings from an exported .zip, then restart Viking"
+            });
+            return file;
+        }
+
+        private void ExportSettings()
+        {
+            using System.Windows.Forms.SaveFileDialog dialog = new()
+            {
+                Title = "Export Viking settings",
+                Filter = "Viking settings (*.zip)|*.zip",
+                FileName = $"Viking settings {DateTime.Now:yyyy-MM-dd}.zip",
+                OverwritePrompt = true
+            };
+            if (dialog.ShowDialog(this) != System.Windows.Forms.DialogResult.OK)
+                return;
+
+            try
+            {
+                SettingsArchive.Export(dialog.FileName, SettingsArchive.LoadedSettings(), UserDataPaths.Root, System.Windows.Forms.Application.ProductVersion);
+                Trace.WriteLine($"Exported settings to {dialog.FileName}", "Viking");
+            }
+            catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException)
+            {
+                System.Windows.Forms.MessageBox.Show(this, "Viking could not export its settings: " + ex.Message, "Export settings",
+                    System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Error);
+            }
+        }
+
+        private void ImportSettings()
+        {
+            using System.Windows.Forms.OpenFileDialog dialog = new()
+            {
+                Title = "Import Viking settings",
+                Filter = "Viking settings (*.zip)|*.zip"
+            };
+            if (dialog.ShowDialog(this) != System.Windows.Forms.DialogResult.OK)
+                return;
+
+            try
+            {
+                SettingsArchive.Manifest manifest = SettingsArchive.ReadManifest(dialog.FileName);
+                string from = manifest.Viking is null ? "" : $" by Viking {manifest.Viking}";
+                if (System.Windows.Forms.MessageBox.Show(this,
+                        $"Replace your preferences, bookmarks, section references and contrast settings with the ones exported{from} on " +
+                        $"{manifest.Exported.ToLocalTime():g}?\n\nBookmarks of the same volume are replaced, not merged. Viking restarts afterwards.",
+                        "Import settings", System.Windows.Forms.MessageBoxButtons.YesNo, System.Windows.Forms.MessageBoxIcon.Question)
+                    != System.Windows.Forms.DialogResult.Yes)
+                    return;
+
+                SettingsArchive.ImportResult result = SettingsArchive.Import(dialog.FileName, SettingsArchive.LoadedSettings(), UserDataPaths.Root);
+                Trace.WriteLine($"Imported settings from {dialog.FileName}: {result.SettingsApplied} settings, {result.SettingsSkipped} skipped, {result.UserFiles} files", "Viking");
+                System.Windows.Forms.Application.Restart();
+            }
+            catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException || ex is Newtonsoft.Json.JsonException)
+            {
+                System.Windows.Forms.MessageBox.Show(this, "Viking could not import the settings: " + ex.Message, "Import settings",
+                    System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Error);
+            }
+        }
+
         private void menuViewerPreferences_Click(object sender, EventArgs e)
         {
             // If dialog already exists and is open, just focus it

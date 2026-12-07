@@ -164,8 +164,9 @@ namespace Viking.UI.WPF.PropertyPages
                     return null;
                 }
 
-                // Get LocalVolumeDir using the public property
-                return volumeModel.LocalVolumeDir as string;
+                // Section references are user data: %APPDATA%\Viking\Volumes\<volume> (q000965), not the image cache.
+                string name = volumeModel.Name as string;
+                return string.IsNullOrEmpty(name) ? null : Viking.Common.UserDataPaths.VolumeFolder(name);
             }
             catch (Exception ex)
             {
