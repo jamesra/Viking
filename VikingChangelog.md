@@ -19,6 +19,7 @@ gained from about 2026-10-20 on. Earlier changes are not listed.
 
 ## 1.2.111 — not yet released
 
+* **Fix: Shift+X can be undone.** Marking or unmarking a location as Terminal with Shift+X is now undone by Ctrl+Z, as the context menu's Terminal toggle already was.
 * **Captures keep the name you type.** Capture Screen and Export Frames save `figure1.png`, not `figure1_Z184_X…_DS16.png` (a large capture split into pieces saves `figure1_r1c1.png`, … with row 1 at the top). `figure1.txt` beside it records the section, the centre and the width and height in volume pixels, the image size, the downsample and the pixel size in nm. The old name gave the window's size, not the capture's.
 * **Scale bar for figures.** Capture Screen and Export Frames have two new choices: **Scale bar** draws one bar, sized for the whole image, in its lower-right corner (on the bottom-right file when a large capture is split), and **Scale bar as a separate transparent file** saves `<name>_scalebar.png`, the bar in black on a transparent background, to place anywhere in a figure. **Include overlays** no longer adds a bar to every piece of a split capture.
 * **Fix: Export Tiles no longer makes a folder named "%UserProfile%".** It starts in your user folder, and Export Frames starts in Pictures instead of Viking's own folder.

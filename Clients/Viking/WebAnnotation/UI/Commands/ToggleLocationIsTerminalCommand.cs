@@ -22,12 +22,19 @@ namespace WebAnnotation.UI.Commands
         async Task ExecuteAsync()
         {
             bool previous = target.Terminal;
+            bool previousOffEdge = target.OffEdge;
             target.Terminal = !target.Terminal;
             if (!await AnnotationOverlay.SaveLocationsWithMessageBoxOnError())
             {
                 target.Terminal = previous;
             }
-            else if (target.Terminal)
+            else
+            {
+                // Ctrl+Z undoes it, as it does the context menu's Terminal toggle (Docs RC 2026-12-06).
+                UndoManager.PushLocationFlags("Toggle Terminal", target, previous, previousOffEdge);
+            }
+
+            if (!previous && target.Terminal)
             {
                 AnnotationOverlay.CurrentOverlay?.PlayFlagFeedback(FlagFeedbackKind.Celebration, target.VolumeCenter());
             }
