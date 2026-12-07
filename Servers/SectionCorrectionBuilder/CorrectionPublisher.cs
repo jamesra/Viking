@@ -94,7 +94,8 @@ namespace Viking.SectionCorrectionBuilder
                 volumeUrl,
                 scale,
                 new SqlSectionFingerprintSource(db),
-                (volume, group) => SqlMorphologyLoader.LoadAsync(db, volume, scale, group, options.MinLocations),
+                (volume, group) => SqlMorphologyLoader.LoadAsync(db, volume, scale, group, options.MinLocations,
+                    message => Log(options, message)),
                 cancellationToken).ConfigureAwait(false);
         }
 
@@ -172,7 +173,8 @@ namespace Viking.SectionCorrectionBuilder
                 firstLoad ??= await loadMorphology(volume, groups[0]).ConfigureAwait(false);
                 return firstLoad.StosGroup == group
                     ? firstLoad
-                    : await SqlMorphologyLoader.RemapAsync(firstLoad, volume, scale, group).ConfigureAwait(false);
+                    : await SqlMorphologyLoader.RemapAsync(firstLoad, volume, scale, group,
+                        message => Log(options, message)).ConfigureAwait(false);
             }
 
             foreach (string group in groups)

@@ -70,7 +70,8 @@ namespace Viking.SectionCorrectionBuilder
             Volume volume,
             IScale scale,
             string stosGroup,
-            int minLocations)
+            int minLocations,
+            Action<string> log = null)
         {
             int min = minLocations < 1 ? 3 : minLocations;
             // Inline equivalent of dbo.ResidualFieldCandidateLocations so DBs without schema v85 still work.
@@ -115,7 +116,7 @@ AND LK.B IN (
                 .ToListAsync()
                 .ConfigureAwait(false);
 
-            List<MorphologyGraph> cells = BuildCells(candidates, links, volume, scale, stosGroup);
+            List<MorphologyGraph> cells = BuildCells(candidates, links, volume, scale, stosGroup, log);
             return new LoadResult
             {
                 StosGroup = stosGroup,
@@ -147,9 +148,9 @@ AND LK.B IN (
                 Cells = BuildCells(candidates, links, volume, scale, stosGroup)
             };
 
-        public static Task<LoadResult> RemapAsync(LoadResult source, Volume volume, IScale scale, string stosGroup)
+        public static Task<LoadResult> RemapAsync(LoadResult source, Volume volume, IScale scale, string stosGroup, Action<string> log = null)
         {
-            List<MorphologyGraph> cells = BuildCells(source.Candidates, source.Links, volume, scale, stosGroup);
+            List<MorphologyGraph> cells = BuildCells(source.Candidates, source.Links, volume, scale, stosGroup, log);
             return Task.FromResult(new LoadResult
             {
                 StosGroup = stosGroup,
@@ -164,7 +165,8 @@ AND LK.B IN (
             List<LinkRow> links,
             Volume volume,
             IScale scale,
-            string stosGroup)
+            string stosGroup,
+            Action<string> log = null)
         {
             VolumeTransformProvider provider = new(volume, stosGroup);
             Dictionary<long, IVolumeToSectionTransform> maps = [];
@@ -208,7 +210,7 @@ AND LK.B IN (
                 cells[group.Key] = graph;
             }
 
-            LogMappingGaps(volume, stosGroup, maps.Keys, unmapped);
+            LogMappingGaps(volume, stosGroup, maps.Keys, unmapped, log ?? Console.WriteLine);
 
             foreach (LinkRow link in links)
             {
@@ -228,10 +230,10 @@ AND LK.B IN (
         /// Reports rows the stos could not map and sections absent from the stos group, which
         /// <see cref="VolumeTransformProvider"/> maps through identity without complaint.
         /// </summary>
-        static void LogMappingGaps(Volume volume, string stosGroup, IEnumerable<long> sections, int unmapped)
+        static void LogMappingGaps(Volume volume, string stosGroup, IEnumerable<long> sections, int unmapped, Action<string> log)
         {
             if (unmapped > 0)
-                Console.WriteLine($"{stosGroup}: {unmapped} locations skipped (stos could not map them).");
+                log($"{stosGroup}: {unmapped} locations skipped (stos could not map them).");
 
             if (string.IsNullOrEmpty(stosGroup) || stosGroup == "None" ||
                 !volume.Transforms.TryGetValue(stosGroup, out SortedList<int, ITransform> perSection))
@@ -239,7 +241,7 @@ AND LK.B IN (
 
             long[] missing = [.. sections.Where(z => !perSection.ContainsKey((int)z)).OrderBy(z => z)];
             if (missing.Length > 0)
-                Console.WriteLine($"{stosGroup}: no stos for section(s) {string.Join(",", missing)}; their annotations map through identity.");
+                log($"{stosGroup}: no stos for section(s) {string.Join(",", missing)}; their annotations map through identity.");
         }
 
         public sealed class StructuresLoadResult
