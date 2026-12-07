@@ -51,6 +51,8 @@ namespace WebAnnotation.ViewModel
             if (modelObj is null || volumePolygon is null || transform is null)
                 return false;
 
+            var oldShape = modelObj.MosaicShape is null ? null : SqlGeometryUtils.Extensions.ToSqlGeometry(modelObj.MosaicShape);
+            var oldType = modelObj.TypeCode;
             try
             {
                 AssignSimplifiedVolumePolygon(
@@ -59,10 +61,12 @@ namespace WebAnnotation.ViewModel
                     transform,
                     downsample,
                     mustContain);
-                if (!await Store.Locations.Save())
+                if (!await AnnotationOverlay.SaveLocationsWithMessageBoxOnError())
                 {
-                    MessageBox.Show($"Failed to save the new shape of location {modelObj.ID}.",
-                        "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    // Put the shape back so the screen shows what the server has.
+                    modelObj.TypeCode = oldType;
+                    if (oldShape is not null)
+                        modelObj.SetShapeFromGeometryInSection(transform, oldShape);
                     return false;
                 }
 

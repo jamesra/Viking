@@ -214,14 +214,7 @@ namespace WebAnnotation.ViewModel
         static async Task RemoveSelfLinkAsync(StructureLinkObj structLinkObj)
         {
             await Store.StructureLinks.Remove(structLinkObj);
-            try
-            {
-                await Store.StructureLinks.Save();
-            }
-            catch (System.Exception e)
-            {
-                AnnotationOverlay.ShowFaultExceptionMsgBox(e);
-            }
+            await AnnotationOverlay.SaveStructureLinksWithMessageBoxOnError();
         }
 
         public ICollection<StructureLinkViewModelBase> GetStructureLinks() => StructureLinks.Values;

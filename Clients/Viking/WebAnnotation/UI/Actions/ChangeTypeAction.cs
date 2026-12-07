@@ -80,21 +80,16 @@ namespace WebAnnotation.UI.Actions
             Location.TypeCode = LocationType.CURVEPOLYGON;
             Location.SetShapeFromGeometryInSection(Transform, mosaic_polygon.ToSqlGeometry());
 
-            bool saved;
-            try
+            if (!await AnnotationOverlay.SaveLocationsWithMessageBoxOnError())
             {
-                saved = await Store.Locations.Save();
-                UndoManager.PushLocationShape("Change Type", Location, Transform, original_mosaic_polygon, originalType);
-            }
-            catch (Exception e)
-            {
-                AnnotationOverlay.ShowFaultExceptionMsgBox(e);
                 Location.TypeCode = originalType;
                 Location.SetShapeFromGeometryInSection(Transform, original_mosaic_polygon);
                 return;
             }
 
-            if (saved && originalType == LocationType.CIRCLE)
+            UndoManager.PushLocationShape("Change Type", Location, Transform, original_mosaic_polygon, originalType);
+
+            if (originalType == LocationType.CIRCLE)
                 await MergeWithSameStructureAsync();
         }
 
@@ -234,14 +229,12 @@ namespace WebAnnotation.UI.Actions
             Location.TypeCode = LocationType.POLYLINE;
             Location.SetShapeFromGeometryInSection(Transform, mosaic_polygon.ToSqlGeometry());
 
-            try
+            if (await AnnotationOverlay.SaveLocationsWithMessageBoxOnError())
             {
-                await Store.Locations.Save();
                 UndoManager.PushLocationShape("Change Type", Location, Transform, originalShape, originalType);
             }
-            catch (Exception e)
+            else
             {
-                AnnotationOverlay.ShowFaultExceptionMsgBox(e);
                 Location.TypeCode = originalType;
                 Location.SetShapeFromGeometryInSection(Transform, originalShape);
             }

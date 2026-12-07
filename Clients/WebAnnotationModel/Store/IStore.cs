@@ -65,6 +65,12 @@ namespace WebAnnotationModel
         Exception LastSaveFault { get; }
 
         /// <summary>
+        /// How many objects have edits, inserts or deletes the next <see cref="Save()"/> sends. A failed save puts its
+        /// objects back, so they count again. Safe from any thread.
+        /// </summary>
+        int PendingChangeCount { get; }
+
+        /// <summary>
         /// Fired when objects are added, removed or replaced in the store.
         /// This mirrors <see cref="INotifyCollectionChanged.CollectionChanged"/> but is exposed
         /// directly on the interface so callers do not need to cast to subscribe.

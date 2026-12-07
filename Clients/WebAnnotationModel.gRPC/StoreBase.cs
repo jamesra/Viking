@@ -66,6 +66,9 @@ namespace WebAnnotationModel.gRPC
         /// <inheritdoc cref="IStore{OBJECT}.LastSaveFault"/>
         public Exception LastSaveFault { get; protected set; }
 
+        /// <inheritdoc cref="IStore{OBJECT}.PendingChangeCount"/>
+        public abstract int PendingChangeCount { get; }
+
         #endregion
 
         #region Events

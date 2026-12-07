@@ -166,29 +166,10 @@ namespace WebAnnotation.ViewModel
         async Task DeleteAsync()
         {
             await Store.StructureLinks.Remove(modelObj);
-            try
-            {
-                await Store.StructureLinks.Save();
-            }
-            catch (Exception e)
-            {
-                AnnotationOverlay.ShowFaultExceptionMsgBox(e);
-            }
+            await AnnotationOverlay.SaveStructureLinksWithMessageBoxOnError();
         }
 
-        public override void Save() => _ = SaveAsync();
-
-        async Task SaveAsync()
-        {
-            try
-            {
-                await Store.StructureLinks.Save();
-            }
-            catch (Exception e)
-            {
-                AnnotationOverlay.ShowFaultExceptionMsgBox(e);
-            }
-        }
+        public override void Save() => _ = AnnotationOverlay.SaveStructureLinksWithMessageBoxOnError();
 
 
         /// <summary>

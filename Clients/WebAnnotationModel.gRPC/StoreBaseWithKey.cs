@@ -35,6 +35,9 @@ namespace WebAnnotationModel.gRPC
         /// </summary>
         protected ConcurrentDictionary<KEY, OBJECT> ChangedObjects = new ConcurrentDictionary<KEY, OBJECT>();
 
+        /// <inheritdoc cref="IStore{OBJECT}.PendingChangeCount"/>
+        public override int PendingChangeCount => ChangedObjects.Count;
+
         protected readonly System.ComponentModel.PropertyChangedEventHandler OnOBJECTPropertyChangedEventHandler;
 
         protected readonly IServerAnnotationsClientFactory<IServerAnnotationsClient<KEY, SERVER_OBJECT, CREATION_DATA_TYPE, CREATION_RESULT>> ClientFactory;

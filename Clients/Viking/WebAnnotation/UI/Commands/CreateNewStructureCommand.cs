@@ -29,10 +29,19 @@ namespace WebAnnotation.UI.Commands
             if (Interlocked.Exchange(ref _started, 1) != 0)
                 return;
 
-            var result = await Store.Structures.Create(newStruct, newLoc);
-            if (result.Location != null)
+            try
             {
-                Global.LastEditedAnnotationID = result.Location.ID;
+                var result = await Store.Structures.Create(newStruct, newLoc);
+                if (result.Location != null)
+                {
+                    Global.LastEditedAnnotationID = result.Location.ID;
+                }
+            }
+            catch (Exception e)
+            {
+                // Execute discards this task, so an unshown failure here was silent (Docs RC, 2026-12-07).
+                System.Diagnostics.Trace.WriteLine("Create structure failed: " + e, "WebAnnotation");
+                AnnotationOverlay.ShowFaultExceptionMsgBox(e);
             }
 
             base.Execute();

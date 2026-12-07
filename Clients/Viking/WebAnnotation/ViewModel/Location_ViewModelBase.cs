@@ -200,11 +200,17 @@ namespace WebAnnotation.ViewModel
             }
 
             await Store.Locations.Remove(modelObj);
-            await AnnotationOverlay.SaveLocationsWithMessageBoxOnError();
+            if (!await AnnotationOverlay.SaveLocationsWithMessageBoxOnError())
+                return; // the location is still on the server, so its structure is not empty
 
             if (ParentID.HasValue)
             {
-                await Store.Structures.CheckForOrphan(ParentID.Value);
+                long parentID = ParentID.Value;
+                await AnnotationOverlay.SaveWithMessageBoxOnError(async () =>
+                {
+                    await Store.Structures.CheckForOrphan(parentID);
+                    return true;
+                }, () => null);
             }
         }
 
@@ -854,17 +860,15 @@ namespace WebAnnotation.ViewModel
             bool oldTerminal = modelObj.Terminal;
             bool oldOffEdge = modelObj.OffEdge;
             modelObj.OffEdge = !modelObj.OffEdge;
-            try
+            if (await AnnotationOverlay.SaveLocationsWithMessageBoxOnError())
             {
-                await Store.Locations.Save();
                 UndoManager.PushLocationFlags("Toggle OffEdge", modelObj, oldTerminal, oldOffEdge);
                 if (modelObj.OffEdge)
                     AnnotationOverlay.CurrentOverlay?.PlayFlagFeedback(UI.FlagFeedbackKind.Frown, modelObj.VolumeCenter());
             }
-            catch (Exception ex)
+            else
             {
-                AnnotationOverlay.ShowFaultExceptionMsgBox(ex);
-                modelObj.OffEdge = !modelObj.OffEdge;
+                modelObj.OffEdge = oldOffEdge;
             }
         }
 

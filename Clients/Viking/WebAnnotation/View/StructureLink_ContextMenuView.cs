@@ -70,10 +70,11 @@ namespace WebAnnotation.View
         protected async void ContextMenu_OnFlip(object sender, EventArgs e)
         {
             await Store.StructureLinks.Remove(modelObj);
+            if (!await AnnotationOverlay.SaveStructureLinksWithMessageBoxOnError())
+                return;
+
             try
             {
-                await Store.StructureLinks.Save();
-
                 StructureLinkObj newLink = new(TargetID, SourceID, Bidirectional);
                 await Store.StructureLinks.Create(newLink);
                 //              this.modelObj = newLink;
@@ -88,10 +89,11 @@ namespace WebAnnotation.View
         protected async void ContextMenu_OnBidirectional(object sender, EventArgs e)
         {
             await Store.StructureLinks.Remove(modelObj);
+            if (!await AnnotationOverlay.SaveStructureLinksWithMessageBoxOnError())
+                return;
+
             try
             {
-                await Store.StructureLinks.Save();
-
                 StructureLinkObj newLink = new(SourceID, TargetID, !Bidirectional);
                 await Store.StructureLinks.Create(newLink);
                 //              this.modelObj = newLink;
@@ -110,7 +112,7 @@ namespace WebAnnotation.View
         async Task DeleteAsync()
         {
             await Store.StructureLinks.Remove(modelObj);
-            await Store.StructureLinks.Save();
+            await AnnotationOverlay.SaveStructureLinksWithMessageBoxOnError();
         }
     }
 }

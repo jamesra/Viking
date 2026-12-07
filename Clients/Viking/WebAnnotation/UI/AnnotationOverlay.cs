@@ -391,6 +391,9 @@ namespace WebAnnotation
         /// <param name="e"></param>
         public static void ShowFaultExceptionMsgBox(Exception e)
         {
+            if (MarshalToViewer(() => ShowFaultExceptionMsgBox(e)))
+                return;
+
             MessageBox.Show(
                 $"Server did not send proper response to save request.  The change was probably not saved.\nException:\n{e}", "Client <-> Server Error", MessageBoxButtons.OK);
         }
@@ -398,6 +401,9 @@ namespace WebAnnotation
         /// <param name="fault">The store's <c>LastSaveFault</c>, shown so the user can see why; null when it gave none.</param>
         public static void ShowSaveFailedMsgBox(Exception fault = null)
         {
+            if (MarshalToViewer(() => ShowSaveFailedMsgBox(fault)))
+                return;
+
             MessageBox.Show(
                 "Server did not confirm the save. The change was probably not saved." +
                 (fault is null ? "" : Environment.NewLine + Environment.NewLine + fault.Message),
@@ -417,24 +423,95 @@ namespace WebAnnotation
         public static async Task<bool> SaveStructuresWithMessageBoxOnError() =>
             await SaveWithMessageBoxOnError(() => Store.Structures.Save(), () => Store.Structures.LastSaveFault);
 
-        static async Task<bool> SaveWithMessageBoxOnError(Func<Task<bool>> save, Func<Exception> lastFault)
+        public static async Task<bool> SaveLocationLinksWithMessageBoxOnError() =>
+            await SaveWithMessageBoxOnError(() => Store.LocationLinks.Save(), () => Store.LocationLinks.LastSaveFault);
+
+        public static async Task<bool> SaveStructureLinksWithMessageBoxOnError() =>
+            await SaveWithMessageBoxOnError(() => Store.StructureLinks.Save(), () => Store.StructureLinks.LastSaveFault);
+
+        /// <summary>
+        /// Runs <paramref name="save"/>; on failure (false or an exception) shows the cause and returns false. The stores
+        /// report a failed update by returning false, so a caller that ignores Save's result loses the failure (Docs RC,
+        /// 2026-12-07): every annotation save goes through here.
+        /// </summary>
+        public static async Task<bool> SaveWithMessageBoxOnError(Func<Task<bool>> save, Func<Exception> lastFault)
         {
-            try
+            using (WebAnnotation.View.PolygonViewTimingLog.Measure("save"))
             {
-                using (WebAnnotation.View.PolygonViewTimingLog.Measure("save"))
+                return await WebAnnotation.ViewModel.UnsavedChanges.SaveOrShow(save, lastFault, failure =>
                 {
-                    if (await save())
-                        return true;
-                }
-
-                ShowSaveFailedMsgBox(lastFault());
+                    Trace.WriteLine("Save failed: " + failure, "WebAnnotation");
+                    ShowFaultExceptionMsgBox(failure);
+                });
             }
-            catch (Exception e)
+        }
+
+        /// <summary>
+        /// Runs <paramref name="show"/> on the viewer's UI thread when called from another thread (a save continuation)
+        /// and returns true; returns false when the caller is on the UI thread already or there is no viewer.
+        /// </summary>
+        private static bool MarshalToViewer(System.Action show)
+        {
+            Form viewer = Viking.UI.State.ViewerForm;
+            if (viewer is null || viewer.IsDisposed || !viewer.InvokeRequired)
+                return false;
+
+            viewer.BeginInvoke(show);
+            return true;
+        }
+
+        /// <summary>Changes in the annotation stores that the server has not confirmed (a failed save re-queues them).</summary>
+        private static IEnumerable<int> PendingChangeCounts() =>
+        [
+            Store.Locations.PendingChangeCount,
+            Store.Structures.PendingChangeCount,
+            Store.LocationLinks.PendingChangeCount,
+            Store.StructureLinks.PendingChangeCount,
+        ];
+
+        /// <summary>
+        /// Closing the viewer with unconfirmed changes: tries one save of every store (off the UI thread, bounded), then asks
+        /// whether to close and lose what is still not saved (No keeps Viking open).
+        /// </summary>
+        private void OnViewerFormClosing(object sender, FormClosingEventArgs e)
+        {
+            if (e.Cancel)
+                return;
+
+            e.Cancel = !WebAnnotation.ViewModel.UnsavedChanges.MayClose(PendingChangeCounts, () =>
+                Task.Run(async () =>
+                {
+                    await Store.Locations.Save();
+                    await Store.Structures.Save();
+                    await Store.LocationLinks.Save();
+                    await Store.StructureLinks.Save();
+                }).Wait(TimeSpan.FromSeconds(30)),
+                question => MessageBox.Show(sender as System.Windows.Forms.IWin32Window, question, "Unsaved changes",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes);
+        }
+
+        /// <summary>Subscribes <see cref="OnViewerFormClosing"/> to the viewer's form, once it has one.</summary>
+        private void HookViewerFormClosing()
+        {
+            Form form = _Parent.FindForm();
+            if (form is null)
             {
-                ShowFaultExceptionMsgBox(e);
+                _Parent.HandleCreated -= OnParentHandleCreated;
+                _Parent.HandleCreated += OnParentHandleCreated;
+                return;
             }
 
-            return false;
+            form.FormClosing -= OnViewerFormClosing;
+            form.FormClosing += OnViewerFormClosing;
+        }
+
+        private void OnParentHandleCreated(object sender, EventArgs e)
+        {
+            if (_Parent.FindForm() is null)
+                return;
+
+            _Parent.HandleCreated -= OnParentHandleCreated;
+            HookViewerFormClosing();
         }
 
         public void InvalidateParent()
@@ -889,6 +966,7 @@ namespace WebAnnotation
             //I'm only expecting this to be set once
             Debug.Assert(_Parent == null, "Not expecting parent to be set twice, OK to ignore, but annotation display may be incorrect");
             _Parent = parent;
+            HookViewerFormClosing();
 
             //Load the locations for the current sections
             _Parent.OnSectionChanged += new SectionChangedEventHandler(OnSectionChanged);

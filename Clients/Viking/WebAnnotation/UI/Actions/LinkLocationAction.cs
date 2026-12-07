@@ -56,15 +56,11 @@ namespace WebAnnotation.UI.Actions
 
         async System.Threading.Tasks.Task OnExecuteAsync()
         {
-            try
+            await AnnotationOverlay.SaveWithMessageBoxOnError(async () =>
             {
                 await Store.LocationLinks.CreateLink(A.ID, B.ID);
-                await Store.LocationLinks.Save();
-            }
-            catch (Exception e)
-            {
-                AnnotationOverlay.ShowFaultExceptionMsgBox(e);
-            }
+                return await Store.LocationLinks.Save();
+            }, () => Store.LocationLinks.LastSaveFault);
         }
 
         public void CreateDefaultVisuals()

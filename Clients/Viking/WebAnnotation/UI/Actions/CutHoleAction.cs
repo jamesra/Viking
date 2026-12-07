@@ -78,16 +78,10 @@ namespace WebAnnotation.UI.Actions
                 return;
             }
 
-            try
-            {
-                await Store.Locations.Save();
+            if (await AnnotationOverlay.SaveLocationsWithMessageBoxOnError())
                 UndoManager.PushLocationShape("Cut Hole", Location, Transform, original_mosaic_shape, Location.TypeCode);
-            }
-            catch (Exception e)
-            {
-                AnnotationOverlay.ShowFaultExceptionMsgBox(e);
+            else
                 Location.SetShapeFromGeometryInSection(Transform, original_mosaic_shape);
-            }
         }
 
         public void CreateDefaultVisuals()

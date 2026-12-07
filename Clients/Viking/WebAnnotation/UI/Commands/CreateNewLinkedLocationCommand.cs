@@ -41,12 +41,19 @@ namespace WebAnnotation.UI.Commands
                     return;
                 }
 
-                LocationObj NewLocation = await Store.Locations.Create(NewLoc, [ExistingLoc.ID]);
+                LocationObj NewLocation = await Store.Locations.Create(NewLoc, [ExistingLoc.ID])
+                    ?? throw new InvalidOperationException("The server did not create the location.");
                 Global.LastEditedAnnotationID = NewLocation.ID;
             }
             catch (ArgumentOutOfRangeException)
             {
                 MessageBox.Show("The chosen point is outside mappable volume space, location not created", "Recoverable Error");
+                return;
+            }
+            catch (Exception e)
+            {
+                // Execute discards this task, so a network or server failure here was silent (Docs RC, 2026-12-07).
+                AnnotationOverlay.ShowFaultExceptionMsgBox(e);
                 return;
             }
 

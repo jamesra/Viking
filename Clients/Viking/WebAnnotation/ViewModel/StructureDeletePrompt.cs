@@ -61,7 +61,7 @@ namespace WebAnnotation.ViewModel
         {
             try
             {
-                return await save() ? null : lastSaveFault() ?? new InvalidOperationException("The server did not confirm the delete.");
+                return await save() ? null : lastSaveFault() ?? new InvalidOperationException("The server did not confirm the change.");
             }
             catch (Exception e)
             {
