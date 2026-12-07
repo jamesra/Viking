@@ -3126,7 +3126,8 @@ namespace WebAnnotationModel.gRPC.Tests
             Assert.That(reply.Scale.X.Units, Is.EqualTo("nm"));
             Assert.That(reply.Scale.X.Value, Is.EqualTo(2.176).Within(0.001));
             Assert.That(reply.Scale.Z, Is.Not.Null);
-            Assert.That(reply.Scale.Z.Value, Is.EqualTo(90.0).Within(0.001));
+            // RC1's section thickness, which Reset-AnnotationTestDatabase.ps1 gives AnnotationTest (Z_SCALE_NM 70).
+            Assert.That(reply.Scale.Z.Value, Is.EqualTo(70.0).Within(0.001));
         }
 
         [Test]

@@ -16,7 +16,7 @@ namespace WebAnnotationModel.gRPC.Tests
     {
         /// <summary>Where Start-AnnotationTestStack.ps1 saves the container's certificate.</summary>
         public static string DefaultCertificatePath =>
-            Path.Combine(Path.GetTempPath(), "viking-annotation-test-stack.pem");
+            Path.Combine(Path.GetTempPath(), "annotation-test-stack-stack.pem");
 
         /// <summary>
         /// The certificate file from <c>GrpcServer:CertificatePath</c> (or the default path), or null when

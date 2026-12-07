@@ -48,10 +48,10 @@ namespace gRPC_Tests
 
         /// <summary>
         /// Trusts only a test stack's self-signed certificate, which Start-AnnotationTestStack.ps1 saves to %TEMP%:
-        /// viking-annotation-test-stack.pem (gRPC) or viking-identity-test-stack.pem (DevTest Identity).
+        /// annotation-test-stack-stack.pem (gRPC) or viking-identity-test-stack.pem (DevTest Identity).
         /// WebAnnotationModel.gRPC.Tests TestServerTls does the same.
         /// </summary>
-        private static SocketsHttpHandler PinnedTestStackHandler(string pemName = "viking-annotation-test-stack.pem")
+        private static SocketsHttpHandler PinnedTestStackHandler(string pemName = "annotation-test-stack-stack.pem")
         {
             string path = Path.Combine(Path.GetTempPath(), pemName);
             if (!File.Exists(path))
