@@ -10,6 +10,7 @@ using Microsoft.Extensions.Logging;
 using Viking.Identity.Data;
 using Viking.Identity.Models;
 using Viking.Identity.Server.Authorization;
+using Viking.Identity.Server.Extensions.Services;
 using Viking.Identity.Server.WebManagement.Models.UserViewModels;
 
 namespace Viking.Identity.Server.WebManagement.Controllers
@@ -22,13 +23,16 @@ namespace Viking.Identity.Server.WebManagement.Controllers
         private readonly IAuthorizationService _authorizationService;
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly ILogger<ApplicationUsersController> _logger;
+        private readonly UserTokenRevocation _tokenRevocation;
 
         public ApplicationUsersController(
             ApplicationDbContext context,
             IAuthorizationService authorizationService,
             UserManager<ApplicationUser> userManager,
-            ILogger<ApplicationUsersController> logger)
+            ILogger<ApplicationUsersController> logger,
+            UserTokenRevocation tokenRevocation)
         {
+            _tokenRevocation = tokenRevocation;
             _context = context;
             _authorizationService = authorizationService;
             _userManager = userManager;
@@ -406,6 +410,8 @@ namespace Viking.Identity.Server.WebManagement.Controllers
 
             _logger.LogInformation("Administrator {AdminUser} set password for user {TargetUserId} ({TargetUserName}).",
                 User.Identity?.Name, user.Id, user.UserName);
+            // An administrator sets a password when the user lost access: sign them out of every app.
+            await _tokenRevocation.RevokeAllAsync(user.Id, "an administrator's password set");
 
             TempData["StatusMessage"] = "Password has been set successfully.";
             return RedirectToAction(nameof(Details), new { id = user.Id });

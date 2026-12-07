@@ -7,6 +7,7 @@ using IdentityModel;
 using IdentityModel.AspNetCore.OAuth2Introspection;
 using Duende.IdentityServer.Extensions;
 using Duende.IdentityServer.Services;
+using Duende.IdentityServer.EntityFramework.Storage;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
@@ -226,6 +227,10 @@ namespace Viking.Identity.Server.WebManagement
             services.AddScoped<HelpAccess>();
             services.AddScoped<CollaboratorOnboardingService>();
             services.AddScoped<VikingLaunchCodeService>();
+            // The Identity server's grant store, so a password reset or an administrator's set can revoke tokens.
+            services.AddOperationalDbContext(options =>
+                options.ConfigureDbContext = db => db.UseSqlServer(persistedGrantConnectionString));
+            services.AddScoped<UserTokenRevocation>();
             services.Configure<VikingXmlCatalogOptions>(configuration.GetSection(VikingXmlCatalogOptions.SectionName));
             services.AddHttpClient<VikingXmlMetadataService>()
                 .ConfigurePrimaryHttpMessageHandler(() => new System.Net.Http.HttpClientHandler

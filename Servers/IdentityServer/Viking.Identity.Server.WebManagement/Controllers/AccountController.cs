@@ -32,6 +32,7 @@ namespace Viking.Identity.Server.WebManagement.Controllers
         private readonly Microsoft.AspNetCore.Hosting.IWebHostEnvironment _env;
         private readonly VikingIdentityServerOptions _identityServerOptions;
         private readonly CollaboratorOnboardingService _collaboratorOnboarding;
+        private readonly UserTokenRevocation _tokenRevocation;
 
         public AccountController(
             UserManager<ApplicationUser> userManager,
@@ -41,8 +42,10 @@ namespace Viking.Identity.Server.WebManagement.Controllers
             ILogger<AccountController> logger,
             IWebHostEnvironment env,
             IOptions<VikingIdentityServerOptions> identityServerOptions,
-            CollaboratorOnboardingService collaboratorOnboarding)
+            CollaboratorOnboardingService collaboratorOnboarding,
+            UserTokenRevocation tokenRevocation)
         {
+            _tokenRevocation = tokenRevocation;
             _env = env;
             _userManager = userManager;
             _signInManager = signInManager;
@@ -582,6 +585,8 @@ namespace Viking.Identity.Server.WebManagement.Controllers
             var result = await _userManager.ResetPasswordAsync(user, model.Code, model.Password);
             if (result.Succeeded)
             {
+                // A reset may follow a lost device: sign the user out of every app.
+                await _tokenRevocation.RevokeAllAsync(user.Id, "an emailed password reset");
                 return RedirectToAction(nameof(ResetPasswordConfirmation));
             }
             AddErrors(result);
