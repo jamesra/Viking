@@ -66,9 +66,13 @@ services:
     # Fixed name: Start-AnnotationTestStack.ps1 and Apply-MinimalSchema.ps1 look for it.
     container_name: ${ANNOTATION_SQL_CONTAINER_NAME:-viking-annotation-sql}
     restart: unless-stopped
+    # A throwaway test database: without a cap SQL Server sizes itself to 80% of the Docker VM (77 GB on the dev box)
+    # and keeps what it takes. 4 GB for SQL Server, 5 GB for the container (SQL Server's own overhead on top).
+    mem_limit: 5g
     environment:
       ACCEPT_EULA: "Y"
       MSSQL_PID: Developer
+      MSSQL_MEMORY_LIMIT_MB: "4096"
       MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:-}
     ports:
       - "${ANNOTATION_SQL_HOST_PORT:-1433}:1433"
