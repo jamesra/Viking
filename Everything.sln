@@ -130,7 +130,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ColladaIOTest", "ColladaIOT
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MIConvexHullExtensions", "MIConvexHullExtensions\MIConvexHullExtensions.csproj", "{F89734AB-4604-45FA-B17E-B6D040FA51B6}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "gRPCAnnotationService", "Servers\GrpcAnnotationService\gRPCAnnotationService.csproj", "{56629A12-0E23-4CC1-A35B-A9385D79BB7C}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "GrpcAnnotationService", "Servers\GrpcAnnotationService\GrpcAnnotationService.csproj", "{56629A12-0E23-4CC1-A35B-A9385D79BB7C}"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ConnectomeDataModelCore", "Servers\ConnectomeDataModelCore\ConnectomeDataModelCore.csproj", "{41219774-1C2D-4D5C-81F4-79B7E125D739}"
 EndProject

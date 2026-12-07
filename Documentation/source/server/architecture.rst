@@ -3,60 +3,98 @@
 Architecture
 ############
 
-Overview
---------
+This page describes the components (projects) in the Viking repository on the ``dev`` branch and how they depend on
+each other. For the containers and hosts they run in (website, Identity, tile storage, analysis tools), see the
+architecture pages at https://connectomes.pitt.edu/.
 
-.. image:: Architecture.png
-   :alt: Original Viking architecture (2015) in data, interface and client tiers: Nornir volume assembly and SQL databases; tile, authentication, annotation, export and OData web services; the Viking viewer, visualization website, Tulip, Blender and other data consumers.
+`The Viking source is available on Github`_.
 
-Source code
------------
+Solutions
+---------
 
-`The Viking source is available on Github`_
+``Everything.sln`` holds every maintained project. The smaller solutions build one part:
 
-The source tree is divided into two main folders, clients and servers.  Below is a bried description of each project.
+================================================  ==================================================================
+Solution                                          Builds
+================================================  ==================================================================
+``Everything.sln``                                Every maintained project, clients, servers, libraries and tests.
+``Clients/Viking.sln``                            The Viking client and its libraries.
+``Servers/GrpcAnnotationService.sln``             The gRPC annotation service and what it references.
+``Servers/IdentityServer/IdentityServer.sln``     The Identity issuer, Web API and management site.
+``Servers/Connectome Project.sln``                The IIS services (OData, DataExport), Neo4j and shared libraries.
+``gRPC.sln``                                      ConnectomeDataModelCore (and its tests) and the architecture tests.
+================================================  ==================================================================
+
+Client projects target ``net48;net10.0-windows``. The client people use today is the WCF client, built from
+Viking-Net4.8; ``dev`` holds the gRPC client.
 
 Clients
 -------
 
-Clients are built from the *Viking.sln* solution.  We use Visual Studio 2013 at this time.
+**Viking:** The annotation viewer: Windows Forms with MonoGame (``Monographics`` on net10.0,
+``MonographicsNet48`` on net48, both from ``MonogameXNAGraphicsShared``). On ``dev`` it reads and writes annotations
+over gRPC (``WebAnnotationModel.gRPC``). It is built in layers:
 
-**Viking:** The Viking client used to annotate RC1.  Built upon XNA and Windows Forms.
+* ``Viking`` → ``VikingCore``, ``WebAnnotation``, ``LocalBookmarks``, ``Measurement``.
+* ``VikingCore`` → ``VolumeModel``, ``Viking.Scene``, ``Viking.Input``, ``Viking.Tokens``, ``Viking.UI.WPF``,
+  ``Viking.SectionCorrectionClient``, ``VikingXNAWinForms``.
 
-**Jotunn:** Prototype viewer built upon the Windows Presentation Foundation.  Currently missing the annotations.
+**Jotunn:** A WPF viewer (net10.0-windows, installed with Velopack). It references ``WebAnnotation``,
+``WebAnnotationWPFControls``, ``Viking.Scene``, ``Viking.UI.WPF``, ``Viking.Tokens``, ``JotunnUICommon``,
+``JotunnUIControls``, ``VolumeView`` and ``VolumeViewModel``.
 
-Libraries shared by Viking and Jotunn
-   
-   **VolumeModel:** Model for loading sections and presenting them to a viewer as a single volume.  Shared by Viking and Jotunn.
-   
-   **WebAnnotationModel:** Model for loading annotations from the annotation web service.  Shared by Viking and Jotunn
-   
-   
+**VikingAU:** A command-line tool that recomputes stored volume positions and moves annotations to rebuilt mosaics.
+
+Libraries shared by the clients:
+
+* **VolumeModel:** loads a volume's sections and transforms and presents them as one volume.
+* **WebAnnotationModel** and **WebAnnotationModel.gRPC:** the annotation model and its gRPC store.
+* **WebAnnotationViewModels**, **WebAnnotationWPFControls:** view models and WPF controls for annotations.
+* **Viking.Scene**, **Viking.Input**, **Viking.UI.WPF**, **Viking.Tokens:** scene, input, WPF UI and sign-in tokens.
+* **Viking.SectionCorrectionClient:** reads published section corrections from the correction service.
+* **Viking.Annotation.Geometry**, **Viking.Annotation.Mapping:** annotation shapes and their mosaic/volume mapping.
+* **Common:** shared client utilities.
+
 Servers
 -------
 
-Servers are built from the *Connectome Project.sln* solution.  The retired WebVisualization (ConnectomeViz) site lives in Viking-Net4.8.
+**GrpcAnnotationService:** authenticated read/write access to an annotation database over gRPC. References
+``ConnectomeDataModelCore``, ``AnnotationServiceTypes.gRPC`` and ``GeometryOGCMapper``.
 
-**Annotation Service:** Windows Communication Foundation service which is used to provide authenticated read/writes to an annotation database
+**GrpcSectionCorrectionService:** builds and serves section corrections. References ``SectionCorrection`` and
+``SectionCorrectionBuilder``, which uses ``ConnectomeDataModelCore`` and ``AnnotationVizLibODataClient``.
 
-**ConnectomeODataV4:** An OData v4 web service which provides anonymous read-only access to annotation databases over the web.
+**ConnectomeODataV4:** anonymous read-only OData v4 access to annotation databases, hosted on IIS. Still net48, on
+``ConnectomeDataModel`` (EF6), ``VikingWebAppSettings`` and ``AnnotationVizLib``.
 
-**DataExport:** A web service which exports files directly to clients
+**DataExport:** exports morphology, networks and motifs as files, hosted on IIS (net9.0). It reads annotations
+through OData (``AnnotationVizLibODataClient``), not SQL, and corrections from the correction service
+(``SectionCorrection``, ``Viking.SectionCorrectionClient``).
 
-**WebAppSettings:** A package shared across all web services containing application settings.
-    
+**Identity:** ``IdentityServer`` (issuer, Web API, management site) with ``Identity.Models`` and
+``Identity.DataContext``.
+
+**Neo4JGenerator**, **Neo4JService:** build a Neo4j graph database from annotations, and a web service that queries
+it.
+
+The WCF annotation service is built and deployed from Viking-Net4.8 only. The segmentation server lives in
+Sam2Trainer.
+
 Libraries
 ---------
 
-These libraries are shared by both client and server components
+Shared by clients and servers:
 
-**Geometry:** Contains the computational geometry routines and transformation math Viking uses to transform tiles and annotations into volume space.
-
-**AnnotationVizLib:** Contains shared routines to perform analysis of annotations.
-
-**GraphLib:** Shared library for graphs
-
-**Utils:** Code used by both clients and server components
+* **Geometry.Core**, **Geometry:** computational geometry and the transform math that maps tiles and annotations into
+  volume space (netstandard2.0; ``Geometry`` → ``GraphLib``, ``RTree``, ``Utils``).
+* **AnnotationInterfaces**, **UnitsAndScale**, **SIMeasurement:** annotation interfaces, units and measurement.
+* **AnnotationVizLib**, **AnnotationVizLibODataClient**, **ODataClient:** analysis of annotations and their OData
+  readers.
+* **MorphologyMesh**, **ColladaIO**, **Triangle** (and its extensions), **MIConvexHullExtensions:** meshes from
+  annotation contours and their export.
+* **SqlGeometry** libraries, **SqlServerTypesLoader**, **GeometryOGCMapper:** SQL geometry handling and conversion.
+* **GraphLib**, **RTree**, **Utils:** graphs, spatial index and utilities.
+* The generated gRPC contract libraries (``*.gRPC``) built from the ``gRPC_Protos`` submodule.
 
 
 .. _The Viking source is available on Github: http://github.com/jamesra/Viking
