@@ -41,6 +41,15 @@ map "${PROXY_HTTP_REDIRECT}" $viking_http_redirect {
     off     0;
 }
 
+# 1 = redirect this bare-domain request. The bare-domain server tests it at server level (its locations come from
+# landing-page.conf), and a server-level return runs before any location is chosen, so the HTTP-01 challenge
+# path must be left out here, or certificate renewal for the bare domain gets a 301.
+map "$viking_http_redirect:$uri" $viking_landing_redirect {
+    default                                  0;
+    "~^1:/\.well-known/acme-challenge/"      0;
+    "~^1:"                                   1;
+}
+
 # What the default server does with a request outside acme-challenge and /healthz.
 map "$viking_http_redirect:$viking_http_backend" $viking_http_action {
     "1:"    redirect;
@@ -83,10 +92,11 @@ server {
         try_files $uri =404;
     }
 
-    if ($viking_http_redirect) {
+    if ($viking_landing_redirect) {
         return 301 https://$host$request_uri;
     }
 
+    # With PROXY_HTTP_REDIRECT=off this is the built-in page even when VIKING_UPSTREAM_LANDING sends 443 elsewhere.
     include /etc/nginx/conf.d/landing-page.conf;
 }
 

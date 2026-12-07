@@ -5,7 +5,8 @@
 #        every service presents the shared certificate from /certs itself. Exception: the Identity
 #        hostname is terminated here (templates/identity.conf.template) and routed by path so the
 #        issuer, management site and WebApi all share https://<identity host>/ on 443, and the bare
-#        domain (VIKING_HOSTNAME_LANDING) is terminated here for a static landing page.
+#        domain (VIKING_HOSTNAME_LANDING) is terminated here for a static landing page by default
+#        (VIKING_UPSTREAM_LANDING sends it to another upstream instead, e.g. viking-docs).
 #        Identity paths:
 #          /manage/ -> VIKING_UPSTREAM_IDENTITY_MANAGEMENT   /webapi/ -> VIKING_UPSTREAM_IDENTITY_WEBAPI
 #          everything else -> VIKING_UPSTREAM_IDENTITY (issuer)
@@ -33,7 +34,7 @@ x-viking-hostnames: &viking-hostnames
   VIKING_HOSTNAME_GALLERY: ${VIKING_HOSTNAME_GALLERY:-gallery.${VIKING_DOMAIN}}
   VIKING_HOSTNAME_TEM_GALLERY: ${VIKING_HOSTNAME_TEM_GALLERY:-gallery-tem.${VIKING_DOMAIN}}
   VIKING_HOSTNAME_SEM_GALLERY: ${VIKING_HOSTNAME_SEM_GALLERY:-gallery-sem.${VIKING_DOMAIN}}
-  # The bare domain: a static landing page TLS-terminated by the proxy (templates/landing.conf.template).
+  # The bare domain: by default a static landing page TLS-terminated by the proxy (templates/landing.conf.template).
   VIKING_HOSTNAME_LANDING: ${VIKING_HOSTNAME_LANDING:-${VIKING_DOMAIN}}
 
 services:

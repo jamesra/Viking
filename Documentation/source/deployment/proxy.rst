@@ -74,8 +74,8 @@ the proxy's landing page (``Servers/docs/placeholder/``).
 
 #. Start ``viking-proxy`` first (``viking-docs`` joins its network), then ``stack.ps1 up viking-docs``.
 #. In ``Run/viking-proxy/viking-proxy.run.env`` set ``VIKING_UPSTREAM_LANDING=viking-docs:8450``, then
-   ``stack.ps1 restart viking-proxy``. The Pitt load balancers re-encrypt to the proxy without SNI and
-   over HTTP/1.1 only, so their connections arrive with no name and take ``VIKING_UPSTREAM_DEFAULT``.
+   ``stack.ps1 restart viking-proxy``. The Pitt load balancers pass TLS through (since 2026-12-04), but
+   their health monitors connect without SNI, so they arrive with no name and take ``VIKING_UPSTREAM_DEFAULT``.
    Set it to ``viking-docs:8450`` as well, so those connections get the documentation site (the web
    host does this; a request without SNI answers 200 with the docs site).
 #. Check: ``openssl s_client -connect <host>:443 -servername <domain> </dev/null`` shows the
