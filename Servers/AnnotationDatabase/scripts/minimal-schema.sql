@@ -486,6 +486,10 @@ BEGIN
         FROM dbo.Structure WHERE ID = @KeepStructureID;
         SET @SplitStructureID = SCOPE_IDENTITY();
 
+        -- Status tags describe the original cell''s tracing, not the piece split off (DBVersion 107).
+        UPDATE dbo.Structure SET Tags.modify(''delete /Structure/Attrib[lower-case(string(@Name)) = "done" or lower-case(string(@Name)) = "in progress"]'')
+        WHERE ID = @SplitStructureID AND Tags IS NOT NULL;
+
         UPDATE L
         SET ParentID = @SplitStructureID
         FROM dbo.Location L

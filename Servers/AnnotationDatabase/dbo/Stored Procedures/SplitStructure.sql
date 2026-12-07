@@ -62,6 +62,10 @@
 					S.ID = @KeepStructureID
 			set @SplitStructureID = SCOPE_IDENTITY()
 
+			--Status tags describe the original cell's tracing, not the piece split off (DBVersion 107).
+			update Structure set Tags.modify('delete /Structure/Attrib[lower-case(string(@Name)) = "done" or lower-case(string(@Name)) = "in progress"]')
+				where ID = @SplitStructureID AND Tags is not NULL
+
 			select VolumeShape, Z, KL.ID, @KeepStructureID as ParentID into  #StructureLocations
 			FROM Location L 
 			JOIN #LocationsInKeepSubGraph KL ON KL.ID = L.ID

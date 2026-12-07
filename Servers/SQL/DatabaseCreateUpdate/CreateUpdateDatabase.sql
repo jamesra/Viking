@@ -10601,5 +10601,135 @@ END
 		      N'DeepDeleteStructure deletes every structure below the deleted one, not only its children' ,getDate(),User_ID())
 	 COMMIT TRANSACTION onehundredsix
 	end
+
+	if(not(exists(select (1) from DBVersion where DBVersionID = 107)))
+	begin
+     print N'SplitStructure: the new structure does not copy the status tags Done and In Progress'
+	 BEGIN TRANSACTION onehundredseven
+
+	 /*SplitStructure (DBVersion 67) copies the kept structure's label, notes and tags to the new structure. A status
+	   tag (Done, In Progress) describes the tracing of the original cell, not of the piece split off, so the new
+	   structure drops those Attribs; every other tag, the label and the notes are still copied. Names compare
+	   without case. Tags stored as plain text instead of <Structure><Attrib .../></Structure> are copied unchanged.
+	   The body is DBVersion 67's with only the Tags.modify after SCOPE_IDENTITY added.*/
+	 EXEC('ALTER PROCEDURE [dbo].[SplitStructure]
+			-- Add the parameters for the stored procedure here
+			@LocationIDOfSplitStructure bigint,
+			@SplitStructureID bigint OUTPUT
+		AS
+		BEGIN
+			-- SET NOCOUNT ON added to prevent extra result sets from
+			-- interfering with SELECT statements.
+			SET NOCOUNT ON;
+
+			IF OBJECT_ID(''tempdb..#LocationLinkPool'') IS NOT NULL DROP TABLE #LocationLinkPool
+			IF OBJECT_ID(''tempdb..#LocationsInKeepSubGraph'') IS NOT NULL DROP TABLE #LocationsInKeepSubGraph
+			IF OBJECT_ID(''tempdb..#LocationsInSplitSubGraph'') IS NOT NULL DROP TABLE #LocationsInSplitSubGraph
+			IF OBJECT_ID(''tempdb..#ChildStructureLocations'') IS NOT NULL DROP TABLE #ChildStructureLocations
+			IF OBJECT_ID(''tempdb..#StructureLocations'') IS NOT NULL DROP TABLE #StructureLocations
+			IF OBJECT_ID(''tempdb..#DistanceToEachStructure'') IS NOT NULL DROP TABLE #DistanceToEachStructure
+			IF OBJECT_ID(''tempdb..#DistanceToNearestStructure'') IS NOT NULL DROP TABLE #DistanceToNearestStructure
+			IF OBJECT_ID(''tempdb..#ParentIDForChildStructure'') IS NOT NULL DROP TABLE #ParentIDForChildStructure
+
+			set @SplitStructureID = 0
+			DECLARE @KeepStructureID bigint
+
+			set @KeepStructureID = (select ParentID from Location where ID = @LocationIDOfSplitStructure)
+
+			SELECT A,B into #LocationLinkPool from dbo.StructureLocationLinks(@KeepStructureID) order by A
+
+			CREATE TABLE #LocationsInSplitSubGraph(ID bigint)
+			insert into #LocationsInSplitSubGraph (ID) values (@LocationIDOfSplitStructure)
+
+			--Loop over the pool adding to the subgraph until we cannot find any more locations
+			DECLARE @RowsAddedToSubgraph bigint
+			set @RowsAddedToSubgraph = 1
+			While @RowsAddedToSubgraph > 0
+			BEGIN
+				insert into #LocationsInSplitSubGraph (ID)
+					Select B as ID from #LocationLinkPool where A in (select ID from #LocationsInSplitSubGraph)
+					union
+					Select A as ID from #LocationLinkPool where B in (select ID from #LocationsInSplitSubGraph)
+
+				set @RowsAddedToSubgraph = @@ROWCOUNT
+
+				--Remove links we have already added
+				delete LLP from #LocationLinkPool LLP
+				join #LocationsInSplitSubGraph SA ON SA.ID = LLP.A
+				join #LocationsInSplitSubGraph SB ON SB.ID = LLP.B
+			END
+
+			select ID into #LocationsInKeepSubGraph from Location where ParentID = @KeepStructureID AND ID not in (select ID from #LocationsInSplitSubGraph)
+
+			IF ((select COUNT(ID) from #LocationsInKeepSubGraph) = 0)
+				THROW 50000, N''The split structure is connected to the entire keep cell.  Break a location link to create two subgraphs and try again'', 1;
+
+			--We have built the list of annotations to be used for the old and new structure.  Create a new structure for the split and capture the ID
+			INSERT INTO Structure (TypeID, Notes, Verified, Tags, Confidence, ParentID, Created, Label, Username, LastModified)
+				SELECT TypeID, Notes, Verified, Tags, Confidence, ParentID, Created, Label, Username, LastModified from Structure S where
+					S.ID = @KeepStructureID
+			set @SplitStructureID = SCOPE_IDENTITY()
+
+			--Status tags describe the original cell''s tracing, not the piece split off.
+			update Structure set Tags.modify(''delete /Structure/Attrib[lower-case(string(@Name)) = "done" or lower-case(string(@Name)) = "in progress"]'')
+				where ID = @SplitStructureID AND Tags is not NULL
+
+			select VolumeShape, Z, KL.ID, @KeepStructureID as ParentID into  #StructureLocations
+			FROM Location L
+			JOIN #LocationsInKeepSubGraph KL ON KL.ID = L.ID
+			UNION ALL
+			select VolumeShape, Z, SL.ID, @SplitStructureID as ParentID FROM Location L
+			JOIN #LocationsInSplitSubGraph SL ON SL.ID = L.ID
+
+			select ParentID as StructureID, geometry::ConvexHullAggregate(VolumeShape) as Shape, AVG(Z) as Z
+				into #ChildStructureLocations from Location
+				where ParentID in (select ID from Structure where ParentID = @KeepStructureID)
+				group by ParentID
+
+			--Find the nearest location in either the keep or split structure
+			select CSL.StructureID as StructureID, SL.ParentID as NewParentID, MIN(SL.VolumeShape.STDistance(CSL.Shape)) as Distance
+				INTO #DistanceToEachStructure from #ChildStructureLocations CSL
+				join #StructureLocations SL ON SL.Z = CSL.Z
+				Group By CSL.StructureID, SL.ParentID
+				order by CSL.StructureID
+
+			select SL.StructureID as StructureID, MIN(SL.Distance) as Distance
+			INTO #DistanceToNearestStructure from #DistanceToEachStructure SL
+			group by SL.StructureID
+
+			select SD.StructureID as StructureID, SD.NewParentID as NewParentID, SD.Distance as Distance
+			into #ParentIDForChildStructure from #DistanceToEachStructure SD
+			join #DistanceToNearestStructure SN ON SN.StructureID = SD.StructureID AND SN.Distance = SD.Distance
+
+			update Location set ParentID = @SplitStructureID
+			FROM Location L
+				INNER JOIN #LocationsInSplitSubGraph LS ON LS.ID = L.ID
+
+			update Structure set ParentID = PCS.NewParentID
+			FROM Structure S
+				JOIN #ParentIDForChildStructure PCS ON S.ID = PCS.StructureID
+
+			IF OBJECT_ID(''tempdb..#LocationLinkPool'') IS NOT NULL DROP TABLE #LocationLinkPool
+			IF OBJECT_ID(''tempdb..#LocationsInKeepSubGraph'') IS NOT NULL DROP TABLE #LocationsInKeepSubGraph
+			IF OBJECT_ID(''tempdb..#LocationsInSplitSubGraph'') IS NOT NULL DROP TABLE #LocationsInSplitSubGraph
+			IF OBJECT_ID(''tempdb..#ChildStructureLocations'') IS NOT NULL DROP TABLE #ChildStructureLocations
+			IF OBJECT_ID(''tempdb..#StructureLocations'') IS NOT NULL DROP TABLE #StructureLocations
+			IF OBJECT_ID(''tempdb..#DistanceToEachStructure'') IS NOT NULL DROP TABLE #DistanceToEachStructure
+			IF OBJECT_ID(''tempdb..#DistanceToNearestStructure'') IS NOT NULL DROP TABLE #DistanceToNearestStructure
+			IF OBJECT_ID(''tempdb..#ParentIDForChildStructure'') IS NOT NULL DROP TABLE #ParentIDForChildStructure
+
+			RETURN 0
+		END   ')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	INSERT INTO DBVersion values (107,
+		      N'SplitStructure: the new structure does not copy the status tags Done and In Progress' ,getDate(),User_ID())
+	 COMMIT TRANSACTION onehundredseven
+	end
 		   
 COMMIT TRANSACTION main
