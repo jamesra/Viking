@@ -193,9 +193,11 @@ foreach ($Site in $Sites) {
     $PhysicalPath = $Site.PhysicalPath.TrimEnd('\')
     if ($ParentFolder.StartsWith($PhysicalPath, [StringComparison]::OrdinalIgnoreCase)) {
         $SiteName = $Site.Name
-        # Calculate the relative path from the site root to the Export application
-        $RelativePath = $ParentFolder.Substring($PhysicalPath.Length).TrimStart('\').Replace('\', '/')
-        $IISPath = "IIS:\Sites\$SiteName\$RelativePath\Export"
+        # The Export application's name relative to the site root, e.g. "RC1/Export". Every IIS call below uses
+        # it: a bare -Name "Export" addressed /Export at the site root instead of /<volume>/Export.
+        $SiteRelativeParent = $ParentFolder.Substring($PhysicalPath.Length).Trim('\').Replace('\', '/')
+        $AppName = if ($SiteRelativeParent) { "$SiteRelativeParent/Export" } else { "Export" }
+        $IISPath = "IIS:\Sites\$SiteName\$($AppName.Replace('/', '\'))"
         break
     }
 }
@@ -213,10 +215,10 @@ Write-Host "IIS Site: $SiteName"
 Write-Host "IIS Application Path: $IISPath"
 
 # FIRST: Remove existing IIS application if it exists (before deleting folder)
-$ExistingApp = Get-WebApplication -Name "Export" -Site $SiteName -ErrorAction SilentlyContinue
+$ExistingApp = Get-WebApplication -Name $AppName -Site $SiteName -ErrorAction SilentlyContinue
 if ($null -ne $ExistingApp) {
     Write-Host "Removing existing IIS application (was using pool: $($ExistingApp.applicationPool))..."
-    Remove-WebApplication -Name "Export" -Site $SiteName -ErrorAction SilentlyContinue
+    Remove-WebApplication -Name $AppName -Site $SiteName -ErrorAction SilentlyContinue
     Write-Host "Existing IIS application removed."
     
     # Wait longer for IIS to fully release the folder
@@ -377,11 +379,10 @@ try {
 
 # Create the IIS application
 Write-Host "Creating IIS application..."
-$ApplicationName = "$VolumeName/Export"
 
 # Create the new application (old one was already removed earlier)
 Write-Host "Creating new application with pool: $AppPoolName"
-$NewApp = New-WebApplication -Name "Export" -Site $SiteName -PhysicalPath $ExportFolder -ApplicationPool $AppPoolName -Force
+$NewApp = New-WebApplication -Name $AppName -Site $SiteName -PhysicalPath $ExportFolder -ApplicationPool $AppPoolName -Force
 
 # Use appcmd.exe to set the application pool (more reliable than PowerShell cmdlets in compatibility mode)
 Write-Host "Setting application pool using appcmd.exe..."
@@ -389,7 +390,7 @@ $AppcmdPath = "$env:SystemRoot\System32\inetsrv\appcmd.exe"
 if (Test-Path $AppcmdPath) {
     try {
         # Set the application pool using appcmd
-        $AppVirtualPath = "/$VolumeName/Export"
+        $AppVirtualPath = "/$AppName"
         & $AppcmdPath set app "$SiteName$AppVirtualPath" /applicationPool:$AppPoolName | Out-Null
         Write-Host "Application pool set to: $AppPoolName using appcmd"
         
@@ -409,10 +410,10 @@ if (Test-Path $AppcmdPath) {
     Write-Warning "appcmd.exe not found at: $AppcmdPath"
     
     # Fallback to PowerShell method
-    $VerifyApp = Get-WebApplication -Name "Export" -Site $SiteName -ErrorAction SilentlyContinue
+    $VerifyApp = Get-WebApplication -Name $AppName -Site $SiteName -ErrorAction SilentlyContinue
     if ($null -ne $VerifyApp) {
         $ActualAppPool = $VerifyApp.applicationPool
-        Write-Host "IIS application created at: /$ApplicationName"
+        Write-Host "IIS application created at: /$AppName"
         Write-Host "Actual application pool (via Get-WebApplication): $ActualAppPool"
         
         if ($ActualAppPool -ne $AppPoolName) {
