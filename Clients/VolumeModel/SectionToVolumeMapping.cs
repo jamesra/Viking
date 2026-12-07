@@ -251,7 +251,8 @@ namespace Viking.VolumeModel
             {
                 /*Check to make sure cache file is older than both .stos modified time and mapping modified time*/
                 if (cacheFileInfo.LastWriteTimeUtc >= VolumeTransformInfo.LastModified &&
-                    cacheFileInfo.LastWriteTimeUtc >= SourceMapping.LastModified)
+                    cacheFileInfo.LastWriteTimeUtc >= SourceMapping.LastModified &&
+                    cacheFileInfo.LastWriteTimeUtc >= Global.OldestValidStosDerivedCache)
                 {
                     try
                     {

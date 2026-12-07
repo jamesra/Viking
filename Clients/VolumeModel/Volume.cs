@@ -527,6 +527,72 @@ namespace Viking.VolumeModel
             return XDocument.Parse(text);
         }
 
+        /// <summary>
+        /// Writes a zip member to <paramref name="cachePath"/> when the cached file is missing or its content differs, and
+        /// returns true if it wrote. The decision is by content (length, then bytes), never by the entry's time: a restored
+        /// registration keeps an older time than the rebuilt file it replaces, and zip times carry no zone (Nornir's
+        /// containers write UTC, .NET reads them as local), so time comparisons missed real changes.
+        /// A written file is stamped with this machine's current UTC time, not the entry's. The transform's LastModified is
+        /// the cached file's write time (TransformFactory.ParseStos), and derived caches (section-to-volume warps, composed
+        /// transforms) are rebuilt when older than it, so every change of content invalidates them in every time zone.
+        /// </summary>
+        internal static bool UpdateCachedStosEntry(ZipArchiveEntry entry, string cachePath)
+        {
+            if (CachedFileMatches(entry, cachePath))
+                return false;
+
+            string directory = System.IO.Path.GetDirectoryName(cachePath);
+            if (!string.IsNullOrEmpty(directory))
+                System.IO.Directory.CreateDirectory(directory);
+
+            string temp = cachePath + ".tmp";
+            entry.ExtractToFile(temp, overwrite: true);
+            if (System.IO.File.Exists(cachePath))
+                System.IO.File.Delete(cachePath);
+            System.IO.File.Move(temp, cachePath);
+            System.IO.File.SetLastWriteTimeUtc(cachePath, DateTime.UtcNow);
+            return true;
+        }
+
+        private static bool CachedFileMatches(ZipArchiveEntry entry, string cachePath)
+        {
+            FileInfo info = new(cachePath);
+            if (!info.Exists || info.Length != entry.Length)
+                return false;
+
+            using Stream cached = info.OpenRead();
+            using Stream member = entry.Open();
+            byte[] a = new byte[81920], b = new byte[81920];
+            while (true)
+            {
+                int readA = ReadFully(cached, a);
+                int readB = ReadFully(member, b);
+                if (readA != readB)
+                    return false;
+                if (readA == 0)
+                    return true;
+                for (int i = 0; i < readA; i++)
+                {
+                    if (a[i] != b[i])
+                        return false;
+                }
+            }
+        }
+
+        private static int ReadFully(Stream stream, byte[] buffer)
+        {
+            int total = 0;
+            while (total < buffer.Length)
+            {
+                int read = stream.Read(buffer, total, buffer.Length - total);
+                if (read == 0)
+                    break;
+                total += read;
+            }
+
+            return total;
+        }
+
         private static async Task<bool> FetchStosZip(Uri StosZipPath, System.Net.NetworkCredential UserCredentials, string LocalCachePath)
         {
             _ = UserCredentials;
@@ -558,20 +624,7 @@ namespace Viking.VolumeModel
                     if (!expectedCachePath.StartsWith(cacheRoot, StringComparison.OrdinalIgnoreCase))
                         return false;
 
-                    var entryWriteTimeUTC = entry.LastWriteTime.DateTime.ToUniversalTime();
-                    FileInfo info = new(expectedCachePath);
-                    if (info.Exists == false)
-                    {
-                        string directory = System.IO.Path.GetDirectoryName(expectedCachePath);
-                        if (!string.IsNullOrEmpty(directory))
-                            System.IO.Directory.CreateDirectory(directory);
-                        entry.ExtractToFile(expectedCachePath);
-                    }
-                    else if (info.LastWriteTimeUtc < entryWriteTimeUTC)
-                    {
-                        System.IO.File.Delete(expectedCachePath);
-                        entry.ExtractToFile(expectedCachePath);
-                    }
+                    UpdateCachedStosEntry(entry, expectedCachePath);
                 }
             }
             catch (WebException e)
@@ -1342,7 +1395,7 @@ namespace Viking.VolumeModel
 
             try
             {
-                if (Geometry.Global.IsCacheFileValid(CacheStosPath, [_ControlToVolumeInfo.LastModified, _SectionToControlInfo.LastModified, Global.OldestValidCachedTransform]))
+                if (Geometry.Global.IsCacheFileValid(CacheStosPath, [_ControlToVolumeInfo.LastModified, _SectionToControlInfo.LastModified, Global.OldestValidCachedTransform, Global.OldestValidStosDerivedCache]))
                 {
                     string outString = $"Loading from JSON cache: {_SectionToControlInfo.MappedSection} to {_ControlToVolumeInfo.ControlSection}";
                     Trace.WriteLine(outString);
@@ -1370,7 +1423,7 @@ namespace Viking.VolumeModel
             DiscreteTransformWithContinuousFallback continuousTransform = null;
             try
             {
-                if (Geometry.Global.IsCacheFileValid(CacheStosPath, [ControlToVolumeInfo.LastModified, SectionToControlInfo.LastModified, Global.OldestValidCachedTransform]))
+                if (Geometry.Global.IsCacheFileValid(CacheStosPath, [ControlToVolumeInfo.LastModified, SectionToControlInfo.LastModified, Global.OldestValidCachedTransform, Global.OldestValidStosDerivedCache]))
                 {
                     string outString =
                         $"Loading from ITK string cache: {SectionToControlInfo.MappedSection} to {ControlToVolumeInfo.ControlSection}";
