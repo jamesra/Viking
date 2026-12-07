@@ -173,7 +173,7 @@ namespace WebAnnotation.ReviewFeed
         /// </summary>
         static string Download(Uri query)
         {
-            using HttpClient client = HttpClientFactory.CreateClient(query, State.UserCredentials);
+            using HttpClient client = HttpClientFactory.CreateClient(query, State.UserCredentials, "ReviewFeed");
             client.Timeout = TimeSpan.FromSeconds(60);
             client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
 

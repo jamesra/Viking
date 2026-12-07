@@ -21,6 +21,23 @@ namespace CommonTests
         }
 
         [TestMethod]
+        public void CreateClient_NamesTheFeatureInTheUserAgent()
+        {
+            using var client = HttpClientFactory.CreateClient(new System.Uri("https://example.org/odata"), null, "ReviewFeed");
+            string agent = client.DefaultRequestHeaders.UserAgent.ToString();
+            StringAssert.StartsWith(agent, "Viking/");
+            StringAssert.EndsWith(agent, " ReviewFeed");
+        }
+
+        [TestMethod]
+        public void UserAgent_ReplacesCharactersAProductTokenCannotHold()
+        {
+            StringAssert.EndsWith(HttpClientFactory.UserAgent("Review feed/x"), " Review-feed-x");
+            StringAssert.StartsWith(HttpClientFactory.UserAgent(null), "Viking/");
+            Assert.IsFalse(HttpClientFactory.UserAgent(" ").Contains(" "));
+        }
+
+        [TestMethod]
         public void CreateHandler_Https_UsesPassedCredentials_NotDefaultCredentials()
         {
             var creds = new StubCredentials();

@@ -43,7 +43,7 @@ namespace WebAnnotation.StructureLocations
         /// </summary>
         public static async Task<string> DownloadAsync(Uri query, CancellationToken cancel)
         {
-            using HttpClient client = HttpClientFactory.CreateClient(query, Viking.UI.State.UserCredentials);
+            using HttpClient client = HttpClientFactory.CreateClient(query, Viking.UI.State.UserCredentials, "StructureLists");
             client.Timeout = TimeSpan.FromSeconds(PageTimeoutSeconds);
             client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
             client.DefaultRequestHeaders.Add("Prefer", "odata.maxpagesize=" + PreferredPageSize.ToString(CultureInfo.InvariantCulture));

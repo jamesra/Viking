@@ -1800,7 +1800,7 @@ namespace WebAnnotation
 
         private static async Task<XDocument> GetAboutXMLAsync(Uri AboutURI)
         {
-            using HttpClient httpClient = HttpClientFactory.CreateClient(AboutURI, Viking.UI.State.UserCredentials);
+            using HttpClient httpClient = HttpClientFactory.CreateClient(AboutURI, Viking.UI.State.UserCredentials, "VolumeAbout");
             try
             {
                 var response = await httpClient.GetAsync(AboutURI).ConfigureAwait(false);
