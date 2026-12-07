@@ -2009,7 +2009,18 @@ break;
                         CreateStructureCommandAction comAction = Global.UserSettings.Actions.CreateStructureCommandAction.FirstOrDefault(action => action.Name == h.Action);
                         if (comAction != null)
                         {
-                            OnCreateStructure(System.Convert.ToInt64(comAction.TypeID), comAction.AttributeList, comAction.GetLocationType(), startedByHotkey: true);
+                            if (!AnnotationExtensions.TryGetLocationType(comAction.AnnotationType, out LocationType placeType)
+                                || !HotkeyPlaceableTypes.Contains(placeType))
+                            {
+                                // A misspelt type used to place a circle, and Polygon/Polyline/Point/Ellipse placed nothing (q000973).
+                                string message = $"The shortcut \"{h.Action}\" asks for AnnotationType=\"{comAction.AnnotationType}\", which a shortcut cannot place. " +
+                                                 "Use Circle, OpenCurve, ClosedCurve or CurvePolygon in the shortcuts file.";
+                                Trace.WriteLine(message);
+                                System.Windows.Forms.MessageBox.Show(Parent, message, "Shortcut", System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Warning);
+                                return;
+                            }
+
+                            OnCreateStructure(System.Convert.ToInt64(comAction.TypeID), comAction.AttributeList, placeType, startedByHotkey: true);
 
                             return;
                         }
@@ -2017,7 +2028,8 @@ break;
                         ToggleStructureTagCommandAction tagStructureAction = Global.UserSettings.Actions.ToggleStructureTagCommandAction.FirstOrDefault(action => action.Name == h.Action);
                         if (tagStructureAction != null)
                         {
-                            OnToggleStructureTag(tagStructureAction.Tag, tagStructureAction.Value);
+                            // SetValueToUsername="1" is the schema's spelling of Value="@Username" (q000973).
+                            OnToggleStructureTag(tagStructureAction.Tag, tagStructureAction.SetValueToUsername ? "@Username" : tagStructureAction.Value);
 
                             return;
                         }
@@ -2041,7 +2053,15 @@ break;
                         ChangeLocationAnnotationTypeAction tagChangeLocationAnnotationTypeAction = Global.UserSettings.Actions.ChangeLocationAnnotationTypeAction.FirstOrDefault(action => action.Name == h.Action);
                         if (tagChangeLocationAnnotationTypeAction != null)
                         {
-                            OnChangeLocationAnnotationType(tagChangeLocationAnnotationTypeAction.GetLocationType());
+                            if (!AnnotationExtensions.TryGetLocationType(tagChangeLocationAnnotationTypeAction.AnnotationType, out LocationType newType))
+                            {
+                                string message = $"The shortcut \"{h.Action}\" asks for AnnotationType=\"{tagChangeLocationAnnotationTypeAction.AnnotationType}\", which Viking does not know.";
+                                Trace.WriteLine(message);
+                                System.Windows.Forms.MessageBox.Show(Parent, message, "Shortcut", System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Warning);
+                                return;
+                            }
+
+                            OnChangeLocationAnnotationType(newType);
                             return;
                         }
 
@@ -2138,6 +2158,10 @@ break;
         /// True when a shortcut started this command. The mouse then uses click-to-place
         /// even if Pen Mode is on. Canvas mouse-as-pen is unchanged.
         /// </param>
+        /// <summary>The annotation types <see cref="OnCreateStructure"/> has a placement command for.</summary>
+        internal static readonly IReadOnlyCollection<LocationType> HotkeyPlaceableTypes =
+            [LocationType.CIRCLE, LocationType.OPENCURVE, LocationType.CLOSEDCURVE, LocationType.CURVEPOLYGON];
+
         protected void OnCreateStructure(long TypeID, IEnumerable<string> attributes, LocationType AnnotationType, bool startedByHotkey = false) =>
             _ = OnCreateStructureAsync(TypeID, attributes, AnnotationType, startedByHotkey);
 

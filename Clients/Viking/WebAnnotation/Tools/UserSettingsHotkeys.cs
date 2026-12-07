@@ -114,18 +114,35 @@ namespace WebAnnotation.Tools
                 .Select(h => $"{h.BuildModifierString()}{h.KeyName}: {h.Action}")
                 .ToList();
 
+        /// <summary>
+        /// Reads a shortcut's AnnotationType. A misspelling used to be read as Circle (q000973); now the shortcut is traced and
+        /// not offered, so it neither runs nor appears in the help.
+        /// </summary>
+        static bool KnownType(string shortcut, string annotationType, out LocationType type)
+        {
+            if (AnnotationExtensions.TryGetLocationType(annotationType, out type))
+                return true;
+
+            System.Diagnostics.Trace.WriteLine($"The shortcut \"{shortcut}\" asks for AnnotationType=\"{annotationType}\", which Viking does not know; it is ignored.");
+            return false;
+        }
+
         HotkeyCommand Resolve(string name)
         {
             UserSettings.ActionsLocalType actions = _settings.Actions;
 
             CreateStructureCommandAction create = actions.CreateStructureCommandAction.FirstOrDefault(a => a.Name == name);
             if (create != null)
-                return new HotkeyCommand(HotkeyCommandKind.CreateStructure, name, TypeId: (long)create.TypeID,
-                    LocationType: create.GetLocationType(), Tags: create.AttributeList.Where(t => !string.IsNullOrWhiteSpace(t)).ToArray());
+                return KnownType(name, create.AnnotationType, out LocationType createType)
+                    ? new HotkeyCommand(HotkeyCommandKind.CreateStructure, name, TypeId: (long)create.TypeID,
+                        LocationType: createType, Tags: create.AttributeList.Where(t => !string.IsNullOrWhiteSpace(t)).ToArray())
+                    : null;
 
             ToggleStructureTagCommandAction structureTag = actions.ToggleStructureTagCommandAction.FirstOrDefault(a => a.Name == name);
             if (structureTag != null)
-                return new HotkeyCommand(HotkeyCommandKind.ToggleStructureTag, name, Tag: structureTag.Tag, Value: structureTag.Value);
+                // SetValueToUsername="1" is the schema's spelling of Value="@Username" (q000973).
+                return new HotkeyCommand(HotkeyCommandKind.ToggleStructureTag, name, Tag: structureTag.Tag,
+                    Value: structureTag.SetValueToUsername ? "@Username" : structureTag.Value);
 
             ToggleLocationTagCommandAction locationTag = actions.ToggleLocationTagCommandAction.FirstOrDefault(a => a.Name == name);
             if (locationTag != null)
@@ -136,7 +153,9 @@ namespace WebAnnotation.Tools
 
             ChangeLocationAnnotationTypeAction change = actions.ChangeLocationAnnotationTypeAction.FirstOrDefault(a => a.Name == name);
             if (change != null)
-                return new HotkeyCommand(HotkeyCommandKind.ChangeLocationType, name, LocationType: change.GetLocationType());
+                return KnownType(name, change.AnnotationType, out LocationType changeType)
+                    ? new HotkeyCommand(HotkeyCommandKind.ChangeLocationType, name, LocationType: changeType)
+                    : null;
 
             return null;
         }

@@ -188,22 +188,32 @@ namespace WebAnnotation
 
     public static class AnnotationExtensions
     {
-        private static Viking.AnnotationServiceTypes.Interfaces.LocationType StringToLocationType(string annotationType)
+        /// <summary>
+        /// Reads a shortcuts-file AnnotationType; false for a name the schema does not have (a misspelling). The attribute is
+        /// optional: without it (null or empty) a shortcut places a circle, as it always has (7 of the 33 create shortcuts in
+        /// the default UserSettings.xml leave it out).
+        /// </summary>
+        public static bool TryGetLocationType(string annotationType, out Viking.AnnotationServiceTypes.Interfaces.LocationType type)
         {
-            return annotationType switch
+            (bool known, type) = annotationType switch
             {
-                "Circle" => Viking.AnnotationServiceTypes.Interfaces.LocationType.CIRCLE,
-                "ClosedCurve" => Viking.AnnotationServiceTypes.Interfaces.LocationType.CLOSEDCURVE,
-                "OpenCurve" => Viking.AnnotationServiceTypes.Interfaces.LocationType.OPENCURVE,
-                "Polygon" => Viking.AnnotationServiceTypes.Interfaces.LocationType.POLYGON,
-                "Polyline" => Viking.AnnotationServiceTypes.Interfaces.LocationType.POLYLINE,
-                "Point" => Viking.AnnotationServiceTypes.Interfaces.LocationType.POINT,
-                "Ellipse" => Viking.AnnotationServiceTypes.Interfaces.LocationType.ELLIPSE,
-                "CurvePolygon" => Viking.AnnotationServiceTypes.Interfaces.LocationType.CURVEPOLYGON,
-                _ => Viking.AnnotationServiceTypes.Interfaces.LocationType.CIRCLE,
+                null or "" or "Circle" => (true, Viking.AnnotationServiceTypes.Interfaces.LocationType.CIRCLE),
+                "ClosedCurve" => (true, Viking.AnnotationServiceTypes.Interfaces.LocationType.CLOSEDCURVE),
+                "OpenCurve" => (true, Viking.AnnotationServiceTypes.Interfaces.LocationType.OPENCURVE),
+                "Polygon" => (true, Viking.AnnotationServiceTypes.Interfaces.LocationType.POLYGON),
+                "Polyline" => (true, Viking.AnnotationServiceTypes.Interfaces.LocationType.POLYLINE),
+                "Point" => (true, Viking.AnnotationServiceTypes.Interfaces.LocationType.POINT),
+                "Ellipse" => (true, Viking.AnnotationServiceTypes.Interfaces.LocationType.ELLIPSE),
+                "CurvePolygon" => (true, Viking.AnnotationServiceTypes.Interfaces.LocationType.CURVEPOLYGON),
+                _ => (false, Viking.AnnotationServiceTypes.Interfaces.LocationType.CIRCLE),
             };
-            throw new ArgumentException("Unknown annotation type " + annotationType);
+            return known;
         }
+
+        private static Viking.AnnotationServiceTypes.Interfaces.LocationType StringToLocationType(string annotationType) =>
+            TryGetLocationType(annotationType, out var type)
+                ? type
+                : throw new ArgumentException($"Unknown annotation type \"{annotationType}\" in the shortcuts file");
 
         public static Viking.AnnotationServiceTypes.Interfaces.LocationType GetLocationType(this rogue1.codepharm.net.XSD.WebAnnotationUserSettings.xsd.CreateStructureCommandAction command) => StringToLocationType(command.AnnotationType);
 
