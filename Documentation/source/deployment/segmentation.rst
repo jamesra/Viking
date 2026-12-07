@@ -166,9 +166,10 @@ choices for the folder:
 
 - **The certificate manager (default):** ``Certs/<TLS_CERT_NAME>/``, filled by ``viking-certs`` in any of its
   modes. The compute host gets the certificate with ``stack.ps1 certs push -From web`` (run on the dev
-  box), which copies ``Certs/<TLS_CERT_NAME>/`` and runs ``certs reload`` there. Alternatively run
-  ``viking-certs`` with ``TLS_MODE=manual`` on compute, which restarts these containers (label
-  ``viking.tls-reload``) when a new copy arrives. See :doc:`tls`. For a certificate that lists its names
+  box), which copies ``Certs/<TLS_CERT_NAME>/``. With ``viking-certs`` running on compute in
+  ``TLS_MODE=manual``, that renewer restarts these containers (label ``viking.tls-reload``) within
+  ``TLS_MANUAL_POLL_SECONDS`` of the new copy and the push leaves the restart to it; without it, the push
+  runs ``certs reload`` there. See :doc:`tls`. For a certificate that lists its names
   (``letsencrypt``, ``acme-eab``), the model servers' names reach ``viking-certs`` through its
   ``names.d`` folder (above), so they are on the next request.
 - **Your own files:** ``SEGMENTATION_CERT_DIR=<host folder>`` in the run env. Name the folder's two

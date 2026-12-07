@@ -22,7 +22,9 @@ container with that label (through the Docker socket) whenever the published fil
 ``host.env``) the renewer publishes them as ``root:<gid>`` mode 640 on every cycle; the other files stay
 644. Every non-root reader must then be in that group: ``viking-identity`` (uid 1654) and
 ``viking-segmentation`` (uid/gid 1001) join it through ``group_add``, the annotation and correction
-services, the proxy's nginx master and the renewer run as root, and a deploy user that copies the key off
+services and the renewer run as root, the proxy adds its ``nginx`` user to the group at start
+(``Servers/proxy/entrypoint.d/15-tls-key-group.sh``: its workers read the key at each handshake, and
+``group_add`` does not reach them), and a deploy user that copies the key off
 the host over scp (connectomes-deploy ``certs push -From``) needs the group itself. Without
 ``TLS_KEY_GID`` both files stay 644, as before.
 

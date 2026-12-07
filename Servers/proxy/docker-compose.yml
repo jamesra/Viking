@@ -49,8 +49,12 @@ services:
       - "host.docker.internal:host-gateway"
     # No viking.tls-reload label: ssl_certificate is a variable path (templates/identity.conf.template), so nginx
     # reads /certs at each handshake and a renewal takes effect without a restart that would cut every name.
+    # Because of that the worker (user nginx), not the root master, reads privkey.pem: with TLS_KEY_GID (key
+    # root:<gid> 640) nginx must be in that group. group_add is not enough (the worker's initgroups drops it), so
+    # entrypoint.d/15-tls-key-group.sh adds the nginx user to the group before nginx starts.
     environment:
       <<: *viking-hostnames
+      TLS_KEY_GID: ${TLS_KEY_GID:-}
       # Web host services (identity, gRPC annotation, corrections, gallery-router).
       VIKING_UPSTREAM_IDENTITY: ${VIKING_UPSTREAM_IDENTITY:-host.docker.internal:5001}
       VIKING_UPSTREAM_IDENTITY_MANAGEMENT: ${VIKING_UPSTREAM_IDENTITY_MANAGEMENT:-host.docker.internal:4001}
@@ -84,6 +88,8 @@ services:
     volumes:
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
       - ./templates:/etc/nginx/templates:ro
+      # One file, not the folder: a folder would hide the image's own entrypoint scripts (envsubst of templates).
+      - ./entrypoint.d/15-tls-key-group.sh:/docker-entrypoint.d/15-tls-key-group.sh:ro
       # Host name -> upstream lines written by other stacks (segmentation.map); included in the SNI map.
       - ${VIKING_PROXY_MODELS_DIR:-${STACK_DATA_DIR:?STACK_DATA_DIR must be set (stack.ps1 exports it)}/models.d}:/etc/nginx/models.d:ro
       # Shared certificates (Identity is the only name TLS-terminated here).

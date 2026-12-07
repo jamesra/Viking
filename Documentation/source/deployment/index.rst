@@ -63,8 +63,9 @@ Compute host
 
 #. Same ``host.env`` keys as the web host.
 #. From the dev box, run ``stack.ps1 certs push -From web``. It copies ``<root>/Certs/<TLS_CERT_NAME>/``
-   to every target with ``CertPush = $true`` (compute, iis) and reloads their TLS services. Re-run it
-   after each renewal.
+   to every target with ``CertPush = $true`` (compute, iis). Where ``viking-certs`` runs on the target
+   (``TLS_MODE=manual``) it restarts the TLS services within its poll cycle; on other targets the push
+   runs ``certs reload`` itself. Re-run it after each renewal.
 #. Put the weights and their ``<stem>.model.json`` in ``<root>/Data/viking-segmentation/models``
    (or ``SEGMENTATION_MODEL_HOST``), then ``stack.ps1 up viking-segmentation``
    (:doc:`segmentation`).
