@@ -1527,6 +1527,14 @@ namespace WebAnnotation.UI.Commands.Segmentation
         #endregion
 
         #region Rendering
+        /// <summary>
+        /// Draws what belongs above the proposal's outline and fill but below the prompt points: the paint command's
+        /// strokes, so the user can compare what they painted with what came back.
+        /// </summary>
+        protected virtual void DrawAboveProposal(GraphicsDevice graphicsDevice, VikingXNA.Scene scene)
+        {
+        }
+
         public override void OnDraw(GraphicsDevice graphicsDevice, VikingXNA.Scene scene, BasicEffect basicEffect)
         {
             if(foregroundPoints is null || backgroundPoints is null)
@@ -1544,6 +1552,8 @@ namespace WebAnnotation.UI.Commands.Segmentation
 
             foreach (CurveView ringView in segmentPolygonRingViews)
                 ringView.Draw(graphicsDevice, scene, OverlayStyle.Alpha);
+
+            DrawAboveProposal(graphicsDevice, scene);
 
             // Disable depth testing to ensure points always draw on top of polygons
             graphicsDevice.DepthStencilState = DepthStencilState.None;

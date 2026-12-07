@@ -725,14 +725,17 @@ namespace WebAnnotation.UI.Commands.Segmentation
         }
 
         /// <inheritdoc />
+        /// <summary>The paint goes above the proposal's fill, so the user's own strokes stay visible next to the outline that came back.</summary>
+        protected override void DrawAboveProposal(GraphicsDevice graphicsDevice, VikingXNA.Scene scene) =>
+            overlayView?.Draw(graphicsDevice, scene, OverlayStyle.Alpha);
+
         public override void OnDraw(GraphicsDevice graphicsDevice, VikingXNA.Scene scene, BasicEffect basicEffect)
         {
             if (IsFinished)
                 return;
 
             UploadChangedPaint(graphicsDevice);
-            overlayView?.Draw(graphicsDevice, scene, OverlayStyle.Alpha);
-            base.OnDraw(graphicsDevice, scene, basicEffect);
+            base.OnDraw(graphicsDevice, scene, basicEffect); // the paint is drawn in DrawAboveProposal
 
             DepthStencilState previousDepth = graphicsDevice.DepthStencilState;
             graphicsDevice.DepthStencilState = DepthStencilState.None;
