@@ -4,8 +4,8 @@
 # It keeps one certificate lineage (TLS_CERT_NAME) covering TLS_HOSTNAMES and publishes it to
 #   /certs/${TLS_CERT_NAME}/{fullchain.pem,privkey.pem,cert.pem,chain.pem,cert.pfx,.renewed-at}
 # (/certs is the host's DOCKER_CERTS_DIR). When the published files change it restarts every
-# container labelled viking.tls-reload=true through the Docker socket, because the services read
-# their PEM files only at start.
+# container labelled viking.tls-reload=true through the Docker socket, because most services read
+# their PEM files only at start (viking-proxy reads them per handshake and carries no label).
 #
 # TLS_MODE
 #   letsencrypt  HTTP-01 through the webroot /var/www/certbot, which viking-proxy serves on port 80.
