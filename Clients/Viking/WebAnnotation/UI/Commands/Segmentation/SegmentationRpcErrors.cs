@@ -33,6 +33,8 @@ namespace WebAnnotation.UI.Commands.Segmentation
             {
                 // Everything after DNS (no route at the proxy, unknown container, refused port, wrong certificate)
                 // arrives as Unavailable "failed to connect to all addresses"; the raw status stays in the trace log.
+                // A name that doesn't resolve is a DNS record to fix, not a proxy route.
+                StatusCode.Unavailable when IsDnsFailure(detail) => DnsFailureMessage(endpoint),
                 StatusCode.Unavailable => UnavailableMessage(endpoint),
                 StatusCode.DeadlineExceeded =>
                     "the segmentation request timed out; try again" + suffix,
@@ -56,6 +58,25 @@ namespace WebAnnotation.UI.Commands.Segmentation
             return name.Length == 0
                 ? "the segmentation service didn't answer; ask the operator to check its proxy route"
                 : $"the segmentation service {name} didn't answer; ask the operator to check the proxy route for {name}";
+        }
+
+        /// <summary>
+        /// Grpc.Core says "DNS resolution failed"; Grpc.Net.Client passes on the socket error ("No such host is known" on
+        /// Windows, "Name or service not known" on Linux).
+        /// </summary>
+        private static bool IsDnsFailure(string detail) =>
+            detail.IndexOf("DNS resolution failed", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            detail.IndexOf("No such host is known", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            detail.IndexOf("Name or service not known", StringComparison.OrdinalIgnoreCase) >= 0;
+
+        /// <summary>The service's host name does not resolve: name the host and point at its DNS record.</summary>
+        public static string DnsFailureMessage(string? endpoint)
+        {
+            // DNS resolves the host alone, so drop a ":port" ("seg.example.org:8443" -> "seg.example.org").
+            string host = System.Text.RegularExpressions.Regex.Replace(ServiceName(endpoint), @":\d+$", string.Empty);
+            return host.Length == 0
+                ? "the segmentation service's name doesn't resolve; ask the operator to check its DNS record"
+                : $"the name {host} doesn't resolve; ask the operator to check its DNS record";
         }
 
         private static string ServiceName(string? endpoint)
