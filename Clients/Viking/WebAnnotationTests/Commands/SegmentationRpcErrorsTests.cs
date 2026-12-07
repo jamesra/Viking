@@ -53,6 +53,23 @@ namespace WebAnnotationTests.Commands
                 text);
         }
 
+        /// <summary>A name that doesn't resolve points at DNS, not the proxy route (Docs RC).</summary>
+        [TestMethod]
+        public void DnsFailureNamesTheHostAndItsDnsRecord()
+        {
+            Assert.AreEqual(
+                "the name seg-rc1.example.org doesn't resolve; ask the operator to check its DNS record",
+                SegmentationRpcErrors.Describe(
+                    Failure(StatusCode.Unavailable, "DNS resolution failed for service: seg-rc1.example.org:8443"),
+                    "https://seg-rc1.example.org:8443/"));
+            Assert.AreEqual(
+                "the segmentation service's name doesn't resolve; ask the operator to check its DNS record",
+                SegmentationRpcErrors.Describe(Failure(StatusCode.Unavailable, "dns resolution failed")));
+            StringAssert.StartsWith(
+                SegmentationRpcErrors.Describe(Failure(StatusCode.Unavailable, "Error connecting to subchannel. (No such host is known. (seg:443))"), "seg:443"),
+                "the name seg doesn't resolve");
+        }
+
         [TestMethod]
         public void UnavailableWithoutAnEndpointStillSaysWhatToCheck()
         {
