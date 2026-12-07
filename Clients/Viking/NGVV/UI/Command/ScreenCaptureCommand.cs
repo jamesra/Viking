@@ -30,7 +30,7 @@ namespace Viking.UI.Commands
                     MyRect = form.Rect;
 
                     double Downsample = form.Downsample;
-                    _ = ExportImageReportingErrorsAsync(form.Filename, MyRect, Parent.Section.Number, Downsample, form.IncludeOverlays, form.ScaleBar);
+                    _ = ExportImageReportingErrorsAsync(form.Filename, MyRect, Parent.Section.Number, Downsample, form.IncludeOverlays, form.ScaleBar, form.SingleImage);
                 }
             }
 
@@ -42,11 +42,11 @@ namespace Viking.UI.Commands
         /// instead of leaving it in an unobserved task.
         /// </summary>
         private async Task ExportImageReportingErrorsAsync(string filename, Geometry.Rectangle rect, int z, double downsample, bool includeOverlays,
-            Viking.Common.CaptureScaleBarOptions scaleBar)
+            Viking.Common.CaptureScaleBarOptions scaleBar, bool singleImage)
         {
             try
             {
-                await Parent.ExportImage(filename, rect, z, downsample, includeOverlays, scaleBar);
+                await Parent.ExportImage(filename, rect, z, downsample, includeOverlays, scaleBar, singleImage);
             }
             catch (Exception ex)
             {

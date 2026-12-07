@@ -1311,10 +1311,14 @@ namespace Viking.UI.Controls
             graphicsDeviceService?.GraphicsDevice?.GraphicsProfile == GraphicsProfile.HiDef ? 4096 : 2048;
 
         /// <summary>
-        /// Exports the volume-space rectangle <paramref name="MyRect"/> of section <paramref name="Z"/> as PNG tiles next to
-        /// <paramref name="Filename"/>, rendered with <see cref="Viking.Common.FrameExportPlan"/>: one tile when the frame fits, otherwise a grid
-        /// whose tile size is capped at 4096 pixels on HiDef devices and 2048 otherwise. The image takes exactly the typed name (a grid's
-        /// tiles add _r&lt;row&gt;c&lt;column&gt;), and <c>name.txt</c> beside it describes where it came from (<see cref="CaptureFiles"/>). A tile whose file already exists is rendered again and replaced. At most two tiles render and
+        /// Exports the volume-space rectangle <paramref name="MyRect"/> of section <paramref name="Z"/> as an image named
+        /// <paramref name="Filename"/> (PNG, or TIFF for .tif/.tiff), rendered with <see cref="Viking.Common.FrameExportPlan"/>: one tile when the
+        /// frame fits, otherwise a grid whose tile size is capped at 4096 pixels on HiDef devices and 2048 otherwise. A grid is stitched into
+        /// one image when it fits <see cref="CaptureFiles.SingleImageMaxPixels"/> or <paramref name="SingleImage"/> is set
+        /// (<see cref="CaptureFiles.WritesSingleImage"/>): its tiles are spooled to disk (<see cref="CaptureTileSpool"/>) and written by
+        /// <see cref="TiledTiffWriter"/> or <see cref="StreamingPngWriter"/>, so memory stays bounded. Otherwise each tile is its own file,
+        /// _r&lt;row&gt;c&lt;column&gt; added to the name. <c>name.txt</c> beside it describes where it came from (<see cref="CaptureFiles"/>).
+        /// A file that already exists is rendered again and replaced. At most two tiles render and
         /// save at a time. Leaves the viewer on section <paramref name="Z"/>, as <see cref="RenderSceneToTexture"/> switches it per tile;
         /// the frame capture export, its caller, restores the viewed section once all frames are written.
         /// </summary>
@@ -1324,20 +1328,27 @@ namespace Viking.UI.Controls
         /// <param name="Downsample">Volume-space pixels per output pixel.</param>
         /// <param name="IncludeOverlays">True to draw annotation overlays on each tile (never the viewer's per-tile scale bar).</param>
         /// <param name="ScaleBar">Where the whole image's scale bar goes; see <see cref="CaptureScaleBarOptions"/>.</param>
+        /// <param name="SingleImage">"Save as a single image", offered when the capture is larger than <see cref="CaptureFiles.SingleImageMaxPixels"/>.</param>
         public async Task ExportImage(string Filename, Geometry.Rectangle MyRect, int Z, double Downsample, bool IncludeOverlays,
-            CaptureScaleBarOptions ScaleBar = CaptureScaleBarOptions.None)
+            CaptureScaleBarOptions ScaleBar = CaptureScaleBarOptions.None, bool SingleImage = false)
         {
             Debug.Assert(MyRect.Left < MyRect.Right);
             Debug.Assert(MyRect.Bottom < MyRect.Top);
 
             int TileCaptureMaxSize = Device.Adapter.IsProfileSupported(GraphicsProfile.HiDef) ? 4096 : 2048;
             FrameExportPlan plan = new(MyRect.Center.X, MyRect.Center.Y, MyRect.Width, MyRect.Height, Downsample, TileCaptureMaxSize);
+            bool singleImage = CaptureFiles.WritesSingleImage(plan, SingleImage);
+            System.Drawing.Imaging.ImageFormat tileFormat = CaptureFiles.IsTiff(Filename)
+                ? System.Drawing.Imaging.ImageFormat.Tiff
+                : System.Drawing.Imaging.ImageFormat.Png;
+            (double Length, string Unit)? volumePixelSize = State.VolumePixelSize?.Invoke();
 
             Camera camera = new()
             {
                 Downsample = Downsample
             };
 
+            using CaptureTileSpool? spool = singleImage && (plan.NumTilesX > 1 || plan.NumTilesY > 1) ? new CaptureTileSpool(Filename, plan) : null;
             List<Task> listTasks = [];
             int MaxActiveExports = 2;
             string? bottomRightFile = null;
@@ -1361,8 +1372,16 @@ namespace Viking.UI.Controls
                         if (iCol == plan.NumTilesX - 1 && iRow == 0)
                             bottomRightFile = tile_filename; // row 0 is the lowest Y, the bottom of the image
 
+                        int col = iCol, row = iRow;
                         listTasks.Add(RenderSceneToTexture(TileScene, (float)X, (float)Y, Z, IncludeOverlays, false, CancellationToken.None, drawScaleBarOverlay: false).ThenAsync(
-                            texture => texture.SaveAsync(tile_filename, System.Drawing.Imaging.ImageFormat.Png)));
+                            texture =>
+                            {
+                                if (spool is null)
+                                    return texture.SaveAsync(tile_filename, tileFormat);
+
+                                byte[] bgra = texture.ToRgbBytes();
+                                return Task.Run(() => spool.WriteTile(col, row, bgra));
+                            }));
 
                         await TaskChaining.DrainToAsync(listTasks, MaxActiveExports);
 
@@ -1376,20 +1395,35 @@ namespace Viking.UI.Controls
             }
 
             if (ScaleBar != CaptureScaleBarOptions.None)
-                AddScaleBar(Filename, bottomRightFile, plan, Downsample, ScaleBar);
+                AddScaleBar(Filename, bottomRightFile, spool, plan, Downsample, ScaleBar, tileFormat);
+
+            if (spool is not null)
+            {
+                string imageFile = CaptureFiles.SingleImageFileName(Filename);
+                double? pixelsPerMetre = CaptureResolution.PixelsPerMetre(volumePixelSize, Downsample);
+                bool tiff = CaptureFiles.IsTiff(Filename);
+                await Task.Run(() =>
+                {
+                    if (tiff)
+                        TiledTiffWriter.Write(imageFile, spool, pixelsPerMetre);
+                    else
+                        StreamingPngWriter.Write(imageFile, spool, pixelsPerMetre);
+                });
+            }
 
             System.IO.File.WriteAllText(CaptureFiles.DescriptionFileName(Filename),
                 CaptureFiles.Description(Filename, plan, MyRect.Center.X, MyRect.Center.Y, MyRect.Width, MyRect.Height, Z, Downsample,
-                    State.VolumePixelSize?.Invoke()));
+                    volumePixelSize, singleImage));
         }
 
         /// <summary>
-        /// Adds the whole image's scale bar after an export: stamped into the lower-right corner of
-        /// <paramref name="bottomRightFile"/>, at the viewer's corner margins (<see cref="ScaleBarCornerFractions"/>) of the whole
-        /// image, and/or saved beside <paramref name="filename"/> as <c>&lt;name&gt;_scalebar.png</c>. Traced and skipped when
-        /// the volume's scale is unknown.
+        /// Adds the whole image's scale bar after an export: stamped into the lower-right corner of the bottom-right tile
+        /// (<paramref name="bottomRightFile"/>, or that tile in <paramref name="spool"/> when the capture becomes one image), at the
+        /// viewer's corner margins (<see cref="ScaleBarCornerFractions"/>) of the whole image, and/or saved beside
+        /// <paramref name="filename"/> as <c>&lt;name&gt;_scalebar.png</c>. Traced and skipped when the volume's scale is unknown.
         /// </summary>
-        private static void AddScaleBar(string filename, string? bottomRightFile, FrameExportPlan plan, double downsample, CaptureScaleBarOptions options)
+        private static void AddScaleBar(string filename, string? bottomRightFile, CaptureTileSpool? spool, FrameExportPlan plan, double downsample,
+            CaptureScaleBarOptions options, System.Drawing.Imaging.ImageFormat tileFormat)
         {
             using System.Drawing.Bitmap? bar = State.CaptureScaleBar?.Invoke(plan.FinalImageWidth, plan.FinalImageHeight, downsample);
             if (bar is null)
@@ -1405,21 +1439,36 @@ namespace Viking.UI.Controls
                 bar.Save(barFile, System.Drawing.Imaging.ImageFormat.Png);
             }
 
-            if (options.HasFlag(CaptureScaleBarOptions.OnImage) && bottomRightFile is not null)
+            if (!options.HasFlag(CaptureScaleBarOptions.OnImage))
+                return;
+
+            if (spool is not null)
+            {
+                spool.UpdateTile(plan.NumTilesX - 1, 0, bytes =>
+                {
+                    using System.Drawing.Bitmap tile = bytes.ToBmp(plan.CapturedTileSizeX, plan.CapturedTileSizeY);
+                    StampScaleBar(tile, bar, plan);
+                    return tile.ToBgraBytes();
+                });
+            }
+            else if (bottomRightFile is not null)
             {
                 // Read into memory first: a Bitmap opened from a file keeps it locked, and the file is overwritten here.
                 using System.IO.MemoryStream stream = new(System.IO.File.ReadAllBytes(bottomRightFile));
                 using System.Drawing.Image saved = System.Drawing.Image.FromStream(stream);
                 using System.Drawing.Bitmap tile = new(saved);
-                using (System.Drawing.Graphics g = System.Drawing.Graphics.FromImage(tile))
-                {
-                    int x = (int)Math.Round(tile.Width - (plan.FinalImageWidth * ScaleBarCornerFractions.X) - bar.Width);
-                    int y = (int)Math.Round(tile.Height - (plan.FinalImageHeight * ScaleBarCornerFractions.Y) - bar.Height);
-                    g.DrawImage(bar, Math.Max(0, x), Math.Max(0, y), bar.Width, bar.Height);
-                }
-
-                tile.Save(bottomRightFile, System.Drawing.Imaging.ImageFormat.Png);
+                StampScaleBar(tile, bar, plan);
+                tile.Save(bottomRightFile, tileFormat);
             }
+        }
+
+        /// <summary>Draws <paramref name="bar"/> into the bottom-right tile of <paramref name="plan"/> at the whole image's corner margins.</summary>
+        private static void StampScaleBar(System.Drawing.Bitmap tile, System.Drawing.Bitmap bar, FrameExportPlan plan)
+        {
+            using System.Drawing.Graphics g = System.Drawing.Graphics.FromImage(tile);
+            int x = (int)Math.Round(tile.Width - (plan.FinalImageWidth * ScaleBarCornerFractions.X) - bar.Width);
+            int y = (int)Math.Round(tile.Height - (plan.FinalImageHeight * ScaleBarCornerFractions.Y) - bar.Height);
+            g.DrawImage(bar, Math.Max(0, x), Math.Max(0, y), bar.Width, bar.Height);
         }
 
         /// <summary>A captured figure's scale-bar margins from its right and bottom edges, as fractions of the image (the viewer's).</summary>

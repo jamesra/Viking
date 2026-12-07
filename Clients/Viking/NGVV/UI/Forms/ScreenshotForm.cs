@@ -79,7 +79,19 @@ namespace Viking.UI.Forms
             //The viewer zooms in past 1:1, so the box must show downsamples below 1 down to the viewer's own minimum
             this.numDownsample.Minimum = (decimal)ViewerMagnificationSteps.MinDownsample;
             this.numDownsample.DecimalPlaces = 2;
+
+            this.numWidth.ValueChanged += (_, _) => UpdateSingleImageChoice();
+            this.numHeight.ValueChanged += (_, _) => UpdateSingleImageChoice();
         }
+
+        /// <summary>
+        /// "Save as a single image" (review q000961): set by OK. Shown only when the capture is larger than
+        /// <see cref="Viking.Common.CaptureFiles.SingleImageMaxPixels"/>; smaller captures are always one image.
+        /// </summary>
+        public bool SingleImage = false;
+
+        private void UpdateSingleImageChoice() =>
+            this.checkSingleImage.Visible = Viking.Common.CaptureFiles.OffersSingleImageChoice((int)this.numWidth.Value, (int)this.numHeight.Value);
 
         private void ScreenshotForm_Load(object sender, EventArgs e)
         {
@@ -94,6 +106,7 @@ namespace Viking.UI.Forms
             this.textFilename.Text = ScreenshotForm.LastFileNamePrefix + "_" + ScreenshotForm.NextCaptureNumber.ToString("d03") + ".png";
 
             UpdateDownsampleControls();
+            UpdateSingleImageChoice();
             this.Update();
         }
 
@@ -139,6 +152,7 @@ namespace Viking.UI.Forms
 
             ScreenshotForm.LastDownsampleValue = this.Downsample;
             this.IncludeOverlays = this.checkOverlays.Checked;
+            this.SingleImage = this.checkSingleImage.Visible && this.checkSingleImage.Checked;
             this.ScaleBar = (this.checkScaleBar.Checked ? Viking.Common.CaptureScaleBarOptions.OnImage : Viking.Common.CaptureScaleBarOptions.None)
                           | (this.checkScaleBarFile.Checked ? Viking.Common.CaptureScaleBarOptions.SeparateFile : Viking.Common.CaptureScaleBarOptions.None);
 
@@ -164,7 +178,8 @@ namespace Viking.UI.Forms
             browserDlg.FileName = this.textFilename.Text;
             browserDlg.Title = "Choose screenshot file name";
             browserDlg.OverwritePrompt = true;
-            browserDlg.Filter = "Portable Network Graphic|*.png";
+            browserDlg.Filter = "Portable Network Graphic|*.png|TIFF (tiled, for very large images)|*.tif;*.tiff";
+            browserDlg.FilterIndex = Viking.Common.CaptureFiles.IsTiff(this.textFilename.Text) ? 2 : 1;
             browserDlg.DefaultExt = "png";
             browserDlg.AddExtension = true;
             browserDlg.AutoUpgradeEnabled = true;

@@ -34,6 +34,7 @@
     <NuGetTargetMoniker>.NETCoreApp,Version=v9.0</NuGetTargetMoniker>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="BitMiracle.LibTiff.NET" Version="2.4.660" />
     <PackageReference Include="Grpc.Core" Version="2.38.0" />
     <PackageReference Include="MathNet.Numerics" Version="5.0.0" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="8.0.0" />

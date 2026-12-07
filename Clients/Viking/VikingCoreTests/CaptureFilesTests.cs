@@ -29,7 +29,7 @@ namespace VikingCoreTests
         public void DescriptionGivesVolumeSizeImageSizeAndPixelSize()
         {
             FrameExportPlan plan = new(64000, 66240, 24512, 14416, 16, 4096);
-            string text = CaptureFiles.Description(@"C:\figs\figure1.png", plan, 64000, 66240, 24512, 14416, 184, 16, (2.18, "nm"));
+            string text = CaptureFiles.Description(@"C:\figs\figure1.png", plan, 64000, 66240, 24512, 14416, 184, 16, (2.18, "nm"), singleImage: false);
             StringAssert.Contains(text, "Section (Z):\t184");
             StringAssert.Contains(text, "Center X, Y (volume pixels):\t64000, 66240");
             StringAssert.Contains(text, "Width, Height (volume pixels):\t24512, 14416");
@@ -38,8 +38,45 @@ namespace VikingCoreTests
         }
 
         [TestMethod]
+        public void CapturesUpTo16kAreOneImage()
+        {
+            FrameExportPlan grid = new(0, 0, 16000, 9000, 1, 4096);
+            Assert.IsTrue(grid.NumTilesX > 1);
+            Assert.IsFalse(CaptureFiles.OffersSingleImageChoice(grid.FinalImageWidth, grid.FinalImageHeight));
+            Assert.IsTrue(CaptureFiles.WritesSingleImage(grid, singleImageRequested: false));
+        }
+
+        [TestMethod]
+        public void LargerCapturesAreTilesUnlessAsked()
+        {
+            FrameExportPlan large = new(0, 0, 40000, 1000, 1, 4096);
+            Assert.IsTrue(CaptureFiles.OffersSingleImageChoice(large.FinalImageWidth, large.FinalImageHeight));
+            Assert.IsFalse(CaptureFiles.WritesSingleImage(large, singleImageRequested: false));
+            Assert.IsTrue(CaptureFiles.WritesSingleImage(large, singleImageRequested: true));
+        }
+
+        [TestMethod]
+        public void TiffNamesKeepTheirExtensionOtherNamesArePng()
+        {
+            Assert.AreEqual(System.IO.Path.Combine(@"C:\figs", "big.tif"), CaptureFiles.SingleImageFileName(@"C:\figs\big.tif"));
+            Assert.AreEqual(System.IO.Path.Combine(@"C:\figs", "big.TIFF"), CaptureFiles.SingleImageFileName(@"C:\figs\big.TIFF"));
+            Assert.AreEqual(System.IO.Path.Combine(@"C:\figs", "big.png"), CaptureFiles.SingleImageFileName(@"C:\figs\big.jpg"));
+
+            FrameExportPlan large = new(0, 0, 40000, 1000, 1, 4096);
+            Assert.AreEqual(System.IO.Path.Combine(@"C:\figs", "big_r1c1.tif"), CaptureFiles.TileFileName(@"C:\figs\big.tif", large, 0, 0));
+        }
+
+        [TestMethod]
+        public void DescriptionNamesTheSingleImageOrTheTiles()
+        {
+            FrameExportPlan large = new(0, 0, 40000, 1000, 1, 4096);
+            StringAssert.Contains(CaptureFiles.Description("big.tif", large, 0, 0, 40000, 1000, 1, 1, null, singleImage: true), "Image:\tbig.tif\r\n");
+            StringAssert.Contains(CaptureFiles.Description("big.tif", large, 0, 0, 40000, 1000, 1, 1, null, singleImage: false), "Image:\tbig_r<row>c<column>.tif (");
+        }
+
+        [TestMethod]
         public void DescriptionSaysWhenTheScaleIsUnknown() =>
-            StringAssert.Contains(CaptureFiles.Description("figure1.png", new FrameExportPlan(0, 0, 100, 100, 1, 4096), 0, 0, 100, 100, 1, 1, null),
+            StringAssert.Contains(CaptureFiles.Description("figure1.png", new FrameExportPlan(0, 0, 100, 100, 1, 4096), 0, 0, 100, 100, 1, 1, null, singleImage: true),
                 "unknown (the volume has no scale)");
     }
 }

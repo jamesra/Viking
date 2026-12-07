@@ -119,6 +119,24 @@ namespace Viking.Common
         /// <returns></returns>
         public static Task<Bitmap> ToBmpAsync(this byte[] textureData, int width, int height) => Task.Run(() => ToBmp(textureData, width, height));
 
+        /// <summary>The pixels of <paramref name="bmp"/> as 32-bit BGRA bytes, rows top first: the inverse of <see cref="ToBmp(byte[], int, int)"/>.</summary>
+        public static byte[] ToBgraBytes(this Bitmap bmp)
+        {
+            byte[] data = new byte[bmp.Width * bmp.Height * 4];
+            BitmapData locked = bmp.LockBits(new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadOnly, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            try
+            {
+                for (int row = 0; row < bmp.Height; row++)
+                    System.Runtime.InteropServices.Marshal.Copy(locked.Scan0 + (locked.Stride * row), data, row * 4 * bmp.Width, 4 * bmp.Width);
+            }
+            finally
+            {
+                bmp.UnlockBits(locked);
+            }
+
+            return data;
+        }
+
         /// <summary>
         /// Save ARGB bytes to a bitmap file
         /// </summary>

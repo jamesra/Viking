@@ -53,6 +53,7 @@
             this.checkScaleBar = new System.Windows.Forms.CheckBox();
             this.checkScaleBarFile = new System.Windows.Forms.CheckBox();
             this.labelExistingFiles = new System.Windows.Forms.Label();
+            this.checkSingleImage = new System.Windows.Forms.CheckBox();
             this.groupPosition.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.numHeight)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.numWidth)).BeginInit();
@@ -228,7 +229,7 @@
             // btnOK
             // 
             this.btnOK.DialogResult = System.Windows.Forms.DialogResult.OK;
-            this.btnOK.Location = new System.Drawing.Point(33, 590);
+            this.btnOK.Location = new System.Drawing.Point(33, 625);
             this.btnOK.Margin = new System.Windows.Forms.Padding(4, 5, 4, 5);
             this.btnOK.Name = "btnOK";
             this.btnOK.Size = new System.Drawing.Size(148, 37);
@@ -240,7 +241,7 @@
             // btnCancel
             // 
             this.btnCancel.DialogResult = System.Windows.Forms.DialogResult.Cancel;
-            this.btnCancel.Location = new System.Drawing.Point(206, 590);
+            this.btnCancel.Location = new System.Drawing.Point(206, 625);
             this.btnCancel.Margin = new System.Windows.Forms.Padding(4, 5, 4, 5);
             this.btnCancel.Name = "btnCancel";
             this.btnCancel.Size = new System.Drawing.Size(148, 38);
@@ -358,20 +359,33 @@
             // labelExistingFiles
             // 
             this.labelExistingFiles.AutoSize = true;
-            this.labelExistingFiles.Location = new System.Drawing.Point(22, 520);
+            this.labelExistingFiles.Location = new System.Drawing.Point(22, 555);
             this.labelExistingFiles.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             this.labelExistingFiles.MaximumSize = new System.Drawing.Size(336, 0);
             this.labelExistingFiles.Name = "labelExistingFiles";
             this.labelExistingFiles.Size = new System.Drawing.Size(336, 60);
             this.labelExistingFiles.TabIndex = 28;
             this.labelExistingFiles.Text = "Image files already in the folder are reused, not re-rendered. To re-render, choose a new or empty folder.";
+            //
+            // checkSingleImage
+            //
+            this.checkSingleImage.AutoSize = true;
+            this.checkSingleImage.Location = new System.Drawing.Point(22, 520);
+            this.checkSingleImage.Margin = new System.Windows.Forms.Padding(4, 5, 4, 5);
+            this.checkSingleImage.Name = "checkSingleImage";
+            this.checkSingleImage.Size = new System.Drawing.Size(330, 24);
+            this.checkSingleImage.TabIndex = 29;
+            this.checkSingleImage.Text = "Save as a single image";
+            this.checkSingleImage.UseVisualStyleBackColor = true;
+            this.checkSingleImage.Visible = false;
             // 
             // ScreenshotForm
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(9F, 20F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.CancelButton = this.btnCancel;
-            this.ClientSize = new System.Drawing.Size(380, 648);
+            this.ClientSize = new System.Drawing.Size(380, 683);
+            this.Controls.Add(this.checkSingleImage);
             this.Controls.Add(this.labelExistingFiles);
             this.Controls.Add(this.textFolder);
             this.Controls.Add(this.labelFolder);
@@ -431,5 +445,6 @@
         private System.Windows.Forms.TextBox textFolder;
         private System.Windows.Forms.Label labelFolder;
         private System.Windows.Forms.Label labelExistingFiles;
+        private System.Windows.Forms.CheckBox checkSingleImage;
     }
 }
