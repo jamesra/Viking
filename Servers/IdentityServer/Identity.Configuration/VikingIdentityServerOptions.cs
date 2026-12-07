@@ -54,11 +54,29 @@ namespace Viking.Identity.Server
         /// <summary>Same for "sam2-gallery-sem" (https://sem.gallery.codepharm.net).</summary>
         public string GallerySemClientSecret { get; set; } = string.Empty;
 
-        /// <summary>Redirect URIs accepted for the sam2-gallery-tem authorization code flow.</summary>
-        public string[] GalleryTemRedirectUris { get; set; } = new[] { "https://tem.gallery.codepharm.net/callback" };
+        /// <summary>
+        /// Redirect URIs accepted for the sam2-gallery-tem authorization code flow; empty means
+        /// <see cref="DefaultGalleryTemRedirectUris"/> (read it through <see cref="GalleryTemRedirectUrisOrDefault"/>).
+        /// The redirect URI lists start empty because configuration binding appends to an array it finds filled: a
+        /// default here would stay accepted next to every configured URI and could never be removed.
+        /// </summary>
+        public string[] GalleryTemRedirectUris { get; set; } = Array.Empty<string>();
 
-        /// <summary>Redirect URIs accepted for the sam2-gallery-sem authorization code flow.</summary>
-        public string[] GallerySemRedirectUris { get; set; } = new[] { "https://sem.gallery.codepharm.net/callback" };
+        /// <summary>Redirect URIs accepted for the sam2-gallery-sem authorization code flow; empty means the default.</summary>
+        public string[] GallerySemRedirectUris { get; set; } = Array.Empty<string>();
+
+        public static readonly string[] DefaultGalleryTemRedirectUris = { "https://tem.gallery.codepharm.net/callback" };
+        public static readonly string[] DefaultGallerySemRedirectUris = { "https://sem.gallery.codepharm.net/callback" };
+
+        public string[] GalleryTemRedirectUrisOrDefault() => OrDefault(GalleryTemRedirectUris, DefaultGalleryTemRedirectUris);
+        public string[] GallerySemRedirectUrisOrDefault() => OrDefault(GallerySemRedirectUris, DefaultGallerySemRedirectUris);
+
+        /// <summary>The configured URIs (blank entries dropped), or the defaults when none are configured.</summary>
+        private static string[] OrDefault(string[] configured, string[] defaults)
+        {
+            var set = configured?.Where(u => !string.IsNullOrWhiteSpace(u)).ToArray() ?? Array.Empty<string>();
+            return set.Length > 0 ? set : defaults;
+        }
 
         /// <summary>
         /// Confidential secret for the "review-kit" browser client (the review site, authorization code flow with
@@ -88,19 +106,24 @@ namespace Viking.Identity.Server
         /// </summary>
         public string ReviewKitAgentBuild2Secret { get; set; } = string.Empty;
 
-        /// <summary>Redirect URIs accepted for the sbfsem-tools authorization code flow.</summary>
-        public string[] SbfsemToolsRedirectUris { get; set; } = new[]
+        /// <summary>Redirect URIs accepted for the sbfsem-tools authorization code flow; empty means the default.</summary>
+        public string[] SbfsemToolsRedirectUris { get; set; } = Array.Empty<string>();
+
+        /// <summary>Post logout redirect URIs accepted for the sbfsem-tools client; empty means the default.</summary>
+        public string[] SbfsemToolsPostLogoutRedirectUris { get; set; } = Array.Empty<string>();
+
+        public static readonly string[] DefaultSbfsemToolsRedirectUris =
         {
             "https://sbfsem-tools.com/auth/callback",
             "http://localhost:8765/auth/callback",
             "http://127.0.0.1:8765/auth/callback"
         };
 
-        /// <summary>Post logout redirect URIs accepted for the sbfsem-tools client.</summary>
-        public string[] SbfsemToolsPostLogoutRedirectUris { get; set; } = new[]
-        {
-            "https://sbfsem-tools.com/"
-        };
+        public static readonly string[] DefaultSbfsemToolsPostLogoutRedirectUris = { "https://sbfsem-tools.com/" };
+
+        public string[] SbfsemToolsRedirectUrisOrDefault() => OrDefault(SbfsemToolsRedirectUris, DefaultSbfsemToolsRedirectUris);
+        public string[] SbfsemToolsPostLogoutRedirectUrisOrDefault() =>
+            OrDefault(SbfsemToolsPostLogoutRedirectUris, DefaultSbfsemToolsPostLogoutRedirectUris);
 
         public string Authority { get; set; }
 

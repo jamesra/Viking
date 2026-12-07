@@ -167,7 +167,7 @@ namespace Viking.Identity
                     RequirePkce = false,
                     RequireConsent = false,
                     ClientSecrets = { clientSecret },
-                    RedirectUris = (isTem ? _options.GalleryTemRedirectUris : _options.GallerySemRedirectUris) ?? Array.Empty<string>(),
+                    RedirectUris = isTem ? _options.GalleryTemRedirectUrisOrDefault() : _options.GallerySemRedirectUrisOrDefault(),
                     // Volume scopes are omitted: the Permissions API authorizes on the user, not the scope.
                     AllowedScopes = new List<string>
                     {
@@ -224,8 +224,8 @@ namespace Viking.Identity
                     RequirePkce = true,
                     RequireConsent = false,
                     ClientSecrets = { clientSecret },
-                    RedirectUris = _options.SbfsemToolsRedirectUris ?? Array.Empty<string>(),
-                    PostLogoutRedirectUris = _options.SbfsemToolsPostLogoutRedirectUris ?? Array.Empty<string>(),
+                    RedirectUris = _options.SbfsemToolsRedirectUrisOrDefault(),
+                    PostLogoutRedirectUris = _options.SbfsemToolsPostLogoutRedirectUrisOrDefault(),
                     // Volume scopes are omitted: the Permissions API authorizes on the user, not the scope.
                     AllowedScopes = new List<string>
                     {
