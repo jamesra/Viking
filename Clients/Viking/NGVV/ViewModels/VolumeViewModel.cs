@@ -24,6 +24,9 @@ namespace Viking.ViewModels
         /// <summary>Paths of .stos files whose transform did not load; see <see cref="Volume.StosLoadFailures"/>.</summary>
         public System.Collections.Generic.IReadOnlyList<string> StosLoadFailures => _Volume.StosLoadFailures;
 
+        /// <summary>Sections annotations cannot be saved on because their .stos, or one they register through, did not load; see <see cref="Volume.StosLoadFailedSectionNumbers"/>.</summary>
+        public System.Collections.Generic.IReadOnlyList<int> StosLoadFailedSectionNumbers => _Volume.StosLoadFailedSectionNumbers;
+
         public int? DefaultTileWidth => _Volume.DefaultTileWidth;
 
         public UnitsAndScale.IAxisUnits DefaultXYScale => _Volume.DefaultXYScale;

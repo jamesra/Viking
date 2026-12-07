@@ -82,11 +82,19 @@ namespace Viking
             var stosFailures = UI.State.volume?.StosLoadFailures;
             if (stosFailures is { Count: > 0 })
             {
+                // The failed sections and every section registered through them (Volume.StosLoadFailedSectionNumbers): saves on them are refused.
+                var unsaved = UI.State.volume?.StosLoadFailedSectionNumbers ?? Array.Empty<int>();
                 Trace.WriteLine($"{stosFailures.Count} .stos transforms did not load:" + Environment.NewLine + string.Join(Environment.NewLine, stosFailures));
+                Trace.WriteLine($"Annotations cannot be saved on sections: {string.Join(", ", unsaved)}");
+                const int ListedSections = 30;
+                string sectionList = string.Join(", ", unsaved.Take(ListedSections)) + (unsaved.Count > ListedSections ? $" and {unsaved.Count - ListedSections} more" : "");
                 MessageBox.Show(
                     $"{stosFailures.Count} section transforms (.stos) could not be loaded from the server, so those sections " +
                     "are shown without their transform. The list is in the Viking log. Reopening the volume usually fixes it." + Environment.NewLine + Environment.NewLine +
-                    $"First: {stosFailures[0]}",
+                    $"First: {stosFailures[0]}" + Environment.NewLine + Environment.NewLine +
+                    (unsaved.Count > 0
+                        ? $"Annotations cannot be saved on these sections, which depend on the missing transforms: {sectionList}"
+                        : ""),
                     "Transforms Missing", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
 

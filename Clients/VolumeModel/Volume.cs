@@ -1039,6 +1039,51 @@ namespace Viking.VolumeModel
                 failed.Add((transformGroup, mappedSection));
         }
 
+        /// <summary>
+        /// Every section that is <see cref="StosLoadFailed"/> in any transform group, sorted: the sections whose .stos failed and
+        /// those registered through them (<see cref="RecordStosChainFailures"/>). Annotations on them cannot be saved.
+        /// </summary>
+        public IReadOnlyList<int> StosLoadFailedSectionNumbers
+        {
+            get
+            {
+                var failed = StosLoadFailedSections;
+                lock (failed)
+                    return failed.Select(f => f.MappedSection).Distinct().OrderBy(s => s).ToArray();
+            }
+        }
+
+        /// <summary>
+        /// Extends <see cref="StosLoadFailed"/> from each failed section to every section registered through it. In a chained
+        /// group (RC1, RC2: <c>0003-0002</c>, <c>0002-0001</c>) a section's .stos maps it onto its neighbour, and only the
+        /// composition with the neighbour's own transform places it in the volume. When the neighbour's .stos failed, the
+        /// neighbour has no entry, becomes a root of the registration tree and passes nothing down, so every section below it
+        /// keeps a transform into the neighbour's section space. That is not a volume basis, so those sections are flagged
+        /// too, and saves and Update Volume Positions refuse them as they refuse the failed section. They are still drawn by
+        /// that transform, which keeps them in place against the failed section (drawn by identity).
+        /// </summary>
+        private void RecordStosChainFailures(string transformGroup, RegistrationTree tree)
+        {
+            Queue<int> below = new();
+            foreach (RegistrationTreeNode node in tree.Nodes.Values)
+            {
+                if (StosLoadFailed(transformGroup, node.SectionNumber))
+                    node.Children.ForEach(below.Enqueue);
+            }
+
+            HashSet<int> visited = [];
+            while (below.Count > 0)
+            {
+                int section = below.Dequeue();
+                if (!visited.Add(section))
+                    continue;
+
+                RecordStosLoadFailure(transformGroup, section);
+                if (tree.Nodes.TryGetValue(section, out RegistrationTreeNode node))
+                    node.Children.ForEach(below.Enqueue);
+            }
+        }
+
         private readonly SemaphoreSlim StosTransformLoadSemaphore = new(1);
         private async Task OnStosTransformLoadComplete(ITransform Transform, XElement element, string stosGroupName = null)
         {
@@ -1364,6 +1409,7 @@ namespace Viking.VolumeModel
 
                 //Create a registration chain so we know what order to register the sections in
                 RegistrationTree tree = RegistrationTree.Build(TList, Sections.Keys);
+                RecordStosChainFailures(transformKey, tree);
 
                 int iSectionProgress = 0;
                 //OK, walk the tree, adding from the root nodes down
