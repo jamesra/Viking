@@ -29,8 +29,8 @@ namespace Viking.AU
         [Option('u', "username", Required = false, HelpText = "Username for identity server authentication")]
         public string Username { get; set; } = "Anonymous";
 
-        [Option('p', "password", Required = false, HelpText = "Password")]
-        public string Password { get; set; } = "connectome";
+        [Option('p', "password", Required = false, HelpText = "Password. Prefer the VIKING_PASSWORD environment variable, or leave both out to be asked (hidden); -p is visible in shell history and the process list. Not needed for Anonymous.")]
+        public string Password { get; set; } = null;
 
         [Option("identity-server-url", Required = false, HelpText = "Identity server URL (default https://identity.codepharm.net:5001/)")]
         public string IdentityServerUrl { get; set; } = null;

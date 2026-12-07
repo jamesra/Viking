@@ -280,6 +280,7 @@ namespace Viking.AU
 #endif
             SqlServerTypesLoader.Loader.LoadNativeAssemblies(AppDomain.CurrentDomain.BaseDirectory);
 
+            options.Password = PasswordSource.Resolve(options.Password, options.Username);
             var credentials = new NetworkCredential(options.Username, options.Password);
 
             Console.WriteLine("Loading volume metadata...");
