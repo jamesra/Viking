@@ -34,6 +34,9 @@
       - -Remove stops and removes one project's containers and network (volumes are kept).
 
     Safety contract:
+      - A deployment whose env file names a SQL server or Identity issuer other than the local test ones
+        (annotation-sql, localhost, host.docker.internal, identity-devtest) is refused without -ConfirmProduction,
+        whatever -Environment says.
       - -Environment Production is refused unless -ConfirmProduction is given. It is a plain switch,
         not -Confirm: -Confirm would also make every ShouldProcess step prompt, which throws under
         pwsh -NonInteractive.
@@ -255,6 +258,35 @@ function Read-EnvFileValues([string] $Path) {
         if ($value -and $value -notmatch 'REPLACE_WITH_') { $result[$key] = $value }
     }
     return $result
+}
+
+<#
+.SYNOPSIS
+    Returns why an env file's values reach production (an empty array when they do not).
+.DESCRIPTION
+    Pure. A deployment is production by what it touches, not by -Environment: re-running with an existing env
+    file and the default -Environment Test would otherwise reach a production database unchecked. Test targets are
+    the local SQL (annotation-sql, localhost, 127.0.0.1, host.docker.internal) and the DevTest issuer on those
+    hosts; any other SQL server or Identity issuer counts as production. Only host names are returned, never values.
+#>
+function Get-ProductionTargets($Values) {
+    $localHosts = 'annotation-sql', 'localhost', '127.0.0.1', 'host.docker.internal', 'identity-devtest'
+    $reasons = @()
+    $connection = $Values['ConnectionStrings__AnnotationConnection']
+    if ($connection -and $connection -match '(?i)(?:^|;)\s*(?:Server|Data Source)\s*=\s*(?:tcp:)?([^;,\\]+)') {
+        $sqlHost = $Matches[1].Trim()
+        if ($localHosts -notcontains $sqlHost.ToLowerInvariant()) { $reasons += "SQL server $sqlHost" }
+    }
+    $issuer = $Values['VIKING_IDENTITY_URL']
+    if ($issuer) {
+        $uri = $null
+        if ([Uri]::TryCreate($issuer, [UriKind]::Absolute, [ref]$uri)) {
+            if ($localHosts -notcontains $uri.Host.ToLowerInvariant()) { $reasons += "Identity issuer $($uri.Host)" }
+        }
+        else { $reasons += 'an Identity issuer that is not a URL' }
+    }
+    # Callers wrap the result in @(): no reason yields an empty array, not an array holding one.
+    return $reasons
 }
 
 <#
@@ -571,7 +603,7 @@ if (-not (Test-Path -LiteralPath $envFull)) {
     Write-Host 'Fill in these keys in the env file, then re-run:'
     Get-UnfilledKeys $lines | ForEach-Object { Write-Host "  $_" }
     if ($Environment -ne 'Production') {
-        Write-Host '  VIKING_IDENTITY_URL, IdentityServer__*, VIKING_ANNOTATION_CLIENT_SECRET : point at the real Identity issuer (template defaults are the retired DevTest instance).'
+        Write-Host '  VIKING_IDENTITY_URL, IdentityServer__*, VIKING_ANNOTATION_CLIENT_SECRET : the template defaults are the DevTest test issuer (https://host.docker.internal:5020/); change them for a real one.'
     }
     return
 }
@@ -581,6 +613,14 @@ if ($unfilled.Count -gt 0) {
     Write-Host 'The env file still has placeholders for:'
     $unfilled | ForEach-Object { Write-Host "  $_" }
     throw "Fill in $envFull, then re-run."
+}
+
+# What the env file points at decides, not -Environment: an existing RC1.env re-run with the default Test must
+# still need the acknowledgement.
+$productionTargets = @(Get-ProductionTargets (Read-EnvFileValues $envFull))
+if ($productionTargets.Count -gt 0 -and -not $ConfirmProduction) {
+    throw ("Refusing: $envFull reaches production ($($productionTargets -join ', ')). " +
+        'Re-run with -ConfirmProduction if that is intended.')
 }
 
 $composeVars = Get-ComposeVariables $Port $envFull

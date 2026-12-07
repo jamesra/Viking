@@ -16,6 +16,8 @@
     must print each project's endpoint and health line and call nothing but `compose ls` and `ps`.
     A first run (no env file yet) must take the Identity block from -Environment: Test keeps the
     template's DevTest block, Production lists the identity.codepharm.net introspection client to fill in.
+    An existing env file that names a lab SQL server must be refused under the default -Environment Test unless
+    -ConfirmProduction is given, before any compose call.
 
     The Production guard is tested in a child PowerShell process, with arguments that stop the
     script before docker: -Environment Production without -ConfirmProduction (or with -Remove)
@@ -42,7 +44,7 @@ $helperNames = 'Get-ProjectName', 'Find-FreePort', 'Get-UnfilledKeys', 'Get-Comp
                'Invoke-ComposeService', 'Get-PublishedPort', 'Get-ServicePorts', 'Test-HttpsRoot',
                'Wait-ServiceReady', 'Start-ComposeProject', 'Get-StatusLine',
                'Read-EnvFileValues', 'Get-HostComposeVariables', 'Get-MissingComposeInputs',
-               'Get-TemplateLinesForEnvironment'
+               'Get-TemplateLinesForEnvironment', 'Get-ProductionTargets'
 $helperSource = $ast.FindAll({
         param($node)
         $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $helperNames -contains $node.Name
@@ -144,8 +146,8 @@ function Stop-LoopbackTlsServer($Server) {
 }
 
 Describe 'Deploy-AnnotationGrpc helper loading' {
-    It 'finds all fifteen helpers and all five settings in the script' {
-        @($helperSource).Count | Should Be 15
+    It 'finds all sixteen helpers and all five settings in the script' {
+        @($helperSource).Count | Should Be 16
         @($settingSource).Count | Should Be 5
     }
 }
@@ -245,7 +247,7 @@ Describe 'Deploy-AnnotationGrpc helpers' {
         }
         It 'keeps the template''s DevTest Identity block active for Test' {
             $id = & $activeIdentity @(Get-TemplateLinesForEnvironment $template 'Test')
-            ($id -join "`n") | Should Match ([regex]::Escape('VIKING_IDENTITY_URL=http://host.docker.internal:5020/'))
+            ($id -join "`n") | Should Match ([regex]::Escape('VIKING_IDENTITY_URL=https://host.docker.internal:5020/'))
         }
         It 'makes the template''s identity.codepharm.net block the only active Identity block for Production' {
             $out = @(Get-TemplateLinesForEnvironment $template 'Production')
@@ -279,6 +281,35 @@ Describe 'Deploy-AnnotationGrpc helpers' {
         It 'leaves a line alone when the IdentityServer__ key is not at its start' {
             $midLine = @('Other=1 # VIKING_IDENTITY_URL=https://prod/', 'Note=VIKING_IDENTITY_URL=http://devtest/')
             (@(Get-TemplateLinesForEnvironment $midLine 'Production') -join "`n") | Should BeExactly ($midLine -join "`n")
+        }
+    }
+
+    Context 'Get-ProductionTargets' {
+        It 'returns nothing for the local test SQL and the DevTest issuer' {
+            $values = @{
+                ConnectionStrings__AnnotationConnection = 'Server=annotation-sql,1433;Database=AnnotationTest;User ID=sa'
+                VIKING_IDENTITY_URL                     = 'https://host.docker.internal:5020/'
+            }
+            @(Get-ProductionTargets $values).Count | Should Be 0
+        }
+        It 'flags a lab SQL server even when the issuer is DevTest (an existing RC1.env re-run as Test)' {
+            $values = @{
+                ConnectionStrings__AnnotationConnection = 'Server=192.168.0.110,1433;Database=RC1;User ID=x'
+                VIKING_IDENTITY_URL                     = 'https://localhost:5020/'
+            }
+            @(Get-ProductionTargets $values) | Should Be @('SQL server 192.168.0.110')
+        }
+        It 'flags the production Identity issuer' {
+            $values = @{ VIKING_IDENTITY_URL = 'https://identity.codepharm.net:5001/' }
+            @(Get-ProductionTargets $values) | Should Be @('Identity issuer identity.codepharm.net')
+        }
+        It 'reads Data Source, tcp: and a named instance' {
+            @(Get-ProductionTargets @{ ConnectionStrings__AnnotationConnection = 'Data Source=tcp:sqlhost\INST,1433;' }) |
+                Should Be @('SQL server sqlhost')
+        }
+        It 'never returns a value other than the host name' {
+            $values = @{ ConnectionStrings__AnnotationConnection = 'Server=lab;Password=SuperSecret' }
+            (@(Get-ProductionTargets $values) -join ' ') | Should Not Match 'SuperSecret'
         }
     }
 
@@ -635,9 +666,22 @@ Describe 'Deploy-AnnotationGrpc start step (docker faked)' {
         if ($a -contains 'up') { $global:LASTEXITCODE = 1 }
     }
     $envPath = Join-Path $TestDrive 'Pester.env'
-    Set-Content -LiteralPath $envPath -Value @('ConnectionStrings__AnnotationConnection=Server=s;Database=Pester;Password=x', 'VIKING_IDENTITY_URL=https://identity.example/', 'VIKING_ANNOTATION_CLIENT_SECRET=x')
+    Set-Content -LiteralPath $envPath -Value @('ConnectionStrings__AnnotationConnection=Server=annotation-sql;Database=Pester;Password=x', 'VIKING_IDENTITY_URL=https://host.docker.internal:5020/', 'VIKING_ANNOTATION_CLIENT_SECRET=x')
+    # Same file pointed at a lab SQL server: it reaches production whatever -Environment says.
+    $labEnvPath = Join-Path $TestDrive 'PesterLab.env'
+    Set-Content -LiteralPath $labEnvPath -Value @('ConnectionStrings__AnnotationConnection=Server=192.168.0.110,1433;Database=Pester;Password=x', 'VIKING_IDENTITY_URL=https://host.docker.internal:5020/', 'VIKING_ANNOTATION_CLIENT_SECRET=x')
     $composeCalls = { @($calls | Where-Object { $_.args[0] -eq 'compose' } | ForEach-Object { $_.args[5..($_.args.Count - 1)] -join ' ' }) }
 
+    It 'refuses an env file that reaches production under the default -Environment Test, before any compose call' {
+        $calls.Clear(); $fake.ps = ''
+        { & $scriptPath -Database Pester -EnvFile $labEnvPath -WhatIf 6>$null } | Should Throw 'reaches production (SQL server 192.168.0.110)'
+        @(& $composeCalls).Count | Should Be 0
+    }
+    It 'accepts that env file with -ConfirmProduction' {
+        $calls.Clear(); $fake.ps = ''
+        & $scriptPath -Database Pester -EnvFile $labEnvPath -ConfirmProduction -WhatIf 6>$null
+        @(& $composeCalls).Count | Should Be 1
+    }
     It '-WhatIf checks the configuration and skips up' {
         $calls.Clear(); $fake.ps = ''
         & $scriptPath -Database Pester -EnvFile $envPath -WhatIf 6>$null
@@ -690,7 +734,7 @@ Describe 'Deploy-AnnotationGrpc start step (docker faked)' {
         $out = & $scriptPath -Database Pester -EnvFile $newEnv -WhatIf 6>&1 | Out-String
         $out | Should Match '(?m)^  ConnectionStrings__AnnotationConnection\r?$'
         $out | Should Not Match 'IdentityServer__Client'
-        $out | Should Match ([regex]::Escape('template defaults are the retired DevTest instance'))
+        $out | Should Match ([regex]::Escape('template defaults are the DevTest test'))
         Test-Path -LiteralPath $newEnv | Should Be $false
         @(& $composeCalls).Count | Should Be 0
     }
@@ -711,7 +755,7 @@ Describe 'Deploy-AnnotationGrpc start step (docker faked)' {
         & $scriptPath -Database Pester -Environment Production -ConfirmProduction -EnvFile $newEnv 6>$null
         $written = @(Get-Content -LiteralPath $newEnv)
         @($written | Where-Object { $_ -match '^VIKING_IDENTITY_URL=' }) -join '|' | Should BeExactly 'VIKING_IDENTITY_URL=https://identity.codepharm.net:5001/'
-        @($written | Where-Object { $_ -match '^# VIKING_IDENTITY_URL=http://host\.docker\.internal:5020/$' }).Count | Should Be 1
+        @($written | Where-Object { $_ -match '^# VIKING_IDENTITY_URL=https://host\.docker\.internal:5020/$' }).Count | Should Be 1
         @($written | Where-Object { $_ -match '^ConnectionStrings__AnnotationConnection=.*Database=Pester;' }).Count | Should Be 1
         @(& $composeCalls).Count | Should Be 0
     }

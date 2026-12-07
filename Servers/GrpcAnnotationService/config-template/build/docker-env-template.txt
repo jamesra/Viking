@@ -1,6 +1,5 @@
-# Copy to D:\Docker\Builds\GrpcAnnotationService\.env.Docker and fill in real values.
-# (Renamed to .txt here because .env* is repo-gitignored/blocked; rename back to
-# ".env.Docker" once copied to D:\Docker\Builds\GrpcAnnotationService.)
+# Deploy-AnnotationGrpc.ps1 copies this to D:\Docker\Builds\GrpcAnnotationService\<Database>.env on its first
+# run; fill in the real values there. (Named .txt here because .env* is repo-gitignored/blocked.)
 #
 # These are injected directly as container environment variables (docker-compose
 # `env_file:`), overriding appsettings.json via ASP.NET Core's double-underscore
@@ -30,11 +29,11 @@ ConnectionStrings__AnnotationConnection=Server=annotation-sql,1433;Database=Anno
 # Servers/IdentityServer/DevTest/Config.cs. "host.docker.internal" is used
 # instead of "identity-devtest" so the issuer matches whether the token was
 # requested by a host-side test process (localhost:5020) or validated from
-# inside this container.
-VIKING_IDENTITY_URL=http://host.docker.internal:5020/
+# inside this container. HTTPS only since b16c3b54 (Start-AnnotationTestStack.ps1 starts it).
+VIKING_IDENTITY_URL=https://host.docker.internal:5020/
 IdentityServer__ClientId=grpc-annotation
 VIKING_ANNOTATION_CLIENT_SECRET=DevTestIntrospectionSecret
-IdentityServer__AllowHttpMetadata=true
+IdentityServer__AllowHttpMetadata=false
 
 # Option B: real identity.codepharm.net instance. Needs a confidential client
 # registered there with introspection rights for Viking.Annotation (not the
