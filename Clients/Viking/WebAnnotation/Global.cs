@@ -193,6 +193,7 @@ namespace WebAnnotation
                 CircleView.SmallestRenderedSizeAccessor = () => SmallestRenderedSize;
                 LocationCanvasView.SmallestRenderedSizeAccessor = () => SmallestRenderedSize;
                 VikingXNAGraphics.LabelView.OutlineStyleAccessor = () => LabelOutline;
+                WebAnnotationModel.Objects.StructureObj.ColorBlindPalette = Properties.Settings.Default.ColorBlindCellColors;
             }
 
             private const int MIN_SECTIONS_IN_MEMORY = 1;
@@ -530,6 +531,21 @@ namespace WebAnnotation
                 {
                     Properties.Settings.Default.LocationLinkLabels = value;
                     Properties.Settings.Default.Save();
+                }
+            }
+
+            /// <summary>
+            /// Whether cells are coloured from the colour-blind-safe Okabe-Ito palette (<see cref="WebAnnotationModel.Objects.StructureObj.ColorBlindPalette"/>).
+            /// Off by default; colour-blind modes are pre-approved (James, 2026-12-05).
+            /// </summary>
+            public static bool ColorBlindCellColors
+            {
+                get => Properties.Settings.Default.ColorBlindCellColors;
+                set
+                {
+                    Properties.Settings.Default.ColorBlindCellColors = value;
+                    Properties.Settings.Default.Save();
+                    WebAnnotationModel.Objects.StructureObj.ColorBlindPalette = value;
                 }
             }
 

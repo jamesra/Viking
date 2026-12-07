@@ -370,6 +370,26 @@ namespace WebAnnotation.WPF.Forms
             }
         }
 
+        private bool _colorBlindCellColors;
+        private bool _originalColorBlindCellColors;
+
+        /// <summary>
+        /// Colours cells from the Okabe-Ito palette, whose colours stay distinct for colour-blind readers, instead of one
+        /// colour per cell picked from its ID. Off by default.
+        /// </summary>
+        public bool ColorBlindCellColors
+        {
+            get => _colorBlindCellColors;
+            set
+            {
+                if (_colorBlindCellColors != value)
+                {
+                    _colorBlindCellColors = value;
+                    OnPropertyChanged();
+                }
+            }
+        }
+
         private uint _numClosedCurveInterpolationPointsForDisplay;
         public uint NumClosedCurveInterpolationPointsForDisplay
         {
@@ -1220,8 +1240,10 @@ namespace WebAnnotation.WPF.Forms
             bool labelOutlineWhiteText = false,
             string barrelButton = DefaultBarrelButton,
             double labelRotation = DefaultLabelRotation,
-            AutoPolygonizeShimmerStyle autoPolygonizeShimmerStyle = DefaultAutoPolygonizeShimmerStyle)
+            AutoPolygonizeShimmerStyle autoPolygonizeShimmerStyle = DefaultAutoPolygonizeShimmerStyle,
+            bool colorBlindCellColors = false)
         {
+            _colorBlindCellColors = _originalColorBlindCellColors = colorBlindCellColors;
             _barrelButton = _originalBarrelButton = string.IsNullOrEmpty(barrelButton) ? DefaultBarrelButton : barrelButton;
             _polygonPointOpacity = _originalPolygonPointOpacity = polygonPointOpacity;
             _hidePolygonPointsInPenMode = _originalHidePolygonPointsInPenMode = hidePolygonPointsInPenMode;
@@ -1382,6 +1404,7 @@ namespace WebAnnotation.WPF.Forms
             _originalLocationLinkDrawUnderMarkers = _locationLinkDrawUnderMarkers;
             _originalLocationLinkVisibilityPercent = _locationLinkVisibilityPercent;
             _originalLocationLinkLabels = _locationLinkLabels;
+            _originalColorBlindCellColors = _colorBlindCellColors;
             _originalHideAnnotationSeconds = _hideAnnotationSeconds;
             _originalLabelOutlineEnabled = _labelOutlineEnabled;
             _originalLabelOutlineWhiteText = _labelOutlineWhiteText;
@@ -1438,6 +1461,7 @@ namespace WebAnnotation.WPF.Forms
             _locationLinkDrawUnderMarkers = _originalLocationLinkDrawUnderMarkers;
             _locationLinkVisibilityPercent = _originalLocationLinkVisibilityPercent;
             _locationLinkLabels = _originalLocationLinkLabels;
+            _colorBlindCellColors = _originalColorBlindCellColors;
             _hideAnnotationSeconds = _originalHideAnnotationSeconds;
             _labelOutlineEnabled = _originalLabelOutlineEnabled;
             _labelOutlineWhiteText = _originalLabelOutlineWhiteText;
@@ -1496,6 +1520,7 @@ namespace WebAnnotation.WPF.Forms
             _locationLinkVisibilityPercent = DefaultLocationLinkVisibilityPercent;
             _locationLinkLabels = true;
             _locationLinkDrawUnderMarkers = false;
+            _colorBlindCellColors = false;
             _hideAnnotationSeconds = DefaultHideAnnotationSeconds;
             _labelOutlineEnabled = true;
             _labelOutlineWhiteText = false;

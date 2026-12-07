@@ -54,6 +54,9 @@ namespace WebAnnotationModel.Objects
 
         private uint? _Color;
 
+        /// <summary>The <see cref="PaletteGeneration"/> <see cref="_Color"/> was cached under.</summary>
+        private int _ColorGeneration;
+
         /// <summary>
         /// Per-cell color. Unset values use <see cref="ColorForId"/> so polygons, circles, and segmentation share one hue.
         /// </summary>
@@ -61,19 +64,63 @@ namespace WebAnnotationModel.Objects
         {
             get
             {
-                if (_Color.HasValue == false)
+                if (_Color.HasValue == false || _ColorGeneration != PaletteGeneration)
+                {
                     _Color = ColorForId(ID);
+                    _ColorGeneration = PaletteGeneration;
+                }
 
                 return _Color.Value;
             }
-            set => _Color = value;
+            set
+            {
+                _Color = value;
+                _ColorGeneration = PaletteGeneration;
+            }
+        }
+
+        /// <summary>
+        /// The 7 Okabe-Ito colours (Okabe and Ito 2008, "Color Universal Design") without black, which vanishes on TEM:
+        /// orange, sky blue, bluish green, yellow, blue, vermillion, reddish purple. They stay distinct under the common
+        /// forms of colour blindness.
+        /// </summary>
+        public static readonly IReadOnlyList<uint> OkabeItoColors =
+            [0xFFE69F00, 0xFF56B4E9, 0xFF009E73, 0xFFF0E442, 0xFF0072B2, 0xFFD55E00, 0xFFCC79A7];
+
+        private static bool _ColorBlindPalette;
+
+        /// <summary>Bumped whenever <see cref="ColorBlindPalette"/> changes, so every cached <see cref="Color"/> is recomputed.</summary>
+        private static int PaletteGeneration;
+
+        /// <summary>
+        /// When true, <see cref="ColorForId"/> picks from <see cref="OkabeItoColors"/> (the colour-blind preference, off by
+        /// default). Changing it recolours every loaded structure the next time its colour is read, including a re-rolled
+        /// colour, which is only kept in memory.
+        /// </summary>
+        public static bool ColorBlindPalette
+        {
+            get => _ColorBlindPalette;
+            set
+            {
+                if (_ColorBlindPalette == value)
+                    return;
+                _ColorBlindPalette = value;
+                System.Threading.Interlocked.Increment(ref PaletteGeneration);
+            }
         }
 
         /// <summary>
         /// Packed ARGB for a cell, stable for one structure id. Location views, segmentation, and autoseg call this so a cell and its mask share one hue. The mask forces opaque alpha and a little blue so a zero hash stays visible.
+        /// With <see cref="ColorBlindPalette"/> on, the same hash picks one of the <see cref="OkabeItoColors"/>.
         /// </summary>
-        public static uint ColorForId(long structureId) =>
-            (uint)structureId.ToString().GetHashCode() | 0xFF0707FF;
+        public static uint ColorForId(long structureId)
+        {
+            int hash = structureId.ToString().GetHashCode();
+            if (!ColorBlindPalette)
+                return (uint)hash | 0xFF0707FF;
+
+            return OkabeItoColors[(int)((uint)hash % (uint)OkabeItoColors.Count)];
+        }
 
         /// <summary>
         /// A random opaque packed ARGB color for display. The hue is uniform; saturation and brightness stay high so

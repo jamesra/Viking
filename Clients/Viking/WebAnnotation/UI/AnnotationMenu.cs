@@ -242,7 +242,8 @@ namespace WebAnnotation
                 labelOutlineWhiteText: Global.AnnotationSettings.LabelOutlineWhiteText,
                 barrelButton: Viking.UI.BarrelButtonBinding.Format(Global.AnnotationSettings.BarrelButton),
                 labelRotation: Global.AnnotationSettings.LabelRotation,
-                autoPolygonizeShimmerStyle: Global.AnnotationSettings.AutoPolygonizeShimmerStyle
+                autoPolygonizeShimmerStyle: Global.AnnotationSettings.AutoPolygonizeShimmerStyle,
+                colorBlindCellColors: Global.AnnotationSettings.ColorBlindCellColors
             );
 
             VikingXNA.Scene? scene = AnnotationOverlay.CurrentOverlay?.Parent?.Scene;
@@ -493,6 +494,8 @@ namespace WebAnnotation
                 redraw = true;
             }
 
+            Drawn(nameof(viewModel.ColorBlindCellColors),
+                () => Global.AnnotationSettings.ColorBlindCellColors = viewModel.ColorBlindCellColors);
             Drawn(nameof(viewModel.LocationLinkWaistPixels),
                 () => Global.AnnotationSettings.LocationLinkWaistPixels = viewModel.LocationLinkWaistPixels);
             Drawn(nameof(viewModel.LocationLinkDrawUnderMarkers),
@@ -779,6 +782,7 @@ namespace WebAnnotation
             Global.AnnotationSettings.LocationLinkDrawUnderMarkers = viewModel.LocationLinkDrawUnderMarkers;
             Global.AnnotationSettings.LocationLinkVisibilityPercent = viewModel.LocationLinkVisibilityPercent;
             Global.AnnotationSettings.LocationLinkLabels = viewModel.LocationLinkLabels;
+            Global.AnnotationSettings.ColorBlindCellColors = viewModel.ColorBlindCellColors;
             Global.AnnotationSettings.HideAnnotationSeconds = viewModel.HideAnnotationSeconds;
             Global.AnnotationSettings.LabelOutlineEnabled = viewModel.LabelOutlineEnabled;
             Global.AnnotationSettings.LabelOutlineWhiteText = viewModel.LabelOutlineWhiteText;

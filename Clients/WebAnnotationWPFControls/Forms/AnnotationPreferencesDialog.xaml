@@ -623,6 +623,16 @@
                                    TextWrapping="Wrap"
                                    Text="While the mouse is over a link, shows next to each end the ID of the location at the other end. At the end on the viewed section, an up or down arrow shows whether that location is on a higher or lower section. Sized from the location, so they zoom with the image; left out when too small to read or when the link is too short for both."/>
 
+                        <!-- Colour-blind cell colours -->
+                        <CheckBox IsChecked="{Binding ColorBlindCellColors, Mode=TwoWay}"
+                                  Content="Colour-blind cell colours (Okabe-Ito)"
+                                  VerticalContentAlignment="Center"/>
+                        <TextBlock Margin="10,0,10,10"
+                                   FontSize="10"
+                                   Foreground="Gray"
+                                   TextWrapping="Wrap"
+                                   Text="Colours each cell with one of seven colours that stay easy to tell apart with red-green colour blindness, instead of a colour from the whole range. With only seven colours, two cells side by side can still share one; a cell keeps its colour from session to session either way."/>
+
                         <TextBlock Style="{StaticResource VisualsHeading}" Text="Auto-segmentation"/>
                         <CheckBox Margin="0,10,0,0"
                                   IsChecked="{Binding AutoPolygonizeShimmerEnabled, Mode=TwoWay}"

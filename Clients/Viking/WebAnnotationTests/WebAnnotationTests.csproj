@@ -126,6 +126,7 @@
         <Compile Include="StructureViewModelTagEditTests.cs" />
         <Compile Include="View\LocationCanvasViewCompareToTests.cs" />
     <Compile Include="Commands\StructureColorForIdTests.cs" />
+    <Compile Include="Commands\ColorBlindPaletteTests.cs" />
     <Compile Include="Commands\SegmentationCommandTests.cs" />
     <Compile Include="DialogSmokeTests.cs" />
     <Compile Include="RegionRefreshTimingTests.cs" />
