@@ -16,3 +16,12 @@ services:
 volumes:
   identity-devtest-certs:
     external: true
+
+# Fixed subnet, the same in IdentityServer/DevTest/docker-compose.yml (whichever file starts first creates the
+# network). With 172.17-31 used up, Docker's next default pool is 192.168.0.0/20: on 2026-12-07 this network took
+# it, captured the LAN's SQL Server (192.168.0.110) inside Docker, and took the live Identity down.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.213.0.0/24
