@@ -372,7 +372,7 @@ namespace WebAnnotation
                                                                             return;
                                                                         }
 
-                                                                        // A move that would overlap another structure of the same type asks before the overlap is cut off.
+                                                                        // A move that would overlap another structure asks before the overlap is cut off.
                                                                         if (!OutlineOverlapClip.ClipBeforeSave(loc, Parent.Section.ActiveSectionToVolumeTransform, undoShape, loc.TypeCode, Parent, wholeOutlineMove: true))
                                                                             return;
 

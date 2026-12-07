@@ -14,14 +14,14 @@ On one section, the area enclosed by one cell's outline belongs to that cell alo
 (structures with different `ParentID`) never overlap, whoever drew them: pen, Segment, auto-polygonize, a move, a
 contour change, a paint-mask accept, a merge.
 
-## Same type, for user edits (review q001009, James, 2026-12-07)
-For outlines the user draws or edits, the rule covers every structure type, not only cells: an outline is clipped against
-other structures **of the same structure type** (a cell against cells, a glial process against glial processes).
+## User edits follow the proposal rule (review q001009, q001160, James, 2026-12-07)
+For outlines the user draws or edits, an outline is clipped against **every** other structure that is not its own, its
+parent or its child, of any type, exactly as auto-polygonize proposals are.
 `OutlineOverlapClip.ClipBeforeSave` does it, in volume space, for pen outlines (new structure, linked location, loop
 around a circle), pen contour changes and Change Boundary retraces, polygon vertex add/move/remove, hole removal and
 polygon moves. A move of the whole outline that would be clipped asks first (Yes cuts the overlap off, No cancels the
-move); a clip that leaves nothing refuses the edit and says which structures cover it. Auto-polygonize proposals still
-clip against every unrelated structure (`CarveAgainstExistingPolygons`), as below.
+move); a clip that leaves nothing refuses the edit and says which structures cover it. Proposals clip in
+`CarveAgainstExistingPolygons`, as below; keep the two filters the same.
 
 ## What follows
 - **Existing annotations win.** A new or edited outline is clipped against every other cell's polygon and circle disk on

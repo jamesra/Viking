@@ -17,9 +17,9 @@ namespace WebAnnotation.UI.AutoPolygonize
 {
     /// <summary>
     /// Clips an outline the user drew or edited (pen outline, pen contour change, polygon move, vertex edit, hole removal)
-    /// against the outlines and circle disks of other structures of the same structure type on its section (review q001009,
-    /// James, 2026-12-07): a cell gives way to other cells, a glial process to other glial processes. Same-structure locations
-    /// and parent or child structures are exempt (<see cref="AutoPolygonizeSelection.IsRelatedStructure"/>). Clipping is done in
+    /// against the outlines and circle disks of every other structure on its section, of any type: the rule segmentation
+    /// proposals follow (review q001009, then q001160, James, 2026-12-07). Same-structure locations and parent or child
+    /// structures are exempt (<see cref="AutoPolygonizeSelection.IsRelatedStructure"/>). Clipping is done in
     /// volume space, on the geometry the user sees, with the auto-polygonize clipper; the result is mapped back to mosaic by
     /// the inverse owner. A whole-outline move that would be clipped asks first; a clip that leaves nothing refuses the edit.
     /// </summary>
@@ -52,34 +52,27 @@ namespace WebAnnotation.UI.AutoPolygonize
         }
 
         /// <summary>
-        /// True when <paramref name="candidateStructureId"/> is another structure of the type <paramref name="structureTypeId"/>
-        /// and is not <paramref name="structureId"/>, one of its ancestors or one of its descendants.
+        /// True when <paramref name="candidateStructureId"/> is a structure other than <paramref name="structureId"/>, its
+        /// ancestors and its descendants, whatever its type.
         /// </summary>
-        internal static bool IsOtherStructureOfSameType(long? candidateStructureId, long structureId, long structureTypeId,
-            Func<long, long?> structureTypeLookup, Func<long, long?>? structureParentLookup = null)
-        {
-            if (!candidateStructureId.HasValue)
-                return false;
-            if (AutoPolygonizeSelection.IsRelatedStructure(candidateStructureId, structureId, structureParentLookup))
-                return false;
-            return structureTypeLookup(candidateStructureId.Value) == structureTypeId;
-        }
+        internal static bool IsOtherUnrelatedStructure(long? candidateStructureId, long structureId, Func<long, long?>? structureParentLookup = null) =>
+            candidateStructureId.HasValue && !AutoPolygonizeSelection.IsRelatedStructure(candidateStructureId, structureId, structureParentLookup);
 
         /// <summary>
-        /// <paramref name="volume"/> minus the overlapping outlines and circle disks of the other same-type structures among
+        /// <paramref name="volume"/> minus the overlapping outlines and circle disks of the other unrelated structures among
         /// <paramref name="candidates"/> on <paramref name="sectionNumber"/>. When the clip splits the outline the largest part is kept.
         /// </summary>
         /// <param name="excludeLocationIds">Locations the outline stands for (the one being edited).</param>
-        internal static ClipResult ClipVolume(Polygon volume, long structureId, long structureTypeId, IEnumerable<LocationObj> candidates,
+        internal static ClipResult ClipVolume(Polygon volume, long structureId, IEnumerable<LocationObj> candidates,
             IVolumeToSectionTransform transform, int sectionNumber, IReadOnlyCollection<long> excludeLocationIds,
-            Func<long, long?> structureTypeLookup, Func<long, long?>? structureParentLookup = null)
+            Func<long, long?>? structureParentLookup = null)
         {
             List<Polygon> existing = [];
             List<long> overlapped = [];
             foreach (LocationObj other in candidates)
             {
                 if (other is null || other.Section != sectionNumber || excludeLocationIds.Contains(other.ID)
-                    || !IsOtherStructureOfSameType(other.ParentID, structureId, structureTypeId, structureTypeLookup, structureParentLookup))
+                    || !IsOtherUnrelatedStructure(other.ParentID, structureId, structureParentLookup))
                     continue;
 
                 List<Polygon> pieces = AutoPolygonizeSelection.CollectOverlappingExistingPolygons(
@@ -102,9 +95,6 @@ namespace WebAnnotation.UI.AutoPolygonize
             bool changed = !ReferenceEquals(clipped, volume);
             return new ClipResult(clipped, changed, changed ? overlapped : []);
         }
-
-        /// <summary>The structure type of a cached structure, or null; tests replace it.</summary>
-        internal static Func<long, long?> StructureTypeLookup = structureId => Store.Structures.GetObjectByID(structureId, false)?.TypeID;
 
         /// <summary>A structure's parent id; null uses the local annotation store. Tests replace it.</summary>
         internal static Func<long, long?>? StructureParentLookup = null;
@@ -136,7 +126,7 @@ namespace WebAnnotation.UI.AutoPolygonize
         internal const string Caption = "Outline overlaps another structure";
 
         /// <summary>
-        /// Clips <paramref name="location"/>'s outline, already set but not yet saved, against the other same-type structures on its
+        /// Clips <paramref name="location"/>'s outline, already set but not yet saved, against the other unrelated structures on its
         /// section (see the class summary) and writes the clipped outline onto it. Only polygon outlines are clipped; other shapes
         /// pass unchanged. When the edit is refused (nothing left, a declined move, a clipped outline that does not map back) the
         /// location gets <paramref name="undoShape"/> and <paramref name="undoType"/> back (a new location with no undo shape is
@@ -152,10 +142,6 @@ namespace WebAnnotation.UI.AutoPolygonize
             if (location.TypeCode is not (LocationType.POLYGON or LocationType.CURVEPOLYGON))
                 return true;
 
-            // A structure not yet saved (a new pen outline) is not in the store; its location holds it.
-            if ((StructureTypeLookup(structureId) ?? location.Parent?.TypeID) is not long structureTypeId)
-                return true;
-
             Polygon? volume;
             try
             {
@@ -169,8 +155,8 @@ namespace WebAnnotation.UI.AutoPolygonize
             if (volume is null)
                 return true;
 
-            ClipResult result = ClipVolume(volume, structureId, structureTypeId,NearbyLocations(location.Section, volume.BoundingBox),
-                transform, location.Section, [location.ID], StructureTypeLookup, StructureParentLookup);
+            ClipResult result = ClipVolume(volume, structureId, NearbyLocations(location.Section, volume.BoundingBox),
+                transform, location.Section, [location.ID], StructureParentLookup);
 
             switch (Decide(result, wholeOutlineMove))
             {
@@ -179,11 +165,11 @@ namespace WebAnnotation.UI.AutoPolygonize
                 case ClipDecision.Refuse:
                     Restore(location, transform, undoShape, undoType);
                     LocationActions.ShowWarning(owner!, $"The outline lies entirely inside {Names(result.OverlappedStructureIds)}, so it was not saved. " +
-                        "Outlines of structures of one type never overlap.", Caption);
+                        "Outlines of different structures never overlap.", Caption);
                     return false;
                 case ClipDecision.AskThenSaveClipped:
                     if (!AskYesNo(owner, $"At its new place the outline overlaps {Names(result.OverlappedStructureIds)}. " +
-                        "Outlines of structures of one type never overlap, so the overlapping part will be cut off.\n\nMove it and cut off the overlap?", Caption))
+                        "Outlines of different structures never overlap, so the overlapping part will be cut off.\n\nMove it and cut off the overlap?", Caption))
                     {
                         Restore(location, transform, undoShape, undoType);
                         return false;

@@ -16,7 +16,8 @@ using WebAnnotationTests.Tools;
 namespace WebAnnotationTests.Commands
 {
     /// <summary>
-    /// Pen, move and contour edits are clipped against other structures of the same type (review q001009, James, 2026-12-07):
+    /// Pen, move and contour edits are clipped against every other unrelated structure, as proposals are (review q001009 and
+    /// q001160, James, 2026-12-07):
     /// <see cref="OutlineOverlapClip"/>. A whole-outline move that would be clipped asks first; a clip that leaves nothing refuses.
     /// </summary>
     [TestClass]
@@ -25,17 +26,10 @@ namespace WebAnnotationTests.Commands
         private static readonly IVolumeToSectionTransform Identity = new ScaleTransform(1, Vector2.Zero);
 
         private const int Section = 5;
-        private const long CellType = 1;
-        private const long GliaType = 2;
 
-        /// <summary>Structure id to type: 10, 11 and 12 are cells, 20 is glia, 13 is a child of cell 10.</summary>
-        private static readonly Dictionary<long, long> Types = new() { [10] = CellType, [11] = CellType, [12] = CellType, [13] = CellType, [20] = GliaType };
-
-        private static long? TypeOf(long id) => Types.TryGetValue(id, out long type) ? type : null;
-
+        /// <summary>10, 11 and 12 are cells, 20 is a glial process, 13 is a child of cell 10.</summary>
         private static long? ParentOf(long id) => id == 13 ? 10 : null;
 
-        private Func<long, long?> savedTypes;
         private Func<long, long?>? savedParents;
         private Func<long, string> savedNames;
         private Func<int, Rectangle, IEnumerable<LocationObj>> savedNearby;
@@ -49,14 +43,12 @@ namespace WebAnnotationTests.Commands
         [TestInitialize]
         public void SetUp()
         {
-            savedTypes = OutlineOverlapClip.StructureTypeLookup;
             savedParents = OutlineOverlapClip.StructureParentLookup;
             savedNames = OutlineOverlapClip.StructureName;
             savedNearby = OutlineOverlapClip.NearbyLocations;
             savedAsk = OutlineOverlapClip.AskYesNo;
             savedWarning = WebAnnotation.LocationActions.ShowWarning;
 
-            OutlineOverlapClip.StructureTypeLookup = TypeOf;
             OutlineOverlapClip.StructureParentLookup = ParentOf;
             OutlineOverlapClip.StructureName = id => $"Structure {id}";
             OutlineOverlapClip.NearbyLocations = (_, _) => nearby;
@@ -67,7 +59,6 @@ namespace WebAnnotationTests.Commands
         [TestCleanup]
         public void TearDown()
         {
-            OutlineOverlapClip.StructureTypeLookup = savedTypes;
             OutlineOverlapClip.StructureParentLookup = savedParents;
             OutlineOverlapClip.StructureName = savedNames;
             OutlineOverlapClip.NearbyLocations = savedNearby;
@@ -100,28 +91,29 @@ namespace WebAnnotationTests.Commands
         }
 
         [TestMethod]
-        public void OnlyOtherStructuresOfTheSameTypeClip()
+        public void EveryUnrelatedStructureClips()
         {
-            Assert.IsTrue(OutlineOverlapClip.IsOtherStructureOfSameType(11, 10, CellType, TypeOf, ParentOf), "another cell");
-            Assert.IsFalse(OutlineOverlapClip.IsOtherStructureOfSameType(20, 10, CellType, TypeOf, ParentOf), "a glial process is another type");
-            Assert.IsFalse(OutlineOverlapClip.IsOtherStructureOfSameType(10, 10, CellType, TypeOf, ParentOf), "the same structure");
-            Assert.IsFalse(OutlineOverlapClip.IsOtherStructureOfSameType(13, 10, CellType, TypeOf, ParentOf), "a child structure");
-            Assert.IsFalse(OutlineOverlapClip.IsOtherStructureOfSameType(null, 10, CellType, TypeOf, ParentOf), "no structure");
+            Assert.IsTrue(OutlineOverlapClip.IsOtherUnrelatedStructure(11, 10, ParentOf), "another cell");
+            Assert.IsTrue(OutlineOverlapClip.IsOtherUnrelatedStructure(20, 10, ParentOf), "a structure of another type");
+            Assert.IsFalse(OutlineOverlapClip.IsOtherUnrelatedStructure(10, 10, ParentOf), "the same structure");
+            Assert.IsFalse(OutlineOverlapClip.IsOtherUnrelatedStructure(13, 10, ParentOf), "a child structure");
+            Assert.IsFalse(OutlineOverlapClip.IsOtherUnrelatedStructure(null, 10, ParentOf), "no structure");
         }
 
         [TestMethod]
-        public void ClipCutsOffTheOverlapWithAnotherCellOnly()
+        public void ClipCutsOffTheOverlapWithAnyOtherStructureButNotAChild()
         {
             LocationObj otherCell = Outline(11, Square(50, 0, 100));
             LocationObj glia = Outline(20, Square(-50, 0, 60));
+            LocationObj child = Outline(13, Square(20, 20, 20));
 
-            OutlineOverlapClip.ClipResult result = OutlineOverlapClip.ClipVolume(Square(0, 0, 100), 10, CellType, [otherCell, glia], Identity,
-                Section, [], TypeOf, ParentOf);
+            OutlineOverlapClip.ClipResult result = OutlineOverlapClip.ClipVolume(Square(0, 0, 100), 10, [otherCell, glia, child], Identity,
+                Section, [], ParentOf);
 
             Assert.IsTrue(result.Clipped);
             Assert.IsNotNull(result.Volume);
-            CollectionAssert.AreEqual(new long[] { 11 }, result.OverlappedStructureIds.ToArray());
-            Assert.AreEqual(5000, result.Volume.Area, 1, "the half under the other cell is cut off; the glia does not clip");
+            CollectionAssert.AreEquivalent(new long[] { 11, 20 }, result.OverlappedStructureIds.ToArray());
+            Assert.AreEqual(10000 - 5000 - 600, result.Volume.Area, 1, "the parts under the other cell and the glia are cut off; the child does not clip");
         }
 
         [TestMethod]
@@ -129,8 +121,8 @@ namespace WebAnnotationTests.Commands
         {
             Polygon drawn = Square(0, 0, 100);
 
-            OutlineOverlapClip.ClipResult result = OutlineOverlapClip.ClipVolume(drawn, 10, CellType, [Outline(11, Square(500, 0, 100))], Identity,
-                Section, [], TypeOf, ParentOf);
+            OutlineOverlapClip.ClipResult result = OutlineOverlapClip.ClipVolume(drawn, 10, [Outline(11, Square(500, 0, 100))], Identity,
+                Section, [], ParentOf);
 
             Assert.IsFalse(result.Clipped);
             Assert.AreSame(drawn, result.Volume);
