@@ -97,17 +97,26 @@ namespace WebAnnotationTests
             Assert.AreEqual(expected, change.GetLocationType());
         }
 
+        /// <summary>A missing AnnotationType is a circle, as it always was (7 shipped shortcuts leave it out).</summary>
         [TestMethod]
-        [DataRow("NotAType")]
-        [DataRow("circle")]
-        [DataRow("")]
-        public void UnknownAnnotationTypeNameFallsBackToCircle(string name)
+        public void MissingAnnotationTypeIsACircle()
         {
-            CreateStructureCommandAction create = new() { AnnotationType = name };
-            ChangeLocationAnnotationTypeAction change = new() { AnnotationType = name };
+            CreateStructureCommandAction create = new() { AnnotationType = "" };
+            ChangeLocationAnnotationTypeAction change = new() { AnnotationType = "" };
 
             Assert.AreEqual(LocationType.CIRCLE, create.GetLocationType());
             Assert.AreEqual(LocationType.CIRCLE, change.GetLocationType());
+        }
+
+        /// <summary>A misspelt name is refused instead of read as Circle (q000973); names are case-sensitive.</summary>
+        [TestMethod]
+        [DataRow("NotAType")]
+        [DataRow("circle")]
+        public void UnknownAnnotationTypeNameIsRefused(string name)
+        {
+            CreateStructureCommandAction create = new() { AnnotationType = name };
+            Assert.ThrowsException<System.ArgumentException>(() => create.GetLocationType());
+            Assert.IsFalse(AnnotationExtensions.TryGetLocationType(name, out _));
         }
 
         [TestMethod]

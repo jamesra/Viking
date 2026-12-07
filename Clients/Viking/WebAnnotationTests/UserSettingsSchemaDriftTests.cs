@@ -57,17 +57,15 @@ namespace WebAnnotationTests
         /// </summary>
         private static readonly Dictionary<string, Func<string, object>> EnumerationConsumers = new()
         {
-            ["AnnotationType"] = value => new CreateStructureCommandAction { AnnotationType = value }.GetLocationType(),
+            // An unknown name is no longer read as Circle (q000973): TryGetLocationType reports it, and that is the fallback here.
+            ["AnnotationType"] = value => AnnotationExtensions.TryGetLocationType(value, out var type) ? type : "unknown",
         };
 
         /// <summary>
-        /// Enumeration values that legitimately produce the consumer's fallback result, as
-        /// <c>"SimpleType.value"</c>. <c>Circle</c> is the fallback of <c>StringToLocationType</c>.
+        /// Enumeration values that legitimately produce the consumer's fallback result, as <c>"SimpleType.value"</c>.
+        /// None today: every AnnotationType the schema lists is a type <c>TryGetLocationType</c> knows.
         /// </summary>
-        private static readonly HashSet<string> EnumerationValuesEqualToFallback = new()
-        {
-            "AnnotationType.Circle",
-        };
+        private static readonly HashSet<string> EnumerationValuesEqualToFallback = new();
 
         private static string FindWebAnnotationFile(string fileName, [CallerFilePath] string thisSourceFile = "")
         {
