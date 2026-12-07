@@ -36,7 +36,8 @@ Modes (`TLS_MODE`): `letsencrypt` (HTTP-01 webroot), `acme-eab` (`TLS_ACME_SERVE
    (`Servers/GrpcSectionCorrectionService`, `Servers/GrpcAnnotationService`): null when absent, so the
    app keeps a cleartext or dev-cert listener instead of failing.
 3. Label the service `viking.tls-reload: "true"`. The renewer restarts every running container with
-   that label when the published bytes change; apps read the PEMs only at start.
+   that label when the published bytes change; apps read the PEMs only at start. Not viking-proxy: its
+   `ssl_certificate` is a variable path that nginx re-reads at each handshake.
 4. Add the service's hostname as `VIKING_HOSTNAME_<SERVICE>` (single label under `VIKING_DOMAIN`, so a
    `*.<domain>` certificate also covers it) and its upstream to `Servers/proxy` (map line in
    `templates/stream.conf.template`, env default in `Servers/proxy/docker-compose.yml`). Add the
@@ -44,7 +45,10 @@ Modes (`TLS_MODE`): `letsencrypt` (HTTP-01 webroot), `acme-eab` (`TLS_ACME_SERVE
 5. Register the stack in `deploy/stacks.psd1` (`TLS_CERT_NAME` in `Required`) and add a run env
    example under `deploy/examples/`.
 6. A non-root container on port 443 needs `NET_BIND_SERVICE`, or map host 443 to a high container port.
-   The files are world-readable (644) so any uid can read them.
+   The certificates are 644. With `TLS_KEY_GID` set, `privkey.pem` and `cert.pfx` are `root:<gid>` 640: the
+   reading process needs that group. Compose `group_add` reaches only processes that keep supplementary groups;
+   nginx workers drop them (initgroups), so the proxy adds `nginx` to the group in
+   `Servers/proxy/entrypoint.d/15-tls-key-group.sh`. Check a worker with `grep Groups /proc/<pid>/status`.
 
 ## Hosts
 
