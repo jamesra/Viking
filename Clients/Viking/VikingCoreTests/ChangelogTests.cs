@@ -55,6 +55,27 @@ namespace VikingCoreTests
         }
 
         [TestMethod]
+        public void ItalicMayHoldBoldAndALoneStarStaysText()
+        {
+            IReadOnlyList<ChangelogSpan> spans = ChangelogMarkdown.ParseInline("*Hide them: Visuals, clear **Show eyes**.* Press Num * or 2 * 3.");
+
+            Assert.IsTrue(spans.Single(s => s.Text == "Hide them: Visuals, clear ").Italic);
+            ChangelogSpan setting = spans.Single(s => s.Text == "Show eyes");
+            Assert.IsTrue(setting.Italic && setting.Bold);
+            Assert.IsFalse(spans.Last().Italic);
+            Assert.AreEqual(" Press Num * or 2 * 3.", spans.Last().Text);
+        }
+
+        [TestMethod]
+        public void TheShippedChangelogShowsNoStrayStars()
+        {
+            IReadOnlyList<ChangelogBlock> blocks = ChangelogMarkdown.Parse(File.ReadAllText(Path.Combine(FindRepositoryRoot(), "VikingChangelog.md")));
+
+            foreach (ChangelogBlock block in blocks)
+                Assert.IsFalse(block.Spans.Any(s => !s.Code && s.Text.Contains("**")), "unpaired bold: " + block.PlainText);
+        }
+
+        [TestMethod]
         public void TheChangelogIsShownOnlyTheFirstTimeAVersionStarts()
         {
             string marker = Path.Combine(Path.GetTempPath(), "VikingChangelogTest-" + Guid.NewGuid().ToString("N"), "ChangelogShown");

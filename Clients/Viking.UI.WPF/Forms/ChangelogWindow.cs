@@ -230,6 +230,8 @@ namespace Viking.UI.WPF.Forms
                 Run run = new(span.Text);
                 if (span.Bold)
                     run.FontWeight = FontWeights.SemiBold;
+                if (span.Italic)
+                    run.FontStyle = FontStyles.Italic;
                 if (span.Code)
                     run.FontFamily = new FontFamily("Consolas");
 

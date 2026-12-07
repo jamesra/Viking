@@ -14,11 +14,13 @@ namespace Viking.UI.WPF.Services
     }
 
     /// <summary>A run of text with one style.</summary>
-    public sealed class ChangelogSpan(string text, bool bold = false, bool code = false, string link = null)
+    public sealed class ChangelogSpan(string text, bool bold = false, bool code = false, string link = null, bool italic = false)
     {
         public string Text { get; } = text;
 
         public bool Bold { get; } = bold;
+
+        public bool Italic { get; } = italic;
 
         public bool Code { get; } = code;
 
@@ -51,15 +53,19 @@ namespace Viking.UI.WPF.Services
     /// <summary>
     /// Reads the user changelog (<c>VikingChangelog.md</c>): a heading per version with a bulleted list under it. Handles the
     /// Markdown the changelog uses: # headings, * or - bullets (nested by indenting two spaces), paragraphs, lines that
-    /// continue the bullet or paragraph above, **bold**, `code` and [text](url) links. HTML comments are left out, so notes
-    /// for developers can sit in the file without being shown.
+    /// continue the bullet or paragraph above, **bold**, *italic* (which may hold **bold**), `code` and [text](url) links.
+    /// HTML comments are left out, so notes for developers can sit in the file without being shown.
     /// </summary>
     public static class ChangelogMarkdown
     {
         private static readonly Regex Comment = new(@"<!--.*?-->", RegexOptions.Singleline);
         private static readonly Regex Heading = new(@"^(#{1,6})\s+(.*)$");
         private static readonly Regex Bullet = new(@"^(\s*)[*-]\s+(.*)$");
-        private static readonly Regex Inline = new(@"\*\*(?<bold>.+?)\*\*|`(?<code>[^`]+)`|\[(?<text>[^\]]+)\]\((?<url>[^)\s]+)\)");
+        // Italic opens with a single * followed by a non-space and closes with a single * after a non-space, so a lone "Num *" stays text.
+        private static readonly Regex Inline = new(
+            @"\*\*(?<bold>.+?)\*\*" +
+            @"|(?<!\*)\*(?=[^\s*])(?<italic>(?:\*\*.+?\*\*|[^*])+?)(?<=\S)\*(?!\*)" +
+            @"|`(?<code>[^`]+)`|\[(?<text>[^\]]+)\]\((?<url>[^)\s]+)\)");
 
         public static IReadOnlyList<ChangelogBlock> Parse(string markdown)
         {
@@ -137,6 +143,11 @@ namespace Viking.UI.WPF.Services
 
                 if (match.Groups["bold"].Success)
                     spans.Add(new ChangelogSpan(match.Groups["bold"].Value, bold: true));
+                else if (match.Groups["italic"].Success)
+                {
+                    foreach (ChangelogSpan inner in ParseInline(match.Groups["italic"].Value))
+                        spans.Add(new ChangelogSpan(inner.Text, inner.Bold, inner.Code, inner.Link, italic: true));
+                }
                 else if (match.Groups["code"].Success)
                     spans.Add(new ChangelogSpan(match.Groups["code"].Value, code: true));
                 else
