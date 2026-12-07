@@ -99,7 +99,8 @@ namespace VikingCoreTests
                     if (!OverrideBodies(source, handler).Any(DoesSomething))
                         continue;
 
-                    string help = WithBaseClasses(source, sources);
+                    // Comments are left out, so a mention of an input in a comment does not count as help (Docs RC, 2026-12-06).
+                    string help = WithoutComments(WithBaseClasses(source, sources));
                     if (!inputs.Any(help.Contains))
                         missing.Add($"{file}: {handler} handles input but its help lists none of {string.Join(", ", inputs)}");
                 }
@@ -107,6 +108,13 @@ namespace VikingCoreTests
 
             Assert.AreEqual(0, missing.Count, string.Join("\n", missing));
         }
+
+        /// <summary>
+        /// The source with comments blanked; their line breaks are kept, so reported line numbers stay right. String
+        /// literals are not parsed, which is enough for these checks.
+        /// </summary>
+        private static string WithoutComments(string source) =>
+            Regex.Replace(source, @"//[^\n]*|/\*.*?\*/", c => new string('\n', c.Value.Count(ch => ch == '\n')), RegexOptions.Singleline);
 
         [TestMethod]
         public void KeysAreHandledOnlyThroughKeyBindingTables()
@@ -118,8 +126,7 @@ namespace VikingCoreTests
             foreach (KeyValuePair<string, string> pair in Sources())
             {
                 (string file, string source) = (pair.Key, pair.Value);
-                // Comments are blanked but keep their line breaks, so the reported line numbers stay right.
-                string code = Regex.Replace(source, @"//[^\n]*|/\*.*?\*/", c => new string('\n', c.Value.Count(ch => ch == '\n')), RegexOptions.Singleline);
+                string code = WithoutComments(source);
                 foreach (Match m in keyTest.Matches(code))
                 {
                     int line = code.Take(m.Index).Count(c => c == '\n') + 1;

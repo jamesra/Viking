@@ -1634,7 +1634,7 @@ namespace WebAnnotation.WPF.Forms
             _polygonOpacityWithParent = 0.33;
             _circleOpacityParentless = 0.5;
             _circleOpacityWithParent = 1.0;
-            _segmentationPointRadius = 5.0;
+            _segmentationPointRadius = 8.0;
             _segmentationHoleDropFraction = 0.03;
             _segmentationEdgeCleanupRadius = 8;
             _segmentationMaskThreshold = DefaultSegmentationMaskThreshold;
@@ -1670,11 +1670,11 @@ namespace WebAnnotation.WPF.Forms
             _correctionShimShowOffset = false;
             _correctionShimFadeStartDownsample = 8;
             _correctionShimFadeEndDownsample = 4;
-            _polygonPointRadius = 6.0;
+            _polygonPointRadius = 10.0;
             _polygonPointOpacity = 0.75;
             _hidePolygonPointsInPenMode = true;
             _barrelButton = DefaultBarrelButton;
-            _smallestRenderedSize = 0.5;
+            _smallestRenderedSize = 1.0;
 
             OnPropertyChanged(string.Empty); // Notify all properties changed
         }
