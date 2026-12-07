@@ -172,6 +172,7 @@
     <Compile Include="HitTestSelectionTests.cs" />
     <Compile Include="Commands\SegmentationUserFeedbackTests.cs" />
     <Compile Include="Commands\SegmentationRpcErrorsTests.cs" />
+    <Compile Include="Commands\SegmentationRequestIdTests.cs" />
     <Compile Include="Commands\CircleStartingPromptTests.cs" />    <Compile Include="Commands\SharedViewportImageLeaseTests.cs" />
     <Compile Include="Commands\SegmentationCaptureEncoderTests.cs" />
     <Compile Include="RegionRefreshTimingTests.cs" />
