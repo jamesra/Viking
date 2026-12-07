@@ -32,6 +32,8 @@ Documentation/source/Client/versionhistory.rst.
 
 ## 1.2.157 — not yet released
 
+* **Open Last Modified Location says when it finds nothing.** It used to do nothing; now it says no location was found under your name or the server could not answer, and shows a network error if one happens.
+* **Enter works after Backspace.** Returning to your last edited location with Backspace keeps it as the last edited one, so Enter carries on from it. Other jumps (F12, Ctrl+G, Open Last Modified Location) still clear it.
 * **Segment prompt points show + and -.** Foreground points carry a "+" and background points a "-", so they differ by shape as well as colour.
 * **Failed saves now say so.** When the server does not confirm an annotation change (a network drop, a refused edit), Viking shows **Change not saved** and puts the annotation back as the server has it. Before, many edits (shape changes, Terminal and Off Edge, tags, new structures and linked locations, link deletes, undo) failed without a word. A failed undo stays on the undo list, so Ctrl+Z can try it again.
 * **Closing with unsaved changes asks first.** If some changes could still not be saved when you close Viking, it tries once more, then asks whether to close and lose them; **No** keeps Viking open.
