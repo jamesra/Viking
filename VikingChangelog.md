@@ -19,6 +19,9 @@ gained from about 2026-10-20 on. Earlier changes are not listed.
 
 ## 1.2.111 — not yet released
 
+* **Fix: Export Tiles no longer makes a folder named "%UserProfile%".** It starts in your user folder, and Export Frames starts in Pictures instead of Viking's own folder.
+* **Export Frames takes a pasted Ctrl+C position.** Paste `X: … Y: … Z: … DS: …` into the frame list and it fills X, Y, Z and the downsample.
+* **Fix: Capture Screen and Export Frames always draw the picture again.** A file of the same name used to be kept, so exporting again with overlays off could leave the old picture with annotations.
 * **Ctrl+Shift+C copies the view as an image** (with its annotations and scale bar, as shown), ready to paste into a document or message.
 * **Lists sort by value.** Clicking a list column sorts dates by date and numbers inside names (IDs) as numbers, not as text.
 * **Pen Input window** is titled "Pen Input" and opens at the main viewer's position and zoom instead of the whole section.

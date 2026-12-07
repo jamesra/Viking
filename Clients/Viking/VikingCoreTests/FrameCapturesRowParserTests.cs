@@ -115,5 +115,20 @@ namespace VikingCoreTests
                         && frame.Rect.Height == size.Item2 * ds;
                 }).QuickCheckThrowOnFailure();
         }
+
+        [TestMethod]
+        public void APastedCtrlCPositionFillsXYZAndDownsample()
+        {
+            object?[] cells = FrameCapturesForm.PastedRowCells("X: 123456.8\tY: 89012.3\tZ: 42\tDS: 16.00");
+
+            CollectionAssert.AreEqual(new object?[] { 123456.8, 89012.3, 42.0, null, null, 16.0 }, cells);
+            FrameCapture? frame = FrameCapturesForm.ParseFrameRow(cells, includeOverlay: false, "f.png");
+            Assert.AreEqual(16.0, frame!.Value.downsample);
+            Assert.AreEqual(512 * 16.0, frame.Value.Rect.Width, "the width keeps its default; DS did not land in it");
+        }
+
+        [TestMethod]
+        public void APastedSpreadsheetRowFillsColumnsInOrder() =>
+            CollectionAssert.AreEqual(new object?[] { "1", "2", "3", "640" }, FrameCapturesForm.PastedRowCells("1\t2\t3\t640"));
     }
 }

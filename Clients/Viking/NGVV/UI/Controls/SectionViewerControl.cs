@@ -1366,7 +1366,7 @@ namespace Viking.UI.Controls
         /// Exports the volume-space rectangle <paramref name="MyRect"/> of section <paramref name="Z"/> as PNG tiles next to
         /// <paramref name="Filename"/>, rendered with <see cref="Viking.Common.FrameExportPlan"/>: one tile when the frame fits, otherwise a grid
         /// whose tile size is capped at 4096 pixels on HiDef devices and 2048 otherwise. Each tile file name appends the section, tile center,
-        /// and downsample to the base name. A tile whose file already exists is skipped, not re-rendered. At most two tiles render and
+        /// and downsample to the base name. A tile whose file already exists is rendered again and replaced. At most two tiles render and
         /// save at a time. May leave the viewer on section <paramref name="Z"/>: <see cref="RenderSceneToTexture"/> switches it per tile and
         /// puts back the section it saw, which with two tiles in flight can be the other tile's. The frame capture export, its caller,
         /// restores the viewed section once all frames are written.
@@ -1407,10 +1407,9 @@ namespace Viking.UI.Controls
                         string tile_filename = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(Filename),
                             $"{System.IO.Path.GetFileNameWithoutExtension(Filename)}_Z{Z}_X{X}_Y{Y}_W{Width}_H{Height}_DS{Downsample}.png");
 
-                        if (!System.IO.File.Exists(tile_filename))
-                        {
-                            listTasks.Add(ExportTileToFileAsync(TileScene, (float)X, (float)Y, Z, IncludeOverlays, false, tile_filename));
-                        }
+                        // Always rendered: a file of the same name may hold an older picture (taken with overlays, or before
+                        // an edit), and its name does not record the overlay setting.
+                        listTasks.Add(ExportTileToFileAsync(TileScene, (float)X, (float)Y, Z, IncludeOverlays, false, tile_filename));
 
                         await TaskChaining.DrainToAsync(listTasks, MaxActiveExports);
 
