@@ -36,6 +36,12 @@ namespace Viking.UI
         /// </summary>
         public static Func<int, int, double, System.Drawing.Bitmap?>? CaptureScaleBar { get; set; }
 
+        /// <summary>
+        /// The length of one volume pixel and its unit (e.g. 2.18, "nm") for a captured figure's description file, or null
+        /// when the volume's scale is unknown. Set by the Measurement extension, as <see cref="CaptureScaleBar"/> is.
+        /// </summary>
+        public static Func<(double Length, string Unit)?>? VolumePixelSize { get; set; }
+
         public static string CurrentMode = "";
 
 

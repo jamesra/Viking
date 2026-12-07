@@ -149,27 +149,7 @@ namespace Viking.UI.Forms
             this.DialogResult = DialogResult.OK;
             Properties.Settings.Default.Save();
             this.Close();
-
-            //Try to create a descriptive text file matching the image name
-            try
-            {
-                string dirname = this.textFolder.Text;
-                string expandedDirname = Environment.ExpandEnvironmentVariables(dirname);
-                string basename = System.IO.Path.GetFileNameWithoutExtension(textFilename.Text);
-                string expandedBasename = Environment.ExpandEnvironmentVariables(basename);
-                string MetaFilename = System.IO.Path.Combine(expandedDirname, expandedBasename + ".txt");
-                using System.IO.StreamWriter textFile = System.IO.File.CreateText(MetaFilename);
-                double X = this.Rect.Left;
-                double Y = this.Rect.Bottom;
-                textFile.WriteLine("Filename:\t" + Filename);
-                textFile.WriteLine("X: " + X.ToString() + "\tY: " + Y.ToString() + "\tZ: " + this._Z.ToString());
-                textFile.WriteLine("Width: " + Rect.Width.ToString() + "\tHeight: " + Rect.Height.ToString());
-                textFile.WriteLine("Downsample: " + Downsample.ToString());
-            }
-            catch (Exception except)
-            {
-                MessageBox.Show("Error creating meta-data file for screen capture:\n" + except.Message, "Error");
-            }
+            // The description file (name.txt) is written by SectionViewerControl.ExportImage with the image (CaptureFiles).
         }
 
         private void btnCancel_Click(object sender, EventArgs e)
