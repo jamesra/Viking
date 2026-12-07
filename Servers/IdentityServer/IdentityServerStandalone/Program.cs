@@ -463,7 +463,6 @@ namespace Viking.Identity.Server.Standalone
             }
             app.UseSerilogRequestLogging();
             app.UseServiceVersionHeader();
-            app.UseForwardedHeaders();
             app.UseHttpsRedirection();
             app.UseStaticFiles();
             app.UseRouting();

@@ -61,7 +61,7 @@ services:
       # on (default): a chain ending at a root Grpc.Core lacks (SSL.com TLS RSA Root CA 2022) gets the pinned
       # cross-certificate appended (renew-loop.sh CROSS_CERTS). Other chains are untouched. off: never.
       TLS_CROSS_CERTS: ${TLS_CROSS_CERTS:-on}
-      # Undocumented legacy DNS-01 path (TLS_MODE=dns-cloudflare); token file in STACK_SECRETS_DIR.
+      # DNS-01 through Cloudflare (TLS_MODE=dns-cloudflare, see tls.rst Modes); token file in STACK_SECRETS_DIR.
       CF_DNS_API_CREDENTIALS_FILE: ${CF_DNS_API_CREDENTIALS_FILE:-/run/secrets/viking-certs/cloudflare.ini}
       CF_DNS_PROPAGATION_SECONDS: ${CF_DNS_PROPAGATION_SECONDS:-60}
     volumes:
