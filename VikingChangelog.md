@@ -32,6 +32,7 @@ Documentation/source/Client/versionhistory.rst.
 
 ## 1.2.157 — not yet released
 
+* **Fix: Split no longer moves the whole cell.** When the two locations of the link you split are also joined by another chain of links, **Split structure** used to cut the link and then give both sides the new ID. It now refuses and lists the other chain, so you can delete a link on it first and split again. <!-- The server's SplitStructure walks from the split end after deleting the link; a loop reaches the keep end. The SQL guard (THROW when the walk reaches the keep location) is a server change raised in #ai. -->
 * **A retired segmentation service is no longer used silently.** If Identity no longer lists your last segmentation service, the picker says so and does not preselect it, and opening from a link or launch code shows the picker instead of connecting to it.
 * **"Segmentation service didn't answer" names the service.** A segmentation server that can't be reached now says which one and that the operator should check its proxy route, instead of "Unavailable: failed to connect to all addresses".
 * **Open Last Modified Location says when it finds nothing.** It used to do nothing; now it says no location was found under your name or the server could not answer, and shows a network error if one happens.

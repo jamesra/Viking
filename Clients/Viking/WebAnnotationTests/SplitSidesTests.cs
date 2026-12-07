@@ -50,5 +50,46 @@ namespace WebAnnotationTests
         [TestMethod]
         public void AnUnknownEndKeepsTheOldDefault() =>
             Assert.AreEqual((2L, 1L), SplitSides.Choose(1, 2, Graph((1, 3))));
+
+        /// <summary>
+        /// A link that is the only connection has no other path, so the split may go ahead (#ai-requests 1796673431.594789).
+        /// </summary>
+        [TestMethod]
+        public void ABridgeLinkHasNoOtherPath()
+        {
+            var g = Graph((1, 2), (2, 3), (3, 4), (2, 9), (9, 10));
+            Assert.IsNull(SplitSides.OtherPath(2, 9, g));
+        }
+
+        /// <summary>
+        /// Regression (#ai-requests 1796673431.594789): with a loop through the link, the server's walk from the split end
+        /// reached the kept end and the whole cell got the new ID. The other chain is found so the split can be refused.
+        /// </summary>
+        [TestMethod]
+        public void ALoopThroughTheLinkGivesTheOtherChain()
+        {
+            // 1-2-3-4-1 is a loop; 4-5 hangs off it.
+            var g = Graph((1, 2), (2, 3), (3, 4), (4, 1), (4, 5));
+            CollectionAssert.AreEqual(new long[] { 2, 3, 4, 1 }, new List<long>(SplitSides.OtherPath(1, 2, g)!));
+        }
+
+        [TestMethod]
+        public void AnUnknownEndHasNoOtherPath() =>
+            Assert.IsNull(SplitSides.OtherPath(1, 2, Graph((1, 3))));
+
+        [TestMethod]
+        public void TheRefusalNamesBothLocationsAndShortensALongChain()
+        {
+            List<long> path = [];
+            for (long id = 100; id < 130; id++)
+                path.Add(id);
+
+            string text = SplitStructuresForm.StillConnectedMessage(129, 100, path);
+            StringAssert.Contains(text, "#129 and #100");
+            StringAssert.Contains(text, "#100 - #101");
+            StringAssert.Contains(text, " - ... - ");
+            StringAssert.Contains(text, "#128 - #129");
+            Assert.IsFalse(text.Contains("#110"));
+        }
     }
 }

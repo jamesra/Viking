@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
+using System.Linq;
 using System.Windows.Forms;
 using WebAnnotationModel;
 
@@ -158,6 +160,13 @@ namespace WebAnnotation.UI
                 return;
             }
 
+            if (FindOtherPath(KeepLocID, MergeLocID) is { } path)
+            {
+                MessageBox.Show(StillConnectedMessage(KeepLocID, MergeLocID, path),
+                    "Split refused", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
             try
             {
                 Store.Structures.SplitAtLocationLink(KeepLocID, MergeLocID);
@@ -176,6 +185,52 @@ namespace WebAnnotation.UI
             }
 
             Close();
+        }
+
+        /// <summary>
+        /// The other chain of links between the two locations, read from the server, or null when the link is the only one.
+        /// The server's split follows links from the split end, so with a second path it would move the kept end as well.
+        /// When the locations cannot be read the split goes ahead as before (the server call would report the error).
+        /// </summary>
+        private static IReadOnlyList<long>? FindOtherPath(long keepLocID, long splitLocID)
+        {
+            long? structureID = Store.Locations.GetObjectByID(keepLocID)?.ParentID;
+            if (!structureID.HasValue)
+                return null;
+
+            Cursor old = Cursor.Current;
+            Cursor.Current = Cursors.WaitCursor;
+            try
+            {
+                Dictionary<long, IEnumerable<long>> graph = [];
+                foreach (LocationObj loc in Store.Locations.GetLocationsForStructure(structureID.Value))
+                    graph[loc.ID] = [.. loc.Links];
+                return SplitSides.OtherPath(keepLocID, splitLocID, graph);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.WriteLine($"Split: could not read the links of structure {structureID}: {ex.Message}");
+                return null;
+            }
+            finally
+            {
+                Cursor.Current = old;
+            }
+        }
+
+        /// <summary>The refusal shown when cutting the link would not separate the two locations.</summary>
+        internal static string StillConnectedMessage(long keepLocID, long splitLocID, IReadOnlyList<long> path)
+        {
+            const int maxShown = 12;
+            string chain = path.Count <= maxShown
+                ? string.Join(" - ", path.Select(id => $"#{id}"))
+                : string.Join(" - ", path.Take(maxShown / 2).Select(id => $"#{id}")) + " - ... - " +
+                  string.Join(" - ", path.Skip(path.Count - maxShown / 2).Select(id => $"#{id}"));
+
+            return $"Locations #{keepLocID} and #{splitLocID} are also connected by another chain of links:{Environment.NewLine}" +
+                   $"{chain}{Environment.NewLine}{Environment.NewLine}" +
+                   "Cutting only this link would not divide the structure, and the split would move both sides to the new " +
+                   "structure. Delete a link on the other chain first, then split again.";
         }
 
         private void btnCancel_Click(object sender, EventArgs e) => Close();
