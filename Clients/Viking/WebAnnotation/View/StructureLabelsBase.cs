@@ -273,6 +273,10 @@ namespace WebAnnotation.View
 
         protected static string TagLabel(LocationObj obj)
         {
+            // Recordings for public docs never show tags: RC1 tag names are reviewers' initials and Done holds a user name.
+            if (Viking.UI.State.DemoMode)
+                return "";
+
             if (obj.Parent is null)
             {
                 return "";

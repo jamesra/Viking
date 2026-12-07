@@ -182,6 +182,10 @@ namespace WebAnnotation.View
 
         protected string TagLabel()
         {
+            // Recordings for public docs never show tags: RC1 tag names are reviewers' initials and Done holds a user name.
+            if (Viking.UI.State.DemoMode)
+                return "";
+
             if (Parent is null)
             {
                 return "";
