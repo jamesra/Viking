@@ -30,7 +30,7 @@ namespace Viking.UI.WPF.Models
 
     /// <summary>
     /// Manages persistence of section reference settings for a specific volume.
-    /// Settings are stored in a JSON file in the volume's local cache directory.
+    /// Settings are stored in a JSON file in the volume's user-data folder (Viking.Common.UserDataPaths.VolumeFolder).
     /// </summary>
     public static class SectionReferenceSettings
     {
@@ -39,7 +39,7 @@ namespace Viking.UI.WPF.Models
         /// <summary>
         /// Load section reference settings for a specific volume
         /// </summary>
-        /// <param name="volumeLocalDir">The local directory path for the volume (Volume.Paths.LocalVolumeDir)</param>
+        /// <param name="volumeLocalDir">The local directory path for the volume (Viking.Common.UserDataPaths.VolumeFolder)</param>
         /// <returns>Dictionary mapping section number to its reference settings</returns>
         public static Dictionary<int, SectionReferences> LoadForVolume(string volumeLocalDir)
         {
@@ -71,7 +71,7 @@ namespace Viking.UI.WPF.Models
         /// <summary>
         /// Save section reference settings for a specific volume
         /// </summary>
-        /// <param name="volumeLocalDir">The local directory path for the volume (Volume.Paths.LocalVolumeDir)</param>
+        /// <param name="volumeLocalDir">The local directory path for the volume (Viking.Common.UserDataPaths.VolumeFolder)</param>
         /// <param name="settings">Dictionary mapping section number to its reference settings</param>
         public static void SaveForVolume(string volumeLocalDir, Dictionary<int, SectionReferences> settings)
         {

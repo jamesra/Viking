@@ -34,8 +34,8 @@ namespace Viking.UI
         private readonly string _path;
         private Dictionary<(string Volume, int Section, string Channel), CrushContrastSetting>? _settings;
 
-        public static string DefaultPath { get; } = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Viking", "CrushContrast.xml");
+        /// <summary>In the user's data folder, not the install folder (q000965; <see cref="Viking.Common.UserDataPaths"/>).</summary>
+        public static string DefaultPath { get; } = Viking.Common.UserDataPaths.CrushContrastFile();
 
         public static CrushContrastStore Default { get; } = new(DefaultPath);
 

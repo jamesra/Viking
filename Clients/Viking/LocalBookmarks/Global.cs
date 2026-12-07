@@ -11,7 +11,8 @@ namespace LocalBookmarks
 {
     public class Global : IInitExtensions
     {
-        static readonly string BookmarkPath = Viking.UI.State.VolumeCachePath + System.IO.Path.DirectorySeparatorChar + "Bookmarks";
+        /// <summary>The volume's bookmark folder, in the user's data folder, not the image cache (q000965; <see cref="UserDataPaths"/>).</summary>
+        static readonly string BookmarkPath = UserDataPaths.BookmarksFolder(Viking.UI.State.VolumeName);
 
         /// <summary>
         /// Bookmark filename only
@@ -287,13 +288,13 @@ namespace LocalBookmarks
             if (System.IO.File.Exists(BookmarkUndoFilePath))
             {
                 //Swap the current and undo versions of the bookmark file
-                string TempFileName = Viking.UI.State.VolumeCachePath + System.IO.Path.DirectorySeparatorChar + "Temp.xml";
+                string TempFileName = System.IO.Path.Combine(BookmarkPath, "Temp.xml");
                 if (System.IO.File.Exists(TempFileName))
                     System.IO.File.Delete(TempFileName);
 
                 System.IO.File.Move(BookmarkFilePath, TempFileName);
                 System.IO.File.Move(BookmarkUndoFilePath, BookmarkFilePath);
-                System.IO.File.Move(Viking.UI.State.VolumeCachePath + System.IO.Path.DirectorySeparatorChar + "Temp.xml", BookmarkUndoFilePath);
+                System.IO.File.Move(TempFileName, BookmarkUndoFilePath);
 
                 //Reload the bookmarks
                 Global global = new();

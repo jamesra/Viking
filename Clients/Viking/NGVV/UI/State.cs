@@ -78,6 +78,16 @@ namespace Viking.UI
 
         public static string GetVolumeCachePath(string VolumeName) => System.IO.Path.Combine(CachePath, VolumeName);
 
+        /// <summary>The open volume's name; throws before a volume is loaded, as <see cref="VolumeCachePath"/> does.</summary>
+        public static string VolumeName =>
+            volume?.Name ?? throw new InvalidOperationException("Requesting the volume name before a volume is loaded");
+
+        /// <summary>
+        /// The open volume's folder for what the user made (bookmarks, section references), in <c>%APPDATA%\Viking</c>, apart
+        /// from the image cache and the install folder (<see cref="Viking.Common.UserDataPaths"/>, q000965).
+        /// </summary>
+        public static string VolumeUserDataPath => Viking.Common.UserDataPaths.VolumeFolder(VolumeName);
+
         public static string TextureCachePath => System.IO.Path.Combine(State.VolumeCachePath, TextureCacheFolderName);
 
         /// <summary>Name of the texture cache folder inside a volume's cache folder.</summary>
