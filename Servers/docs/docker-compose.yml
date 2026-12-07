@@ -14,7 +14,8 @@
 # (viking-proxy_default), so viking-proxy must be up first.
 #
 #   stack.ps1 up viking-docs
-#   docker compose -p viking-docs --env-file <host.env> --env-file <run.env> -f Servers/docs/docker-compose.yml up -d
+#   (<env files>: the --env-file list stack.ps1 passes; see Get-StackEnvFileArgs in connectomes-deploy lib/StackLib.ps1)
+#   docker compose -p viking-docs <env files> -f Servers/docs/docker-compose.yml up -d
 
 services:
   viking-docs:

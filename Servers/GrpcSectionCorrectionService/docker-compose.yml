@@ -8,7 +8,8 @@
 #   in-container `correction-menu` (docker exec); nothing outside the container can reach it.
 #
 #   stack.ps1 up viking-corrections
-#   docker compose -p viking-corrections --env-file <host.env> --env-file <run.env> \
+#   (<env files>: the --env-file list stack.ps1 passes; see Get-StackEnvFileArgs in connectomes-deploy lib/StackLib.ps1)
+#   docker compose -p viking-corrections <env files> \
 #     -f Servers/GrpcSectionCorrectionService/docker-compose.yml up -d --build
 #
 # Data (defaults under STACK_DATA_DIR): <...>/corrections is the published output, also mounted by

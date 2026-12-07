@@ -4,7 +4,8 @@
 # site (:4001) in one container, under supervisor.
 #
 #   stack.ps1 up viking-identity
-#   docker compose -p viking-identity --env-file <host.env> --env-file <run.env> \
+#   (<env files>: the --env-file list stack.ps1 passes; see Get-StackEnvFileArgs in connectomes-deploy lib/StackLib.ps1)
+#   docker compose -p viking-identity <env files> \
 #     -f Servers/IdentityServer/docker-compose-all.yml up -d --build
 #
 # Inputs (stack.ps1 exports the paths):

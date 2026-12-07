@@ -12,7 +12,8 @@
 # points ConnectionStrings__AnnotationConnection at the external annotation SQL Server instead.
 #
 #   stack.ps1 up viking-annotation
-#   docker compose -p viking-annotation --env-file <host.env> --env-file <run.env> \
+#   (<env files>: the --env-file list stack.ps1 passes; see Get-StackEnvFileArgs in connectomes-deploy lib/StackLib.ps1)
+#   docker compose -p viking-annotation <env files> \
 #     -f Servers/GrpcAnnotationService/docker-compose.yml [--profile local-sql] up -d --build
 #
 # The service's container environment is the stack run env (GRPC_ANNOTATION_ENV_FILE overrides it;

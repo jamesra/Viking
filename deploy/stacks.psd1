@@ -1,8 +1,9 @@
 # Viking stack registry, read by nornir-docker's stack.ps1 (Import-PowerShellDataFile).
 #
 # Each key is a stack name. stack.ps1 runs a compose stack as
-#   docker compose -p <stack> --env-file <root>/Run/_host/host.env --env-file <root>/Run/<stack>/<stack>.run.env
-#                  -f <ComposeFiles...> [--profile <each of Profiles>] <action>
+#   docker compose -p <stack> <env files> -f <ComposeFiles...> [--profile <each of Profiles>] <action>
+# where <env files> is one --env-file per host and stack env file that exists (Get-StackEnvFileArgs in
+# connectomes-deploy lib/StackLib.ps1),
 # from the repo root named by RepoRootVar, with NORNIR_DOCKER_USER_ROOT, STACK_NAME, STACK_RUN_DIR,
 # STACK_SECRETS_DIR, STACK_DATA_DIR, STACK_LOGS_DIR, DOCKER_CERTS_DIR and VIKING_REPO_ROOT_HOST exported.
 #

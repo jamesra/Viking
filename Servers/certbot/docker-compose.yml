@@ -10,7 +10,8 @@
 #   stack.ps1 up viking-certs
 #   stack.ps1 certs letsencrypt     (runs renew-loop.sh --once)
 # By hand (the same variables exported):
-#   docker compose -p viking-certs --env-file <host.env> --env-file <run.env> -f Servers/certbot/docker-compose.yml up -d
+#   (<env files>: the --env-file list stack.ps1 passes; see Get-StackEnvFileArgs in connectomes-deploy lib/StackLib.ps1)
+#   docker compose -p viking-certs <env files> -f Servers/certbot/docker-compose.yml up -d
 #
 # Hosts: run it on the web host (letsencrypt / acme-eab; the proxy serves the HTTP-01 webroot).
 # On the compute host run it in TLS_MODE=manual against a copy of the web host's /certs: it then

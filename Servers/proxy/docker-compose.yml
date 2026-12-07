@@ -17,7 +17,8 @@
 # changed hostname or upstream only needs `stack.ps1 restart viking-proxy`.
 #
 #   stack.ps1 up viking-proxy
-#   docker compose -p viking-proxy --env-file <host.env> --env-file <run.env> -f Servers/proxy/docker-compose.yml up -d
+#   (<env files>: the --env-file list stack.ps1 passes; see Get-StackEnvFileArgs in connectomes-deploy lib/StackLib.ps1)
+#   docker compose -p viking-proxy <env files> -f Servers/proxy/docker-compose.yml up -d
 #
 # Upstream defaults: services on the web host itself are reached as host.docker.internal (mapped
 # to the host gateway below, so it also works on Linux). Segmentation lives on VIKING_COMPUTE_HOST
