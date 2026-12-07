@@ -64,6 +64,8 @@ narrowing through `Vector2`/`Vector3` and mixed `float`/`double` arithmetic.
 - **Throwaway data only.** Tests and benchmarks run against the local `viking-annotation-sql` container (profile
   `local-sql`, database `AnnotationTest`, rebuilt from `CreateUpdateDatabase.sql` with seed rows on every start). Start
   it with `Start-AnnotationTestStack.ps1`; never point at a real annotation database. Stop what the wake started.
+  Never rename its compose project or start it on a new network: its subnet is pinned (`deploy-hosts` rule), and an
+  unpinned network took the live Identity down on 2026-12-07.
 - **SQL changes.** Every schema or procedure change is a new DBVersion step at the end of
   `Servers/SQL/DatabaseCreateUpdate/CreateUpdateDatabase.sql`, written as `.cursor/rules/annotation-schema-changes.mdc`
   says (read it first); nothing else reaches deployed databases. In the same commit, mirror the change into the
