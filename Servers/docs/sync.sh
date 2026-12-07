@@ -2,8 +2,8 @@
 # viking-docs-sync: publishes a built documentation site into /data (STACK_DATA_DIR) for viking-docs.
 #
 #   /data/current               symlink -> releases/<sha> or releases/placeholder (what nginx serves)
-#   /data/releases/<sha>/       one checked-out commit of DOCS_BRANCH; KEEP (3) are kept: the served one
-#                               and the two newest others, for a rollback
+#   /data/releases/<sha>/       one checked-out commit of DOCS_BRANCH; KEEP (6) are kept: the served one
+#                               and the five newest others, for a rollback
 #   /data/releases/placeholder/ seeded from /placeholder on first start (the proxy's old landing page)
 #   /data/repo.git              bare clone used for fetching
 #
@@ -12,7 +12,7 @@
 # serving what current points at.
 
 D=/data
-KEEP=3
+KEEP=6
 
 log() { echo "$(date -u +%FT%TZ) $*"; }
 
