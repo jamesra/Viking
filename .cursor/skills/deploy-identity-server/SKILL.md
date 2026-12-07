@@ -39,6 +39,9 @@ secret was added (e.g. `VIKING_REVIEW_CLIENT_SECRET`, `VIKING_REVIEW_AGENT_WORKS
 
 - For the first ~30 s HTTPS fails ("SSL connection could not be established") and health shows `starting`; that is
   normal. Check again (don't sleep-loop in the shell; use Monitor or a second call).
-- `Invoke-WebRequest https://identity.codepharm.net:4001/ -UseBasicParsing` answers 200, and
+- `https://identity.codepharm.net:5001/.well-known/openid-configuration` (Identity; port 443 on this host is not
+  Identity and fails TLS) and `https://identity.codepharm.net:4001/` (management) answer 200, and
   `docker logs --tail 15 identityserver-identity-all-services-1` shows `[MGMT]` requests and no exceptions.
+- It won't start: Identity needs SQL at startup. First check that no Docker network took a LAN subnet
+  (`docker network inspect` for 192.168.x; deploy-hosts rule): that was the 2026-12-07 outage.
 - Leave the `identity-certbot-renewer` container alone.
