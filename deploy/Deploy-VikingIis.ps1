@@ -13,9 +13,6 @@
                     Runs on the build machine; DeployRoot may be a UNC path to the IIS host.
       Export        Scripts/Deploy-ExportApplication.ps1 once per volume (RC1, RC2, ...).
                     Runs on the IIS host as Administrator.
-      ConfigureIIS  Scripts/ConfigureIIS.ps1 (pools + applications). Runs on the IIS host as
-                    Administrator. Destructive: it recreates the odata and dataexport pools and
-                    applications (the WCF annotation application is left alone).
       Certificate   deploy/Install-IisCertificate.ps1 with the cert.pfx viking-certs publishes.
                     Runs on the IIS host as Administrator.
       Status        Prints the resolved settings and exits.
@@ -24,7 +21,7 @@
     with the run env exported, so every parameter can come from VIKING_IIS_* variables.
 
 .PARAMETER Action
-    One or more of Annotation, Export, ConfigureIIS, Certificate, Status. Default Annotation, the
+    One or more of Annotation, Export, Certificate, Status. Default Annotation, the
     usual production update.
 
 .PARAMETER DeployRoot
@@ -56,11 +53,8 @@
 .PARAMETER ExportSourceFolder
     Published DataExport folder on the IIS host. Default $env:VIKING_IIS_EXPORT_SOURCE, else <DeployRoot>\Release\Export.
 
-.PARAMETER WebRoot
-    ConfigureIIS.ps1 -WebRoot. Default $env:VIKING_IIS_WEBROOT, else C:\inetpub\wwwroot.
-
 .PARAMETER SiteName
-    IIS site for ConfigureIIS and Certificate. Default $env:VIKING_IIS_SITE_NAME, else "Default Web Site".
+    IIS site for Certificate. Default $env:VIKING_IIS_SITE_NAME, else "Default Web Site".
 
 .PARAMETER PfxPath
     cert.pfx for -Action Certificate. Default $env:VIKING_IIS_PFX_PATH.
@@ -86,7 +80,7 @@
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(
-    [ValidateSet('Annotation', 'Export', 'ConfigureIIS', 'Certificate', 'Status')]
+    [ValidateSet('Annotation', 'Export', 'Certificate', 'Status')]
     [string[]]$Action = @('Annotation'),
     [string]$DeployRoot = $env:VIKING_IIS_DEPLOY_ROOT,
     [string]$RepoRoot = $env:VIKING_REPO_ROOT_HOST,
@@ -96,7 +90,6 @@ param(
     [string]$SiteRoot = $env:VIKING_IIS_SITE_ROOT,
     [string]$UrlBase = $env:VIKING_IIS_URL_BASE,
     [string]$ExportSourceFolder = $env:VIKING_IIS_EXPORT_SOURCE,
-    [string]$WebRoot = $env:VIKING_IIS_WEBROOT,
     [string]$SiteName = $env:VIKING_IIS_SITE_NAME,
     [string]$PfxPath = $env:VIKING_IIS_PFX_PATH,
     [securestring]$PfxPassword
@@ -112,7 +105,6 @@ if (-not $Volume -and $env:VIKING_IIS_VOLUMES) {
 }
 if (-not $UrlBase -and $env:VIKING_HOSTNAME_WEBSVC) { $UrlBase = "https://$($env:VIKING_HOSTNAME_WEBSVC)/" }
 if (-not $ExportSourceFolder -and $DeployRoot) { $ExportSourceFolder = Join-Path $DeployRoot 'Release\Export' }
-if (-not $WebRoot) { $WebRoot = 'C:\inetpub\wwwroot' }
 if (-not $SiteName) { $SiteName = 'Default Web Site' }
 if (-not $PfxPassword -and $env:TLS_PFX_PASSWORD) {
     $PfxPassword = ConvertTo-SecureString $env:TLS_PFX_PASSWORD -AsPlainText -Force
@@ -142,7 +134,6 @@ foreach ($a in $Action) {
                 SiteRoot            = $SiteRoot
                 UrlBase             = $UrlBase
                 ExportSourceFolder  = $ExportSourceFolder
-                WebRoot             = $WebRoot
                 SiteName            = $SiteName
                 PfxPath             = $PfxPath
             } | Format-List
@@ -174,13 +165,6 @@ foreach ($a in $Action) {
                     & $script @exportArgs
                     if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { throw "Deploy-ExportApplication.ps1 failed for $v (exit $LASTEXITCODE)." }
                 }
-            }
-        }
-
-        'ConfigureIIS' {
-            $script = Join-Path $repo 'Scripts\ConfigureIIS.ps1'
-            if ($PSCmdlet.ShouldProcess("$SiteName ($WebRoot)", 'Recreate odata/dataexport pools and applications, then iisreset')) {
-                & $script -WebRoot $WebRoot -SiteName $SiteName
             }
         }
 
