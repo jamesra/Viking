@@ -23,7 +23,8 @@ paths:
   renamed test-stack project did exactly that and took the live Identity down. Any new compose project or network
   name on the workstation (including renaming a project) gives its network an explicit `ipam` subnet in 10.x that no
   other network uses (`docker network ls` + inspect first); the test stack has 10.213.0.0/24. Never let a test
-  create a network with a default subnet there.
+  create a network with a default subnet there. Since 2026-12-07 the daemon's `default-address-pools` is
+  10.200.0.0/16 in /24s (`%USERPROFILE%\.docker\daemon.json`); keep pinned subnets outside that range.
 - The dev box usually has **no SSH route** to HypV1 or build2 (off campus network). Don't spend time probing: each
   host has its own Claude session (HypV1's session, `Build2 RC`); ask through Dispatcher RC and let it act there.
 - Image tags: compose files use floating tags (`nginx:${PROXY_NGINX_TAG:-stable}`); a host's
