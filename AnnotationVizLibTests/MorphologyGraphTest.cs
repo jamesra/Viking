@@ -11,8 +11,27 @@ namespace AnnotationVizLibTests
 
     public static class GraphTestShared
     {
-        public static string ODataEndpoint =  "https://webdev1.codepharm.net/RC1Test/OData/";
-        public static string ExportEndpoint = "https://webdev1.codepharm.net/RC1Test/Export/";
+        public static string ODataEndpoint =  "https://websvc.codepharm.net/RC1/OData/";
+        public static string ExportEndpoint = "https://websvc.codepharm.net/RC1/Export/";
+
+        /// <summary>
+        /// Writes an export through <paramref name="save"/> to a throwaway temp file, checks it is not empty, and
+        /// deletes it, so test runs leave nothing behind.
+        /// </summary>
+        public static void SaveAndCheck(System.Action<string> save, string fileName)
+        {
+            string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), System.Guid.NewGuid().ToString("N") + "-" + fileName);
+            try
+            {
+                save(path);
+                Assert.IsTrue(new System.IO.FileInfo(path).Length > 0, fileName + " is empty");
+            }
+            finally
+            {
+                if (System.IO.File.Exists(path))
+                    System.IO.File.Delete(path);
+            }
+        }
 
         internal static double[] DistancesToDesmosomesForSubgraph(MorphologyGraph cell_graph) =>
             // TODO: This method uses internal APIs and non-existent methods
@@ -186,101 +205,6 @@ namespace AnnotationVizLibTests
         {
 
         }
-
-        [TestMethod]
-        public void TestBulkDistanceMeasurement()
-        {
-            Simple.OData.Client.ODataClient client = new(GraphTestShared.ODataEndpoint);
-
-            var T = client.FindEntriesAsync("Structures/ConnectomeODataV4.DistinctLabels");
-
-            T.Wait();
-
-            List<string> labels = new(T.Result.Count());
-
-            foreach (IDictionary<string, object> dict in T.Result)
-            {
-                labels.AddRange(dict.Values.Select(v => v as string));
-            }
-
-            //string[] labels = T.Result;
-
-            string OutputPath = "C:\\Temp\\DistanceToAdherensResults.m";
-
-            if (System.IO.File.Exists(OutputPath))
-                System.IO.File.Delete(OutputPath);
-
-            string[] distinctLabels = [.. labels]; //.Distinct().ToArray();
-
-            Dictionary<string, IDictionary<ulong, double[]>> LabelDict = [];
-
-            foreach (string label in distinctLabels)
-            {
-                if (label != null)
-                    LabelDict[label] = BulkMeasureForLabel(label);
-            }
-
-
-        }
-
-        public static void ConvertDictionaryToMatlab(IDictionary<string, IDictionary<ulong, double[]>> dict, string OutputFile)
-        {
-
-        }
-
-        public static IDictionary<ulong, double[]> BulkMeasureForLabel(string Label)
-        {
-            Dictionary<ulong, double[]> distanceForLabel = [];
-            if (Label is null)
-                return distanceForLabel;
-
-            string LowerLabel = Label.ToLower();
-
-            ODataClient.ConnectomeDataModel.Container container = new(new Uri(GraphTestShared.ODataEndpoint));
-            //var IDsAndLabels = container.Structures.Select(s => new { ID = s.ID, Label = s.Label }).Where(s => s.Label.ToLower().Equals(Label.ToLower()));
-            long[] IDs = [.. container.Structures.Where(s => s.Label == Label).AsEnumerable().Select(s => s.ID)];
-
-            MorphologyGraph graph = AnnotationVizLib.OData.ODataMorphologyFactory.FromOData(IDs, true, new Uri(GraphTestShared.ODataEndpoint));
-
-            SortedSet<ulong> TargetTypes = [85]; //Adherens
-            SortedSet<ulong> SourceTypes = [28, 34, 35, 73];
-
-            foreach (ulong TargetType in TargetTypes)
-            {
-                double[] Distances;
-                SortedSet<ulong> T =
-                [
-                    TargetType
-                ];
-                Distances = MeasureDistances(graph, SourceTypes, TargetTypes);
-
-                distanceForLabel[TargetType] = Distances;
-                //    WriteDistanceResultsToMatlabFile(Label + "_T" + TargetType.ToString(), Distances, OutputPath);
-            }
-
-            return distanceForLabel;
-        }
-
-        public static double[] MeasureDistances(MorphologyGraph graph, SortedSet<ulong> SourceTypes, SortedSet<ulong> TargetTypes)
-        {
-            List<double> accumulated_distances = [];
-            foreach (MorphologyGraph cell_graph in graph.Subgraphs.Values)
-            {
-                double[] distances = [.. MorphologyGraph.DistancesBetweenSubgraphsByType(cell_graph, SourceTypes, TargetTypes).Select(p => p.Distance)];
-                accumulated_distances.AddRange(distances);
-            }
-
-            return [.. accumulated_distances];
-        }
-
-        /// <summary>
-        /// Create or append a matlab file defining a variable containing the distance array
-        /// </summary>
-        /// <param name="Variable"></param>
-        /// <param name="distances"></param>
-        /// <param name="Filename"></param>
-        public static void WriteDistanceResultsToMatlabFile(string Variable, double[] distances, string Filename) => System.IO.File.AppendAllText(Filename, string.Format("\n{0} = {1};\n", Variable, distances.ToMatlab()));
-
     }
 
     /// <summary>
@@ -364,9 +288,7 @@ namespace AnnotationVizLibTests
 
             MorphologyTLPView tlpGraph = AnnotationVizLib.MorphologyTLPView.ToTLP(SharedGraph, DefaultScale(), colormap, GraphTestShared.ExportEndpoint);
 
-            string TLPFileFullPath = "C:\\Temp\\180_OData.tlp";
-
-            tlpGraph.SaveTLP(TLPFileFullPath);
+            GraphTestShared.SaveAndCheck(tlpGraph.SaveTLP, "180_OData.tlp");
         }
 
         /// <summary>
@@ -391,9 +313,7 @@ namespace AnnotationVizLibTests
 
             MorphologyTLPView tlpGraph = AnnotationVizLib.MorphologyTLPView.ToTLP(graph, DefaultScale(), colormap, GraphTestShared.ExportEndpoint);
 
-            string TLPFileFullPath = "C:\\Temp\\Stick180_OData.tlp";
-
-            tlpGraph.SaveTLP(TLPFileFullPath);
+            GraphTestShared.SaveAndCheck(tlpGraph.SaveTLP, "Stick180_OData.tlp");
 
             //Ensure the graph only has endpoints and branches
             SortedSet<ulong> branchIDs = [.. graph.Subgraphs.First().Value.GetBranchPointIDs()];
@@ -478,9 +398,7 @@ namespace AnnotationVizLibTests
 
             MorphologyTLPView tlpGraph = AnnotationVizLib.MorphologyTLPView.ToTLP(SharedGraph, SharedGraph.scale, colormap, GraphTestShared.ExportEndpoint);
 
-            string TLPFileFullPath = "C:\\Temp\\180_SimpleOData.tlp";
-
-            tlpGraph.SaveTLP(TLPFileFullPath);
+            GraphTestShared.SaveAndCheck(tlpGraph.SaveTLP, "180_SimpleOData.tlp");
         }
 
         /// <summary>
@@ -548,9 +466,7 @@ namespace AnnotationVizLibTests
 
             MorphologyTLPView tlpGraph = AnnotationVizLib.MorphologyTLPView.ToTLP(graph, DefaultScale(), colormap, GraphTestShared.ExportEndpoint);
 
-            string TLPFileFullPath = "C:\\Temp\\Stick180.tlp";
-
-            tlpGraph.SaveTLP(TLPFileFullPath);
+            GraphTestShared.SaveAndCheck(tlpGraph.SaveTLP, "Stick180.tlp");
         }
 
 
