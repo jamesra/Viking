@@ -156,7 +156,8 @@ namespace WebAnnotationModel
         /// <summary>
         /// Deletes the cached structure <paramref name="ID"/> without asking when the server reports it has no locations left.
         /// Called after a location is deleted. Does nothing when neither the cache nor the server knows the structure; a failed location count
-        /// shows the standard error message and deletes nothing.
+        /// shows the standard error message and deletes nothing. A structure with child structures is kept: the database refuses
+        /// to delete a parent (FK_Structure_Structure has no cascade), so the delete would only fail with a foreign-key error.
         /// </summary>
         /// <returns>False only when the empty structure's delete was not saved (cause in <c>LastSaveFault</c>).</returns>
         public bool CheckForOrphan(long ID)
@@ -167,6 +168,12 @@ namespace WebAnnotationModel
 
             if (NumberOfLocations(ID) == 0)
             {
+                if (HasChildStructures(ID) is not false)
+                {
+                    Trace.WriteLine("Keeping structure without locations, it has child structures: " + obj.ToString(), "WebAnnotation");
+                    return true;
+                }
+
                 Remove(obj);
                 if (!Save())
                     return false;
@@ -241,6 +248,25 @@ namespace WebAnnotationModel
             obj.DBAction = DBACTION.DELETE;
 
             return true;
+        }
+
+        /// <summary>
+        /// Asks the server whether structure <paramref name="ID"/> has child structures. Returns null, after showing the standard
+        /// error message, when the call fails. Called by <see cref="CheckForOrphan"/>.
+        /// </summary>
+        public bool? HasChildStructures(long ID)
+        {
+            try
+            {
+                IClientChannel proxy = CreateProxy();
+                Structure data = ((IAnnotateStructures)proxy).GetStructureByID(ID, true);
+                return data?.ChildIDs?.Length > 0;
+            }
+            catch (Exception e)
+            {
+                ShowStandardExceptionMessage(e);
+                return null;
+            }
         }
 
         public ICollection<StructureObj> GetChildStructuresForStructure(long ID)
