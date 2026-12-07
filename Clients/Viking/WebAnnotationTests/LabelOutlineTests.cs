@@ -115,5 +115,13 @@ namespace WebAnnotationTests
             Assert.IsTrue(vm.LabelOutlineEnabled);
             Assert.IsFalse(vm.LabelOutlineWhiteText);
         }
+
+        [TestMethod]
+        public void LabelsStopGrowingAtOneTwelfthOfTheView()
+        {
+            Assert.AreEqual(1f, LabelView.ScreenCapFactor(40, 720), "a 40 px label in a 720 px view is under the 60 px cap");
+            Assert.AreEqual(0.25f, LabelView.ScreenCapFactor(240, 720), 1e-6, "a 240 px label is drawn at 60 px");
+            Assert.AreEqual(1f, LabelView.ScreenCapFactor(240, 0), "no view height, no cap");
+        }
     }
 }
