@@ -10900,5 +10900,68 @@ END
 		      N'SplitStructure: each child structure goes to the part with the nearest location in 3D' ,getDate(),User_ID())
 	 COMMIT TRANSACTION onehundredeight
 	end
+
+	if(not(exists(select (1) from DBVersion where DBVersionID = 109)))
+	begin
+     print N'SplitStructureAtLocationLink refuses a split whose keep and split locations are still joined by other links'
+	 BEGIN TRANSACTION onehundrednine
+
+	 /*After the link between the keep and split locations is deleted, SplitStructure moves every location still
+	   linked to the split location. When another chain of links joins the two (a loop through other sections), that
+	   includes the keep location, and the whole cell took the new ID with no error (RC2 74315, 2026-12-07: 8,373 of its
+	   8,723 locations; the "keep side is empty" check did not fire because unlinked fragments stayed behind).
+	   Now the split is refused with error 50000 and rolled back, the deleted link included. Errors from SplitStructure
+	   also roll back the link deletion now, instead of leaving the transaction open.
+	   The body is step 95's with the check and the TRY/CATCH added.*/
+	 EXEC('ALTER PROCEDURE SplitStructureAtLocationLink
+				@LocationIDOfKeepStructure bigint,
+				@LocationIDOfSplitStructure bigint,
+				@SplitStructureID bigint OUTPUT
+			AS
+			BEGIN
+				-- SET NOCOUNT ON added to prevent extra result sets from
+				-- interfering with SELECT statements.
+				SET NOCOUNT ON;
+	
+				set @SplitStructureID = 0
+
+				--Ensure that the location IDs of the keep and split locations are a location link.  Remove the link and continue;
+				IF (0 = (select COUNT(A) from LocationLink where (A = @LocationIDOfKeepStructure AND B = @LocationIDOfSplitStructure) OR 
+														  (B = @LocationIDOfKeepStructure AND A = @LocationIDOfSplitStructure)))
+					THROW 50000, N''The Split and Keep Location IDs must be linked'', 1;
+
+				BEGIN TRY
+					BEGIN TRANSACTION split
+
+						Delete LocationLink where (A = @LocationIDOfKeepStructure AND B = @LocationIDOfSplitStructure) OR 
+													   (B = @LocationIDOfKeepStructure AND A = @LocationIDOfSplitStructure)
+						Exec SplitStructure @LocationIDOfSplitStructure, @SplitStructureID OUTPUT
+
+						--Another chain of links can still join the two locations (a loop through other sections). SplitStructure
+						--then moves the keep location as well, and the whole cell would take the new ID.
+						IF ((select ParentID from Location where ID = @LocationIDOfKeepStructure) = @SplitStructureID)
+							THROW 50000, N''The keep and split locations are still joined by another chain of location links. Remove a link in that chain as well, then split again'', 1;
+
+					COMMIT TRANSACTION split
+				END TRY
+				BEGIN CATCH
+					--Undo the deleted link and any partial split, then report the error to the caller.
+					IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+					set @SplitStructureID = 0;
+					THROW;
+				END CATCH
+
+			END ')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	INSERT INTO DBVersion values (109,
+		      N'SplitStructureAtLocationLink refuses a split whose keep and split locations are still joined by other links' ,getDate(),User_ID())
+	 COMMIT TRANSACTION onehundrednine
+	end
 		   
 COMMIT TRANSACTION main

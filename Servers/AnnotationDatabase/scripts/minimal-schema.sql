@@ -519,13 +519,24 @@ BEGIN
                     OR (B = @LocationIDOfKeepStructure AND A = @LocationIDOfSplitStructure)))
             THROW 50000, N''The Split and Keep Location IDs must be linked'', 1;
 
-        BEGIN TRANSACTION split_at_link;
-            DELETE FROM dbo.LocationLink
-            WHERE (A = @LocationIDOfKeepStructure AND B = @LocationIDOfSplitStructure)
-               OR (B = @LocationIDOfKeepStructure AND A = @LocationIDOfSplitStructure);
+        BEGIN TRY
+            BEGIN TRANSACTION split_at_link;
+                DELETE FROM dbo.LocationLink
+                WHERE (A = @LocationIDOfKeepStructure AND B = @LocationIDOfSplitStructure)
+                   OR (B = @LocationIDOfKeepStructure AND A = @LocationIDOfSplitStructure);
 
-            EXEC dbo.SplitStructure @LocationIDOfSplitStructure, @SplitStructureID OUTPUT;
-        COMMIT TRANSACTION split_at_link;
+                EXEC dbo.SplitStructure @LocationIDOfSplitStructure, @SplitStructureID OUTPUT;
+
+                -- DBVersion 109: another chain of links still joins the two locations.
+                IF ((SELECT ParentID FROM dbo.Location WHERE ID = @LocationIDOfKeepStructure) = @SplitStructureID)
+                    THROW 50000, N''The keep and split locations are still joined by another chain of location links. Remove a link in that chain as well, then split again'', 1;
+            COMMIT TRANSACTION split_at_link;
+        END TRY
+        BEGIN CATCH
+            IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+            SET @SplitStructureID = 0;
+            THROW;
+        END CATCH
     END');
 END
 GO

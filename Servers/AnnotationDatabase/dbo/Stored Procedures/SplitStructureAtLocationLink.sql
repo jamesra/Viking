@@ -1,5 +1,4 @@
-﻿   
-			CREATE PROCEDURE SplitStructureAtLocationLink
+﻿			CREATE PROCEDURE SplitStructureAtLocationLink
 				@LocationIDOfKeepStructure bigint,
 				@LocationIDOfSplitStructure bigint,
 				@SplitStructureID bigint OUTPUT
@@ -16,18 +15,25 @@
 														  (B = @LocationIDOfKeepStructure AND A = @LocationIDOfSplitStructure)))
 					THROW 50000, N'The Split and Keep Location IDs must be linked', 1;
 
-				BEGIN TRANSACTION split
+				BEGIN TRY
+					BEGIN TRANSACTION split
 
-					Delete LocationLink where (A = @LocationIDOfKeepStructure AND B = @LocationIDOfSplitStructure) OR 
-												   (B = @LocationIDOfKeepStructure AND A = @LocationIDOfSplitStructure)
-					Exec SplitStructure @LocationIDOfSplitStructure, @SplitStructureID OUTPUT
+						Delete LocationLink where (A = @LocationIDOfKeepStructure AND B = @LocationIDOfSplitStructure) OR 
+													   (B = @LocationIDOfKeepStructure AND A = @LocationIDOfSplitStructure)
+						Exec SplitStructure @LocationIDOfSplitStructure, @SplitStructureID OUTPUT
 
-					if(@@error <> 0)
-					 begin
-						ROLLBACK TRANSACTION 
-						RETURN
-					 end 
+						--Another chain of links can still join the two locations (a loop through other sections). SplitStructure
+						--then moves the keep location as well, and the whole cell would take the new ID.
+						IF ((select ParentID from Location where ID = @LocationIDOfKeepStructure) = @SplitStructureID)
+							THROW 50000, N'The keep and split locations are still joined by another chain of location links. Remove a link in that chain as well, then split again', 1;
 
-				COMMIT TRANSACTION split
+					COMMIT TRANSACTION split
+				END TRY
+				BEGIN CATCH
+					--Undo the deleted link and any partial split, then report the error to the caller.
+					IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+					set @SplitStructureID = 0;
+					THROW;
+				END CATCH
 
 			END 
