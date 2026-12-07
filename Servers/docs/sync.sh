@@ -2,7 +2,8 @@
 # viking-docs-sync: publishes a built documentation site into /data (STACK_DATA_DIR) for viking-docs.
 #
 #   /data/current               symlink -> releases/<sha> or releases/placeholder (what nginx serves)
-#   /data/releases/<sha>/       one checked-out commit of DOCS_BRANCH; the newest three are kept
+#   /data/releases/<sha>/       one checked-out commit of DOCS_BRANCH; KEEP (3) are kept: the served one
+#                               and the two newest others, for a rollback
 #   /data/releases/placeholder/ seeded from /placeholder on first start (the proxy's old landing page)
 #   /data/repo.git              bare clone used for fetching
 #
@@ -26,7 +27,7 @@ seed_placeholder() {
   log "seeded releases/placeholder"
 }
 
-# Keep the newest KEEP releases besides the placeholder, never the one current points at.
+# Keep KEEP releases besides the placeholder: the one current points at, and the newest KEEP-1 others.
 prune_releases() {
   cur=$(basename "$(readlink "$D/current")")
   ls -1dt "$D"/releases/*/ 2>/dev/null \
