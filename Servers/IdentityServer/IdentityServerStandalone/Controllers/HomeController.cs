@@ -19,7 +19,10 @@ namespace Viking.Identity.Server.Standalone.Controllers
             _interaction = interaction;
         }
 
-        [HttpGet]
+        /// <summary>
+        /// Any method: UseExceptionHandler re-executes the failed request here with its own method, so a failed POST
+        /// (a sign-in) must reach this action too. With only GET it answered 405 and the user saw no error page.
+        /// </summary>
         public async Task<IActionResult> Error(string errorId)
         {
             var vm = new ErrorViewModel();
