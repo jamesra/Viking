@@ -329,12 +329,16 @@ build_acme_args() {
       mkdir -p "${TLS_WEBROOT}"
       AUTH_ARGS=(--webroot --webroot-path "${TLS_WEBROOT}")
       if [ -n "${TLS_ACME_SERVER:-}" ]; then
+        # Said out loud: a TLS_ACME_SERVER left over from acme-eab would otherwise renew from that CA silently.
+        log "letsencrypt mode, but TLS_ACME_SERVER is set: using ${TLS_ACME_SERVER}, not Let's Encrypt."
         COMMON_ARGS+=(--server "${TLS_ACME_SERVER}")
       elif [ "${TLS_STAGING}" = "1" ]; then
         COMMON_ARGS+=(--staging --break-my-certs)
       fi
       ;;
     acme-eab)
+      # Same default as docker-compose.yml, so a bare docker run finds the key file too.
+      TLS_EAB_HMAC_KEY_FILE="${TLS_EAB_HMAC_KEY_FILE:-/run/secrets/viking-certs/eab_hmac_key}"
       if [ -z "${TLS_EAB_HMAC_KEY:-}" ] && [ -n "${TLS_EAB_HMAC_KEY_FILE:-}" ] && [ -f "${TLS_EAB_HMAC_KEY_FILE}" ]; then
         hmac="$(tr -d '\r\n' < "${TLS_EAB_HMAC_KEY_FILE}")"
       else

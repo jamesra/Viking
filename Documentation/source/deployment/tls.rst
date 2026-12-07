@@ -112,9 +112,14 @@ Switching modes
 ===============
 
 #. Change ``TLS_MODE`` (and the mode's keys) in the run env.
-#. ``stack.ps1 certs <mode>`` to issue immediately, or ``stack.ps1 restart viking-certs``.
+#. ``stack.ps1 certs <mode>``, or ``stack.ps1 restart viking-certs``. Either runs one renewal check
+   (``--once``): it registers the account at the new authority at once, so a wrong EAB key fails
+   here, but it reissues only when the certificate is due ("Certificate not yet due for renewal").
+   Until then the existing certificate stays in use.
 #. The lineage keeps its name, so services need no change. Going from staging to production is
    detected (issuer contains "staging") and forces one real issuance.
+#. Going back to ``letsencrypt``, unset ``TLS_ACME_SERVER``: when it is set, letsencrypt mode renews
+   from that authority instead of Let's Encrypt (the renewer logs a line saying so).
 
 Moving to ``manual`` keeps the files already in ``Certs/``; the renewer only watches them from then on.
 
