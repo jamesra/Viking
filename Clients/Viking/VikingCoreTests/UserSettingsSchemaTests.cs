@@ -1,6 +1,8 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Xml.Linq;
 using System.Xml;
 using System.Xml.Schema;
 
@@ -22,9 +24,8 @@ namespace VikingCoreTests
     {
         /// <summary>
         /// The default <c>UserSettings.xml</c> must be valid per <c>WebAnnotationUserSettings.xsd</c>.
-        /// Viking parses this file at startup; a structural or enum-value error would silently
-        /// drop any actions whose elements fail to parse (e.g. an unrecognised
-        /// <c>AnnotationType</c> value or a missing required attribute).
+        /// Viking parses this file at startup: a structural error makes the whole file unreadable (no hotkeys), and an
+        /// <c>AnnotationType</c> value Viking does not recognise is read as Circle (<c>StringToLocationType</c>).
         /// </summary>
         [TestMethod]
         public void DefaultUserSettingsXmlIsValidPerSchema()
@@ -55,6 +56,45 @@ namespace VikingCoreTests
             Assert.AreEqual(0, errors.Count,
                 "UserSettings.xml does not conform to WebAnnotationUserSettings.xsd:\n" +
                 string.Join("\n", errors));
+        }
+
+        /// <summary>
+        /// The schema allows AnnotationType values (Polygon, Polyline, Point, Ellipse) that placing and converting do not
+        /// handle: a create action with one logs "Could not find commands" and places nothing. The shipped file uses only
+        /// the handled ones (Docs RC, 2026-12-06).
+        /// </summary>
+        [TestMethod]
+        public void DefaultUserSettingsUseOnlyHandledAnnotationTypes()
+        {
+            string[] handled = ["Circle", "OpenCurve", "ClosedCurve", "CurvePolygon"];
+            List<string> bad = [];
+            foreach (var attribute in LoadDefaultUserSettings().Descendants().Attributes("AnnotationType"))
+                if (System.Array.IndexOf(handled, attribute.Value) < 0)
+                    bad.Add($"{attribute.Parent!.Name.LocalName} {attribute.Parent.Attribute("Name")?.Value}: {attribute.Value}");
+
+            Assert.AreEqual(0, bad.Count, "AnnotationType values Viking does not place:\n" + string.Join("\n", bad));
+        }
+
+        /// <summary>
+        /// A hotkey names its action; two actions of one element type with the same Name make the hotkey ambiguous (the
+        /// first is used).
+        /// </summary>
+        [TestMethod]
+        public void DefaultUserSettingsActionNamesAreUniquePerType()
+        {
+            var actions = LoadDefaultUserSettings().Descendants().Where(e => e.Parent?.Name.LocalName == "Actions");
+            string[] repeats = [.. actions
+                .GroupBy(e => (e.Name.LocalName, Name: e.Attribute("Name")?.Value))
+                .Where(g => g.Count() > 1)
+                .Select(g => $"{g.Key.LocalName} \"{g.Key.Name}\" x{g.Count()}")];
+
+            Assert.AreEqual(0, repeats.Length, "Repeated action names:\n" + string.Join("\n", repeats));
+        }
+
+        private static System.Xml.Linq.XDocument LoadDefaultUserSettings()
+        {
+            string root = ChangelogTests.FindRepositoryRoot();
+            return System.Xml.Linq.XDocument.Load(Path.Combine(root, "Clients", "Viking", "WebAnnotation", "UserSettings.xml"));
         }
 
         /// <summary>

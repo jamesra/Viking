@@ -2308,7 +2308,7 @@ break;
                             return;
                         }
 
-                        rogue1.codepharm.net.XSD.WebAnnotationUserSettings.xsd.Action a = Global.UserSettings.Actions.Action.SingleOrDefault(action => action.Name == h.Action);
+                        rogue1.codepharm.net.XSD.WebAnnotationUserSettings.xsd.Action a = Global.UserSettings.Actions.Action.FirstOrDefault(action => action.Name == h.Action);
                         if (a != null)
                         {
 
@@ -2321,7 +2321,7 @@ break;
                             return;
                         }
 
-                        CreateStructureCommandAction comAction = Global.UserSettings.Actions.CreateStructureCommandAction.SingleOrDefault(action => action.Name == h.Action);
+                        CreateStructureCommandAction comAction = Global.UserSettings.Actions.CreateStructureCommandAction.FirstOrDefault(action => action.Name == h.Action);
                         if (comAction != null)
                         {
                             OnCreateStructure(System.Convert.ToInt64(comAction.TypeID), comAction.AttributeList, comAction.GetLocationType(), startedByHotkey: true);
@@ -2329,7 +2329,7 @@ break;
                             return;
                         }
 
-                        ToggleStructureTagCommandAction tagStructureAction = Global.UserSettings.Actions.ToggleStructureTagCommandAction.SingleOrDefault(action => action.Name == h.Action);
+                        ToggleStructureTagCommandAction tagStructureAction = Global.UserSettings.Actions.ToggleStructureTagCommandAction.FirstOrDefault(action => action.Name == h.Action);
                         if (tagStructureAction != null)
                         {
                             OnToggleStructureTag(tagStructureAction.Tag, tagStructureAction.Value);
@@ -2337,7 +2337,7 @@ break;
                             return;
                         }
 
-                        ToggleLocationTagCommandAction tagLocationAction = Global.UserSettings.Actions.ToggleLocationTagCommandAction.SingleOrDefault(action => action.Name == h.Action);
+                        ToggleLocationTagCommandAction tagLocationAction = Global.UserSettings.Actions.ToggleLocationTagCommandAction.FirstOrDefault(action => action.Name == h.Action);
                         if (tagLocationAction != null)
                         {
                             OnToggleLocationTag(tagLocationAction.Tag, tagLocationAction.Value);
@@ -2345,7 +2345,7 @@ break;
                             return;
                         }
 
-                        ToggleLocationTerminalCommandAction tagToggleTerminalAction = Global.UserSettings.Actions.ToggleLocationTerminalCommandAction.SingleOrDefault(action => action.Name == h.Action);
+                        ToggleLocationTerminalCommandAction tagToggleTerminalAction = Global.UserSettings.Actions.ToggleLocationTerminalCommandAction.FirstOrDefault(action => action.Name == h.Action);
                         if (tagToggleTerminalAction != null)
                         {
                             OnToggleLocationTerminalTag();
@@ -2353,7 +2353,7 @@ break;
                             return;
                         }
 
-                        ChangeLocationAnnotationTypeAction tagChangeLocationAnnotationTypeAction = Global.UserSettings.Actions.ChangeLocationAnnotationTypeAction.SingleOrDefault(action => action.Name == h.Action);
+                        ChangeLocationAnnotationTypeAction tagChangeLocationAnnotationTypeAction = Global.UserSettings.Actions.ChangeLocationAnnotationTypeAction.FirstOrDefault(action => action.Name == h.Action);
                         if (tagChangeLocationAnnotationTypeAction != null)
                         {
                             OnChangeLocationAnnotationType(tagChangeLocationAnnotationTypeAction.GetLocationType());
