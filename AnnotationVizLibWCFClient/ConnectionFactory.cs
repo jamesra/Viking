@@ -73,21 +73,7 @@ namespace AnnotationVizLib.WCFClient
             return proxy;
         }
 
-        static ConnectionFactory()
-        {
-            System.Net.ServicePointManager.ServerCertificateValidationCallback += RemoteCertificateValidate;
-        }
-
-        /// <summary>
-        /// Remotes the certificate validate.
-        /// </summary>
-        private static bool RemoteCertificateValidate(
-           object sender, System.Security.Cryptography.X509Certificates.X509Certificate cert,
-            System.Security.Cryptography.X509Certificates.X509Chain chain, System.Net.Security.SslPolicyErrors error)
-        {
-            // trust any certificate!!!
-            System.Console.WriteLine("Warning, trust any certificate");
-            return true;
-        }
+        // No ServerCertificateValidationCallback: the normal Windows certificate checks apply (review q001010, James,
+        // 2026-12-07). It used to accept every certificate, process-wide, for any tool using this library.
     }
 }
