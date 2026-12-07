@@ -7,6 +7,8 @@ using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Diagnostics;
 using System.Linq;
+using Viking.AnnotationServiceTypes;
+using WebAnnotation.UI.Actions;
 using WebAnnotation.View;
 using WebAnnotationModel;
 using WebAnnotationModel.Objects;
@@ -38,9 +40,24 @@ namespace WebAnnotation.UI.Commands
             get
             {
                 List<IAction> listActions = [];
+                // Every crossed view proposes links from its own end, so one link arrives once per end (Docs RC: two
+                // identical Link locations buttons on cell 5485). Keep the first, which comes from the view the stroke
+                // touched first: for a one-way structure link that is the scribble's origin, so the direction is kept.
+                HashSet<(long, long, bool)> structurePairs = [];
+                HashSet<LocationLinkKey> locationLinks = [];
                 foreach (List<IAction> list in ActionsForCanvasItem.Values)
                 {
-                    listActions.AddRange(list);
+                    foreach (IAction action in list)
+                    {
+                        bool isNew = action switch
+                        {
+                            LinkLocationAction link => locationLinks.Add(link.Link),
+                            LinkStructureAction link => structurePairs.Add((Math.Min(link.Link.SourceID, link.Link.TargetID), Math.Max(link.Link.SourceID, link.Link.TargetID), link.Bidirectional)),
+                            _ => true,
+                        };
+                        if (isNew)
+                            listActions.Add(action);
+                    }
                 }
 
                 return [.. listActions];
