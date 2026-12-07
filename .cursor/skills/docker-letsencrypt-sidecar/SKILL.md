@@ -27,7 +27,10 @@ Modes (`TLS_MODE`): `letsencrypt` (HTTP-01 webroot), `acme-eab` (`TLS_ACME_SERVE
 `renew-loop.sh --once` is the one-shot used by `stack.ps1 certs letsencrypt|acme-eab`. With
 `TLS_REISSUE=1` (`stack.ps1 certs reissue`) it forces a new certificate with a new key, backs the old
 files up to `<name>/previous-<stamp>/`, publishes, reloads, then revokes the old certificate (a refusal is
-logged, not fatal); ignored outside `--once`, refused in `manual`. Old
+logged, not fatal); ignored outside `--once`, refused in `manual`. `stack certs reissue`
+(connectomes-deploy 440f9f4) takes the host's `TLS_MODE`, runs that one-shot, then `up -d`; follow it with
+`certs push` to hosts that copy the certificate. It needs a viking-certs image built from dev 5982a2f84 or
+later on the issuing host (rebuild in a normal deploy round, not just for this). Old
 `LETSENCRYPT_*` / `CERTBOT_*` / `ACME_*` names still work with a deprecation warning.
 
 ## Add TLS to a service
