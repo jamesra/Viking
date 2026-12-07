@@ -14,6 +14,7 @@ namespace WebAnnotationModel.gRPC.Tests
     /// nothing. The writes here are empty UpdateStructureTypes calls, so a pass changes no data.
     /// </summary>
     [TestFixture]
+    [Category(TestStackGuard.LiveServerCategory)]
     public class VolumeRightsTests
     {
         private IConfiguration _config;

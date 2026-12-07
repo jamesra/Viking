@@ -20,6 +20,9 @@ namespace WebAnnotationModel.gRPC.Tests
     /// </remarks>
     internal static class TestStackGuard
     {
+        /// <summary>Category of every fixture that needs the live test stack; exclude it with --filter "TestCategory!=LiveServer".</summary>
+        public const string LiveServerCategory = "LiveServer";
+
         private static readonly string[] DefaultTestDatabases = ["AnnotationTest"];
 
         private static readonly ConcurrentDictionary<string, string> Failures = new(StringComparer.OrdinalIgnoreCase);

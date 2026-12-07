@@ -15,6 +15,7 @@ namespace WebAnnotationModel.gRPC.Tests
     /// Requires Servers/GrpcAnnotationService/scripts/Start-AnnotationTestStack.ps1 (it rebuilds AnnotationTest each run).
     /// </summary>
     [TestFixture]
+    [Category(TestStackGuard.LiveServerCategory)]
     public class AnnotationStoresSmokeTests
     {
         private AnnotationStoresTestHost _host;

@@ -40,6 +40,7 @@ namespace WebAnnotationModel.gRPC.Tests
     ///   Servers/GrpcAnnotationService/scripts/Start-AnnotationTestStack.ps1 -Build
     /// Credentials match Servers/IdentityServer/DevTest/Config.cs (testuser / Testing123! / ro.viking).
     /// </summary>
+    [Category(TestStackGuard.LiveServerCategory)]
     public class Tests
     {
         private string _identityServerUrl;
