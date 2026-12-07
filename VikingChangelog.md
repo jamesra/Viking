@@ -32,6 +32,7 @@ Documentation/source/Client/versionhistory.rst.
 
 ## 1.2.157 — not yet released
 
+* **Review Changes: a cell number shows that cell only.** Typing 12 in the cell filter used to show live edits of cells 1234, 3120 and so on, but only cell 12's older edits. A number now matches the cell ID exactly for both; labels still match by part.
 * **Fix: restored section registrations reach every viewer.** When a volume's registrations were rolled back to earlier versions, Viking kept using the newer copies it had saved, and computers in time zones east of UTC could keep using out-of-date cached copies. Viking now checks the registration contents instead of file dates. The first time a volume opens after this update, Viking rebuilds its cached volume transforms once, so that first open is slower.
 * **Better session logs for bug reports.** The session log (in %LOCALAPPDATA%\Viking\Logs) now records the details of errors shown in the Viking error window, and it keeps the last lines when Viking is closed by force.
 * **Fix: shared shortcuts update for every volume.** For volumes that use the shared shortcuts file (RC1, for example), Viking kept its first downloaded copy for good, and if that copy was deleted, no annotation shortcuts worked. It now downloads the file again whenever it changes or is missing. A shortcuts file that cannot be read no longer keeps the annotations from loading.

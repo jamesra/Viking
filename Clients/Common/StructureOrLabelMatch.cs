@@ -7,7 +7,8 @@ namespace Viking.Common
     /// Matches a structure id and/or label against a free-text query used by several tools
     /// (Review change feed, and any UI that filters by cell or label).
     /// Tokens are split on commas and whitespace; empty query matches everything.
-    /// A token matches when it equals the structure id, or appears in the id or label (case-insensitive).
+    /// A token matches when it equals the structure id, or appears in the label (case-insensitive). A number never matches part
+    /// of an id (typing 12 does not show cell 1234), the same rule as the review feed's OData filter (q000963, 2026-12-07).
     /// </summary>
     public static class StructureOrLabelMatch
     {
@@ -21,20 +22,16 @@ namespace Viking.Common
             if (tokens.Count == 0)
                 return true;
 
-            string idText = structureId.HasValue ? structureId.Value.ToString() : "";
             string labelText = label ?? "";
 
             foreach (string token in tokens)
             {
                 if (structureId.HasValue
-                    && long.TryParse(token, out long id)
+                    && long.TryParse(token, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out long id)
                     && id == structureId.Value)
                 {
                     return true;
                 }
-
-                if (idText.IndexOf(token, StringComparison.OrdinalIgnoreCase) >= 0)
-                    return true;
 
                 if (labelText.IndexOf(token, StringComparison.OrdinalIgnoreCase) >= 0)
                     return true;

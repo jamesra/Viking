@@ -861,11 +861,11 @@ namespace WebAnnotationTests
         }
 
         [TestMethod]
-        public void StructureOrLabelMatch_MatchesIdOrLabelSubstring()
+        public void StructureOrLabelMatch_MatchesExactIdOrLabelSubstring()
         {
             Assert.IsTrue(StructureOrLabelMatch.Matches(10, "c1", "10"));
             Assert.IsTrue(StructureOrLabelMatch.Matches(10, "c1", "c1"));
-            Assert.IsTrue(StructureOrLabelMatch.Matches(105, "axon", "10"));
+            Assert.IsFalse(StructureOrLabelMatch.Matches(105, "axon", "10"), "live changes match the id exactly, as older (OData) ones do");
             Assert.IsFalse(StructureOrLabelMatch.Matches(10, "c1", "bob"));
             Assert.IsTrue(StructureOrLabelMatch.Matches(10, "c1", ""));
         }

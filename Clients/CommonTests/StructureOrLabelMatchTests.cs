@@ -54,10 +54,11 @@ namespace CommonTests
         }
 
         [TestMethod]
-        public void Matches_IdIsSubstringOfIdText()
+        public void Matches_NumberMatchesTheIdExactlyNotPartOfIt()
         {
-            Assert.IsTrue(StructureOrLabelMatch.Matches(12345, null, "234"));
-            Assert.IsFalse(StructureOrLabelMatch.Matches(12345, null, "246"));
+            Assert.IsTrue(StructureOrLabelMatch.Matches(12345, null, "12345"));
+            Assert.IsFalse(StructureOrLabelMatch.Matches(12345, null, "234"), "q000963: as the OData filter, ParentID eq");
+            Assert.IsTrue(StructureOrLabelMatch.Matches(12345, "AC 234", "234"), "a number still matches part of a label");
         }
 
         [TestMethod]
