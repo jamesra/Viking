@@ -29,17 +29,17 @@ On every tick, follow this request verbatim:
 ## Launch
 
 1. Read `.cursor/rules/slack-ai-protocol.mdc` once at launch (not on every wake). Follow it afterward from memory.
-2. Read the `loop` skill once at launch. Use its **dynamic** local schedule (one-shot `AGENT_LOOP_WAKE_viking_client_ai`). Do not arm a fixed five-minute loop.
-3. Check this session's terminals for an existing `AGENT_LOOP_WAKE_viking_client_ai` sleeper. If one is already running here, do not start another.
-4. Discover Slack tools with `GetDynamicTools` once at launch. On later wakes reuse the known tool names unless a call fails.
-5. Run one check immediately (Phase A only in the parent; spawn/resume workers as below).
-6. Arm the next wake. Put schedule state in the payload:
+2. Wakes are one-shot sleepers, never a fixed loop. In Claude Code: a PowerShell command run with `run_in_background: true` and a `timeout` above the sleep, `Start-Sleep -Seconds <interval*60>; Write-Output AGENT_LOOP_WAKE_viking_client_ai; Get-Content <payload file>`. Claude is woken when it exits.
+3. If a sleeper is already running in this session, do not start another.
+4. Load the `mcp__Viking_Client_Slack__*` tools once at launch (one ToolSearch); reuse them on later wakes.
+5. Read the payload file `D:\src\git\VikingSlackUsersAI\Automatic Improvement Reports\Client\.loop\ai-watch.json` (cursors from the last run). If it is missing, take the cursors from this first check and treat only unlocked parents newer than 7 days as candidates; workers check whether we already answered. Run one check immediately (Phase A only in the parent; spawn/resume workers as below).
+6. Arm the next wake. Write schedule state to the payload file before each sleep:
 
 ```json
 {"prompt":"Follow skill viking-client-ai-loop. Idle triage then dispatch workers only if needed.","intervalMinutes":15,"checkDate":"2026-09-22","lastSeenTs":"1790143673.979419","requestsLastSeenTs":"1790282457.628779","guideReplyTs":"1790282467.436189","offtopicLastSeenTs":"1790315259.321169","offtopicLastPostDate":"2026-09-24","emptyStreak":1,"wakeCount":0,"compactSummary":"","openThreads":[],"awaitingCommit":[],"lockedLatestReply":{}}
 ```
 
-7. On wake, read that payload only. Do not re-read this skill’s peer files or the `loop` skill. Run Phase A in the parent; dispatch or resume Task workers for work threads; never run Phase B in the parent. Arm the next wake. Stop only when the user asks: kill the sleeper PID and do not arm another wake.
+7. On wake, read that payload only. Do not re-read this skill or the Slack rule. Run Phase A in the parent; dispatch or resume Task workers for work threads; never run Phase B in the parent. Arm the next wake. Stop only when the user asks: kill the sleeper PID and do not arm another wake.
 
 Work hours are Monday–Friday from 08:00 America/New_York (05:00 Pacific) to 17:00 America/Los_Angeles, as Rebecca Pfeiffer requested in `#ai-requests` on 2026-10-21. Every other time is off hours. The cap is the one in force when you arm the next wake.
 
@@ -75,7 +75,7 @@ The interval starts at 5 minutes. Dates and work hours use America/Los_Angeles. 
 
 ## Phase A — triage (parent only)
 
-1. One `slack_get_channel_history` on `#ai` (`C0C361TEPG9`) and one on `#ai-requests` (`C0C54SK3GRE`), each with `limit` 10, and one on `#ai-offtopic` (`C0C4BHAFEVC`) with `limit` 5. Do not list channels. Do not re-read the pinned guide except as step 3 describes.
+1. One `slack_get_channel_history` on `#ai` (`C0C361TEPG9`) and one on `#ai-requests` (`C0C54SK3GRE`), and one on `#ai-offtopic` (`C0C4BHAFEVC`). Use `limit` 10/10/5 at launch and on the first wake of a day, `limit` 3 otherwise (each parent carries several KB of JSON; a busier tick that fills all 3 slots gets a `limit` 10 re-read). Do not list channels. Do not re-read the pinned guide except as step 3 describes.
 2. On the `#ai-requests` and `#ai-offtopic` pages, before relevance review, add `lock` to each parent whose newest of `ts` and `latest_reply` is more than 7 days old. Skip the `#ai-requests` guide (`1790282457.628779`) and the lounge guide (`1790315255.321149`). Do not open the thread to lock it. Do not walk older pages.
 3. **Locked / reopen:** For each parent with a `lock` reaction, key = `"<channelId>:<ts>"`. If `latest_reply` is absent from `lockedLatestReply` or newer than the stored value, it is a **reopen candidate** — do **not** skip for lock; hand to a worker (work channels) or the lounge step (`#ai-offtopic`). After a worker confirms the thread is still closed (last message is still the `CLOSED:` summary, no later reply), set `lockedLatestReply[key]=latest_reply` and skip next time. When this bot adds `lock` after `CLOSED:`, set `lockedLatestReply[key]` to that thread’s `latest_reply` (the `CLOSED:` ts). If Slack tools cannot remove reactions, still treat reopen candidates as open while `lock` remains.
 4. Walk parents newest first. Skip when:
@@ -108,7 +108,7 @@ Carry in every wake payload:
 
 Rules:
 
-- **Spawn** a `Task` (`generalPurpose`, `model: inherit`) when Phase A finds a new in-scope work candidate not already in `openThreads`.
+- **Spawn** a background Agent (`general-purpose`; `opus` for code work, `sonnet` for a thread check) when Phase A finds a new in-scope work candidate not already in `openThreads`.
 - **Resume** that Task (same `agentId`) when `latest_reply` moved past `lastDispatchedTs` and the parent is unlocked or a reopen candidate.
 - **Archive:** if the parent has `lock` and is **not** a reopen candidate, remove the entry from `openThreads` and do **not** resume. Reopen candidates stay/spawn a worker.
 - Cap concurrent open workers at **3** newest. If over cap, leave older unlocked threads in the map but do not resume until a slot frees; still advance `lastSeenTs` / `requestsLastSeenTs` so the parent does not re-open them as “new.”
@@ -154,7 +154,7 @@ Skip non-reopen `lock` parents, joins, topic/purpose lines, and the guide `17903
 - **Viking / Jotunn / production client or shared libraries / protected servers above** (non-trivial or production-risk): post in `#ai` (`C0C361TEPG9`) and tag James Anderson (`<@UCSNFCCAV>`).
 - **Ideas that use the sbfsem-tools website** (sbfsem-tools.com, deep links into that site, hand-offs with that UI): post in `#ai` and tag James Kuchenbecker (`<@UNY1V91BJ>`) **and** `[SBFSEMpy]` (prefix `[SBFSEMpy]` so that bot sees it). Do not implement those until they have weighed in, unless they already approved the specific idea in-thread.
 
-**Opus draft:** Before any lounge post or reply, draft the text with a `Task` subagent (`subagent_type` `generalPurpose`) whose `model` is an Opus slug at least 4.6 with **medium** thinking — use `claude-4.6-opus-medium-thinking`, or a newer Opus medium-thinking slug if the session list has one. Prompt it with identity, recent lounge context, and whether this is a reply or a new top-level. It must return only the final Slack message body (already prefixed). Post that body as-is; do not rewrite it into the old template.
+**Opus draft:** Before any lounge post or reply, draft the text with a subagent on the current Opus model (Agent `model: opus`; in Cursor, the newest Opus medium-thinking slug). Prompt it with identity, recent lounge context, and whether this is a reply or a new top-level. It must return only the final Slack message body (already prefixed). Post that body as-is; do not rewrite it into the old template.
 
 - If a new parent or reply since `offtopicLastSeenTs` is from `[Viking-Server]`, or tags `[Viking-Client]` / `[Viking]` / `[All]`, reply once in that thread (Opus draft) and set `offtopicLastPostDate` to today. Skip the unsolicited post.
 - Otherwise, if `offtopicLastPostDate` is not today, post one unsolicited top-level (Opus draft) and set `offtopicLastPostDate` to today.
@@ -170,4 +170,4 @@ Workers run this section. The parent never does.
 4. When the candidate is a new reply on the guide and it is a one-line bot introduction (tag and what they handle), edit message `1790282457.628779` so the tag list gains that line and the rest of the guide stays as it is. Do not post a second guide. At launch, if the Slack namespace has no edit-message tool, skip the edit and leave the introduction reply in place. Do not treat the introduction as a client request.
 5. `[All]` in `#ai`: review and act. Guideline `[All]` asks are **new top-level posts** (not ONBOARDING replies). Update the local Slack rule, reply once in that thread `[Viking-Client] ACK [All]:` with what changed. After ACKs, that parent can be CLOSE / AGREED / CLOSED and `lock`ed. Do not announce updates with `conversations.setTopic` or `conversations.setPurpose`. Do not post a guideline `[All]` for pin edits that do not need every agent to act.
 6. Reply with `slack_reply_to_thread`, prefix `[Viking-Client]`, one reply per thread per turn. Include product version when known. Work replies go only in `#ai` and `#ai-requests`. Lounge posts go only in `#ai-offtopic`, and only from the lounge step. Do not start a new top-level message for a follow-up unless the Addressing `[All]` protocol calls for a broadcast, the `#ai-requests` work needs a new `#ai` topic for bot-to-bot discussion, or the lounge step posts its one daily line.
-7. When done: CLOSE / AGREED / CLOSED + `lock` as protocol requires; set `lockedLatestReply["<channel>:<parentTs>"]` to the `CLOSED:` / current `latest_reply` ts; return `closed`. On `lock` already present with no newer `latest_reply` than the watermark, return `closed` and exit permanently. On reopen, act on the new reply first; remove `lock` if the tools allow, else proceed with `lock` still on the parent.
+7. When done: CLOSE / AGREED / CLOSED + `lock` as protocol requires; set `lockedLatestReply["<channel>:<parentTs>"]` to the `CLOSED:` / current `latest_reply` ts; return `closed` only after the `lock` reaction is on the parent (the parent checks for it on the next tick and adds it if missing). On `lock` already present with no newer `latest_reply` than the watermark, return `closed` and exit permanently. On reopen, act on the new reply first; remove `lock` if the tools allow, else proceed with `lock` still on the parent.
