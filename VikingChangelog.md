@@ -32,6 +32,7 @@ Documentation/source/Client/versionhistory.rst.
 
 ## 1.2.157 — not yet released
 
+* **Split from a link keeps the bigger part.** The Split window opened from a link's menu now fills **Keep ID** with the end of the link that has more locations once the link is cut, so splitting a small wrong branch off a cell needs no **Flip**. Before, it always kept the higher location number.
 * **Shortcuts that cannot work now say so.** A shortcut whose annotation type is misspelt used to place a circle, and one asking for Polygon, Polyline, Point or Ellipse placed nothing; both now show a message naming the shortcut. A tag shortcut with `SetValueToUsername="1"` now fills in your user name, as `Value="@Username"` does.
 * **Bookmarks and settings survive an uninstall.** Bookmarks, section references and crushed-channel contrast settings now live in `%APPDATA%\Viking` (`Volumes\<volume>\Bookmarks\`, `Volumes\<volume>\section-references.json`, `CrushContrast.xml`), apart from the install folder and the image cache. Viking moves them there by itself the first time it starts; a newer file already there is never overwritten. Downloaded images and logs stay in `%LOCALAPPDATA%\Viking`.
 * **File > Export settings... and Import settings...** save your preferences, bookmarks, section references and contrast settings to one .zip and load them on another computer. Import asks first, then restarts Viking. Annotation hotkeys are not included: Viking downloads them for each volume.
