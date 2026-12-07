@@ -95,8 +95,10 @@ Per volume
 #. Convert the folder to an application on that pool. Add the connection strings
    *VikingApplicationServices* (ASP.NET roles/membership database) and *VikingDatabaseConnection*
    (annotation database).
-#. Add one application per service: **Annotation**, **OData**, **Export** (append ``Test`` for the
-   debug binaries, e.g. *ODataTest*). ``-Action Export`` creates the Export application.
+#. Add one application per service: **Annotation**, **OData**, **Export**. ``-Action Export`` creates
+   the Export application. A volume's test set is a sibling application named after it with ``Test``
+   appended (``/RC1Test``, ``/RC2Test``), with its own **OData**, **Annotation** and **Export**
+   children, normally on the Debug binaries.
 
    .. image:: ../server/IIS/IISCreateApplication.png
       :alt: IIS Manager Add Application dialog with an alias, the RC1 application pool and a physical path under C:/Services/Debug/Export filled in.

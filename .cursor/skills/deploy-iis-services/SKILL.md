@@ -33,8 +33,8 @@ Use PowerShell for the UNC paths (Git Bash `ls //host/share` fails).
 ```
 Services\
   Release\  OData\  AnnotationService\  Export\      <- what the volume apps run (RC1 uses Release)
-  Debug\    OData\  AnnotationService\  Export\      <- *Test apps (ODataTest, ...) where a volume has them
-  Sites\RC1\                                         <- per-volume folders
+  Debug\    OData\  AnnotationService\  Export\      <- the test sets (/RC1Test, /RC2Test) where they use Debug
+  Sites\RC1\                                         <- empty; the live per-volume folders are C:\inetpub\wwwroot\<volume>
   _<service>-<config>-backup-<yyyyMMdd-HHmmss>\      <- backups taken before each deploy
 ```
 
