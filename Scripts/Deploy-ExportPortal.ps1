@@ -29,7 +29,9 @@
 
 .PARAMETER BackupFolder
     Where the previous contents of Destination are copied before removal.
-    Defaults to a timestamped folder under C:\Services.
+    Defaults to a timestamped folder under Services on the same drive or share as Destination
+    (C:\Services locally; \\host\c$\Services when Destination is \\host\c$\...), so a remote run
+    keeps the backup on the IIS host, not on the operator's machine.
 
 .PARAMETER WhatIf
     Reports the actions that would be taken without changing anything.
@@ -40,7 +42,7 @@
     Deploys to C:\inetpub\wwwroot\Export on the local machine.
 
 .EXAMPLE
-    .\Deploy-ExportPortal.ps1 -Destination "\\192.168.0.80\c$\inetpub\wwwroot\Export"
+    .\Deploy-ExportPortal.ps1 -Destination "\\<iis-host>\c$\inetpub\wwwroot\Export"
 
     Deploys to a remote server over an administrative share.
 #>
@@ -106,7 +108,8 @@ Write-Host "Destination: $Destination"
 
 if (Test-Path $Destination) {
     if (-not $BackupFolder) {
-        $BackupFolder = "C:\Services\_export-portal-backup-{0}" -f (Get-Date -Format "yyyyMMdd-HHmmss")
+        $DestinationRoot = [System.IO.Path]::GetPathRoot([System.IO.Path]::GetFullPath($Destination))
+        $BackupFolder = Join-Path $DestinationRoot ("Services\_export-portal-backup-{0}" -f (Get-Date -Format "yyyyMMdd-HHmmss"))
     }
     if ($PSCmdlet.ShouldProcess($Destination, "Back up existing contents to $BackupFolder")) {
         New-Item -ItemType Directory -Path $BackupFolder -Force | Out-Null
