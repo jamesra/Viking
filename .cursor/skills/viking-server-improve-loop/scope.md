@@ -24,7 +24,7 @@ The Architecture track follows [core/architecture.md](core/architecture.md). For
   (plus `Servers/IdentityServer/**`); edges are `ProjectReference`s, read from the `.csproj` files with the referencing
   file, plus namespace dependencies between the repo's assemblies (NetArchTest). Write it to
   `.loop/architecture-graph.json`.
-- **Rules.** `ArchitectureTests/Viking.ArchitectureTests.csproj` (net10.0, MSTest, in `gRPC.sln`; created in
+- **Rules.** `ArchitectureTests/Viking.ArchitectureTests.csproj` (net10.0, MSTest, in `gRPC.sln` and `Everything.sln`; created in
   f3253f32). Project-reference rules read the `.csproj` files; `Projects_AreClassifiedByKind` pins how projects are
   classified, so a rule cannot pass vacuously. Namespace rules (NetArchTest.Rules on the built assemblies) are not
   added yet; adding the package and the first namespace rule is an A3 candidate. Rules to test against the current graph

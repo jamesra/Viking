@@ -49,7 +49,8 @@ narrowing through `Vector2`/`Vector3` and mixed `float`/`double` arithmetic.
   result is re-run with `--iterationCount 30`. If `[IterationSetup]` is unavoidable, each invocation runs at least
   100 ms. Realistic inputs: test resources, `MorphologyMeshTest/DifficultCases`, captured annotation data, thousands of
   locations.
-- **Architecture rules:** `Viking.ArchitectureTests` (NetArchTest), see [scope.md](scope.md) Architecture.
+- **Architecture rules:** `Viking.ArchitectureTests` (project-reference rules read from the `.csproj` files;
+  NetArchTest namespace rules are not added yet), see [scope.md](scope.md) Architecture.
 - **Doc checks:** see [docs.md](docs.md) Doc checks.
 
 ## Baselines
