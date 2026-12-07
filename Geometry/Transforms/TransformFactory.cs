@@ -284,20 +284,18 @@ namespace Geometry.Transforms
                 case "gridtransform_double_2_2":
                     //return ParseGridTransform(parts, info, (float)pixelSpacing, iFixedParameters, iVariableParameters, ControlBounds, MappedBounds);
                     return ParseGridTransform(transform_parts, pixelSpacing, info);
-                case "LegendrePolynomialTransform_double_2_2_1":
-                {
-                    List<MappingVector2> mappings = ParsePolyTransform(transform_parts, pixelSpacing, 0, 0, MappedBounds);
-                    return GridTransform.Create([.. mappings], MappedBounds, 5, 5, info);
-                }
                 case "fixedcenterofrotationaffinetransform_double_2_2":
-                    throw new NotImplementedException("stos transform not supported: fixedcenterofrotationaffinetransform_double_2_2");
-                //MapPoints = ParseRotateTranslateAffineTransform(parts, (float)pixelSpacing, iFixedParameters, iVariableParameters, MappedBounds, ControlBounds).ToArray();
+                    return ParseFixedCenterOfRotationAffineTransform(transform_parts, info);
+                case "centeredsimilarity2dtransform_double_2_2":
+                    return ParseCenteredSimilarityTransform(transform_parts, info);
                 case "meshtransform_double_2_2":
                     return ParseMeshTransform(transform_parts, info, pixelSpacing);
                 case "rigid2dtransform_double_2_2":
                     return ParseRigidTransform(transform_parts, info);
                 default:
-                    Debug.Assert(false, "Trying to read stos tranform I don't understand");
+                    // Includes LegendrePolynomialTransform_double_2_2_1: its old reader (ParsePolyTransform) is single precision,
+                    // overwrites the stored centre and has no test, so it stays unsupported (q000969).
+                    Trace.TraceError(UnsupportedStosMessage(transform_parts.TransformName, info));
                     return null;
             }
 
@@ -744,8 +742,14 @@ namespace Geometry.Transforms
                 case "Rigid2DTransform_double_2_2":
                     return ParseRigidTransform(transform, info);
 
+                case "CenteredSimilarity2DTransform_double_2_2":
+                    return ParseCenteredSimilarityTransform(transform, info);
+
+                case "FixedCenterOfRotationAffineTransform_double_2_2":
+                    return ParseFixedCenterOfRotationAffineTransform(transform, info);
+
                 default:
-                    Debug.Assert(false, "Unexpected transform type: " + transform.TransformName);
+                    Trace.TraceError(UnsupportedStosMessage(transform.TransformName, info));
                     break;
             }
 
@@ -816,6 +820,32 @@ namespace Geometry.Transforms
             MappingVector2[] mapPoints = [BotLeft, BotRight, TopLeft, TopRight];
 
             return new GridTransform(mapPoints, new Rectangle(0, ImageWidth, 0, ImageHeight), 2, 2, info);
+        }
+
+        /// <summary>The message traced when a .stos holds a transform type Viking cannot read; that section gets no transform.</summary>
+        public static string UnsupportedStosMessage(string transformName, TransformBasicInfo info) =>
+            $"Viking cannot read the transform type {transformName} in the registration {info?.ToString() ?? "(unknown sections)"}; " +
+            "that section is not aligned. Viking reads Grid, Mesh, Rigid2D, CenteredSimilarity2D and FixedCenterOfRotationAffine transforms.";
+
+        /// <summary><c>CenteredSimilarity2DTransform_double_2_2 vp 6 scale angle cx cy tx ty fp 0</c> (Nornir's rigid with a scale).</summary>
+        private static ITransform ParseCenteredSimilarityTransform(TransformParameters transform, TransformBasicInfo info)
+        {
+            double[] vp = transform.VariableParameters;
+            if (vp.Length < 6)
+                throw new ArgumentException($"CenteredSimilarity2DTransform needs 6 variable parameters, found {vp.Length} ({info})");
+
+            return CenteredAffineTransform.FromCenteredSimilarity(vp[0], vp[1], new Vector2(vp[2], vp[3]), new Vector2(vp[4], vp[5]), info);
+        }
+
+        /// <summary><c>FixedCenterOfRotationAffineTransform_double_2_2 vp 8 ... fp 2 cx cy</c> (Nornir's flipped rigid).</summary>
+        private static ITransform ParseFixedCenterOfRotationAffineTransform(TransformParameters transform, TransformBasicInfo info)
+        {
+            double[] vp = transform.VariableParameters;
+            double[] fp = transform.FixedParameters;
+            if (vp.Length < 6 || fp.Length < 2)
+                throw new ArgumentException($"FixedCenterOfRotationAffineTransform needs 8 variable and 2 fixed parameters, found {vp.Length} and {fp.Length} ({info})");
+
+            return CenteredAffineTransform.FromFixedCenterOfRotationAffine(vp, new Vector2(fp[0], fp[1]), info);
         }
 
         private static ITransform ParseRigidTransform(TransformParameters transform, TransformBasicInfo info)
