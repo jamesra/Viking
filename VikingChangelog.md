@@ -19,6 +19,9 @@ gained from about 2026-10-20 on. Earlier changes are not listed.
 
 ## 1.2.111 — not yet released
 
+* **Fix: Section > Channel.** A channel with only one mosaic can be chosen from the menu again.
+* **Fix: Show Stos Mesh point numbers.** Every control and mapped point is numbered again; an unseen legend had overwritten two of the numbers.
+* **Show Tile Mesh** labels each tile with its file name instead of its full storage address.
 * **Fix: the image cache no longer deletes bookmarks or settings.** When the cache of downloaded images grew past its limit, Viking could delete any old file in the volume's cache folder, including bookmarks, section references and annotation settings. It now trims only downloaded images.
 * **Fix: a section's channel settings survive its General page.** Saving a section's Properties with the default reference sections no longer erases the channels saved for that section.
 * **Merge Structures explains a shared link.** When both structures are linked to the same structure (duplicate ribbons linked to the same postsynapses, for example), the server cannot merge them. Viking now names the shared partners and says to delete the merged structure's link to each, instead of showing a general merge error.

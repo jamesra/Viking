@@ -3225,7 +3225,8 @@ namespace Viking.UI.Controls
 
             foreach (string t in Section.ImagePyramids.Keys.ToArray())
             {
-                ToolStripMenuItem menuItem = new(t);
+                // With two or more mosaics the item opens a submenu of them; with one or none it is chosen directly.
+                ToolStripMenuItem menuItem = Section.PyramidTransformNames.Count < 2 ? new(t, null, OnSectionPyramidClick) : new(t);
                 if (t == CurrentTransform)
                     menuItem.Checked = true;
 
@@ -3282,6 +3283,19 @@ namespace Viking.UI.Controls
             CurrentChannel = menuSectionPyramid.Text;
             CurrentTransform = menuItem.Text;
             UI.State.CurrentMode = menuSectionPyramid.Text;
+
+            this.Refresh();
+        }
+
+        /// <summary>Chooses a pyramid that has only its default mosaic (no submenu to pick one from).</summary>
+        private void OnSectionPyramidClick(object sender, EventArgs e)
+        {
+            if (sender is not ToolStripMenuItem menuItem)
+                return;
+
+            CurrentChannel = menuItem.Text;
+            CurrentTransform = Section.PyramidTransformNames.FirstOrDefault() ?? Section.DefaultPyramidTransform;
+            UI.State.CurrentMode = menuItem.Text;
 
             this.Refresh();
         }

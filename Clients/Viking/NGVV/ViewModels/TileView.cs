@@ -582,10 +582,22 @@ namespace Viking.ViewModels
         {
             get
             {
-                _TileLabel ??= new VikingXNAGraphics.LabelView(this._tileViewModel.TextureFullPath, this._tileViewModel.Bounds.Center, Color.Yellow, scaleFontWithScene: true, fontSize: Math.Max(_tileViewModel.Bounds.Width, _tileViewModel.Bounds.Height) / 25.0);
+                // The tile's file name only: the full storage URL can name a private host and shows in screenshots (Docs RC).
+                _TileLabel ??= new VikingXNAGraphics.LabelView(TileLabelText(this._tileViewModel.TextureFullPath), this._tileViewModel.Bounds.Center, Color.Yellow, scaleFontWithScene: true, fontSize: Math.Max(_tileViewModel.Bounds.Width, _tileViewModel.Bounds.Height) / 25.0);
 
                 return _TileLabel;
             }
+        }
+
+        /// <summary>The last path segment of a tile's URL or path (no query), or the text itself when it has none.</summary>
+        internal static string TileLabelText(string? fullPath)
+        {
+            if (string.IsNullOrEmpty(fullPath))
+                return "";
+
+            string path = fullPath!.Split('?', '#')[0].TrimEnd('/', '\\');
+            int slash = path.LastIndexOfAny(['/', '\\']);
+            return slash >= 0 ? path.Substring(slash + 1) : path;
         }
 
         public void DrawLabel(SpriteBatch spriteBatch, SpriteFont font, VikingXNA.Scene scene)
