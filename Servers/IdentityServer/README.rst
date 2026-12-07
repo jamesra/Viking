@@ -806,7 +806,8 @@ Common Issues
 
 **Identity Server signing key / Data Protection "key not found in key ring" (Docker)**
     - This occurs when the Data Protection key ring used to protect Identity Server signing keys is not available (e.g. the ``DataProtectionKeys`` volume was empty or from another environment). The all-in-one image now seeds the volume from the image when it is empty on startup.
-    - If the error persists, the persisted signing key was created with a different key ring. Delete that key so Identity Server can create a new one: in the **persisted-grant database** (connection ``PersistedGrantConnection`` / ``SQL_SERVER_GRANTS_DB``), run: ``DELETE FROM Keys WHERE Id = '<kid from the log>';`` (e.g. ``Id = '789096348DD6F6B9228A5B84437D5A73'``). Then restart the container.
+    - On start, Identity Server deletes the stored signing keys it cannot read, but only when it can read at least one of them. When it can read **none** it deletes nothing and logs an error: that pattern means this host has the wrong key ring (for example a second host started by mistake), and deleting would sign everyone out of the Identity server that still uses those keys. Give the host the right ``DataProtectionKeys`` folder.
+    - If the key ring really is lost, delete the keys by hand so Identity Server can create a new one: in the **persisted-grant database** (connection ``PersistedGrantConnection`` / ``SQL_SERVER_GRANTS_DB``), run ``DELETE FROM Keys WHERE Id = '<kid from the log>';`` for each key the error lists (e.g. ``Id = '789096348DD6F6B9228A5B84437D5A73'``). Then restart the container. Everyone must sign in again.
 
 Useful Commands
 ---------------

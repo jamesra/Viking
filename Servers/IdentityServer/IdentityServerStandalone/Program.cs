@@ -512,7 +512,8 @@ namespace Viking.Identity.Server.Standalone
                 serviceScope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.Migrate();
                 serviceScope.ServiceProvider.GetRequiredService<PersistedGrantDbContext>().Database.Migrate();
                 // A signing key wrapped by a data-protection key that is no longer in the ring
-                // cannot sign tokens. Drop those keys and let Duende create a replacement.
+                // cannot sign tokens. Drop those keys and let Duende create a replacement; when none
+                // is readable (wrong ring), nothing is deleted and an error is logged.
                 SigningKeyRecovery.RemoveUnreadableSigningKeys(serviceScope.ServiceProvider);
             }
 

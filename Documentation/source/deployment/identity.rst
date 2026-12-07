@@ -97,7 +97,10 @@ Moving an existing instance
 ===========================
 
 #. Copy the old ``Servers/IdentityServer/DataProtectionKeys/*.xml`` (or the old host's folder) into
-   ``Data/viking-identity/DataProtectionKeys`` before the first start.
+   ``Data/viking-identity/DataProtectionKeys`` before the first start. Started with the wrong key ring,
+   Identity can read none of the stored signing keys; it then deletes nothing and logs an error. If the
+   old key ring really is lost, delete the keys by hand (``DELETE FROM Keys`` in the persisted-grant
+   database) and restart; everyone must sign in again.
 #. Copy the values from the old ``D:\Docker\Builds\IdentityServer\.env.All`` into the run env and
    ``secrets.json`` from ``D:\Docker\mounted-configs\IdentityServer``.
 #. Clients registered with redirect URIs on the old hostname need their URIs updated in the management site.
