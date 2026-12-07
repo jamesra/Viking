@@ -1831,7 +1831,8 @@ namespace Viking.UI.Controls
             "F1: Expand full list of commands",
             "CTRL + G: Open goto position dialog",
             "Space bar: Hide annotations",
-            "Space bar + CTRL: Show only annotations"
+            "Space bar + CTRL: Show only annotations",
+            "CTRL + SHIFT + C: Copy the view as an image"
             ];
 
         public string[] HelpStrings
@@ -3001,6 +3002,46 @@ namespace Viking.UI.Controls
             return activeRenderTarget;
         }
 
+        /// <summary>
+        /// Puts the view, as shown (overlays and scale bar included), on the clipboard as an image (James, q000954,
+        /// 2026-12-06: Ctrl+Shift+C). Renders off screen at the window's size, as a recorded clip frame is.
+        /// </summary>
+        private async Task CopyViewToClipboardAsync()
+        {
+            if (Section is null || ClientSize.Width <= 0 || ClientSize.Height <= 0)
+                return;
+
+            VikingXNA.Camera camera = new()
+            {
+                Downsample = Camera.Downsample,
+                Rotation = Camera.Rotation,
+            };
+            camera.LookAt = Camera.LookAt;
+            VikingXNA.Scene scene = new(new Viewport(0, 0, ClientSize.Width, ClientSize.Height), camera);
+            string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"viking-view-{Guid.NewGuid():N}.png");
+            try
+            {
+                using RenderTarget2D? target = await RenderSceneToTexture(scene, camera.LookAt.X, camera.LookAt.Y, Section.Number,
+                    ShowOverlays, asyncTextureLoad: false, CancellationToken.None);
+                if (target is null)
+                    return;
+
+                await target.SaveAsync(path, System.Drawing.Imaging.ImageFormat.Png);
+                using System.IO.MemoryStream stream = new(System.IO.File.ReadAllBytes(path));
+                using System.Drawing.Image image = System.Drawing.Image.FromStream(stream);
+                using System.Drawing.Bitmap copy = new(image);
+                Clipboard.SetImage(copy);
+            }
+            catch (Exception ex)
+            {
+                Trace.WriteLine("Could not copy the view to the clipboard: " + ex.Message, "Capture");
+            }
+            finally
+            {
+                try { System.IO.File.Delete(path); } catch (System.IO.IOException) { }
+            }
+        }
+
         private static void SaveTexture(Texture2D texture, string filename)
         {
             try
@@ -3053,7 +3094,11 @@ namespace Viking.UI.Controls
             switch (e.KeyCode)
             {
                 case Keys.C:
-                    if (e.Control == true)
+                    if (e.Control && e.Shift)
+                    {
+                        _ = CopyViewToClipboardAsync();
+                    }
+                    else if (e.Control == true)
                     {
                         if (Section is null)
                             break;

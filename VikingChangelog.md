@@ -19,6 +19,7 @@ gained from about 2026-10-20 on. Earlier changes are not listed.
 
 ## 1.2.111 — not yet released
 
+* **Ctrl+Shift+C copies the view as an image** (with its annotations and scale bar, as shown), ready to paste into a document or message.
 * **Lists sort by value.** Clicking a list column sorts dates by date and numbers inside names (IDs) as numbers, not as text.
 * **Pen Input window** is titled "Pen Input" and opens at the main viewer's position and zoom instead of the whole section.
 * **Fix: Section > Channel.** A channel with only one mosaic can be chosen from the menu again.
