@@ -51,7 +51,7 @@ namespace Viking.AU
                 if (this.SectionNumbersString is null)
                     return [];
                 else
-                    return NumberRangeToList(this.SectionNumbersString);
+                    return NumberStringToList(this.SectionNumbersString);
             }
         }
 
@@ -118,7 +118,7 @@ namespace Viking.AU
                 string trimmed_chunk = chunk.Trim();
 
                 if (IsNumberRange(trimmed_chunk))
-                    listNumbers.AddRange(NumberRangeToList(input));
+                    listNumbers.AddRange(NumberRangeToList(trimmed_chunk));
                 else
                 {
                     try
@@ -189,6 +189,8 @@ namespace Viking.AU
             var parse_result = CommandLine.Parser.Default.ParseArguments<CommandLineOptions>(args);
             parse_result.WithNotParsed(e => ShowErrorsAsync(parse_result, e));
             await parse_result.WithParsedAsync(RunAsync);
+            if (UpdateFailures > 0)
+                Environment.ExitCode = UpdateFailedExitCode;
 
         }
 
@@ -212,6 +214,14 @@ namespace Viking.AU
         }
 
 
+        /// <summary>
+        /// Locations that could not be mapped and section saves that failed in update-positions. Any failure makes the
+        /// process exit with <see cref="UpdateFailedExitCode"/>, so a script can tell a partial refresh from a full one.
+        /// </summary>
+        static int UpdateFailures;
+
+        const int UpdateFailedExitCode = 2;
+
         static async Task RunAsync(CommandLineOptions options)
         {
 
@@ -232,6 +242,13 @@ namespace Viking.AU
             CancellationTokenSource cancellationTokenSource = new();
             State.Volume = await Volume.CreateAsync(options.VolumeURL, State.CachePath, progress, CancellationToken.None);
 
+            // CreateAsync reads only the VikingXML; without Initialize Volume.Sections is empty and no section is processed
+            // (back-port of Viking dev 1092c08f4).
+            Console.WriteLine();
+            Console.WriteLine("Loading sections and transforms...");
+            await State.Volume.Initialize(CancellationToken.None, progress);
+            Console.WriteLine($"Loaded {State.Volume.Sections.Count} sections.");
+
             State.MappingsManager = new MappingManager(State.Volume);
 
             Console.Write($"Endpoint: {State.Volume.Endpoint.EndpointURL}");
@@ -250,6 +267,8 @@ namespace Viking.AU
 
             //OK.  Figure out which command we are executing.
             await UpdateVolumePositionsAsync(SectionsToProcess, numThreads, CancellationToken.None);
+            if (UpdateFailures > 0)
+                Console.WriteLine($"{UpdateFailures} location or section updates failed; exit code {UpdateFailedExitCode}.");
             //UpdateVolumePositions(SectionsToProcess);
 
             System.GC.Collect();
@@ -411,6 +430,7 @@ namespace Viking.AU
                     }
                     catch (ArgumentException e)
                     {
+                        Interlocked.Increment(ref UpdateFailures);
                         Console.WriteLine($"Location {loc.ID} could not be updated.  {e}");
                     }
                 }
@@ -427,7 +447,10 @@ namespace Viking.AU
                 try
                 {
                     if (threadLocationStore.Save() == false)
+                    {
+                        Interlocked.Increment(ref UpdateFailures);
                         feedback += $"\nSection {SectionNumber} : Failed to apply updates";
+                    }
                 }
                 catch (System.ServiceModel.FaultException e)
                 {

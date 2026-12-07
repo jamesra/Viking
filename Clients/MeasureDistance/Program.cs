@@ -117,7 +117,7 @@ namespace MeasureDistance
                 string trimmed_chunk = chunk.Trim();
 
                 if (IsNumberRange(trimmed_chunk))
-                    listNumbers.AddRange(NumberRangeToList(input));
+                    listNumbers.AddRange(NumberRangeToList(trimmed_chunk));
                 else
                 {
                     try
