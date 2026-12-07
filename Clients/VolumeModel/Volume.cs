@@ -790,6 +790,9 @@ namespace Viking.VolumeModel
                             countStos = await QueueStosGroupAsync(elem, ListStosLoadingTasks, NumStosFiles, countStos, workerThread).ConfigureAwait(false);
                             break;
                         case "stos":
+                            string bareGroup = BareStosGroupName(elem);
+                            if (!stosGroupOrder.Contains(bareGroup))
+                                stosGroupOrder.Add(bareGroup);
                             QueueStosLoad(elem, HaveVolumeStosZip, stosGroupName: null, ListStosLoadingTasks, NumStosFiles, ref countStos, workerThread);
                             break;
                         case "sections":
@@ -841,11 +844,27 @@ namespace Viking.VolumeModel
         }
 
         /// <summary>
+        /// The transform group a bare &lt;stos&gt; element (one outside a &lt;StosGroup&gt;) belongs to: its <c>GroupName</c>
+        /// attribute, else "<c>type</c> <c>pixelSpacing</c>" (e.g. "Grid 1").
+        /// </summary>
+        internal static string BareStosGroupName(XElement stosElement)
+        {
+            XAttribute groupNameAttribute = stosElement.Attribute("GroupName");
+            if (groupNameAttribute != null)
+                return groupNameAttribute.Value;
+
+            int pixelSpacing = System.Convert.ToInt32(stosElement.GetAttributeCaseInsensitive("pixelSpacing").Value);
+            string type = stosElement.GetAttributeCaseInsensitive("type").Value;
+            return $"{type} {pixelSpacing}";
+        }
+
+        /// <summary>
         /// The volume's default transform, chosen once every .stos has loaded: the VikingXML <c>DefaultStosGroup</c> when it
-        /// loaded, else the first StosGroup in the file that loaded. Only a volume without loaded StosGroups keeps
-        /// <paramref name="fallback"/> (set while bare &lt;stos&gt; elements load). The default used to be whichever group's
-        /// first .stos finished loading first, a race that DefaultStosGroup did not settle (Docs RC, 2026-12-06); the
-        /// volume-position cache and the starting transform depend on it.
+        /// loaded, else the first group in the file that loaded. A group's place in the file is its first &lt;StosGroup&gt;
+        /// element or its first bare &lt;stos&gt; element (<see cref="BareStosGroupName"/>; RPC3 lists bare stos of
+        /// SliceToVolumeLinear1 before SliceToVolume1). <paramref name="fallback"/> is kept only when no listed group loaded.
+        /// The default used to be whichever group's first .stos finished loading first, a race that DefaultStosGroup did
+        /// not settle (Docs RC, 2026-12-06); the volume-position cache and the starting transform depend on it.
         /// </summary>
         internal static string ChooseDefaultVolumeTransform(string defaultStosGroup, IReadOnlyList<string> stosGroupsInFileOrder,
             ICollection<string> loadedTransformNames, string fallback)
@@ -1097,16 +1116,7 @@ namespace Viking.VolumeModel
                 }
                 else
                 {
-                    int pixelSpacing =
-                        System.Convert.ToInt32(element.GetAttributeCaseInsensitive("pixelSpacing").Value);
-                    string type = element.GetAttributeCaseInsensitive("type").Value;
-                    groupName = $"{type} {pixelSpacing}";
-
-                    XAttribute GroupNameAttribute = element.Attribute("GroupName");
-                    if (GroupNameAttribute != null)
-                    {
-                        groupName = GroupNameAttribute.Value;
-                    }
+                    groupName = BareStosGroupName(element);
                 }
 
                 if (false == VolumeTransformNames.Contains(groupName))

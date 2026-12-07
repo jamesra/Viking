@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Xml.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Viking.VolumeModel;
 
@@ -24,6 +25,35 @@ namespace VolumeModelTests
         public void UnloadedDefaultStosGroup_FallsBackToFileOrder() =>
             Assert.AreEqual("SliceToVolume1", Volume.ChooseDefaultVolumeTransform("Missing",
                 ["Gone", "SliceToVolume1"], Loaded, "SliceToVolumeLinear1"));
+
+        /// <summary>
+        /// RPC3's shape: bare &lt;stos&gt; elements (no &lt;StosGroup&gt;) of SliceToVolumeLinear1 come first in the file, then
+        /// SliceToVolume1. The first group in file order wins, whichever .stos finished loading first (the fallback).
+        /// </summary>
+        [TestMethod]
+        public void BareStos_FirstGroupInFileOrder()
+        {
+            XElement[] bare =
+            [
+                XElement.Parse("<stos GroupName=\"SliceToVolumeLinear1\" controlSection=\"450\" mappedSection=\"2\" pixelspacing=\"1\" type=\"Grid\"/>"),
+                XElement.Parse("<stos GroupName=\"SliceToVolume1\" controlSection=\"450\" mappedSection=\"2\" pixelspacing=\"1\" type=\"Grid\"/>"),
+                XElement.Parse("<stos GroupName=\"SliceToVolumeLinear1\" controlSection=\"450\" mappedSection=\"3\" pixelspacing=\"1\" type=\"Grid\"/>"),
+            ];
+            List<string> order = [];
+            foreach (XElement e in bare)
+            {
+                string group = Volume.BareStosGroupName(e);
+                if (!order.Contains(group))
+                    order.Add(group);
+            }
+
+            CollectionAssert.AreEqual(new[] { "SliceToVolumeLinear1", "SliceToVolume1" }, order);
+            Assert.AreEqual("SliceToVolumeLinear1", Volume.ChooseDefaultVolumeTransform(null, order, Loaded, "SliceToVolume1"));
+        }
+
+        [TestMethod]
+        public void BareStos_WithoutGroupName_IsTypeAndSpacing() =>
+            Assert.AreEqual("Grid 16", Volume.BareStosGroupName(XElement.Parse("<stos type=\"Grid\" pixelSpacing=\"16\"/>")));
 
         [TestMethod]
         public void NoStosGroups_KeepsFallback() =>
