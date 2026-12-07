@@ -32,6 +32,7 @@ Documentation/source/Client/versionhistory.rst.
 
 ## 1.2.157 — not yet released
 
+* **Segment prompt points show + and -.** Foreground points carry a "+" and background points a "-", so they differ by shape as well as colour.
 * **Failed saves now say so.** When the server does not confirm an annotation change (a network drop, a refused edit), Viking shows **Change not saved** and puts the annotation back as the server has it. Before, many edits (shape changes, Terminal and Off Edge, tags, new structures and linked locations, link deletes, undo) failed without a word. A failed undo stays on the undo list, so Ctrl+Z can try it again.
 * **Closing with unsaved changes asks first.** If some changes could still not be saved when you close Viking, it tries once more, then asks whether to close and lose them; **No** keeps Viking open.
 <!-- StoreBaseWithIndexKey.Save swallows every exception and returns false with LastSaveFault; callers ignored the return or caught only FaultException. All Store.*.Save() sites in WebAnnotation now go through AnnotationOverlay.Save*WithMessageBoxOnError (UnsavedChanges.SaveOrShow); StructureStore.Create sets LastSaveFault; close check is UnsavedChanges.MayClose on the viewer form's FormClosing. Found by Docs RC, 2026-12-07. -->

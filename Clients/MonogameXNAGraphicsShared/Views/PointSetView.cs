@@ -90,6 +90,12 @@ namespace VikingXNAGraphics
         /// </summary>
         public bool UseBorderedCircles { get; set; }
 
+        /// <summary>
+        /// Text drawn centred on every point when no index or position label is shown, e.g. "+" for foreground and "−" for
+        /// background segmentation prompts, so the two kinds differ by shape as well as colour (colour-blind readers).
+        /// </summary>
+        public string PointGlyph { get; set; }
+
         public PointSetView(double defaultRadius = 1.0) : this(Color.Gold, defaultRadius)
         {
         }
@@ -129,8 +135,10 @@ namespace VikingXNAGraphics
 
             if (!LabelIndex && !LabelPosition)
             {
-                //No need to adjust labels if there are no labels
-                LabelViews = null;
+                // A glyph on every point ("+", "−") so point kinds differ by shape, not only colour.
+                LabelViews = string.IsNullOrEmpty(PointGlyph)
+                    ? null
+                    : [.. point_array.Select(p => new LabelView(PointGlyph, p, Color.White, fontSize: this.PointRadius * 2))];
                 return;
             }
                 //Figure out if we have duplicate points and offset labels as needed
