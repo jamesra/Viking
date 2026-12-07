@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Starts annotation-sql + grpc-annotation-service (compose project viking-annotation-test, profile local-sql) for
+    Starts annotation-sql + grpc-annotation-service (compose project annotation-test-stack, profile local-sql) for
     local gRPC annotation integration tests, on a freshly reset AnnotationTest database.
 
 .DESCRIPTION
@@ -11,7 +11,7 @@
     (Servers/AnnotationDatabase/scripts/Reset-AnnotationTestDatabase.ps1), and only then starts the gRPC service, so
     every run starts from the same data and the service never holds a connection to the dropped database.
 
-    The gRPC service's container env is written to %TEMP%\viking-annotation-test-stack.env: the local database, and the
+    The gRPC service's container env is written to %TEMP%\annotation-test-stack-stack.env: the local database, and the
     DevTest Identity server's introspection client. A -GrpcEnvFile of your own must also point at annotation-sql and
     AnnotationTest; any other server is refused, so a test run cannot reach a real annotation database.
 
@@ -21,7 +21,7 @@
     Also starts identity-devtest (Servers/IdentityServer/DevTest/docker-compose.yml): an HTTPS-only
     in-memory Identity server on https://host.docker.internal:5020 with the tests' user and clients.
     Both containers make self-signed certificates; this script saves them to
-    %TEMP%\viking-annotation-test-stack.pem and %TEMP%\viking-identity-test-stack.pem, which the gRPC tests
+    %TEMP%\annotation-test-stack-stack.pem and %TEMP%\viking-identity-test-stack.pem, which the gRPC tests
     pin, and the annotation container mounts the identity certificate to trust it
     (docker-compose.test-identity.yml).
 
@@ -35,7 +35,7 @@
                 --identity-server-url https://host.docker.internal:5020/
     Both programs check certificates against the Windows store, so the two certificates above must be trusted first,
     for example: Import-Certificate -FilePath $env:TEMP\viking-identity-test-stack.pem -CertStoreLocation Cert:\CurrentUser\Root
-    (and the same for viking-annotation-test-stack.pem; Windows asks to confirm). Remove them again when done. The
+    (and the same for annotation-test-stack-stack.pem; Windows asks to confirm). Remove them again when done. The
     annotation service makes a new certificate each time this script recreates it, so that one is imported again
     after every run; the identity certificate lasts as long as the identity-devtest-certs volume.
     The stack variables stack.ps1 normally exports (NORNIR_DOCKER_USER_ROOT, STACK_*, DOCKER_CERTS_DIR) are filled with
@@ -48,7 +48,7 @@
     Env file with MSSQL_SA_PASSWORD (interpolation only). Created from the AnnotationDatabase template when missing.
 
 .PARAMETER GrpcEnvFile
-    Container env file for grpc-annotation-service. Default: written to %TEMP%\viking-annotation-test-stack.env.
+    Container env file for grpc-annotation-service. Default: written to %TEMP%\annotation-test-stack-stack.env.
     Its connection string must name Server=annotation-sql and Database=AnnotationTest.
 
 .PARAMETER DockerRoot
@@ -89,11 +89,11 @@ if (-not (Test-Path $composeFile)) {
 # Same variables stack.ps1 exports; only filled when the caller has not set them.
 $stackDefaults = [ordered]@{
     NORNIR_DOCKER_USER_ROOT = $DockerRoot
-    STACK_NAME              = "viking-annotation-test"
-    STACK_RUN_DIR           = Join-Path $DockerRoot "Run\viking-annotation-test"
-    STACK_SECRETS_DIR       = Join-Path $DockerRoot "Run\viking-annotation-test\secrets"
-    STACK_DATA_DIR          = Join-Path $DockerRoot "Data\viking-annotation-test"
-    STACK_LOGS_DIR          = Join-Path $DockerRoot "Logs\viking-annotation-test"
+    STACK_NAME              = "annotation-test-stack"
+    STACK_RUN_DIR           = Join-Path $DockerRoot "Run\annotation-test-stack"
+    STACK_SECRETS_DIR       = Join-Path $DockerRoot "Run\annotation-test-stack\secrets"
+    STACK_DATA_DIR          = Join-Path $DockerRoot "Data\annotation-test-stack"
+    STACK_LOGS_DIR          = Join-Path $DockerRoot "Logs\annotation-test-stack"
     DOCKER_CERTS_DIR        = Join-Path $DockerRoot "Certs"
     # The image's org.opencontainers.image.revision label, as stack.ps1 stamps it: HEAD, -dirty when tracked
     # files are modified.
@@ -141,7 +141,7 @@ if ([string]::IsNullOrWhiteSpace($saPassword)) {
 }
 
 if (-not $GrpcEnvFile) {
-    $GrpcEnvFile = Join-Path ([System.IO.Path]::GetTempPath()) 'viking-annotation-test-stack.env'
+    $GrpcEnvFile = Join-Path ([System.IO.Path]::GetTempPath()) 'annotation-test-stack-stack.env'
     # annotation-sql is the compose service on the stack's network; the DevTest identity client is in
     # Servers/IdentityServer/DevTest/Config.cs.
     @(
@@ -164,8 +164,10 @@ $env:GRPC_ANNOTATION_ENV_FILE = $GrpcEnvFile.Replace('\', '/')
 
 # The test stack's compose project. Not "viking-annotation": that is the production stack's key in deploy/stacks.psd1,
 # and stack.ps1 uses the key as the project name, so `stack.ps1 viking-annotation` would act on these containers.
-# Servers/IdentityServer/DevTest/docker-compose.yml names the same project.
-$testProject = "viking-annotation-test"
+# Nor anything starting viking-annotation-: Deploy-AnnotationGrpc.ps1 names a volume's project
+# viking-annotation-<database>, lists every such project in -Status, and -Database Test (a real database) would name
+# viking-annotation-test. Servers/IdentityServer/DevTest/docker-compose.yml names the same project.
+$testProject = "annotation-test-stack"
 
 # One-time move: until 2026-12-07 this stack ran as project viking-annotation. Its containers have fixed names
 # (viking-annotation-sql, identity-devtest), so they must go before the new project can create them. Only containers
@@ -247,7 +249,7 @@ finally {
 
 # The service is HTTPS only. Save the container's self-signed certificate where the tests pin it
 # (WebAnnotationModel.gRPC.Tests TestServerTls); the container makes it at start, so retry briefly.
-$testCertPath = Join-Path ([System.IO.Path]::GetTempPath()) 'viking-annotation-test-stack.pem'
+$testCertPath = Join-Path ([System.IO.Path]::GetTempPath()) 'annotation-test-stack-stack.pem'
 $certSaved = $false
 for ($i = 0; $i -lt 30 -and -not $certSaved; $i++) {
     docker compose -p $testProject -f $composeFile cp 'grpc-annotation-service:/tmp/https/cert.pem' $testCertPath 2>$null

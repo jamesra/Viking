@@ -8,7 +8,7 @@
 # certificate made at start and kept in the identity-devtest-certs volume. The script copies it to
 # %TEMP%\viking-identity-test-stack.pem, which the gRPC tests pin, and the annotation test stack mounts the volume
 # (docker-compose.test-identity.yml) to trust it. Never use this server outside a test box.
-name: viking-annotation-test
+name: annotation-test-stack
 services:
   identity-devtest:
     build:

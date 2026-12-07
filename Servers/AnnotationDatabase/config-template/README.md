@@ -17,11 +17,11 @@ Production SQL is external (see `Documentation/source/deployment/sql.rst`); this
    .\Servers\GrpcAnnotationService\scripts\Start-AnnotationTestStack.ps1
    ```
 
-   Or manually (compose project `viking-annotation-test`, not the production stack key `viking-annotation`, with
+   Or manually (compose project `annotation-test-stack`, not the production stack key `viking-annotation`, with
    profile `local-sql`; the script also sets the stack variables stack.ps1 normally exports):
 
    ```powershell
-   docker compose -p viking-annotation-test --env-file D:/Docker/Builds/AnnotationSql/.env `
+   docker compose -p annotation-test-stack --env-file D:/Docker/Builds/AnnotationSql/.env `
      -f Servers/GrpcAnnotationService/docker-compose.yml --profile local-sql `
      up --build -d annotation-sql grpc-annotation-service
    ```
@@ -86,6 +86,6 @@ a supported deploy path for this database.
 | `grpc-annotation-service` in compose | `annotation-sql,1433` | Set in the gRPC env file (below), not injected |
 | Other containers on the host network | `host.docker.internal,1433` | When SQL is only published on the host |
 
-`Start-AnnotationTestStack.ps1` writes the gRPC env file itself (`%TEMP%\viking-annotation-test-stack.env`), with
+`Start-AnnotationTestStack.ps1` writes the gRPC env file itself (`%TEMP%\annotation-test-stack-stack.env`), with
 `Server=annotation-sql,1433;Database=AnnotationTest` and the SA password from the AnnotationSql `.env`. A `-GrpcEnvFile`
 of your own must name the same server and database; the script refuses any other.
