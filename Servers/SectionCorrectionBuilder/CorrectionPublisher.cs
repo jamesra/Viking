@@ -145,7 +145,10 @@ namespace Viking.SectionCorrectionBuilder
         {
             Log(options, $"Scale XY={scale.X.Value} {scale.X.Units}  Z={scale.Z.Value} {scale.Z.Units}");
 
-            string cache = options.CachePath ?? Path.Combine(Path.GetTempPath(), "SectionCorrectionBuilder");
+            // appsettings.json ships CachePath as "", which means unset like null (Directory.CreateDirectory("") throws).
+            string cache = string.IsNullOrWhiteSpace(options.CachePath)
+                ? Path.Combine(Path.GetTempPath(), "SectionCorrectionBuilder")
+                : options.CachePath;
             Directory.CreateDirectory(cache);
             Log(options, $"Loading volume {volumeUrl}");
             Volume volume = await Volume.CreateAsync(volumeUrl, cache, null, cancellationToken).ConfigureAwait(false);

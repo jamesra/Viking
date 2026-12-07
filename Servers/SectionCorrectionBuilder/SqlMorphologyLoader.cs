@@ -414,7 +414,10 @@ WHERE L.ParentID IN ({idList})")
                 .ConfigureAwait(false);
 
             UnitsAndScale.Scale scale = await LoadScaleAsync(db).ConfigureAwait(false);
-            string cache = cachePath ?? System.IO.Path.Combine(System.IO.Path.GetTempPath(), "SectionCorrectionBuilder");
+            // "" (the shipped appsettings value) means unset like null.
+            string cache = string.IsNullOrWhiteSpace(cachePath)
+                ? System.IO.Path.Combine(System.IO.Path.GetTempPath(), "SectionCorrectionBuilder")
+                : cachePath;
             Directory.CreateDirectory(cache);
             Volume volume = await Volume.CreateAsync(volumeUrl, cache, null, cancellationToken).ConfigureAwait(false);
             await volume.Initialize(cancellationToken).ConfigureAwait(false);
