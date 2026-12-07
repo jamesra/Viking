@@ -19,6 +19,7 @@ gained from about 2026-10-20 on. Earlier changes are not listed.
 
 ## 1.2.111 — not yet released
 
+* **Segmentation paint and foreground points are blue, not green.** Green and red look alike to many colour-blind users, and green paint faded into an orange result; blue stays distinct from red, orange and yellow.
 * **A volume description without a path opens.** Viking then reads the images from the folder the VikingXML is in, as a fresh Nornir build lays them out. It used to stop with "Volume element's path attribute is missing".
 * **Fix: Shift+X can be undone.** Marking or unmarking a location as Terminal with Shift+X is now undone by Ctrl+Z, as the context menu's Terminal toggle already was.
 * **Captures keep the name you type.** Capture Screen and Export Frames save `figure1.png`, not `figure1_Z184_X…_DS16.png` (a large capture split into pieces saves `figure1_r1c1.png`, … with row 1 at the top). `figure1.txt` beside it records the section, the centre and the width and height in volume pixels, the image size, the downsample and the pixel size in nm. The old name gave the window's size, not the capture's.

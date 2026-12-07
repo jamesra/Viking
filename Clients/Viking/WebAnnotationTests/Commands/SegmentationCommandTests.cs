@@ -16,7 +16,7 @@ namespace WebAnnotationTests.Commands
         #region Gesture Help Tests
 
         /// <summary>
-        /// Finalize moved from a single click to a double-click on a green point; the help bar must say so
+        /// Finalize moved from a single click to a double-click on a blue point; the help bar must say so
         /// and must not still advertise the old gesture.
         /// </summary>
         [TestMethod]
@@ -24,7 +24,7 @@ namespace WebAnnotationTests.Commands
         {
             string[] help = SegmentationCommand.DefaultMouseHelpStrings;
 
-            Assert.IsTrue(help.Any(line => line.StartsWith("Double-click a green point", StringComparison.Ordinal)));
+            Assert.IsTrue(help.Any(line => line.StartsWith("Double-click a blue point", StringComparison.Ordinal)));
             Assert.IsFalse(help.Any(line => line.Contains("Left-click inside polygon")));
         }
 
