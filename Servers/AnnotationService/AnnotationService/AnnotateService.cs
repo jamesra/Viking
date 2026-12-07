@@ -1070,6 +1070,7 @@ namespace Annotation
             return [];
         }
 
+        [PrincipalPermission(SecurityAction.Demand, Role = nameof(Roles.Read))]
         public long[] GetNetworkedStructures(long[] IDs, int numHops)
         {
             using var db = GetOrCreateReadOnlyContext();
@@ -1077,6 +1078,7 @@ namespace Annotation
             return [.. db.SelectNetworkStructureIDs(IDs, numHops)];
         }
 
+        [PrincipalPermission(SecurityAction.Demand, Role = nameof(Roles.Read))]
         public AnnotationService.Types.Structure[] GetChildStructuresInNetwork(long[] IDs, int numHops)
         {
             using var db = GetOrCreateReadOnlyContext();
@@ -1084,6 +1086,7 @@ namespace Annotation
             return [.. child_structs.ToList().Select(s => s.Create(false))];
         }
 
+        [PrincipalPermission(SecurityAction.Demand, Role = nameof(Roles.Read))]
         public AnnotationService.Types.StructureLink[] GetStructureLinksInNetwork(long[] IDs, int numHops)
         {
             using var db = GetOrCreateReadOnlyContext();
@@ -2474,6 +2477,7 @@ namespace Annotation
             return FoundStructures;
         }
 
+        [PrincipalPermission(SecurityAction.Demand, Role = nameof(Roles.Read))]
         public List<long> webService_GetHop(Graphx graph, long[] cellids)
         {
             if (cellids.Length == 0)
