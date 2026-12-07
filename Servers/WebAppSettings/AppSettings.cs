@@ -116,33 +116,22 @@ namespace VikingWebAppSettings
             }
         }
 
+        /// <summary>
+        /// The volume's scale from the X/Y/ZScaleValue and X/Y/ZScaleUnits settings. A missing setting throws, in every
+        /// build: Debug builds (the *Test IIS apps) used to fall back to 2.18/2.18/90 nm, which is wrong for RC1 (70 nm
+        /// sections) and silently skewed every area, volume and distance computed from it.
+        /// </summary>
         public static Scale GetScale()
         {
-            AxisUnits X, Y, Z;
+            AxisUnits X = new(System.Convert.ToDouble(GetApplicationSetting("XScaleValue"), System.Globalization.CultureInfo.InvariantCulture),
+                              GetApplicationSetting("XScaleUnits"));
 
-#if DEBUG
-            try
-            {
-#endif
-            X = new AxisUnits(System.Convert.ToDouble(GetApplicationSetting("XScaleValue")),
-                                        GetApplicationSetting("XScaleUnits"));
+            AxisUnits Y = new(System.Convert.ToDouble(GetApplicationSetting("YScaleValue"), System.Globalization.CultureInfo.InvariantCulture),
+                              GetApplicationSetting("YScaleUnits"));
 
-            Y = new AxisUnits(System.Convert.ToDouble(GetApplicationSetting("YScaleValue")),
-                                        GetApplicationSetting("YScaleUnits"));
+            AxisUnits Z = new(System.Convert.ToDouble(GetApplicationSetting("ZScaleValue"), System.Globalization.CultureInfo.InvariantCulture),
+                              GetApplicationSetting("ZScaleUnits"));
 
-            Z = new AxisUnits(System.Convert.ToDouble(GetApplicationSetting("ZScaleValue")),
-                                        GetApplicationSetting("ZScaleUnits"));
-#if DEBUG
-            }
-            catch(ArgumentException)
-            {
-                X = new AxisUnits(2.18, "nm");
-
-                Y = new AxisUnits(2.18, "nm");
-
-                Z = new AxisUnits(90, "nm");
-            }
-#endif
             return new Scale(X, Y, Z);
         }
     }
