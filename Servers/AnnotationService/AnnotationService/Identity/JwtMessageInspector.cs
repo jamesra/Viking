@@ -35,6 +35,13 @@ namespace Annotation.Identity
         private readonly bool _validateAudience;
         private readonly bool _validateLifetime;
         private readonly bool _validateIssuerSigningKey;
+        private readonly string _discoveryAddress;
+
+        /// <summary>Least time between two forced fetches of Identity's signing keys for a token whose key id is unknown.</summary>
+        public static readonly TimeSpan KeyRefetchInterval = TimeSpan.FromMinutes(5);
+        private readonly object _refetchLock = new();
+        private DateTime _lastKeyRefetchUtc = DateTime.MinValue;
+        private OpenIdConnectConfiguration _refetchedConfiguration;
 
         public JwtMessageInspector()
         {
@@ -45,8 +52,9 @@ namespace Annotation.Identity
             _volumeName = ConfigurationManager.AppSettings["VolumeName"] ?? ConfigurationManager.AppSettings["DatabaseName"] ?? "Unknown";
 
             // Set up automatic retrieval of signing keys from Identity Server's discovery endpoint
+            _discoveryAddress = $"{_authority.TrimEnd('/')}/.well-known/openid-configuration";
             _configurationManager = new ConfigurationManager<OpenIdConnectConfiguration>(
-                $"{_authority.TrimEnd('/')}/.well-known/openid-configuration",
+                _discoveryAddress,
                 new OpenIdConnectConfigurationRetriever(),
                 new HttpDocumentRetriever());
         }
@@ -69,8 +77,9 @@ namespace Annotation.Identity
             _volumeName = ConfigurationManager.AppSettings["VolumeName"] ?? ConfigurationManager.AppSettings["DatabaseName"] ?? "Unknown";
 
             // Set up automatic retrieval of signing keys from Identity Server's discovery endpoint
+            _discoveryAddress = $"{_authority.TrimEnd('/')}/.well-known/openid-configuration";
             _configurationManager = new ConfigurationManager<OpenIdConnectConfiguration>(
-                $"{_authority.TrimEnd('/')}/.well-known/openid-configuration",
+                _discoveryAddress,
                 new OpenIdConnectConfigurationRetriever(),
                 new HttpDocumentRetriever());
         }
@@ -121,9 +130,8 @@ namespace Annotation.Identity
             }
             catch (Exception ex)
             {
-                // Log the exception but don't throw it to avoid breaking the service
-                // You might want to add proper logging here
-                System.Diagnostics.Debug.WriteLine($"JWT validation error: {ex.Message}");
+                // Logged, not thrown, so the request goes on unauthenticated and the role check refuses it.
+                IdentityLog.Write(_volumeName, "inspector", $"JWT inspection error: {ex.GetType().Name}: {ex.Message}");
             }
 
             return null;
@@ -325,7 +333,7 @@ namespace Annotation.Identity
                 TokenValidationParameters tokenValidationParameters = new()
                 {
                     ValidateIssuerSigningKey = this._validateIssuerSigningKey,
-                    IssuerSigningKeys = discoveryDocument.SigningKeys,
+                    IssuerSigningKeys = SigningKeysFor(token, discoveryDocument),
                     ValidateIssuer = this._validateIssuer,
                     ValidIssuer = discoveryDocument.Issuer, // Use issuer from discovery document (includes correct trailing slash)
                     ValidateAudience = this._validateAudience,
@@ -361,26 +369,92 @@ namespace Annotation.Identity
             }
             catch (MicrosoftSecurityTokenExpiredException)
             {
+                // Routine: clients refresh their token. Not worth an event log entry.
                 System.Diagnostics.Debug.WriteLine("JWT token has expired");
             }
-            catch (MicrosoftSecurityTokenInvalidAudienceException)
+            catch (MicrosoftSecurityTokenInvalidAudienceException ex)
             {
-                System.Diagnostics.Debug.WriteLine("JWT token has invalid audience");
+                IdentityLog.Write(_volumeName, "audience", $"token refused, invalid audience (expected '{_audience}'): {ex.Message}");
             }
-            catch (MicrosoftSecurityTokenInvalidIssuerException)
+            catch (MicrosoftSecurityTokenInvalidIssuerException ex)
             {
-                System.Diagnostics.Debug.WriteLine("JWT token has invalid issuer");
+                IdentityLog.Write(_volumeName, "issuer", $"token refused, invalid issuer: {ex.Message}");
             }
             catch (MicrosoftSecurityTokenSignatureKeyNotFoundException ex)
             {
-                System.Diagnostics.Debug.WriteLine($"JWT token signature key not found: {ex.Message}");
+                IdentityLog.Write(_volumeName, "key", $"token refused, signing key not found at {_discoveryAddress}: {ex.Message}");
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"JWT token validation error: {ex.Message}");
+                IdentityLog.Write(_volumeName, "other", $"token refused: {ex.GetType().Name}: {ex.Message}");
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// The signing keys to validate <paramref name="token"/> with. When its key id is in neither the cached discovery
+        /// document nor the last forced fetch, Identity's keys are fetched again (at most once per
+        /// <see cref="KeyRefetchInterval"/>) and the cache is told to refresh. Without this a renewed Identity signing
+        /// certificate was refused for up to the cache lifetime (12 h) until the app pool was recycled.
+        /// </summary>
+        private IEnumerable<SecurityKey> SigningKeysFor(string token, OpenIdConnectConfiguration current)
+        {
+            string kid;
+            try
+            {
+                kid = new JwtSecurityTokenHandler().ReadJwtToken(token).Header.Kid;
+            }
+            catch (Exception)
+            {
+                return current.SigningKeys; // malformed: ValidateToken reports it
+            }
+
+            lock (_refetchLock)
+            {
+                IEnumerable<string> known = current.SigningKeys.Select(k => k.KeyId)
+                    .Concat(_refetchedConfiguration?.SigningKeys.Select(k => k.KeyId) ?? Enumerable.Empty<string>());
+
+                if (ShouldRefetchKeys(kid, known, DateTime.UtcNow, _lastKeyRefetchUtc, KeyRefetchInterval))
+                {
+                    _lastKeyRefetchUtc = DateTime.UtcNow;
+                    try
+                    {
+                        _refetchedConfiguration = OpenIdConnectConfigurationRetriever
+                            .GetAsync(_discoveryAddress, new HttpDocumentRetriever(), CancellationToken.None).Result;
+                        _configurationManager.RequestRefresh();
+                        bool found = _refetchedConfiguration.SigningKeys.Any(k => k.KeyId == kid);
+                        IdentityLog.Write(_volumeName, "refetch",
+                            $"signing key '{kid}' was not cached; fetched Identity's keys again ({_refetchedConfiguration.SigningKeys.Count} keys, key {(found ? "found" : "still missing")})",
+                            found ? System.Diagnostics.EventLogEntryType.Information : System.Diagnostics.EventLogEntryType.Warning);
+                    }
+                    catch (Exception ex)
+                    {
+                        IdentityLog.Write(_volumeName, "refetch", $"signing key '{kid}' was not cached and fetching {_discoveryAddress} failed: {ex.GetBaseException().Message}");
+                    }
+                }
+
+                if (_refetchedConfiguration is null)
+                    return current.SigningKeys;
+
+                HashSet<string> currentIds = new(current.SigningKeys.Select(k => k.KeyId).Where(id => id != null), StringComparer.Ordinal);
+                return [.. current.SigningKeys, .. _refetchedConfiguration.SigningKeys.Where(k => k.KeyId is null || !currentIds.Contains(k.KeyId))];
+            }
+        }
+
+        /// <summary>
+        /// True when a token's key id is set, matches none of the known keys, and the last forced fetch is at least
+        /// <paramref name="minInterval"/> old. Public for tests.
+        /// </summary>
+        public static bool ShouldRefetchKeys(string kid, IEnumerable<string> knownKeyIds, DateTime nowUtc, DateTime lastRefetchUtc, TimeSpan minInterval)
+        {
+            if (string.IsNullOrEmpty(kid))
+                return false;
+
+            if (knownKeyIds != null && knownKeyIds.Contains(kid, StringComparer.Ordinal))
+                return false;
+
+            return nowUtc - lastRefetchUtc >= minInterval;
         }
     }
 }
