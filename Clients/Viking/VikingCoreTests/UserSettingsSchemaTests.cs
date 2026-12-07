@@ -25,7 +25,8 @@ namespace VikingCoreTests
         /// <summary>
         /// The default <c>UserSettings.xml</c> must be valid per <c>WebAnnotationUserSettings.xsd</c>.
         /// Viking parses this file at startup: a structural error makes the whole file unreadable (no hotkeys), and an
-        /// <c>AnnotationType</c> value Viking does not recognise is read as Circle (<c>StringToLocationType</c>).
+        /// <c>AnnotationType</c> value Viking does not recognise makes its shortcut show a warning instead of placing anything
+        /// (<c>AnnotationExtensions.TryGetLocationType</c>).
         /// </summary>
         [TestMethod]
         public void DefaultUserSettingsXmlIsValidPerSchema()
