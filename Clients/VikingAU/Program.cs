@@ -51,7 +51,7 @@ namespace Viking.AU
                 if (this.SectionNumbersString is null)
                     return [];
                 else
-                    return NumberRangeToList(this.SectionNumbersString);
+                    return NumberStringToList(this.SectionNumbersString);
             }
         }
 
@@ -118,7 +118,7 @@ namespace Viking.AU
                 string trimmed_chunk = chunk.Trim();
 
                 if (IsNumberRange(trimmed_chunk))
-                    listNumbers.AddRange(NumberRangeToList(input));
+                    listNumbers.AddRange(NumberRangeToList(trimmed_chunk));
                 else
                 {
                     try
@@ -190,7 +190,11 @@ namespace Viking.AU
             parse_result.WithNotParsed(e => ShowErrorsAsync(parse_result, e));
 
             int exitCode = 0;
-            await parse_result.WithParsedAsync<CommandLineOptions>(RunAsync);
+            await parse_result.WithParsedAsync<CommandLineOptions>(async o =>
+            {
+                await RunAsync(o);
+                exitCode = UpdateFailures > 0 ? UpdateFailedExitCode : 0;
+            });
             await parse_result.WithParsedAsync<RemapToTilesOptions>(async o =>
             {
                 // Mosaic to tiles only: no section-to-volume transform is needed.
@@ -230,6 +234,14 @@ namespace Viking.AU
         }
 
 
+        /// <summary>
+        /// Locations that could not be mapped and section saves that failed in update-positions. Any failure makes the
+        /// process exit with <see cref="UpdateFailedExitCode"/>, so a script can tell a partial refresh from a full one.
+        /// </summary>
+        static int UpdateFailures;
+
+        const int UpdateFailedExitCode = 2;
+
         static async Task RunAsync(CommandLineOptions options)
         {
             if (options.TranslateFile != null)
@@ -251,6 +263,8 @@ namespace Viking.AU
                 : [.. options.Sections.Where(sectionNumber => State.Volume.Sections.ContainsKey((int)sectionNumber))];
 
             await UpdateVolumePositionsAsync(SectionsToProcess, numThreads, CancellationToken.None);
+            if (UpdateFailures > 0)
+                Console.WriteLine($"{UpdateFailures} location or section updates failed; exit code {UpdateFailedExitCode}.");
 
             System.GC.Collect();
         }
@@ -495,6 +509,7 @@ namespace Viking.AU
                     }
                     catch (ArgumentException e)
                     {
+                        Interlocked.Increment(ref UpdateFailures);
                         Console.WriteLine($"Location {loc.ID} could not be updated.  {e}");
                     }
                 }
@@ -511,7 +526,10 @@ namespace Viking.AU
                 try
                 {
                     if (await Store.Locations.Save() == false)
+                    {
+                        Interlocked.Increment(ref UpdateFailures);
                         feedback += $"\nSection {SectionNumber} : Failed to apply updates";
+                    }
                 }
                 catch (Exception e)
                 {
