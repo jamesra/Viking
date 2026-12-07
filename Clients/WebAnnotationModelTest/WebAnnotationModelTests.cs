@@ -16,7 +16,9 @@ using WebAnnotationModel.Objects;
 
 namespace WebAnnotationModelTest
 {
+    // Calls the live RC1Test WCF service: skipped by default like the other live-service tests (README).
     [TestClass]
+    [TestCategory("IntegrationTest")]
     public class WebAnnotationModelTests
     {
         public WebAnnotationModelTests()
