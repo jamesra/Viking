@@ -19,6 +19,9 @@ gained from about 2026-10-20 on. Earlier changes are not listed.
 
 ## 1.2.111 — not yet released
 
+* **Fix: Delete on a structure.** **Delete** on a structure's right-click menu (for example in a structure type's **Properties**, on the **Structures** page) used to only mark the structure; the delete was sent later with some unrelated save. Viking now asks first, naming the structure and how many locations will be erased with it, and deletes it right away when you answer **Yes**. Deleting a structure someone else last edited needs Review access to the volume. If the server refuses, Viking shows why and nothing stays pending.
+* **Ctrl+Z undoes moving or resizing a circle**, as it already did for moving an outline.
+* **Deleting another person's cell through its last location needs Review access**, the same as deleting the cell itself. Removing a cell's last location removes the cell, and that path skipped the check.
 * **Split from a link keeps the bigger part.** The Split window opened from a link's menu now fills **Keep ID** with the end of the link that has more locations once the link is cut, so splitting a small wrong branch off a cell needs no **Flip**. Before, it always kept the higher location number.
 * **Shortcuts that cannot work now say so.** A shortcut whose annotation type is misspelt used to place a circle, and one asking for Polygon, Polyline, Point or Ellipse placed nothing; both now show a message naming the shortcut. A tag shortcut with `SetValueToUsername="1"` now fills in your user name, as `Value="@Username"` does.
 * **Review Changes: a cell number shows that cell only.** Typing 12 in the cell filter used to show live edits of cells 1234, 3120 and so on, but only cell 12's older edits. A number now matches the cell ID exactly for both; labels still match by part.

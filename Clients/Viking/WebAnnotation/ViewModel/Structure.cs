@@ -336,11 +336,51 @@ namespace WebAnnotation.ViewModel
             AnnotationOverlay.GoToLocation(loc);
         }
 
+        /// <summary>
+        /// Deletes this structure on the server now, from the context menu's Delete (D-StructureDeleteSave, port of Net4.8
+        /// c901c89a/044d94a9). The server also deletes every location of the structure, so the user confirms a question naming
+        /// the structure and its location count, and a user who is not the structure's user also needs Review access
+        /// (<see cref="StructureDeletePrompt"/>). Nothing is sent when the location count cannot be read. A failed save shows
+        /// the server's fault and leaves no delete pending; before, Remove only queued the delete for the next structure save.
+        /// </summary>
         public override void Delete() => _ = DeleteAsync();
 
         async Task DeleteAsync()
         {
+            long locationCount;
+            try
+            {
+                locationCount = await Store.Structures.NumberOfLocations(ID);
+            }
+            catch (Exception e)
+            {
+                AnnotationOverlay.ShowFaultExceptionMsgBox(e);
+                return;
+            }
+
+            string name = StructureDeletePrompt.Name(modelObj.Type?.Name, ID, modelObj.Label);
+            if (!StructureDeletePrompt.MayDelete(Username, Viking.UI.State.UserCredentials?.UserName, VolumeAccessRoles.HasReviewAccess()))
+            {
+                MessageBox.Show(StructureDeletePrompt.RefusalMessage(name, Username), "Delete structure", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (MessageBox.Show(StructureDeletePrompt.Question(name, locationCount), "Delete structure",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+            {
+                return;
+            }
+
+            Viking.AnnotationServiceTypes.Interfaces.DBACTION originalAction = modelObj.DBAction;
             await Store.Structures.Remove(modelObj);
+            Exception? failure = await StructureDeletePrompt.SaveFailure(Store.Structures.Save, () => Store.Structures.LastSaveFault);
+            if (failure is null)
+                return;
+
+            // The store puts a failed save's objects back in its pending set; without this the DELETE would ride along with
+            // the next structure save.
+            modelObj.DBAction = originalAction;
+            AnnotationOverlay.ShowFaultExceptionMsgBox(failure);
         }
 
         bool IEquatable<Structure>.Equals(Structure other) => modelObj.ID == other.modelObj.ID;

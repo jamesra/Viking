@@ -385,6 +385,12 @@ namespace WebAnnotationModel
         Task CheckForOrphan(long ID);
 
         /// <summary>
+        /// How many locations structure <paramref name="ID"/> has on the server. Server errors propagate. Used by the structure
+        /// Delete confirmation and by the last-location rights check.
+        /// </summary>
+        Task<long> NumberOfLocations(long ID);
+
+        /// <summary>
         /// Location IDs for incomplete branches, loaded from the server.
         /// </summary>
         Task<long[]> GetUnfinishedBranches(long structureID);

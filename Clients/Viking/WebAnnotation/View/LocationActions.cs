@@ -161,7 +161,7 @@ namespace WebAnnotation
                                                               volumeCircle,
                                                               volumePosition,
                                                               loc.Parent.Type.Color.ToXNAColor(1f),
-                                                              (NewVolumePosition, NewRadius) => UpdateCircleLocationCallback(Parent, loc, section_mapper, NewVolumePosition, NewRadius));
+                                                              (NewVolumePosition, NewRadius) => UpdateCircleLocationCallback(Parent, loc, section_mapper, NewVolumePosition, NewRadius, "Move"));
                 case LocationAction.SCALE:
                     if (EditableGeometry(loc, section_mapper, Parent)?.Circle is not Circle resizedCircle)
                         return null;
@@ -169,7 +169,7 @@ namespace WebAnnotation
                     return new ResizeCircleCommand(Parent,
                             System.Drawing.Color.FromArgb((int)loc.Parent.Type.Color).SetAlpha(0.5f),
                             resizedCircle.Center,
-                            (radius) => WebAnnotation.LocationActions.UpdateCircleLocationCallback(Parent, loc, section_mapper, resizedCircle.Center, radius));
+                            (radius) => WebAnnotation.LocationActions.UpdateCircleLocationCallback(Parent, loc, section_mapper, resizedCircle.Center, radius, "Resize"));
                 case LocationAction.ADJUST:
                     return null;
                 case LocationAction.CREATESTRUCTURE:
@@ -762,10 +762,19 @@ namespace WebAnnotation
         /// <see cref="UpdateCircleLocationNoSaveCallback(LocationObj, IVolumeToSectionTransform, Geometry.Vector2, double, out string)"/>.
         /// When the circle cannot be mapped the location keeps its old circle and <paramref name="owner"/> shows why.
         /// </summary>
-        public static void UpdateCircleLocationCallback(IWin32Window owner, LocationObj loc, IVolumeToSectionTransform mapper, Geometry.Vector2 volumeCenter, double volumeRadius)
+        /// <param name="undoDescription">When set ("Move", "Resize"), a saved edit becomes a Ctrl+Z step, as an outline move is.</param>
+        public static void UpdateCircleLocationCallback(IWin32Window owner, LocationObj loc, IVolumeToSectionTransform mapper, Geometry.Vector2 volumeCenter, double volumeRadius,
+            string undoDescription = null)
         {
+            SqlGeometry undoShape = loc.MosaicShape?.ToSqlGeometry();
+            LocationType undoType = loc.TypeCode;
             if (UpdateCircleLocationNoSaveCallback(loc, mapper, volumeCenter, volumeRadius, out string failure))
-                _ = AnnotationOverlay.SaveLocationsWithMessageBoxOnError();
+            {
+                if (undoDescription is not null && undoShape is not null)
+                    _ = SaveThen(() => UndoManager.PushLocationShape(undoDescription, loc, mapper, undoShape, undoType));
+                else
+                    _ = AnnotationOverlay.SaveLocationsWithMessageBoxOnError();
+            }
             else
                 ShowUnmappedEdit(owner, failure, "Could not save circle");
         }

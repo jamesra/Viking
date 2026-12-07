@@ -100,6 +100,9 @@ namespace WebAnnotationModel.gRPC
             return changes.ObjectsInStore;
         }
 
+        /// <inheritdoc/>
+        public async Task<long> NumberOfLocations(long ID) => await StructureClientFactory.GetOrCreate().NumberOfLocations(ID);
+
         /// <summary>
         /// Asks the server how many locations the structure has and, when there are none, deletes the structure on the server.
         /// Does not touch the local cache. Server errors propagate, including a failed delete.
@@ -107,7 +110,7 @@ namespace WebAnnotationModel.gRPC
         public async Task TryRemoveIfOrphan(long ID)
         {
             var client = StructureClientFactory.GetOrCreate();
-            var numLocs = await client.NumberOfLocations(ID);
+            var numLocs = await NumberOfLocations(ID);
             
             if (numLocs == 0)
             {
