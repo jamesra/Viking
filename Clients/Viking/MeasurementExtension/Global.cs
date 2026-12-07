@@ -67,7 +67,7 @@ namespace MeasurementExtension
 
         private static async Task<XDocument?> GetXMLFromUriAsync(Uri uri)
         {
-            using HttpClient httpClient = HttpClientFactory.CreateClient(uri, Viking.UI.State.UserCredentials);
+            using HttpClient httpClient = HttpClientFactory.CreateClient(uri, Viking.UI.State.UserCredentials, "Measurement");
             try
             {
                 var response = await httpClient.GetAsync(uri).ConfigureAwait(false);
