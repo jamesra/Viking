@@ -334,7 +334,45 @@ namespace WebAnnotation.ViewModel
                     viewer.CommandQueue.EnqueueCommand(new UI.Commands.LinkStructureToParentCommand(viewer, structure, modelObj, reparent: true));
             };
             menu.Items.Add(menuChangeParent);
+
+            // Remove Parent (review q001066, James, 2026-12-07): only for a type that needs no parent, so the type tree holds.
+            if (structure.ParentID.HasValue && structure.Type?.ParentID is null)
+            {
+                ToolStripMenuItem menuRemoveParent = new("Remove Parent")
+                {
+                    ToolTipText = "Make this structure top-level. Its locations, links and notes are kept."
+                };
+                menuRemoveParent.Click += (_, _) => RemoveParent(structure);
+                menu.Items.Add(menuRemoveParent);
+            }
+
             return menu;
+        }
+
+        /// <summary>
+        /// Remove Parent: asks, then saves <paramref name="structure"/> with no parent. Asks first because a top-level structure of
+        /// a type that needs no parent has no Change Parent item, so Viking cannot put the parent back.
+        /// </summary>
+        private static void RemoveParent(StructureObj structure)
+        {
+            long? oldParentID = structure.ParentID;
+            string name = StructureDeletePrompt.Name(structure.Type?.Name, structure.ID, structure.Label);
+            if (MessageBox.Show($"Make {name} top-level, removing its parent #{oldParentID}?\n\nViking has no command to put the parent back.",
+                    "Remove Parent", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                return;
+
+            structure.Parent = null;
+            Exception? ex = StructureDeletePrompt.SaveFailure(Store.Structures.Save, () => Store.Structures.LastSaveFault);
+            if (ex is null)
+            {
+                System.Diagnostics.Trace.WriteLine($"Structure {structure.ID}: parent {oldParentID} removed", "WebAnnotation");
+                return;
+            }
+
+            MessageBox.Show(
+                $"The server did not confirm removing the parent of structure {structure.ID}, so it was probably not changed (it is #{oldParentID}).\n\n" +
+                "Check your network connection and that you may edit this structure, then try again.\n\n" + $"Details:\n{ex}",
+                "Parent not removed", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
         protected ContextMenuStrip _AddOpenInSbfsemToolsMenu(ContextMenuStrip menu)
