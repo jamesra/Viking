@@ -45,6 +45,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
             CancellationToken cancellationToken,
             ulong requestId = 0)
         {
+            requestId = RequestIdOrNext(requestId);
             if (grpcClient is null)
             {
                 RecordSkip(SegmentationSkipKind.NoClient);

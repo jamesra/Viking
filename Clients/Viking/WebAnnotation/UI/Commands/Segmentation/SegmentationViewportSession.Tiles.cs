@@ -557,6 +557,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
             ulong requestId = 0,
             SegmentationMaskUnion? backgroundBitmap = null)
         {
+            requestId = RequestIdOrNext(requestId);
             if (grpcClient is null)
                 throw new InvalidOperationException("Segmentation client is not connected.");
 

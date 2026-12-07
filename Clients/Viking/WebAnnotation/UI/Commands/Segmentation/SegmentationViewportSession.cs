@@ -587,6 +587,15 @@ namespace WebAnnotation.UI.Commands.Segmentation
         /// </param>
         /// <param name="backgroundShapes">The neighbouring annotations, sent as background shapes as the object reaches them.</param>
         /// <param name="backgroundBitmap">A painted bitmap of what the object is not, sent as BACKGROUND mask tiles.</param>
+        private static long _lastRequestId;
+
+        /// <summary>
+        /// The caller's id, or (for 0, "none given") the next number of this Viking process, so every request's server log
+        /// line joins to its <c>viking-seg-diag.log</c> line by <c>req=</c> (Docs RC: interactive clicks all sent 0).
+        /// </summary>
+        public static ulong RequestIdOrNext(ulong requestId) =>
+            requestId != 0 ? requestId : (ulong)Interlocked.Increment(ref _lastRequestId);
+
         public async Task<SegmentationResponse?> SegmentAsync(
             IReadOnlyList<Geometry.Vector2> foregroundPoints,
             IReadOnlyList<Geometry.Vector2> backgroundPoints,
@@ -596,6 +605,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
             SegmentationBackgroundShapes? backgroundShapes = null,
             SegmentationMaskUnion? backgroundBitmap = null)
         {
+            requestId = RequestIdOrNext(requestId);
             if (grpcClient is null)
             {
                 RecordSkip(SegmentationSkipKind.NoClient);
