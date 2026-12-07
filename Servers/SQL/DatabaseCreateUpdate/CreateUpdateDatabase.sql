@@ -35,16 +35,27 @@ END
 
 USE [master]
 
-/* Create the standard user accounts if they do not exist */
-IF NOT EXISTS(SELECT name FROM sys.sql_logins WHERE name = 'security')
+/* Create the standard user accounts if they do not exist. Their passwords are sqlcmd variables with no default:
+     sqlcmd ... -v SECURITY_LOGIN_PASSWORD="..." MATLAB_LOGIN_PASSWORD="..."
+   (SSMS: Query > SQLCMD Mode, then :setvar each one at the top.) Never commit a password here.
+   sqlcmd only warns about an undefined variable and leaves the reference text in place, which would become the
+   password, so an unset one stops the script here: SET NOEXEC ON skips every later batch. A server that already has
+   a login needs no password for it, so upgrades need neither. */
+IF (NOT EXISTS (SELECT 1 FROM sys.sql_logins WHERE name = 'security') AND LEFT(N'$(SECURITY_LOGIN_PASSWORD)', 2) = N'$' + N'(')
+   OR (NOT EXISTS (SELECT 1 FROM sys.sql_logins WHERE name = 'Matlab') AND LEFT(N'$(MATLAB_LOGIN_PASSWORD)', 2) = N'$' + N'(')
 BEGIN
-    CREATE LOGIN [security] WITH PASSWORD = 'hello123'   
+    RAISERROR(N'Set the sqlcmd variables SECURITY_LOGIN_PASSWORD and MATLAB_LOGIN_PASSWORD (sqlcmd -v, or :setvar in SQLCMD mode). Nothing was run.', 16, 1)
+    SET NOEXEC ON
 END
 
-/* Create the standard user accounts if they do not exist */
+IF NOT EXISTS(SELECT name FROM sys.sql_logins WHERE name = 'security')
+BEGIN
+    CREATE LOGIN [security] WITH PASSWORD = N'$(SECURITY_LOGIN_PASSWORD)'
+END
+
 IF NOT EXISTS(SELECT name FROM sys.sql_logins WHERE name = 'Matlab')
 BEGIN
-    CREATE LOGIN [Matlab] WITH PASSWORD = '4%w%o06'   
+    CREATE LOGIN [Matlab] WITH PASSWORD = N'$(MATLAB_LOGIN_PASSWORD)'
 END
 
 /* Create the database in its initial conifiguration if it doesn't exist */
