@@ -260,7 +260,7 @@ Motif connectivity
          
       Because the report covers the whole volume its cost scales with volume size.
       Allow a timeout of a few minutes rather than assuming the request has failed.
-      An export that has not finished after five minutes is stopped and answered with
+      An export that has not finished after 30 minutes is stopped and answered with
       ``503 Service Unavailable``; try again later.
          
    **Motif Node Properties:**

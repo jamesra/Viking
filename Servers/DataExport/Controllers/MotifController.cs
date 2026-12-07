@@ -65,10 +65,11 @@ public class MotifController(IWebHostEnvironment env, IConfiguration configurati
     private static string GetOutputFilename(string ext) => $"{DefaultOutputFile}{NextFilenameID}{OutputNameGenerator.GetFileFriendlyDateString()}.{ext}";
 
     /// <summary>
-    /// How long one export may take before it is stopped and answered with 503. A whole-volume export
-    /// normally takes seconds; the limit only keeps a stuck OData source from holding a request open.
+    /// How long one export may take before it is stopped and answered with 503. The limit only keeps a
+    /// stuck OData source from holding a request open; it is generous (30 minutes, James 2026-12-07)
+    /// because getting the data out matters more than a quick answer on a large volume.
     /// </summary>
-    internal TimeSpan TimeLimit { get; set; } = TimeSpan.FromMinutes(5);
+    internal TimeSpan TimeLimit { get; set; } = TimeSpan.FromMinutes(30);
 
     /// <summary>
     /// Exports motif graph data in DOT format.
