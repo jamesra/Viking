@@ -107,7 +107,18 @@ namespace Viking.SectionCorrectionClient.Tests
         }
 
         [TestMethod]
-        public async Task Load_ResolvesFirstStosGroupAndDownloadsEverySetZ()
+        public async Task Load_BlankStosGroup_IsRefusedWithoutCallingTheService()
+        {
+            var invoker = new FakeInvoker(request => throw new AssertFailedException("no call expected: " + request.GetType().Name));
+            var loader = new GrpcPublishedCorrectionLoader(_ => invoker);
+
+            // A set belongs to one group; the first by name (grid16 on RC1) would shift positions in another group.
+            await Assert.ThrowsExactlyAsync<ArgumentException>(() =>
+                loader.LoadAsync(Url, "RC1", stosGroup: " ", cancellationToken: CancellationToken.None));
+        }
+
+        [TestMethod]
+        public async Task Load_ChosenStosGroupDownloadsEverySetZ()
         {
             var invoker = new FakeInvoker(request => request switch
             {
@@ -126,7 +137,7 @@ namespace Viking.SectionCorrectionClient.Tests
             });
             var loader = new GrpcPublishedCorrectionLoader(_ => invoker);
 
-            DownloadedCorrectionSet set = await loader.LoadAsync(Url, "RC1", stosGroup: null, cancellationToken: CancellationToken.None);
+            DownloadedCorrectionSet set = await loader.LoadAsync(Url, "RC1", stosGroup: "alpha", cancellationToken: CancellationToken.None);
 
             Assert.AreEqual("alpha", set.StosGroup);
             Assert.AreEqual(2, set.Sections.Count);

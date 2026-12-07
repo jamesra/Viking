@@ -135,20 +135,23 @@ namespace Viking.SectionCorrectionClient
         }
 
         /// <summary>
-        /// Resolves the StosGroup when omitted, then downloads every section lattice of that set.
+        /// Downloads every section lattice of the volume's set for <paramref name="stosGroup"/>.
         /// When <paramref name="volumeName"/> is blank, resolves it via <see cref="ResolveVolumeNameAsync"/> using
         /// <paramref name="volumeNameHint"/> and <paramref name="annotationOrODataUri"/>.
         /// </summary>
         /// <param name="serviceUrl">Correction service base URL (Identity <c>CorrectionServiceUrl</c>).</param>
         /// <param name="volumeName">Annotation database / volume key; blank triggers auto-resolve.</param>
         /// <param name="stosGroup">
-        /// Published StosGroup; null or blank picks the first set listed for the resolved volume
-        /// (ordinal-ignore-case sorted by name).
+        /// Published StosGroup: the group the caller's positions are in (the volume's default transform for stored
+        /// volume positions). Required: a set belongs to one group, and another group's set would shift positions
+        /// instead of correcting them, so the loader never picks one.
         /// </param>
         /// <param name="volumeNameHint">Preferred name when auto-resolving (e.g. Endpoint enum <c>RC1</c>).</param>
         /// <param name="annotationOrODataUri">Morphology OData/annotation URI used to match ListVolumes rows.</param>
         /// <param name="cancellationToken">Cancels listing or in-flight section downloads.</param>
-        /// <exception cref="ArgumentException">URL is missing, or volume cannot be resolved and no hint helps.</exception>
+        /// <exception cref="ArgumentException">
+        /// <paramref name="stosGroup"/> is blank, or the volume cannot be resolved and no hint helps.
+        /// </exception>
         /// <exception cref="InvalidOperationException">No correction set exists for the volume / StosGroup.</exception>
         /// <exception cref="RpcException">Transport or server errors other than per-section NotFound.</exception>
         public async Task<DownloadedCorrectionSet> LoadAsync(
@@ -161,6 +164,8 @@ namespace Viking.SectionCorrectionClient
         {
             if (serviceUrl is null)
                 throw new ArgumentNullException(nameof(serviceUrl));
+            if (string.IsNullOrWhiteSpace(stosGroup))
+                throw new ArgumentException("StosGroup is required: a correction set is chosen by group, never guessed.", nameof(stosGroup));
 
             if (string.IsNullOrWhiteSpace(volumeName))
             {
@@ -302,7 +307,7 @@ namespace Viking.SectionCorrectionClient
         };
 
         /// <summary>
-        /// The volume's set for <paramref name="stosGroup"/>, or its first set by StosGroup name when that is blank.
+        /// The volume's set for <paramref name="stosGroup"/> (required; <see cref="LoadAsync"/> refuses a blank group).
         /// </summary>
         /// <exception cref="InvalidOperationException">The volume has no such published set.</exception>
         static async Task<CorrectionSet> FindSetAsync(
@@ -317,15 +322,13 @@ namespace Viking.SectionCorrectionClient
 
             IEnumerable<CorrectionSet> candidates = listed.Sets
                 .Where(s => s.Id != null && string.Equals(s.Id.VolumeName, volumeName, StringComparison.OrdinalIgnoreCase));
-            CorrectionSet chosen = string.IsNullOrWhiteSpace(stosGroup)
-                ? candidates.OrderBy(s => s.Id.StosGroup, StringComparer.OrdinalIgnoreCase).FirstOrDefault()
-                : candidates.FirstOrDefault(s => string.Equals(s.Id.StosGroup, stosGroup.Trim(), StringComparison.OrdinalIgnoreCase));
+            CorrectionSet chosen = candidates.FirstOrDefault(
+                s => string.Equals(s.Id.StosGroup, stosGroup.Trim(), StringComparison.OrdinalIgnoreCase));
 
             if (chosen is null || string.IsNullOrWhiteSpace(chosen.Id.StosGroup))
             {
-                string which = string.IsNullOrWhiteSpace(stosGroup) ? "" : $" StosGroup '{stosGroup.Trim()}'";
                 throw new InvalidOperationException(
-                    $"No published correction set for volume '{volumeName}'{which} on the correction service.");
+                    $"No published correction set for volume '{volumeName}' StosGroup '{stosGroup.Trim()}' on the correction service.");
             }
 
             return chosen;
