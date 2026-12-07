@@ -365,7 +365,7 @@
             this.labelExistingFiles.Name = "labelExistingFiles";
             this.labelExistingFiles.Size = new System.Drawing.Size(336, 60);
             this.labelExistingFiles.TabIndex = 28;
-            this.labelExistingFiles.Text = "Image files already in the folder are reused, not re-rendered. To re-render, choose a new or empty folder.";
+            this.labelExistingFiles.Text = "Image files with the same name are rendered again and replaced. To keep them, choose a new name or folder.";
             //
             // checkSingleImage
             //
