@@ -54,10 +54,20 @@ namespace WebAnnotationTests.Commands
         [TestMethod]
         public void ModelMismatchIsDescribedButNoMatchingMaskIsNot()
         {
-            string? mismatch = SegmentationRpcErrors.Describe(Failure(StatusCode.FailedPrecondition, "model_id 'a' does not match served model 'b'"));
+            string? mismatch = SegmentationRpcErrors.Describe(Failure(StatusCode.FailedPrecondition, "MODEL_MISMATCH This server serves model 'b'; the request was built for 'a'."));
             Assert.IsNotNull(mismatch);
             StringAssert.Contains(mismatch, "different model");
             Assert.IsNull(SegmentationRpcErrors.Describe(Failure(StatusCode.FailedPrecondition, "NO_MATCHING_MASK: nothing fits")));
+        }
+
+        [TestMethod]
+        public void OtherFailedPreconditionsShowTheServerText()
+        {
+            string? text = SegmentationRpcErrors.Describe(Failure(StatusCode.FailedPrecondition, "Section 12 of RC1 has no tileset."));
+            Assert.IsNotNull(text);
+            StringAssert.Contains(text, "Section 12 of RC1 has no tileset.");
+            Assert.IsFalse(text!.Contains("different model"), text);
+            StringAssert.Contains(SegmentationRpcErrors.Describe(Failure(StatusCode.FailedPrecondition, "This server serves model 'b' and requires model_id on every request.")), "different model");
         }
     }
 }

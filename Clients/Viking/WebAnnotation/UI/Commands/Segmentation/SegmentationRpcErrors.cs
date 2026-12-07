@@ -10,8 +10,9 @@ namespace WebAnnotation.UI.Commands.Segmentation
     internal static class SegmentationRpcErrors
     {
         /// <summary>
-        /// A readable reason for <see cref="StatusCode.DeadlineExceeded"/>, <see cref="StatusCode.ResourceExhausted"/> and a model-mismatch <see cref="StatusCode.FailedPrecondition"/>,
-        /// or null for any other status so the caller keeps its generic handling.
+        /// A readable reason for <see cref="StatusCode.DeadlineExceeded"/>, <see cref="StatusCode.ResourceExhausted"/> and
+        /// <see cref="StatusCode.FailedPrecondition"/> (except <c>NO_MATCHING_MASK</c>, which callers handle), or null for any
+        /// other status so the caller keeps its generic handling.
         /// </summary>
         /// <remarks>
         /// DeadlineExceeded means the server gave up waiting for tiles it asked for, or the conversation went the
@@ -19,6 +20,9 @@ namespace WebAnnotation.UI.Commands.Segmentation
         /// working on its maximum number of calls, or its image cache is full of tiles other calls are still
         /// using. In every case the request itself was fine and trying again shortly can succeed. The server's
         /// own detail is appended because it names the limit that was hit.
+        /// FailedPrecondition is a model mismatch only when the detail says so (<c>MODEL_MISMATCH</c> prefix, or the
+        /// server's earlier "This server serves model" text); the server also uses it for an unreadable VikingXML or
+        /// section, a missing OData root or tileset and a missing result cache, so those show the server's own text.
         /// </remarks>
         public static string? Describe(RpcException error)
         {
@@ -30,10 +34,16 @@ namespace WebAnnotation.UI.Commands.Segmentation
                     "the segmentation request timed out; try again" + suffix,
                 StatusCode.ResourceExhausted =>
                     "the segmentation server is busy or the request was over a limit; try again in a moment" + suffix,
-                StatusCode.FailedPrecondition when !detail.StartsWith("NO_MATCHING_MASK", StringComparison.Ordinal) =>
+                StatusCode.FailedPrecondition when IsModelMismatch(detail) =>
                     "the segmentation server is serving a different model than this request was built for; try again" + suffix,
+                StatusCode.FailedPrecondition when !detail.StartsWith("NO_MATCHING_MASK", StringComparison.Ordinal) =>
+                    "the segmentation server cannot do this request" + (detail.Length == 0 ? string.Empty : ": " + detail),
                 _ => null
             };
         }
+
+        private static bool IsModelMismatch(string detail) =>
+            detail.StartsWith("MODEL_MISMATCH", StringComparison.Ordinal)
+            || detail.StartsWith("This server serves model", StringComparison.Ordinal);
     }
 }

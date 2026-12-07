@@ -52,7 +52,7 @@ namespace WebAnnotationTests.Commands
             Polygon smoothed = volume.Smooth(8);
 
             if (!TryFindPointCoveredOnlyBySmoothedHole(volume, smoothed, out Vector2 probe))
-                Assert.Inconclusive("Catmull–Rom smoothing did not expand the hole on this fixture.");
+                Assert.Fail("Catmull–Rom smoothing no longer expands the hole on this fixture; the test no longer exercises the smoothed-hole click. Adjust the fixture.");
 
             Assert.IsFalse(mosaic.TryRemoveInteriorRing(probe));
             Assert.IsTrue(PolygonHoleFill.TryRemoveHoleAtClick(mosaic, probe, volume, probe, 8));
