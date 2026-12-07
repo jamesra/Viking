@@ -23,14 +23,6 @@ GRANT SELECT TO [Network Service];
  
 
 GO
-GRANT CONNECT TO [jamesan];
-
-
-GO
-GRANT SELECT TO [jamesan];
-
-  
-GO
 GRANT CONNECT TO [AD\u0490822];
 
 
@@ -47,10 +39,6 @@ GRANT CONNECT TO [AD\OpR-Marc-VikingIdent];
 
 
 GO
-GRANT CONNECT TO [BackupAccount];
-
-
-GO
 GRANT CONNECT TO [AD\OpR-Marc-VikingTest];
 
 
@@ -60,10 +48,6 @@ GRANT CONNECT TO [AD\OpR-Marc-Collaborators];
 
 GO
 GRANT CONNECT TO [AD\u0750014];
-
-
-GO
-GRANT CONNECT TO [Ethan];
 
 
 GO

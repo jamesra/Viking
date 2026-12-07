@@ -210,16 +210,13 @@
     <Build Include="Security\ChangeTracker.sql" />
     <Build Include="Security\Network Service.sql" />
     <Build Include="Security\MARCLABRETINADA_RobertMarc.sql" />
-    <Build Include="Security\jamesan.sql" />
     <Build Include="Security\AD_OpR-MarcLab-All.sql" />
     <Build Include="Security\AD_OpR-MarcLab-All_1.sql" />
     <Build Include="Security\AD_OpR-Marc-VikingIdent.sql" />
     <Build Include="Security\AD_OpR-Marc-VikingIdent_1.sql" />
-    <Build Include="Security\BackupAccount.sql" />
     <Build Include="Security\AD_OpR-Marc-VikingTest.sql" />
     <Build Include="Security\AD_OpR-Marc-VikingTest_1.sql" />
     <Build Include="Security\AD_OpR-Marc-Collaborators.sql" />
-    <Build Include="Security\Ethan.sql" />
     <Build Include="Security\AD_OpR-Marc-DBBackupAcc.sql" />
     <Build Include="Security\AD_OpR-Marc-DBBackupAcc_1.sql" />
     <Build Include="Security\RoleMemberships.sql" />
@@ -645,10 +642,7 @@
     <Build Include="Security\AD_u0750014.sql" />
     <Build Include="Security\AD_u0705824.sql" />
     <Build Include="Security\AD_u0449600.sql" />
-    <Build Include="Server Objects\Logins\BackupAccount.sql" />
-    <Build Include="Server Objects\Logins\Ethan.sql" />
     <Build Include="Server Objects\Logins\FullTextIndexes.sql" />
-    <Build Include="Server Objects\Logins\jamesan.sql" />
   </ItemGroup>
   <ItemGroup>
     <!-- The volume's scale, baked into dbo.XYScale() and dbo.ZScale(). No default: every publish must give both

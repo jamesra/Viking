@@ -95,3 +95,5 @@ Clients/Viking/VikingCoreTests/stryker-util-coords-config.json
 # A WebAnnotationModel build that resolves the Viking output path relative to itself drops its gRPC native libraries here
 Clients/WebAnnotationModel/Viking/
 
+# SSDT generated model cache
+*.dbmdl
