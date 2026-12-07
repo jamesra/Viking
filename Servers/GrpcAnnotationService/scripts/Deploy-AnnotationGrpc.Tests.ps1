@@ -15,7 +15,7 @@
     `up -d --build grpc-annotation-service`, and a running project must keep its port. -Status
     must print each project's endpoint and health line and call nothing but `compose ls` and `ps`.
     A first run (no env file yet) must take the Identity block from -Environment: Test keeps the
-    template's DevTest block, Production lists the identity.codepharm.net introspection client to fill in.
+    template's DevTest block, Production lists the identity.codepharm.net introspection secret to fill in.
     An existing env file that names a lab SQL server must be refused under the default -Environment Test unless
     -ConfirmProduction is given, before any compose call.
 
@@ -258,9 +258,10 @@ Describe 'Deploy-AnnotationGrpc helpers' {
             $keys = @($id | ForEach-Object { ($_ -split '=', 2)[0] })
             @($keys | Sort-Object -Unique).Count | Should Be $keys.Count
         }
-        It 'lists the Production introspection client as unfilled, beside the template''s other placeholders' {
+        It 'lists the Production introspection secret as unfilled, beside the template''s other placeholders' {
+            # The client id is the fixed API resource name Viking.Annotation; only its secret is filled in.
             $keys = @(Get-UnfilledKeys @(Get-TemplateLinesForEnvironment $template 'Production'))
-            $keys -join ',' | Should BeExactly ((@(Get-UnfilledKeys $template) + 'IdentityServer__ClientId', 'VIKING_ANNOTATION_CLIENT_SECRET') -join ',')
+            $keys -join ',' | Should BeExactly ((@(Get-UnfilledKeys $template) + 'VIKING_ANNOTATION_CLIENT_SECRET') -join ',')
         }
         It 'changes only IdentityServer__ lines, and only by adding or removing the comment marker' {
             $out = @(Get-TemplateLinesForEnvironment $sample 'Production')
@@ -738,12 +739,12 @@ Describe 'Deploy-AnnotationGrpc start step (docker faked)' {
         Test-Path -LiteralPath $newEnv | Should Be $false
         @(& $composeCalls).Count | Should Be 0
     }
-    It 'first run -WhatIf for Production lists the identity.codepharm.net introspection client to fill in' {
+    It 'first run -WhatIf for Production lists the identity.codepharm.net introspection secret to fill in' {
         $calls.Clear(); $fake.ps = ''
         $newEnv = Join-Path $TestDrive 'NewProduction.env'
         $out = & $scriptPath -Database Pester -Environment Production -ConfirmProduction -EnvFile $newEnv -WhatIf 6>&1 | Out-String
         $out | Should Match '(?m)^  ConnectionStrings__AnnotationConnection\r?$'
-        $out | Should Match '(?m)^  IdentityServer__ClientId\r?$'
+        $out | Should Not Match '(?m)^  IdentityServer__ClientId\r?$'
         $out | Should Match '(?m)^  VIKING_ANNOTATION_CLIENT_SECRET\r?$'
         $out | Should Not Match 'DevTest'
         Test-Path -LiteralPath $newEnv | Should Be $false

@@ -110,6 +110,10 @@
             Required     = @(
                 'VIKING_HOSTNAME_ANNOTATION', 'TLS_CERT_NAME',
                 'ConnectionStrings__AnnotationConnection',
+                # VIKING_ANNOTATION_CLIENT_SECRET is not a new secret: it is viking-identity's
+                # IDENTITY_SERVER_API_SECRET (introspection as API resource Viking.Annotation). Copy it into
+                # the host secrets.env before `secrets new viking-annotation`, which would otherwise generate
+                # a random value Identity does not know.
                 'IdentityServer__ClientId', 'VIKING_ANNOTATION_CLIENT_SECRET'
             )
             Example      = 'deploy/examples/example.viking-annotation.run.env'

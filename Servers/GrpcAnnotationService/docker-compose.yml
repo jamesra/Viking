@@ -48,8 +48,9 @@ services:
       - Kestrel__UseDockerPorts=true
       # Token issuer: the host-wide VIKING_IDENTITY_URL (default https://<VIKING_HOSTNAME_IDENTITY>/).
       - VIKING_IDENTITY_URL=${VIKING_IDENTITY_URL:-https://${VIKING_HOSTNAME_IDENTITY:?set VIKING_DOMAIN in host.env, or VIKING_IDENTITY_URL}/}
-      # Secret of the introspection client (IdentityServer__ClientId in the run env), registered in Identity.
-      - VIKING_ANNOTATION_CLIENT_SECRET=${VIKING_ANNOTATION_CLIENT_SECRET:?set by stack.ps1 secrets new viking-annotation; register the same value for the introspection client in Identity}
+      # Introspection secret of the API resource Viking.Annotation (IdentityServer__ClientId): Identity's
+      # IDENTITY_SERVER_API_SECRET, copied by hand. A generated value would not match Identity's.
+      - VIKING_ANNOTATION_CLIENT_SECRET=${VIKING_ANNOTATION_CLIENT_SECRET:?copy viking-identity's IDENTITY_SERVER_API_SECRET into the host secrets.env}
       # Program.cs loads this PEM pair for :443 when both files exist, else the image's dev certificate.
       - SSL_CERT_PATH=/certs/${TLS_CERT_NAME:-${VIKING_DOMAIN:-viking}}/fullchain.pem
       - SSL_KEY_PATH=/certs/${TLS_CERT_NAME:-${VIKING_DOMAIN:-viking}}/privkey.pem

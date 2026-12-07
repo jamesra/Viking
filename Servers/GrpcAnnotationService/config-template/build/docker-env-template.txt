@@ -35,11 +35,11 @@ IdentityServer__ClientId=grpc-annotation
 VIKING_ANNOTATION_CLIENT_SECRET=DevTestIntrospectionSecret
 IdentityServer__AllowHttpMetadata=false
 
-# Option B: real identity.codepharm.net instance. Needs a confidential client
-# registered there with introspection rights for Viking.Annotation (not the
-# same as an end-user password grant client like ro.viking).
+# Option B: real identity.codepharm.net instance. Introspection authenticates as
+# Identity's API resource Viking.Annotation (not a client registered in the
+# management site); its secret is that Identity's IDENTITY_SERVER_API_SECRET.
 # VIKING_IDENTITY_URL=https://identity.codepharm.net:5001/
-# IdentityServer__ClientId=REPLACE_WITH_INTROSPECTION_CLIENT_ID
-# VIKING_ANNOTATION_CLIENT_SECRET=REPLACE_WITH_INTROSPECTION_CLIENT_SECRET
+# IdentityServer__ClientId=Viking.Annotation
+# VIKING_ANNOTATION_CLIENT_SECRET=REPLACE_WITH_IDENTITY_SERVER_API_SECRET
 # IdentityServer__AllowHttpMetadata=false
 

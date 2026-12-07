@@ -44,7 +44,8 @@
         key names are shown.
       - Identity settings come from -Environment only: when the env file is created, Test keeps the
         template's DevTest Identity Server block and Production makes its identity.codepharm.net block
-        active, whose introspection client is then listed as keys to fill in. A token from one issuer
+        active, whose introspection secret (Identity's IDENTITY_SERVER_API_SECRET for the API resource
+        Viking.Annotation) is then listed as a key to fill in. A token from one issuer
         is a 401 against the other. An existing env file is never rewritten.
       - The script never runs schema changes or connects to the database.
 
@@ -209,8 +210,8 @@ function Get-UnfilledKeys([string[]] $Lines) {
     Pure. Test (or any other value) returns the lines unchanged: the template's active block is the
     DevTest Identity Server. Production swaps the Identity lines (VIKING_IDENTITY_URL,
     VIKING_ANNOTATION_CLIENT_SECRET and IdentityServer__*): each active one is commented out and each
-    commented one (the template's identity.codepharm.net block, whose client id and secret are
-    REPLACE_WITH_ placeholders) becomes active, so Get-UnfilledKeys asks for the introspection client
+    commented one (the template's identity.codepharm.net block: client id Viking.Annotation, secret a
+    REPLACE_WITH_ placeholder) becomes active, so Get-UnfilledKeys asks for the introspection secret
     instead of the DevTest values being kept. No value is read or invented.
 #>
 function Get-TemplateLinesForEnvironment([string[]] $Lines, [string] $Environment) {
