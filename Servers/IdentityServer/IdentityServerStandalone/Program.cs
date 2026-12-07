@@ -231,9 +231,9 @@ namespace Viking.Identity.Server.Standalone
                 options.Events.RaiseInformationEvents = true;
                 options.Events.RaiseFailureEvents = true;
                 options.Events.RaiseSuccessEvents = true;
-                // KeyManagement is disabled to prevent automatic key rotation issues
-                // When disabled, you must ensure signing credentials are stable across restarts
-                // options.KeyManagement.Enabled = false; // Commented out - will use default behavior or proper operational store
+                // Duende's automatic key management stays on (the default): it keeps keys in the operational store's
+                // Keys table. Tokens are still signed with the certificate from ConfigureSigningCredentials, because
+                // a credential registered with AddSigningCredential is used before the automatic keys.
                 options.EmitStaticAudienceClaim = true;
                 options.LicenseKey = licenseKey;
                 options.UserInteraction.AllowOriginInReturnUrl = true;
