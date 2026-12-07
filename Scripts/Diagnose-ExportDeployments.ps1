@@ -17,7 +17,7 @@
        read one appsettings.json and served one volume regardless of the URL.
 
     2. Application pool collision. ASP.NET Core in-process hosting allows exactly one application
-       per pool. A second application in the same pool fails with HTTP 500.30 at startup. This is
+       per pool. A second application in the same pool fails with HTTP 500.35 at startup. This is
        why /Export and /RPC1/Export both failed while /RC1/Export worked.
 
     3. Managed runtime set on the pool. An ASP.NET Core pool must be "No Managed Code".
@@ -51,7 +51,9 @@
 .EXAMPLE
     .\Diagnose-ExportDeployments.ps1 -Repair
 
-    Report, then restructure each Export application so it serves its own volume.
+    Report, then restructure each Export application that has a fault so it serves its own volume.
+    Healthy applications are not touched; an existing web.config keeps its DLL (Debug or Release).
+    The site-root /Export (the static Export Portal) is not checked.
 
 .NOTES
     Requires Administrator privileges and the WebAdministration module. Run this on the IIS host.
@@ -137,7 +139,9 @@ Write-Host " Mode: $(if ($Repair) { 'REPAIR' } else { 'report only' })" -Foregro
 Write-Host "===================================================" -ForegroundColor Cyan
 
 $allApps = @(Get-WebApplication -Site $SiteName)
-$exportApps = @($allApps | Where-Object { $_.Path -match '(?i)/Export/?$' })
+# The site-root /Export is the static Export Portal (Deploy-ExportPortal.ps1), not a DataExport
+# application, so none of the checks below apply to it.
+$exportApps = @($allApps | Where-Object { $_.Path -match '(?i)/Export/?$' -and $_.Path.Trim('/') -ine 'Export' })
 
 if (-not $exportApps) {
     Write-Warning "No applications ending in /Export were found under site '$SiteName'."
@@ -154,12 +158,14 @@ foreach ($a in $allApps) {
 
 $siteRoot = (Get-Website | Where-Object { $_.Name -eq $SiteName } | Select-Object -First 1).PhysicalPath
 if ([string]::IsNullOrWhiteSpace($siteRoot)) { $siteRoot = "C:\inetpub\wwwroot" }
+# IIS stores the default site root as %SystemDrive%\inetpub\wwwroot; compare real paths.
+$siteRoot = [Environment]::ExpandEnvironmentVariables($siteRoot)
 
 $summary = @()
 
 foreach ($app in $exportApps) {
     $virtualPath = $app.Path
-    $physicalPath = $app.PhysicalPath
+    $physicalPath = [Environment]::ExpandEnvironmentVariables($app.PhysicalPath)
     $poolName = $app.applicationPool
 
     # The volume name is the segment before /Export. The host-level /Export has none.
@@ -173,11 +179,11 @@ foreach ($app in $exportApps) {
 
     $faults = @()
 
-    # Fault 2: pool collision. This is the HTTP 500.30 cause.
+    # Fault 2: pool collision. This is the HTTP 500.35 cause.
     $sharing = @($poolUsage[$poolName] | Where-Object { $_ -ne $virtualPath })
     if ($sharing.Count -gt 0) {
         Write-Status $false "Pool '$poolName' also hosts: $($sharing -join ', ')"
-        Write-Host "           In-process ASP.NET Core allows one application per pool; this yields HTTP 500.30." -ForegroundColor Red
+        Write-Host "           In-process ASP.NET Core allows one application per pool; this yields HTTP 500.35." -ForegroundColor Red
         $faults += "pool-collision"
     } else {
         Write-Status $true "Application pool is not shared"
@@ -258,7 +264,8 @@ foreach ($app in $exportApps) {
         }
     }
 
-    if ($Repair -and -not $isHostRoot) {
+    # Repair only what is broken: a healthy application is left exactly as it is.
+    if ($Repair -and -not $isHostRoot -and $faults.Count -gt 0) {
         Write-Host "    Repairing..." -ForegroundColor Cyan
 
         $targetRoot = $expectedRoot
@@ -276,15 +283,20 @@ foreach ($app in $exportApps) {
         }
 
         # web.config must launch the binaries from the shared folder while the content root stays local.
+        # An existing web.config keeps its arguments: a test set (/<volume>Test/Export) runs the Debug
+        # binaries on purpose, and must not be moved onto -BinariesFolder.
         $srcWebConfig = Join-Path $BinariesFolder "web.config"
         $dstWebConfig = Join-Path $targetRoot "web.config"
-        if ((Test-Path $srcWebConfig) -and -not (Test-Path $dstWebConfig)) {
+        $newWebConfig = (Test-Path $srcWebConfig) -and -not (Test-Path $dstWebConfig)
+        if ($newWebConfig) {
             Copy-Item -Path $srcWebConfig -Destination $dstWebConfig -Force
         }
         if (Test-Path $dstWebConfig) {
-            $dll = Join-Path $BinariesFolder "DataExport.dll"
             $wc = Get-Content $dstWebConfig -Raw
-            $wc = $wc -replace 'arguments="[^"]*"', "arguments=`"$dll`""
+            if ($newWebConfig) {
+                $dll = Join-Path $BinariesFolder "DataExport.dll"
+                $wc = $wc -replace 'arguments="[^"]*"', "arguments=`"$dll`""
+            }
             # Startup failures are undiagnosable without this.
             $wc = $wc -replace 'stdoutLogEnabled="false"', 'stdoutLogEnabled="true"'
             Set-Content -Path $dstWebConfig -Value $wc -Force
@@ -311,14 +323,23 @@ foreach ($app in $exportApps) {
             -Filter "system.applicationHost/applicationPools/add[@name='$dedicatedPool']" `
             -Name "managedRuntimeVersion" -Value "" -ErrorAction SilentlyContinue
 
+        $appcmdErrors = @()
         if (Test-Path $appcmd) {
-            & $appcmd set app "$SiteName$virtualPath" /applicationPool:$dedicatedPool | Out-Null
-            & $appcmd set app "$SiteName$virtualPath/" "/[path='/'].physicalPath:$targetRoot" | Out-Null
+            $out = & $appcmd set app "$SiteName$virtualPath" /applicationPool:$dedicatedPool 2>&1
+            if ($LASTEXITCODE -ne 0) { $appcmdErrors += "pool: $($out -join ' ')" }
+            $out = & $appcmd set app "$SiteName$virtualPath/" "/[path='/'].physicalPath:$targetRoot" 2>&1
+            if ($LASTEXITCODE -ne 0) { $appcmdErrors += "physicalPath: $($out -join ' ')" }
+        } else {
+            $appcmdErrors += "appcmd.exe not found at $appcmd"
         }
 
         try { Restart-WebAppPool -Name $dedicatedPool -ErrorAction Stop } catch { }
 
-        Write-Status $true "Repointed to '$targetRoot' in dedicated pool '$dedicatedPool'"
+        if ($appcmdErrors.Count -gt 0) {
+            Write-Status $false "Repoint failed: $($appcmdErrors -join '; ')"
+        } else {
+            Write-Status $true "Repointed to '$targetRoot' in dedicated pool '$dedicatedPool'"
+        }
     }
 
     $summary += [pscustomobject]@{
@@ -338,8 +359,6 @@ $summary | Format-Table -AutoSize
 if (-not $Repair) {
     $broken = @($summary | Where-Object { $_.Faults -ne 'none' })
     if ($broken.Count) {
-        Write-Host "Re-run with -Repair to restructure these applications." -ForegroundColor Yellow
-        Write-Host "The host-level /Export application is skipped by repair; it is replaced by the" -ForegroundColor Yellow
-        Write-Host "static portal via Deploy-ExportPortal.ps1." -ForegroundColor Yellow
+        Write-Host "Re-run with -Repair to restructure the applications that have faults." -ForegroundColor Yellow
     }
 }
