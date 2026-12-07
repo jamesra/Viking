@@ -115,14 +115,15 @@ namespace Viking.AU
                     listNumbers.AddRange(NumberRangeToList(trimmed_chunk));
                 else
                 {
-                    try
-                    {
-                        listNumbers.Add(System.Convert.ToInt64(trimmed_chunk));
-                    }
-                    catch (FormatException)
-                    {
+                    if (trimmed_chunk.Length == 0)
+                        continue;
 
-                    }
+                    // An unreadable chunk stops the run: skipping it would process other sections than asked, or every
+                    // section when no chunk could be read.
+                    if (!long.TryParse(trimmed_chunk, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out long number))
+                        throw new ArgumentException($"-s: \"{trimmed_chunk}\" is not a section number or range (example: -s 1-100,250)");
+
+                    listNumbers.Add(number);
                 }
             }
 
@@ -582,12 +583,14 @@ namespace Viking.AU
             }
             catch (ArgumentException)
             {
+                Interlocked.Increment(ref UpdateFailures);
                 Console.WriteLine("Could not map location ID : " + loc.ID.ToString());
                 return false;
             }
 
             if (!updatedVolumeShape.STIsValid())
             {
+                Interlocked.Increment(ref UpdateFailures);
                 Console.WriteLine($"Location {loc.ID} invalid : {updatedVolumeShape.IsValidDetailed()} ");
                 return false;
             }
