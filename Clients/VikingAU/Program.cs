@@ -26,8 +26,8 @@ namespace Viking.AU
         [Option('u', "username", Required = false, HelpText = "User name for the annotation server")]
         public string Username { get; set; } = "Anonymous";
 
-        [Option('p', "password", Required = false, HelpText = "Password for the annotation server")]
-        public string Password { get; set; } = "connectome";
+        [Option('p', "password", Required = false, HelpText = "Password for the annotation server. Prefer the VIKING_PASSWORD environment variable, or leave both out to be asked (hidden); -p is visible in shell history and the process list. Not needed for Anonymous.")]
+        public string Password { get; set; } = null;
 
         [Option('s', "sections", Required = false, HelpText = "Section Numbers to update")]
         public string SectionNumbersString { get; set; } = null;
@@ -249,7 +249,7 @@ namespace Viking.AU
             Console.WriteLine($"Endpoint: {State.Volume.Endpoint.EndpointURL}");
 
             WebAnnotationModel.State.Endpoint = State.Volume.Endpoint.EndpointURL;
-            WebAnnotationModel.State.UserCredentials = new System.Net.NetworkCredential(options.Username, options.Password);
+            WebAnnotationModel.State.UserCredentials = new System.Net.NetworkCredential(options.Username, PasswordSource.Resolve(options.Password, options.Username));
 
             //Preload all structures
             Console.WriteLine("Begin preload all structures");
