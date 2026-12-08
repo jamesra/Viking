@@ -751,7 +751,12 @@ namespace Viking.UI.WPF
                     return true;
                 }
 
-                UpdateViewModelStatus(false, $"Volume endpoint returned error: {status} {response.StatusCode}");
+                UpdateViewModelStatus(false, response.StatusCode switch
+                {
+                    HttpStatusCode.NotFound => "No volume at this address (404). Check the address in the volume list.",
+                    HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => $"The volume server refused access ({status}). Sign in again; if it still fails, ask for access to this volume.",
+                    _ => $"The volume server answered {status} {response.StatusCode}. Check the address, or try again later.",
+                });
                 return false;
             }
             catch (TaskCanceledException)

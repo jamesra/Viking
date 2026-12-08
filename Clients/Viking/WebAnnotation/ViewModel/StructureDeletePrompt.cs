@@ -49,7 +49,7 @@ namespace WebAnnotation.ViewModel
             string whose = string.IsNullOrWhiteSpace(structureUsername)
                 ? $"{structureName} has no recorded user."
                 : $"{structureName} was last edited by {structureUsername!.Trim()}.";
-            return whose + " Deleting a structure that is not yours needs Review access to this volume.";
+            return whose + " Deleting a structure that is not yours needs Review access to this volume; ask a reviewer of this volume to delete it.";
         }
 
         /// <summary>

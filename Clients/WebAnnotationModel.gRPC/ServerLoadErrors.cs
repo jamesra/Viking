@@ -91,7 +91,9 @@ namespace WebAnnotationModel.gRPC
                 text = m.Length > 0 ? m : e.GetType().Name;
             }
 
-            return Truncate(OneLine(text));
+            // The next step goes after the cut, so a long server detail cannot hide it (Docs RC, 2026-12-08).
+            bool denied = e is RpcException rpc && (rpc.StatusCode == StatusCode.PermissionDenied || rpc.StatusCode == StatusCode.Unauthenticated);
+            return Truncate(OneLine(text)) + (denied ? " Sign in again; if it still fails, ask for access to this volume." : "");
         }
 
         private static Exception Unwrap(Exception e) =>

@@ -467,14 +467,14 @@ namespace LocalBookmarks
                 catch (Exception ex)
                 {
                     if (showErrors)
-                        MessageBox.Show("Could not parse bookmark XML: " + ex.Message);
+                        MessageBox.Show($"Could not read the bookmark file {path}: {ex.Message}\n\nThe file was not opened and was not changed.");
                     return null;
                 }
             }
             catch (Exception ex)
             {
                 if (showErrors)
-                    MessageBox.Show("Could not parse bookmark XML: " + ex.Message);
+                    MessageBox.Show($"Could not read the bookmark file {path}: {ex.Message}\n\nThe file was not opened and was not changed.");
                 return null;
             }
         }

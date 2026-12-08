@@ -3977,6 +3977,7 @@ namespace Viking.UI.Controls
             if (dialog.ShowDialog(this) != System.Windows.Forms.DialogResult.OK)
                 return;
 
+            bool importing = false;
             try
             {
                 SettingsArchive.Manifest manifest = SettingsArchive.ReadManifest(dialog.FileName);
@@ -3988,6 +3989,7 @@ namespace Viking.UI.Controls
                     != System.Windows.Forms.DialogResult.Yes)
                     return;
 
+                importing = true;
                 SettingsArchive.ImportResult result = SettingsArchive.Import(dialog.FileName, SettingsArchive.LoadedSettings(), UserDataPaths.Root);
                 Trace.WriteLine($"Imported settings from {dialog.FileName}: {result.SettingsApplied} settings, {result.SettingsSkipped} skipped, {result.UserFiles} files", "Viking");
                 System.Windows.Forms.Application.Restart();
@@ -3995,7 +3997,9 @@ namespace Viking.UI.Controls
             catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException || ex is Newtonsoft.Json.JsonException
                                        || ex is System.IO.InvalidDataException) // not a zip, or a newer archive format
             {
-                System.Windows.Forms.MessageBox.Show(this, "Viking could not import the settings: " + ex.Message, "Import settings",
+                System.Windows.Forms.MessageBox.Show(this, $"Viking could not import the settings from {dialog.FileName}: {ex.Message}\n\n" +
+                    (importing ? "Some settings may already be imported. Restart Viking to use them, or import the file again."
+                               : "Nothing was changed; your current settings stay in use."), "Import settings",
                     System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Error);
             }
         }

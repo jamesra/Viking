@@ -59,7 +59,7 @@ namespace WebAnnotationModel.gRPC.Tests
             Assert.AreEqual("The server did not answer in time.", ServerLoadErrors.Describe(Rpc(StatusCode.DeadlineExceeded, "x")));
             Assert.AreEqual("The annotation server could not be reached: no connection.",
                             ServerLoadErrors.Describe(Rpc(StatusCode.Unavailable, "no connection")));
-            Assert.AreEqual("The server denied access: no read right.",
+            Assert.AreEqual("The server denied access: no read right. Sign in again; if it still fails, ask for access to this volume.",
                             ServerLoadErrors.Describe(Rpc(StatusCode.PermissionDenied, "no read right")));
             Assert.AreEqual("The annotation server could not be reached: refused.",
                             ServerLoadErrors.Describe(new HttpRequestException("refused")));
