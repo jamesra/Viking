@@ -479,7 +479,7 @@ namespace LocalBookmarks
             }
             catch (Exception e)
             {
-                MessageBox.Show("Could not parse provided XML File: " + e.ToString());
+                MessageBox.Show($"Could not read the bookmark file {xmlFile}: {e.Message}\n\nNothing was imported; your bookmarks and the file are unchanged.");
                 return null;
             }
         }

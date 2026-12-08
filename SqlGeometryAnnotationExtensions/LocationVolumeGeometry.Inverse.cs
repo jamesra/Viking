@@ -318,7 +318,7 @@ namespace Viking.VolumeModel
 
             int first = Array.IndexOf(mapped, false);
             string where = first >= 0 ? $", the first at {Describe(volumePoints[first])}," : string.Empty;
-            return $"{failed} of {volumePoints.Length} points of the {what}{where} lie outside the region this section's transform maps, so it cannot be saved in section coordinates.";
+            return $"{failed} of {volumePoints.Length} points of the {what}{where} lie outside the region this section's transform maps, so it cannot be saved in section coordinates. Move those points onto the aligned tissue and try again.";
         }
 
         private static string Describe(Vector2 p) => $"({p.X:0}, {p.Y:0})";

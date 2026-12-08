@@ -58,6 +58,15 @@ namespace WebAnnotationTests
         }
 
         [TestMethod]
+        public void Describe_AccessDenied_SaysWhatToDo_EvenAfterALongDetail()
+        {
+            Assert.AreEqual("The server denied access: no rights. Sign in again; if it still fails, ask for access to this volume.",
+                            ServerLoadErrors.Describe(new System.ServiceModel.Security.SecurityAccessDeniedException("no rights")));
+            StringAssert.EndsWith(ServerLoadErrors.Describe(new System.ServiceModel.Security.SecurityAccessDeniedException(new string('a', 1000))),
+                                  "ask for access to this volume.");
+        }
+
+        [TestMethod]
         public void Describe_LongMessage_IsTruncated()
         {
             string text = ServerLoadErrors.Describe(new FaultException(new string('a', 1000)));

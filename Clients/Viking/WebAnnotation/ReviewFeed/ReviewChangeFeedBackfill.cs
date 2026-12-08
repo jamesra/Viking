@@ -90,7 +90,7 @@ namespace WebAnnotation.ReviewFeed
                 }
                 catch (Exception ex)
                 {
-                    string message = $"OData recent-locations request failed: {ex.Message}";
+                    string message = $"The review feed could not load recent changes from the server ({ex.Message}), so it shows only changes made since. Check the connection and press Apply to try again.";
                     Trace.WriteLine($"Review feed backfill: {message} Url={query}", "WebAnnotation");
                     Publish(() => SetFailed(feed, message));
                     return;

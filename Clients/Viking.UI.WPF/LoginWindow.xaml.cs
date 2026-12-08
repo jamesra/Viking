@@ -359,6 +359,13 @@ namespace Viking.UI.WPF
             _volumeSelectionViewModel?.AddRecentVolume(VolumeURL, VolumeName);
         }
 
+        /// <summary>What a failed volume check means and what to do (Docs RC, 2026-12-08).</summary>
+        internal static string VolumeEndpointError(HttpStatusCode status) => status switch
+        {
+            HttpStatusCode.NotFound => "No volume at this address (404). Check the address in the volume list.",
+            HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => $"The volume server refused access ({(int)status}). Sign in again; if it still fails, ask for access to this volume.",
+            _ => $"The volume server answered {(int)status} {status}. Check the address, or try again later.",
+        };
 
         private void UpdateViewModelStatus(bool isLoading, string message)
         {
@@ -732,7 +739,7 @@ namespace Viking.UI.WPF
                     }
                     else
                     {
-                        UpdateViewModelStatus(false, $"Volume endpoint returned error: {(int)response.StatusCode} {response.StatusCode}");
+                        UpdateViewModelStatus(false, VolumeEndpointError(response.StatusCode));
                         return false;
                     }
                 }
@@ -748,7 +755,7 @@ namespace Viking.UI.WPF
                     }
                     else
                     {
-                        UpdateViewModelStatus(false, $"Volume endpoint returned error: {(int)response.StatusCode} {response.StatusCode}");
+                        UpdateViewModelStatus(false, VolumeEndpointError(response.StatusCode));
                         return false;
                     }
                 }

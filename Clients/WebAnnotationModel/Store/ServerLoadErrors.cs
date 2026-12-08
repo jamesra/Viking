@@ -71,7 +71,9 @@ namespace WebAnnotationModel
                 FaultException f => "Server error" + Detail(f.Message, ": "),
                 _ => HttpStatus(e) is { } status ? status : Detail(e.Message, "") is { Length: > 0 } m ? m : e.GetType().Name,
             };
-            return Truncate(OneLine(text));
+            // The next step goes after the cut, so a long server detail cannot hide it (Docs RC, 2026-12-08).
+            string nextStep = e is SecurityAccessDeniedException ? " Sign in again; if it still fails, ask for access to this volume." : "";
+            return Truncate(OneLine(text)) + nextStep;
         }
 
         private static bool IsCancellation(Exception e) =>
