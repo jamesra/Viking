@@ -2105,7 +2105,7 @@ break;
             else
             {
                 PositionWindowOnViewer(GoToStructureForm, topRight: true);
-                GoToStructureForm.Activate();
+                GoToStructureForm.ActivateForNewID();
             }
         }
 
@@ -2161,7 +2161,7 @@ break;
             else
             {
                 PositionWindowOnViewer(GoToLocationForm, topRight: false);
-                GoToLocationForm.Activate();
+                GoToLocationForm.ActivateForNewID();
             }
         }
 

@@ -71,6 +71,8 @@ Documentation/source/Client/versionhistory.rst.
 
 * **A location's links are on its right-click menu.** Links lists every location it is linked to as section: location, sorted by section, with Go to and Delete Link for each. This includes links to far-away sections, which Viking never draws. Location and structure menus are now grouped: Properties first, then parent and links, ends, shape, other tools, and Delete last. <!-- LocationLinksMenu (partners read when the submenu opens); Location_ViewModelBase.ContextMenu shared by the canvas (Location_CanvasContextMenuView) and the structure's location list; Structure.ContextMenu regrouped. Review q001265, James, 2026-12-08. -->
 
+* **Go to boxes take a new number at once.** F11 or F12 on a Go to box that is already open selects the old number, so typing replaces it. Select Segmentation Service says the service is optional and that None leaves you to annotate by hand. <!-- GoToActionForm.ActivateForNewID; SegmentationServiceSelectionControl subtitle. Docs RC, 2026-12-08. -->
+
 ## 1.2.158 — 2026-12-07 (release)
 
 What changes how you trace, view and share since 1.2.152, grouped by what you are doing.

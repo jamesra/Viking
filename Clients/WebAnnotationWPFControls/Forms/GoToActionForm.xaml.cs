@@ -75,6 +75,17 @@ namespace WebAnnotation.UI.Forms
         }
 
         /// <summary>
+        /// Brings the open box forward with its number selected, so typing a new ID replaces the old one instead of being
+        /// appended to it (F11/F12 on an open box; Docs RC, 2026-12-08).
+        /// </summary>
+        public void ActivateForNewID()
+        {
+            Activate();
+            NumberTextbox.Focus();
+            NumberTextbox.SelectAll();
+        }
+
+        /// <summary>
         /// Sets <see cref="ID"/> from the text box. On invalid text, sets <see cref="ID"/> to 0, disables OK and Go,
         /// and cancels a pending validity check so it cannot re-enable them for the previous ID.
         /// </summary>
