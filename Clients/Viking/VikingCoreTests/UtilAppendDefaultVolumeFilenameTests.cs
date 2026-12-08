@@ -71,10 +71,10 @@ namespace VikingCoreTests
         }
 
         [TestMethod]
-        public void DotAnywhereInPath_LeavesUrlUnchanged()
+        public void DotInAFolder_StillGainsTheFileName()
         {
-            const string url = "https://example.com/vol.1/subdir";
-            Assert.AreEqual(url, Util.AppendDefaultVolumeFilenameIfMissing(url));
+            Assert.AreEqual("https://example.com/vol.1/subdir/volume.vikingxml", Util.AppendDefaultVolumeFilenameIfMissing("https://example.com/vol.1/subdir"));
+            Assert.AreEqual("https://example.com/RC1.v2/volume.vikingxml", Util.AppendDefaultVolumeFilenameIfMissing("https://example.com/RC1.v2/"));
         }
 
         [TestMethod]

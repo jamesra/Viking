@@ -54,7 +54,8 @@ namespace Viking.Common
 
             Uri WebsiteURI = new(url);
             string path = WebsiteURI.GetComponents(UriComponents.Path, UriFormat.SafeUnescaped);
-            if (!path.Contains('.'))
+            // Only the last segment names a file: a dot in a folder (/RC1.v2/) does not (Docs RC, 2026-12-08).
+            if (!path.Substring(path.LastIndexOf('/') + 1).Contains('.'))
             {
                 if (url.EndsWith("/") == false)
                     url += "/";

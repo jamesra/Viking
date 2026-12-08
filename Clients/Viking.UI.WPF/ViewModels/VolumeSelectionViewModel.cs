@@ -596,7 +596,8 @@ namespace Viking.UI.WPF.ViewModels
             {
                 Uri websiteUri = new(url);
                 string path = websiteUri.GetComponents(UriComponents.Path, UriFormat.SafeUnescaped);
-                if (!path.Contains('.'))
+                // Only the last segment names a file: a dot in a folder (/RC1.v2/) does not.
+                if (!path.Substring(path.LastIndexOf('/') + 1).Contains('.'))
                 {
                     if (!url.EndsWith("/"))
                         url += "/";
