@@ -731,6 +731,39 @@ if ($versionedDirs.Count -gt 0) {
     $versionedDirs | Remove-Item -Recurse -Force
 }
 
+# A pack that was never deployed leaves its version in releases.win.json, and vpk refuses to pack that version again
+# ("There is a release in channel win which is equal or greater to the current version"). Drop that version's feed
+# entries and packages so the rerun replaces it and builds its delta from the release before it. A version the server
+# feed already lists is never removed: users have it, and repacking it would ship different files under the same version.
+$localFeedPath = Join-Path $releaseDir "releases.win.json"
+if (Test-Path $localFeedPath) {
+    $localFeed = Get-Content $localFeedPath -Raw | ConvertFrom-Json
+    $staleAssets = @($localFeed.Assets | Where-Object { $_.Version -eq $Version })
+    if ($staleAssets.Count -gt 0) {
+        try {
+            $serverFeed = Invoke-RestMethod -Uri "$ReleaseUrl/releases.win.json" -UseBasicParsing
+        } catch {
+            Write-Host "Error: $releaseDir already holds version $Version and the server feed $ReleaseUrl could not be read to check whether it was deployed: $($_.Exception.Message)" -ForegroundColor Red
+            exit 1
+        }
+        if (@($serverFeed.Assets | Where-Object { $_.Version -eq $Version }).Count -gt 0) {
+            Write-Host "Error: version $Version is already deployed to $ReleaseUrl. Raise ApplicationVersion in Viking.csproj (or pass -Version)." -ForegroundColor Red
+            exit 1
+        }
+        Write-Host "Version $Version was packed before but never deployed; replacing it:" -ForegroundColor Yellow
+        foreach ($asset in $staleAssets) {
+            $assetPath = Join-Path $releaseDir $asset.FileName
+            if (Test-Path $assetPath) {
+                Write-Host "  Removing $($asset.FileName)" -ForegroundColor Yellow
+                Remove-Item -LiteralPath $assetPath -Force
+            }
+        }
+        $localFeed.Assets = @($localFeed.Assets | Where-Object { $_.Version -ne $Version })
+        [System.IO.File]::WriteAllText($localFeedPath, ($localFeed | ConvertTo-Json -Depth 5 -Compress))
+        Write-Host "  Removed $($staleAssets.Count) $Version entr(ies) from releases.win.json" -ForegroundColor Yellow
+    }
+}
+
 # Keep all .nupkg files and RELEASES file - these are needed for delta generation
 $preservedNupkg = Get-ChildItem -Path $releaseDir -Filter "*.nupkg" -File
 $preservedReleases = Get-ChildItem -Path $releaseDir -Filter "RELEASES" -File
