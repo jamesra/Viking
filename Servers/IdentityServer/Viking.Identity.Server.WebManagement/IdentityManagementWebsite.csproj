@@ -26,9 +26,6 @@
     <PackageReference Include="System.Security.Cryptography.Xml" Version="9.0.23" /> 
     <PackageReference Include="Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore" Version="9.0.9" /> 
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="9.0.9" /> 
-    <PackageReference Include="Microsoft.VisualStudio.Web.CodeGeneration" Version="9.0.0" /> 
-    <PackageReference Include="Microsoft.VisualStudio.Web.CodeGeneration.Core" Version="9.0.0" /> 
-    <PackageReference Include="Microsoft.VisualStudio.Web.CodeGeneration.Design" Version="9.0.0" />  
     <PackageReference Include="Serilog" Version="4.3.0" />  
     <PackageReference Include="Serilog.AspNetCore" Version="9.0.0" />
     <PackageReference Include="Serilog.Extensions.Logging" Version="9.0.2" />
@@ -39,7 +36,6 @@
   <ItemGroup>
     <DotNetCliToolReference Include="Microsoft.EntityFrameworkCore.Tools.DotNet" Version="2.0.1" />
     <DotNetCliToolReference Include="Microsoft.Extensions.SecretManager.Tools" Version="2.0.1" />
-    <DotNetCliToolReference Include="Microsoft.VisualStudio.Web.CodeGeneration.Tools" Version="2.0.3" />
   </ItemGroup>
 
   <ItemGroup>
