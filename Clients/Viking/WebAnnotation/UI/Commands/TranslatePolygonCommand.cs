@@ -218,7 +218,7 @@ namespace WebAnnotation.UI.Commands
 
         /// <summary>
         /// Passes the transformed polygon to the success callback, unless part of it lies outside the
-        /// section's mapping; then the callback is skipped (the location keeps its shape) and a trace line is written.
+        /// section's mapping; then the callback is skipped (the location keeps its shape) and the user is told why.
         /// </summary>
         protected override void Execute()
         {
@@ -227,6 +227,7 @@ namespace WebAnnotation.UI.Commands
                 if (LocationVolumeGeometry.TryMapPolygon(TransformedMosaicPolygon, mapping) is null)
                 {
                     Trace.WriteLine("TranslatePolygonCommand: polygon released over an unmapped region at " + TranslatedVolumePosition.ToString() + "; not applied.", "Command");
+                    WebAnnotation.LocationActions.ShowUnmappedEdit(Parent, "Part of the moved outline lies where this section has no registration mapping.", "Could not save annotation");
                 }
                 else
                 {

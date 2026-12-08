@@ -70,8 +70,11 @@ namespace WebAnnotation.View
                 }
                 else
                 {
-                    listStrings.Add("SHIFT + Hold Left Button near the interior: Move shape");
-                    listStrings.Add("SHIFT + Hold Left Button near edge: Create link");
+                    // Matches the non-pen branch of GetMouseClickActionForPositionOnAnnotation.
+                    listStrings.Add("Hold Left Button on control point: Move control point");
+                    listStrings.Add("Hold Left Button near the middle: Move shape");
+                    listStrings.Add("Hold Left Button inside, away from the middle: Create link");
+                    listStrings.Add("SHIFT + Hold Left Button anywhere inside: Move shape");
                     listStrings.Add("CTRL + Left click off control point: Add a control point");
                     listStrings.Add("CTRL + Left click on control point: Remove control point");
                 }
