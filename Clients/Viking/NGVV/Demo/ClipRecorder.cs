@@ -25,6 +25,12 @@ namespace Viking.Demo
         /// <summary>How long one frame may wait for its data before the run fails.</summary>
         public static readonly TimeSpan FrameTimeout = TimeSpan.FromSeconds(60);
 
+        /// <summary>
+        /// What the recorder is doing now, in words ("frame 1, section 3: drawing"). Record mode's UI watchdog names it
+        /// when the UI thread stops answering, so the failure says which wait or call never finished (Docs RC).
+        /// </summary>
+        public static volatile string Activity = "starting";
+
         private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(100);
 
         private readonly ClipSpec _clip;
@@ -694,8 +700,13 @@ namespace Viking.Demo
 
             // Every visible tile must have its texture (or a 404) before the draw: a downloaded tile becomes a texture
             // later on the UI thread, and a section entered just now drew black without this wait.
-            if (!await _viewer.WaitForVisibleTexturesAsync(scene, z, token))
+            string frame = $"frame {_frameCount + 1}, section {z}";
+            Activity = $"{frame}: waiting for the visible tiles' textures";
+            bool texturesReady = await _viewer.WaitForVisibleTexturesAsync(scene, z, token);
+            if (!texturesReady)
                 Trace.WriteLine($"[ClipRecorder] frame {_frameCount + 1}: not every visible tile of section {z} has a texture");
+            string textureNote = texturesReady ? "" : " (some visible tiles still had no texture after 10 s)";
+            Activity = $"{frame}: waiting for annotations{textureNote}";
             await WaitForViewAsync(step, z, token);
 
             // Animated lines take their phase from the frame's time in the clip, not the wall clock, so runs match and the
@@ -703,12 +714,14 @@ namespace Viking.Demo
             VikingXNAGraphics.AnimationClock.FixedSeconds = _frameCount / (double)_clip.Fps;
 
             Vector2 lookAt = camera.LookAt;
+            Activity = $"{frame}: drawing the frame{textureNote}";
             RenderTarget2D? target = await _viewer.RenderSceneToTexture(scene, lookAt.X, lookAt.Y, z,
                 showOverlays: _showOverlays, asyncTextureLoad: false, token);
             if (target is null)
                 throw new OperationCanceledException(token);
 
             string path = NextFramePath();
+            Activity = $"{frame}: reading the frame back from the GPU and saving it";
             try
             {
                 await target.SaveAsync(path, System.Drawing.Imaging.ImageFormat.Png);

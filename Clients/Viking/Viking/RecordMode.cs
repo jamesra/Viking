@@ -169,6 +169,7 @@ namespace Viking
         /// </summary>
         private void StartUiWatchdog(Control ui)
         {
+            Thread uiThread = Thread.CurrentThread; // called on the UI thread (StartWhenShown)
             long lastAnswer = Stopwatch.GetTimestamp();
             Thread watchdog = new(() =>
             {
@@ -187,8 +188,10 @@ namespace Viking
                     double silentSeconds = (Stopwatch.GetTimestamp() - Interlocked.Read(ref lastAnswer)) / (double)Stopwatch.Frequency;
                     if (silentSeconds > UiStallTimeout.TotalSeconds)
                     {
+                        Trace.WriteLine($"[RecordMode] UI thread stack when the watchdog fired:\n{UiThreadStack(uiThread)}");
                         Fail(OutDir, ExitStepFailed,
-                            $"Viking stopped responding for {silentSeconds:0} s while recording (a frame's GPU readback or another call on the UI thread never returned). See the Viking log for the last step.");
+                            $"Viking's UI thread was blocked for {silentSeconds:0} s while recording, at: {ClipRecorder.Activity}. " +
+                            "The UI thread's stack is in the Viking log.");
                     }
                 }
             })
@@ -197,6 +200,32 @@ namespace Viking
                 Name = "Record mode UI watchdog",
             };
             watchdog.Start();
+        }
+
+        /// <summary>
+        /// The managed stack of the blocked UI thread, for the log. .NET Framework can read another thread's stack only while
+        /// it is suspended (the obsolete API); the process ends right after, so the suspend cannot hurt a later step.
+        /// </summary>
+        private static string UiThreadStack(Thread uiThread)
+        {
+#pragma warning disable 618
+            try
+            {
+                uiThread.Suspend();
+                try
+                {
+                    return new StackTrace(uiThread, needFileInfo: true).ToString();
+                }
+                finally
+                {
+                    uiThread.Resume();
+                }
+            }
+            catch (Exception e)
+            {
+                return $"(not available: {e.Message})";
+            }
+#pragma warning restore 618
         }
 
         /// <summary>
