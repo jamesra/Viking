@@ -149,7 +149,10 @@ namespace WebAnnotationTests.Commands
             double mosaicRadius = Math.Sqrt(500.0 * 400.0 / Math.PI);
 
             Func<IVolumeTransformProvider?> savedProvider = LocationVolumeGeometryExtensions.Provider;
+            Func<System.Threading.Tasks.Task<bool>> savedSave = Location_ViewModelBase.SaveShapeChange;
+            int saves = 0;
             LocationVolumeGeometryExtensions.Provider = () => new SingleTransformProvider(transform);
+            Location_ViewModelBase.SaveShapeChange = () => { saves++; return System.Threading.Tasks.Task.FromResult(true); };
             try
             {
                 ConvertProbe.For(location).Convert(LocationType.CIRCLE);
@@ -157,8 +160,11 @@ namespace WebAnnotationTests.Commands
             finally
             {
                 LocationVolumeGeometryExtensions.Provider = savedProvider;
+                Location_ViewModelBase.SaveShapeChange = savedSave;
             }
 
+            Assert.AreEqual(1, saves, "Change Shape > Circle saves at once");
+            Assert.AreEqual("Convert to Circle", WebAnnotation.UndoManager.NextUndoDescription, "and is one undo step");
             Assert.AreEqual(LocationType.CIRCLE, location.TypeCode);
             Assert.IsInstanceOfType(location.MosaicShape, typeof(Circle));
             Assert.AreEqual(0, Vector2.Distance(mosaicCenter, location.Position), 0.01);
