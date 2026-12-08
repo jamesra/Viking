@@ -130,7 +130,7 @@ namespace WebAnnotation.View
             if (eyeRow)
                 rows.Add((LabelRowKind.Eye, string.Empty, EyeRowScale));
 
-            rows.Add((LabelRowKind.ID, StructureIDLabelWithTypeCode(obj.Parent), 1.0));
+            rows.Add((LabelRowKind.ID, IDRowText(obj), 1.0));
 
             if (obj.Parent != null && obj.Parent.ParentID.HasValue)
                 rows.Add((LabelRowKind.Parent, obj.Parent.ParentID.ToString(), ParentScale));
@@ -314,6 +314,16 @@ namespace WebAnnotation.View
 
         /// <summary>Colour of the ID row: orange for an unverified terminal, otherwise black.</summary>
         protected Color IDColor => locationObj.IsUnverifiedTerminal ? Color.Orange : Color.Black;
+
+        /// <summary>
+        /// Appended to the ID row of an unverified terminal (an unmarked end), so it is told apart without its orange colour
+        /// (accessibility pass, Docs RC, 2026-12-07).
+        /// </summary>
+        internal const string UnmarkedEndMark = " ?";
+
+        /// <summary>The ID row: type code and structure ID, then <see cref="UnmarkedEndMark"/> for an unmarked end.</summary>
+        internal static string IDRowText(LocationObj obj) =>
+            StructureIDLabelWithTypeCode(obj.Parent) + (obj.IsUnverifiedTerminal ? UnmarkedEndMark : "");
 
         public bool IsLabelVisible(VikingXNA.Scene scene) => StructureIDLabelView.IsVisible(scene);
 

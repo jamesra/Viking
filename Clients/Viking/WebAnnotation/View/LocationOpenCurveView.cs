@@ -123,7 +123,7 @@ namespace WebAnnotation.View
 
         private void CreateLabelViews(Geometry.Vector2[] controlPoints, long? ParentID)
         {
-            string LabelText = this.ParentID + " " + FullLabelText();
+            string LabelText = this.ParentID + (modelObj.IsUnverifiedTerminal ? StructureLabelsBase.UnmarkedEndMark : "") + " " + FullLabelText();
 
             string ParentStructureLabelText = "";
             if (Parent != null && Parent.ParentID.HasValue)
