@@ -75,6 +75,23 @@ namespace WebAnnotationTests
             Assert.AreEqual(LocationType.POLYLINE, location.TypeCode);
         }
 
+        /// <summary>
+        /// A curve turned into an outline (pen convert, Convert to Polygon, Segment) keeps no width: the database refuses a
+        /// polygon row with one (chk_Location_Width), so the server faulted the save, as it did for curve to circle
+        /// (Slack #ai-requests, 2026-12-08).
+        /// </summary>
+        [TestMethod]
+        public void AssignDropsACurvesWidth()
+        {
+            LocationObj location = ChangeTypeActionTests.NewLocation(LocationType.OPENCURVE, "LINESTRING(10 10, 50 50, 90 10)");
+            location.Width = 8;
+
+            LocationShapeUpdate.AssignSimplifiedVolumePolygon(location, new Polygon(Square(20, 180)), ChangeTypeActionTests.CreateBoundedTransform(), 1);
+
+            Assert.AreEqual(LocationType.CURVEPOLYGON, location.TypeCode);
+            Assert.IsNull(location.StoredWidth);
+        }
+
         [TestMethod]
         public void AssignConvertsLocationToCurvePolygonWithMosaicAndVolumeShapes()
         {

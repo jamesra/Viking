@@ -75,20 +75,37 @@ namespace WebAnnotation.UI.Actions
                 return;
             }
 
+            // An outline has no width (LocationTypeExtensions.HasWidth): a curve's width must go, or the server faults the
+            // save. Every restore below and Ctrl+Z put it back.
+            double? originalWidth = Location.StoredWidth;
             Location.TypeCode = LocationType.CURVEPOLYGON;
-            Location.SetShapeFromGeometryInSection(Transform, mosaic_polygon.ToSqlGeometry());
+            Location.Width = null;
+            try
+            {
+                Location.SetShapeFromGeometryInSection(Transform, mosaic_polygon.ToSqlGeometry());
+            }
+            catch (ArgumentException)
+            {
+                Location.TypeCode = originalType;
+                Location.Width = originalWidth;
+                throw;
+            }
 
             if (!OutlineOverlapClip.ClipBeforeSave(Location, Transform, original_mosaic_polygon, originalType, AnnotationOverlay.CurrentOverlay?.Parent))
+            {
+                Location.Width = originalWidth;
                 return;
+            }
 
             if (!AnnotationOverlay.SaveLocationsWithMessageBoxOnError())
             {
                 Location.TypeCode = originalType;
+                Location.Width = originalWidth;
                 Location.SetShapeFromGeometryInSection(Transform, original_mosaic_polygon);
                 return;
             }
 
-            UndoManager.PushLocationShape("Change Type", Location, Transform, original_mosaic_polygon, originalType);
+            UndoManager.PushLocationShape("Change Type", Location, Transform, original_mosaic_polygon, originalType, originalWidth);
 
             if (originalType == LocationType.CIRCLE)
                 MergeWithSameStructure();

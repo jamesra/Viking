@@ -44,6 +44,7 @@ namespace WebAnnotation.ViewModel
 
             Microsoft.SqlServer.Types.SqlGeometry oldShape = modelObj.MosaicShape;
             Viking.AnnotationServiceTypes.Interfaces.LocationType oldType = modelObj.TypeCode;
+            double? oldWidth = modelObj.StoredWidth; // a curve's width; the outline drops it and a restore puts it back
             try
             {
                 AssignSimplifiedVolumePolygon(
@@ -54,19 +55,23 @@ namespace WebAnnotation.ViewModel
                     mustContain);
                 if (undoDescription is not null
                     && !OutlineOverlapClip.ClipBeforeSave(modelObj, parent.Section.ActiveSectionToVolumeTransform, oldShape, oldType, parent))
+                {
+                    modelObj.Width = oldWidth;
                     return false;
+                }
 
                 if (!AnnotationOverlay.SaveLocationsWithMessageBoxOnError())
                 {
                     // The store returns false (it does not throw); put the shape back so the screen shows what the server has.
                     modelObj.TypeCode = oldType;
+                    modelObj.Width = oldWidth;
                     if (oldShape is not null)
                         modelObj.SetShapeFromGeometryInSection(parent.Section.ActiveSectionToVolumeTransform, oldShape);
                     return false;
                 }
 
                 if (undoDescription is not null && oldShape is not null)
-                    UndoManager.PushLocationShape(undoDescription, modelObj, parent.Section.ActiveSectionToVolumeTransform, oldShape, oldType);
+                    UndoManager.PushLocationShape(undoDescription, modelObj, parent.Section.ActiveSectionToVolumeTransform, oldShape, oldType, oldWidth);
 
                 // In-place shape updates do not raise Location CollectionChanged Add/Replace.
                 ReviewChangeFeedIngress.PushUpsert(modelObj);
@@ -132,7 +137,10 @@ namespace WebAnnotation.ViewModel
                 throw new ArgumentException(mosaic.Failure);
 
             LocationType originalType = modelObj.TypeCode;
+            double? originalWidth = modelObj.StoredWidth;
             modelObj.TypeCode = LocationType.CURVEPOLYGON;
+            // An outline has no width (LocationTypeExtensions.HasWidth): a curve's width must go, or the server faults the save.
+            modelObj.Width = null;
             try
             {
                 modelObj.TryApply(mosaic, transform);
@@ -140,6 +148,7 @@ namespace WebAnnotation.ViewModel
             catch (ArgumentException)
             {
                 modelObj.TypeCode = originalType;
+                modelObj.Width = originalWidth;
                 throw;
             }
         }
