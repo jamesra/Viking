@@ -21,7 +21,7 @@ Sample VikingXML
 Below is an example `snippet of VikingXML`_ which loads one section of our RC1 volume:: 
 
    <?xml version="1.0"?>
-	<Volume name="Rabbit" UniqueID="1" num_stos="340"  num_sections="341" path="http://155.100.105.9/Rabbit"
+	<Volume name="Rabbit" UniqueID="1" num_stos="340"  num_sections="341" path="https://<server>/Rabbit"
 	  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://connectome.utah.edu/VikingXML.xsd">
 		<stos mappedSection="2" controlSection="1" pixelSpacing="16" type="grid" path="0002-0001_grid_16.stos"/>
 		<stos mappedSection="3" controlSection="2" pixelSpacing="16" type="grid" path="0003-0002_grid_16.stos"/>
@@ -67,7 +67,7 @@ Volume
    
    ::
    
-   <Volume name="Rabbit" UniqueID="1" num_stos="340"  num_sections="341" path="http://155.100.105.9/Rabbit" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://connectome.utah.edu/VikingXML.xsd">
+   <Volume name="Rabbit" UniqueID="1" num_stos="340"  num_sections="341" path="https://<server>/Rabbit" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://connectome.utah.edu/VikingXML.xsd">
    
    :Name: The name of the volume.
    :num_stos: Optional, the number of stos tags in the volume. Only used for loading progress bar and will eventually be removed.
