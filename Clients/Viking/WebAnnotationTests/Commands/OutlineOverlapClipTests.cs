@@ -35,7 +35,9 @@ namespace WebAnnotationTests.Commands
         private Func<int, Rectangle, IEnumerable<LocationObj>> savedNearby;
         private Func<IWin32Window?, string, string, bool> savedAsk;
         private Action<IWin32Window, string, string> savedWarning;
+        private Action<IWin32Window?, string> savedStatus;
         private readonly List<string> warnings = [];
+        private readonly List<string> statuses = [];
         private readonly List<string> questions = [];
         private bool answer;
         private List<LocationObj> nearby = [];
@@ -48,7 +50,9 @@ namespace WebAnnotationTests.Commands
             savedNearby = OutlineOverlapClip.NearbyLocations;
             savedAsk = OutlineOverlapClip.AskYesNo;
             savedWarning = WebAnnotation.LocationActions.ShowWarning;
+            savedStatus = OutlineOverlapClip.ShowStatus;
 
+            OutlineOverlapClip.ShowStatus = (_, text) => statuses.Add(text);
             OutlineOverlapClip.StructureParentLookup = ParentOf;
             OutlineOverlapClip.StructureName = id => $"Structure {id}";
             OutlineOverlapClip.NearbyLocations = (_, _) => nearby;
@@ -64,6 +68,7 @@ namespace WebAnnotationTests.Commands
             OutlineOverlapClip.NearbyLocations = savedNearby;
             OutlineOverlapClip.AskYesNo = savedAsk;
             WebAnnotation.LocationActions.ShowWarning = savedWarning;
+            OutlineOverlapClip.ShowStatus = savedStatus;
         }
 
         private static Polygon Square(double left, double bottom, double size) =>
@@ -151,6 +156,8 @@ namespace WebAnnotationTests.Commands
 
             Assert.AreEqual(0, questions.Count);
             Assert.AreEqual(5000, edited.MosaicShape.STArea().Value, 1);
+            Assert.AreEqual(1, statuses.Count, "a silent clip says why the edge stops short");
+            StringAssert.Contains(statuses[0], "Structure 11");
         }
 
         [TestMethod]
@@ -178,6 +185,7 @@ namespace WebAnnotationTests.Commands
 
             Assert.AreEqual(1, questions.Count);
             Assert.AreEqual(5000, moved.MosaicShape.STArea().Value, 1);
+            Assert.AreEqual(0, statuses.Count, "the question already explained the clip");
         }
 
         [TestMethod]

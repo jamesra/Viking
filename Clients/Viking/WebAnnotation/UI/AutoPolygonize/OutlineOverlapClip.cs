@@ -158,7 +158,8 @@ namespace WebAnnotation.UI.AutoPolygonize
             ClipResult result = ClipVolume(volume, structureId, NearbyLocations(location.Section, volume.BoundingBox),
                 transform, location.Section, [location.ID], StructureParentLookup);
 
-            switch (Decide(result, wholeOutlineMove))
+            ClipDecision decision = Decide(result, wholeOutlineMove);
+            switch (decision)
             {
                 case ClipDecision.SaveAsDrawn:
                     return true;
@@ -197,8 +198,15 @@ namespace WebAnnotation.UI.AutoPolygonize
             }
 
             System.Diagnostics.Trace.WriteLine($"Location {location.ID}: outline clipped against {string.Join(", ", result.OverlappedStructureIds)}", "WebAnnotation");
+            // A clip saved without asking (a vertex edit, a pen stroke) says why the edge stops short; the asked move already said so.
+            if (decision == ClipDecision.SaveClipped)
+                ShowStatus(owner, $"Outline cut back where it overlapped {Names(result.OverlappedStructureIds)}.");
             return true;
         }
+
+        /// <summary>Shows a passing status line on the viewer that owns the edit; tests replace it.</summary>
+        internal static Action<IWin32Window?, string> ShowStatus = (owner, text) =>
+            (owner as Viking.UI.Controls.SectionViewerControl)?.ShowTransientStatus(text);
 
         private static void Restore(LocationObj location, IVolumeToSectionTransform transform, SqlGeometry? undoShape, LocationType undoType)
         {

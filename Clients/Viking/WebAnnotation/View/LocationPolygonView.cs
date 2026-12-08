@@ -71,8 +71,11 @@ namespace WebAnnotation.View
 
                 return
                 [
-                    Viking.Common.HelpEntry.For(Viking.Common.HelpInput.LeftDrag, "Move shape", Viking.Common.HelpModifiers.Shift, "near the interior"),
-                    Viking.Common.HelpEntry.For(Viking.Common.HelpInput.LeftDrag, "Create link", Viking.Common.HelpModifiers.Shift, "near edge"),
+                    // Matches GetMouseClickActionForPositionOnAnnotationWithoutPen.
+                    Viking.Common.HelpEntry.For(Viking.Common.HelpInput.LeftDrag, "Move control point", Viking.Common.HelpModifiers.None, "on control point"),
+                    Viking.Common.HelpEntry.For(Viking.Common.HelpInput.LeftDrag, "Move shape", Viking.Common.HelpModifiers.None, "near the middle"),
+                    Viking.Common.HelpEntry.For(Viking.Common.HelpInput.LeftDrag, "Create link", Viking.Common.HelpModifiers.None, "inside, away from the middle"),
+                    Viking.Common.HelpEntry.For(Viking.Common.HelpInput.LeftDrag, "Move shape", Viking.Common.HelpModifiers.Shift, "anywhere inside"),
                     Viking.Common.HelpEntry.For(Viking.Common.HelpInput.LeftClick, "Add a control point", Viking.Common.HelpModifiers.Ctrl, "off control point"),
                     Viking.Common.HelpEntry.For(Viking.Common.HelpInput.LeftClick, "Remove control point", Viking.Common.HelpModifiers.Ctrl, "on control point"),
                 ];
