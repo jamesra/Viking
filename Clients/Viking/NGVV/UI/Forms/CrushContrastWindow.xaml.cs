@@ -74,7 +74,7 @@ namespace Viking.UI.Forms
         /// <summary>What is drawn now: the user's setting, else the Auto window with Auto gamma.</summary>
         private CrushContrastSetting EffectiveSetting(CrushInfo crush)
         {
-            if (CrushContrastStore.Default.Get(_volume, _section, _channel) is { } saved)
+            if (CrushContrastStore.Default.Get(_volume, _section, _channel, crush) is { } saved)
                 return saved;
 
             (float min, float max) = crush.DefaultWindow();
@@ -183,7 +183,7 @@ namespace Viking.UI.Forms
         {
             if (_crush is not null && WhiteSlider.Value > BlackSlider.Value)
             {
-                CrushContrastStore.Default.Set(_volume, _section, _channel, BlackSlider.Value, WhiteSlider.Value, Gamma, AutoGammaOn);
+                CrushContrastStore.Default.Set(_volume, _section, _channel, _crush, BlackSlider.Value, WhiteSlider.Value, Gamma, AutoGammaOn);
                 _redraw();
             }
         }

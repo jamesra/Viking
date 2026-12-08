@@ -2647,12 +2647,12 @@ namespace Viking.UI.Controls
                 return null;
             }
 
+            CrushInfo? gainCrush = section.CrushedChannels.TryGetValue(channel, out CrushInfo? channelCrush) && channelCrush.IsSupported ? channelCrush : null;
             CrushContrastSetting? userContrast = Viking.Demo.RecordingOverrides.Active
                 ? Viking.Demo.RecordingOverrides.Contrast
-                : CrushContrastStore.Default.Get(State.volume?.Name, section.Number, channel);
+                : CrushContrastStore.Default.Get(State.volume?.Name, section.Number, channel, gainCrush);
             tileLayoutEffect.DisplayWindow = CrushDisplayWindowFor(section, channel, userContrast);
             tileLayoutEffect.DisplayGamma = CrushDisplayGammaFor(section, channel, userContrast);
-            CrushInfo? gainCrush = section.CrushedChannels.TryGetValue(channel, out CrushInfo? channelCrush) && channelCrush.IsSupported ? channelCrush : null;
 
             int[] DownsamplesToRender = CalculateDownsamplesToRender(mapping, scene.Camera.Downsample);
 

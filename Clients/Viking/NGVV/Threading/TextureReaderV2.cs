@@ -721,7 +721,7 @@ class TextureReaderV2 : IDisposable
 
         //Trace.WriteLine("TextureFromStream on thread ID: " + System.Threading.Thread.CurrentThread.ManagedThreadId.ToString());
 
-        double? crushGain = PngCrushChunk.TryReadGain(stream);
+        Viking.VolumeModel.TileCrushChunk? crushChunk = PngCrushChunk.TryRead(stream);
 
         try
         {
@@ -787,7 +787,7 @@ class TextureReaderV2 : IDisposable
                     pixelBytes[iDestByte++] = rgbValues[iSourceByte];
                 }
 
-                return new TextureData(pixelBytes, Width, Height, crushGain);
+                return new TextureData(pixelBytes, Width, Height, crushChunk);
             }
         }
         catch (System.OutOfMemoryException)

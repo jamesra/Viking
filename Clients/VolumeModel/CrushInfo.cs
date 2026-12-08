@@ -11,7 +11,8 @@ namespace Viking.VolumeModel
 {
     /// <summary>
     /// The noise-crush parameters Nornir writes on a crushed filter's <c>Pyramid</c> and <c>Tileset</c> elements in VikingXML.
-    /// A crushed tile stores a code per pixel instead of a contrast-stretched intensity. Every tile of a level shares its quanta;
+    /// A crushed tile stores a code per pixel instead of a contrast-stretched intensity. VikingXML gives every tile of a level the
+    /// same quanta, but a tile's own <c>nornir_crush</c> chunk wins when it records them (<see cref="TileCounts"/>);
     /// levels share the section's quanta unless the export gives each level its own (<see cref="HasLevelQuanta"/>), and windows
     /// are always in full-resolution codes (<see cref="TileTransform"/> maps each level onto them). The PNG is normalized, so a code is the sample times the storage maximum
     /// (255 for 8-bit PNGs), not times <c>2^Bits - 1</c>.
@@ -165,23 +166,37 @@ namespace Viking.VolumeModel
         /// <summary>
         /// The scale and bias (<c>corrected = sample * Scale + Bias</c>, PNG samples 0 to 1) that turn a tile's samples into
         /// full-resolution codes, so one display window in those codes shows every level alike; null when the samples need no
-        /// change. It gain-corrects with Nornir's rule, in the drawn level's quanta: counts are
-        /// <c>((code + 0.5) * stepL + offsetL) / gain</c>, and the full-resolution code of those counts is
-        /// <c>(counts - offset) / step - 0.5</c>.
+        /// change. Gain-corrected counts of a tile code are <c>code * perCode + atCodeZero</c> (<see cref="TileCounts"/>), and the
+        /// full-resolution code of those counts is <c>(counts - offset) / step - 0.5</c>.
         /// </summary>
         /// <param name="downsample">The drawn level.</param>
-        /// <param name="gain">The tile's <c>gain</c> from its <c>nornir_crush</c> PNG chunk; null, 1 or an unusable value is no gain.</param>
-        public (float Scale, float Bias)? TileTransform(int downsample, double? gain)
+        /// <param name="chunk">The tile's <c>nornir_crush</c> PNG chunk, or null when the file carried none.</param>
+        public (float Scale, float Bias)? TileTransform(int downsample, TileCrushChunk? chunk)
         {
-            double g = gain is { } value && value > 0 && !double.IsInfinity(value) ? value : 1.0;
-            (double stepL, double offsetL) = QuantaFor(downsample);
+            (double perCode, double atCodeZero) = TileCounts(downsample, chunk);
 
-            double scale = stepL / (g * Step);
-            double biasCodes = (((0.5 * stepL) + offsetL) / (g * Step)) - (Offset / (double)Step) - 0.5;
-            if (scale == 1.0 && Math.Abs(biasCodes) < 1e-12)
+            double scale = perCode / Step;
+            double biasCodes = ((atCodeZero - Offset) / Step) - 0.5;
+            if (Math.Abs(scale - 1.0) < 1e-12 && Math.Abs(biasCodes) < 1e-12)
                 return null;
 
             return ((float)scale, (float)(biasCodes / StorageMaximum));
+        }
+
+        /// <summary>
+        /// How a tile's codes become gain-corrected counts, <c>counts = code * PerCode + AtCodeZero</c>. The tile's own chunk wins
+        /// (<see cref="TileCrushChunk.Counts"/>): it records the quanta the pixels were written with, which VikingXML's level values
+        /// may not match. Without them it is Nornir's rule in the level's VikingXML quanta (<see cref="QuantaFor"/>) and the chunk's
+        /// gain: <c>((code + 0.5) * stepL + offsetL) / gain</c>. The gain is applied once: the chunk's effective pair already holds it.
+        /// </summary>
+        public (double PerCode, double AtCodeZero) TileCounts(int downsample, TileCrushChunk? chunk)
+        {
+            if (chunk?.Counts() is { } own)
+                return own;
+
+            double g = chunk?.UsableGain ?? 1.0;
+            (double stepL, double offsetL) = QuantaFor(downsample);
+            return (stepL / g, ((0.5 * stepL) + offsetL) / g);
         }
 
         /// <summary>

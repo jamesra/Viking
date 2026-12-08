@@ -5,26 +5,27 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
+using Viking.VolumeModel;
 
 namespace Viking
 {
     /// <summary>
-    /// Reads the <c>nornir_crush</c> tEXt chunk Nornir writes in crushed PNG tiles. Only the tile's <c>gain</c> is needed: the
-    /// section's step and offset come from the VikingXML.
+    /// Reads the <c>nornir_crush</c> tEXt chunk Nornir writes in crushed PNG tiles: the tile's <c>gain</c>, the <c>step</c> and
+    /// <c>offset</c> it was quantized with, and the gain-corrected <c>effective_step</c> and <c>effective_offset</c>
+    /// (<see cref="TileCrushChunk"/>). The chunk is JSON from Python's <c>json.dumps</c>; only these number fields are read.
     /// </summary>
     internal static class PngCrushChunk
     {
         private const string Keyword = "nornir_crush";
         private const int MaxTextChunkBytes = 64 * 1024;
         private static readonly byte[] Signature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
-        private static readonly Regex GainPattern = new("\"gain\"\\s*:\\s*(?<value>[-+0-9.eE]+)", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+        private static readonly Regex NumberField = new("\"(?<key>[A-Za-z_]+)\"\\s*:\\s*(?<value>[-+0-9.eE]+)", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
         /// <summary>
-        /// The gain recorded in the PNG's <c>nornir_crush</c> chunk, or null when the stream is not a PNG, has no such chunk or the
-        /// chunk has no gain. Leaves the stream where it started so the image can be decoded afterwards; a stream that cannot seek is
-        /// not read.
+        /// The PNG's <c>nornir_crush</c> chunk, or null when the stream is not a PNG or has no such chunk. Leaves the stream where
+        /// it started so the image can be decoded afterwards; a stream that cannot seek is not read.
         /// </summary>
-        public static double? TryReadGain(Stream stream)
+        public static TileCrushChunk? TryRead(Stream stream)
         {
             if (!stream.CanSeek)
                 return null;
@@ -32,7 +33,7 @@ namespace Viking
             long start = stream.Position;
             try
             {
-                return ReadGain(stream);
+                return Read(stream);
             }
             catch (Exception ex) when (ex is IOException or EndOfStreamException or ObjectDisposedException)
             {
@@ -44,7 +45,7 @@ namespace Viking
             }
         }
 
-        private static double? ReadGain(Stream stream)
+        private static TileCrushChunk? Read(Stream stream)
         {
             byte[] header = new byte[8];
             if (!ReadFully(stream, header, 8))
@@ -73,7 +74,7 @@ namespace Viking
                     stream.Seek(4, SeekOrigin.Current);
                     int separator = Array.IndexOf(data, (byte)0);
                     if (separator == Keyword.Length && Encoding.ASCII.GetString(data, 0, separator) == Keyword)
-                        return ParseGain(Encoding.ASCII.GetString(data, separator + 1, data.Length - separator - 1));
+                        return Parse(Encoding.ASCII.GetString(data, separator + 1, data.Length - separator - 1));
                 }
                 else
                 {
@@ -84,13 +85,30 @@ namespace Viking
             return null;
         }
 
-        /// <summary>The <c>gain</c> number in the chunk's JSON text, or null when it is missing or not a number.</summary>
-        internal static double? ParseGain(string json)
+        /// <summary>
+        /// The number fields of the chunk's JSON text. A field that is missing or not a number (including Python's <c>NaN</c> and
+        /// <c>Infinity</c>) is null, so a malformed chunk gives an empty <see cref="TileCrushChunk"/> and the tile is drawn with
+        /// VikingXML's quanta.
+        /// </summary>
+        internal static TileCrushChunk Parse(string json)
         {
-            Match match = GainPattern.Match(json);
-            return match.Success && double.TryParse(match.Groups["value"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double gain)
-                ? gain
-                : null;
+            double? gain = null, step = null, offset = null, effectiveStep = null, effectiveOffset = null;
+            foreach (Match match in NumberField.Matches(json))
+            {
+                if (!double.TryParse(match.Groups["value"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double value))
+                    continue;
+
+                switch (match.Groups["key"].Value)
+                {
+                    case "gain": gain = value; break;
+                    case "step": step = value; break;
+                    case "offset": offset = value; break;
+                    case "effective_step": effectiveStep = value; break;
+                    case "effective_offset": effectiveOffset = value; break;
+                }
+            }
+
+            return new TileCrushChunk(gain, step, offset, effectiveStep, effectiveOffset);
         }
 
         private static bool ReadFully(Stream stream, byte[] buffer, int count)

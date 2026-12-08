@@ -5,10 +5,11 @@ using System.IO;
 using System.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Viking;
+using Viking.VolumeModel;
 
 namespace VikingCoreTests
 {
-    /// <summary>Reads the gain Nornir stamps into a crushed PNG tile's <c>nornir_crush</c> tEXt chunk.</summary>
+    /// <summary>Reads the gain and quanta Nornir writes into a crushed PNG tile's <c>nornir_crush</c> tEXt chunk.</summary>
     [TestClass]
     public class PngCrushChunkTests
     {
@@ -52,12 +53,18 @@ namespace VikingCoreTests
             return result;
         }
 
-        [TestMethod]
-        public void ReadsTheGainAndLeavesTheStreamReadyToDecode()
-        {
-            using MemoryStream stream = PngWithText("nornir_crush", "{\"step\": 120, \"offset\": 0, \"bits\": 8, \"gain\": 1.0375, \"effective_step\": 115.66}");
+        // As nornir tile_gains.stamp_gain_png writes it (json.dumps, sort_keys=True) for step 120, offset 30, gain 1.0375.
+        private const string StampedChunk =
+            "{\"bits\": 8, \"effective_offset\": 86.74698795180723, \"effective_step\": 115.66265060240964, \"gain\": 1.0375, " +
+            "\"k\": 3.0, \"offset\": 30, \"sigma\": 40.0, \"sigma_method\": \"mad\", \"source_dtype\": \"uint16\", \"step\": 120, \"version\": 1}";
 
-            Assert.AreEqual(1.0375, PngCrushChunk.TryReadGain(stream));
+        [TestMethod]
+        public void ReadsTheChunkAndLeavesTheStreamReadyToDecode()
+        {
+            using MemoryStream stream = PngWithText("nornir_crush", StampedChunk);
+
+            TileCrushChunk chunk = PngCrushChunk.TryRead(stream)!;
+            Assert.AreEqual(new TileCrushChunk(1.0375, 120, 30, 115.66265060240964, 86.74698795180723), chunk);
             Assert.AreEqual(0, stream.Position, "the stream is back where it started");
 
             using Bitmap decoded = new(stream);
@@ -65,44 +72,59 @@ namespace VikingCoreTests
         }
 
         [TestMethod]
-        public void TileDecodeCarriesTheGain()
+        public void TileDecodeCarriesTheChunk()
         {
             using MemoryStream stream = PngWithText("nornir_crush", "{\"gain\": 0.5}");
 
             TextureData data = TextureReaderV2.TextureDataFromStream(stream);
 
-            Assert.AreEqual(0.5, data.crushGain);
+            Assert.AreEqual(0.5, data.crushChunk!.Gain);
             Assert.AreEqual(16, data.pixelBytes.Length);
         }
 
         [TestMethod]
-        public void NoGainWhenTheChunkIsAbsentHasNoGainFieldOrIsAnotherKeyword()
+        public void NoChunkForAnOrdinaryPngAnotherKeywordOrNotAPng()
         {
             using (MemoryStream plain = new())
             {
                 using Bitmap bitmap = new(2, 2, PixelFormat.Format24bppRgb);
                 bitmap.Save(plain, ImageFormat.Png);
                 plain.Position = 0;
-                Assert.IsNull(PngCrushChunk.TryReadGain(plain), "an ordinary PNG");
+                Assert.IsNull(PngCrushChunk.TryRead(plain), "an ordinary PNG");
             }
 
-            using (MemoryStream noGain = PngWithText("nornir_crush", "{\"step\": 120, \"offset\": 0}"))
-                Assert.IsNull(PngCrushChunk.TryReadGain(noGain), "a pyramid tile before TileGains ran");
-
             using (MemoryStream other = PngWithText("Comment", "{\"gain\": 2}"))
-                Assert.IsNull(PngCrushChunk.TryReadGain(other), "another keyword");
+                Assert.IsNull(PngCrushChunk.TryRead(other), "another keyword");
 
             using (MemoryStream notPng = new([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]))
-                Assert.IsNull(PngCrushChunk.TryReadGain(notPng), "not a PNG");
+                Assert.IsNull(PngCrushChunk.TryRead(notPng), "not a PNG");
         }
 
         [TestMethod]
-        public void ParsesGainFormsPythonWrites()
+        public void AChunkWithoutGainHasTheTilesQuantaOnly()
         {
-            Assert.AreEqual(1.0, PngCrushChunk.ParseGain("{\"gain\": 1}"));
-            Assert.AreEqual(0.0125, PngCrushChunk.ParseGain("{\"gain\":1.25e-2}")!.Value, 1e-12);
-            Assert.AreEqual(1.5, PngCrushChunk.ParseGain("{\"a\": 3, \"gain\":   1.5 , \"effective_step\": 80}"));
-            Assert.IsNull(PngCrushChunk.ParseGain("{\"effective_gain\": 2}"), "a longer key is not the gain");
+            using MemoryStream noGain = PngWithText("nornir_crush", "{\"step\": 7.5, \"offset\": 1012.25}");
+
+            Assert.AreEqual(new TileCrushChunk(Step: 7.5, Offset: 1012.25), PngCrushChunk.TryRead(noGain), "a pyramid tile before TileGains ran");
+        }
+
+        [TestMethod]
+        public void ParsesNumberFormsPythonWrites()
+        {
+            Assert.AreEqual(1.0, PngCrushChunk.Parse("{\"gain\": 1}").Gain);
+            Assert.AreEqual(0.0125, PngCrushChunk.Parse("{\"gain\":1.25e-2}").Gain!.Value, 1e-12);
+            Assert.AreEqual(new TileCrushChunk(1.5, EffectiveStep: 80), PngCrushChunk.Parse("{\"a\": 3, \"gain\":   1.5 , \"effective_step\": 80}"));
+            Assert.IsNull(PngCrushChunk.Parse("{\"effective_gain\": 2}").Gain, "a longer key is not the gain");
+        }
+
+        [TestMethod]
+        public void AMalformedChunkGivesNoUsableNumbers()
+        {
+            Assert.AreEqual(new TileCrushChunk(), PngCrushChunk.Parse("not json at all"));
+            Assert.AreEqual(new TileCrushChunk(), PngCrushChunk.Parse("{\"gain\": NaN, \"effective_step\": Infinity, \"step\": \"120\"}"));
+            Assert.AreEqual(new TileCrushChunk(Step: 120), PngCrushChunk.Parse("{\"step\": 120, \"offset\": --}"));
+            Assert.IsNull(new TileCrushChunk(Step: 120).Counts(), "a step without an offset says nothing about the counts");
+            Assert.IsNull(new TileCrushChunk(Gain: 2, EffectiveStep: 60).Counts(), "half an effective pair is not used");
         }
     }
 }

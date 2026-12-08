@@ -15,6 +15,9 @@ namespace VikingCoreTests
     {
         private string _path = "";
 
+        // The section as quantized when the windows in these tests were chosen.
+        private static readonly CrushInfo Crush = new(10, 0, 8, null, null);
+
         [TestInitialize]
         public void MakePath() => _path = Path.Combine(Path.GetTempPath(), "CrushContrastStoreTests-" + Guid.NewGuid().ToString("N"), "CrushContrast.xml");
 
@@ -29,9 +32,9 @@ namespace VikingCoreTests
         [TestMethod]
         public void ASavedWindowSurvivesANewStore()
         {
-            new CrushContrastStore(_path).Set("RC2", 139, "TEM.Raw8", 5, 40.5);
+            new CrushContrastStore(_path).Set("RC2", 139, "TEM.Raw8", Crush, 5, 40.5);
 
-            CrushContrastSetting? loaded = new CrushContrastStore(_path).Get("RC2", 139, "TEM.Raw8");
+            CrushContrastSetting? loaded = new CrushContrastStore(_path).Get("RC2", 139, "TEM.Raw8", Crush);
             Assert.AreEqual(new CrushContrastSetting(5.0, 40.5, 1.0), loaded);
         }
 
@@ -39,33 +42,33 @@ namespace VikingCoreTests
         public void WindowsAreKeyedByVolumeSectionAndChannelIgnoringCase()
         {
             CrushContrastStore store = new(_path);
-            store.Set("RC2", 139, "TEM.Raw8", 5, 40);
+            store.Set("RC2", 139, "TEM.Raw8", Crush, 5, 40);
 
-            Assert.IsNotNull(store.Get("rc2", 139, "tem.raw8"));
-            Assert.IsNull(store.Get("RC2", 943, "TEM.Raw8"), "other section");
-            Assert.IsNull(store.Get("RC1", 139, "TEM.Raw8"), "other volume");
-            Assert.IsNull(store.Get("RC2", 139, "TEM"), "other channel");
+            Assert.IsNotNull(store.Get("rc2", 139, "tem.raw8", Crush));
+            Assert.IsNull(store.Get("RC2", 943, "TEM.Raw8", Crush), "other section");
+            Assert.IsNull(store.Get("RC1", 139, "TEM.Raw8", Crush), "other volume");
+            Assert.IsNull(store.Get("RC2", 139, "TEM", Crush), "other channel");
         }
 
         [TestMethod]
         public void ClearReturnsTheSectionToTheVolumeRangeAndIsSaved()
         {
             CrushContrastStore store = new(_path);
-            store.Set("RC2", 139, "TEM.Raw8", 5, 40);
+            store.Set("RC2", 139, "TEM.Raw8", Crush, 5, 40);
             store.Clear("RC2", 139, "TEM.Raw8");
 
-            Assert.IsNull(store.Get("RC2", 139, "TEM.Raw8"));
-            Assert.IsNull(new CrushContrastStore(_path).Get("RC2", 139, "TEM.Raw8"));
+            Assert.IsNull(store.Get("RC2", 139, "TEM.Raw8", Crush));
+            Assert.IsNull(new CrushContrastStore(_path).Get("RC2", 139, "TEM.Raw8", Crush));
         }
 
         [TestMethod]
         public void AWindowWithNoWidthIsIgnored()
         {
             CrushContrastStore store = new(_path);
-            store.Set("RC2", 139, "TEM.Raw8", 40, 40);
-            store.Set("RC2", 139, "TEM.Raw8", 40, 10);
+            store.Set("RC2", 139, "TEM.Raw8", Crush, 40, 40);
+            store.Set("RC2", 139, "TEM.Raw8", Crush, 40, 10);
 
-            Assert.IsNull(store.Get("RC2", 139, "TEM.Raw8"));
+            Assert.IsNull(store.Get("RC2", 139, "TEM.Raw8", Crush));
             Assert.IsFalse(File.Exists(_path));
         }
 
@@ -76,35 +79,100 @@ namespace VikingCoreTests
             File.WriteAllText(_path, "<not xml");
 
             CrushContrastStore store = new(_path);
-            Assert.IsNull(store.Get("RC2", 139, "TEM.Raw8"));
+            Assert.IsNull(store.Get("RC2", 139, "TEM.Raw8", Crush));
 
-            store.Set("RC2", 139, "TEM.Raw8", 1, 9);
-            Assert.AreEqual(new CrushContrastSetting(1.0, 9.0, 1.0), new CrushContrastStore(_path).Get("RC2", 139, "TEM.Raw8"));
+            store.Set("RC2", 139, "TEM.Raw8", Crush, 1, 9);
+            Assert.AreEqual(new CrushContrastSetting(1.0, 9.0, 1.0), new CrushContrastStore(_path).Get("RC2", 139, "TEM.Raw8", Crush));
         }
 
         [TestMethod]
-        public void GammaIsSavedClampedAndDefaultsToLinearForFilesWrittenBeforeGammaExisted()
+        public void GammaIsSavedAndClamped()
         {
             CrushContrastStore store = new(_path);
-            store.Set("RC2", 139, "TEM.Raw8", 5, 40, 2.0);
-            store.Set("RC2", 943, "TEM.Raw8", 5, 40, 100.0);
-            Assert.AreEqual(2.0, new CrushContrastStore(_path).Get("RC2", 139, "TEM.Raw8")!.Value.Gamma);
-            Assert.AreEqual(CrushContrastSetting.MaxGamma, new CrushContrastStore(_path).Get("RC2", 943, "TEM.Raw8")!.Value.Gamma);
+            store.Set("RC2", 139, "TEM.Raw8", Crush, 5, 40, 2.0);
+            store.Set("RC2", 943, "TEM.Raw8", Crush, 5, 40, 100.0);
+            Assert.AreEqual(2.0, new CrushContrastStore(_path).Get("RC2", 139, "TEM.Raw8", Crush)!.Value.Gamma);
+            Assert.AreEqual(CrushContrastSetting.MaxGamma, new CrushContrastStore(_path).Get("RC2", 943, "TEM.Raw8", Crush)!.Value.Gamma);
+        }
 
-            File.WriteAllText(_path, "<CrushContrast><Window volume=\"RC2\" section=\"7\" channel=\"X\" min=\"1\" max=\"9\"/></CrushContrast>");
-            Assert.AreEqual(1.0, new CrushContrastStore(_path).Get("RC2", 7, "X")!.Value.Gamma);
-            Assert.IsFalse(new CrushContrastStore(_path).Get("RC2", 7, "X")!.Value.AutoGamma, "an older file's gamma was set by hand");
+        [TestMethod]
+        public void AWindowIsKeptWhenTheSectionHasTheSameStepAndOffset()
+        {
+            new CrushContrastStore(_path).Set("RC2", 139, "TEM.Raw8", Crush, 5, 40.5, 1.5);
+
+            // A rebuild with the same quanta but another histogram: the codes still mean the same counts.
+            CrushInfo rebuilt = new(10, 0, 8, (3.0, 200.0), [0, 5, 5, 5]);
+            Assert.AreEqual(new CrushContrastSetting(5, 40.5, 1.5), new CrushContrastStore(_path).Get("RC2", 139, "TEM.Raw8", rebuilt));
+        }
+
+        [TestMethod]
+        public void AWindowSavedUnderAnotherStepAndOffsetIsConvertedThroughCountsAndSavedAgain()
+        {
+            new CrushContrastStore(_path).Set("RC2", 139, "TEM.Raw8", Crush, 5, 40.5, 1.5, autoGamma: true);
+
+            // Code 5 of step 10, offset 0 is 55 counts, which is code (55 - 20) / 5 - 0.5 = 6.5 of step 5, offset 20;
+            // code 40.5 is 410 counts, code 77.5.
+            CrushInfo rebuilt = new(5, 20, 8, null, null);
+            Assert.AreEqual(new CrushContrastSetting(6.5, 77.5, 1.5, AutoGamma: true), new CrushContrastStore(_path).Get("RC2", 139, "TEM.Raw8", rebuilt));
+
+            string saved = File.ReadAllText(_path);
+            StringAssert.Contains(saved, "crushStep=\"5\"");
+            StringAssert.Contains(saved, "crushOffset=\"20\"");
+            Assert.AreEqual(new CrushContrastSetting(6.5, 77.5, 1.5, AutoGamma: true), new CrushContrastStore(_path).Get("RC2", 139, "TEM.Raw8", rebuilt),
+                "the converted window is the saved one now");
+            Assert.AreEqual(new CrushContrastSetting(5, 40.5, 1.5, AutoGamma: true), new CrushContrastStore(_path).Get("RC2", 139, "TEM.Raw8", Crush)!.Value,
+                "converting back gives the window the user chose");
+        }
+
+        [TestMethod]
+        public void AWindowThatDoesNotFitTheNewCodesIsForgottenSoTheSectionShowsAuto()
+        {
+            new CrushContrastStore(_path).Set("RC2", 139, "TEM.Raw8", Crush, 5, 40.5);
+
+            // Step 1 would put the white point at code 409.5, past 255: clipping it would show other intensities.
+            CrushInfo rebuilt = new(1, 0, 8, null, null);
+            Assert.IsNull(new CrushContrastStore(_path).Get("RC2", 139, "TEM.Raw8", rebuilt));
+            Assert.IsNull(new CrushContrastStore(_path).Get("RC2", 139, "TEM.Raw8", Crush), "forgotten in the file too");
+
+            Assert.IsNull(CrushContrastStore.ConvertWindow(new CrushContrastSetting(1, 9), 10, 0, new CrushInfo(10, 100, 8, null, null)),
+                "a black point below code 0");
+        }
+
+        [TestMethod]
+        public void AWindowWithoutAStepAndOffsetIsDroppedWhenTheFileIsRead()
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+            File.WriteAllText(_path,
+                "<CrushContrast>" +
+                "<Window volume=\"RC2\" section=\"7\" channel=\"X\" min=\"1\" max=\"9\" gamma=\"2\" autoGamma=\"false\"/>" +
+                "<Window volume=\"RC2\" section=\"8\" channel=\"X\" min=\"1\" max=\"9\" gamma=\"2\" autoGamma=\"false\" crushStep=\"10\" crushOffset=\"0\"/>" +
+                "</CrushContrast>");
+
+            CrushContrastStore store = new(_path);
+            Assert.IsNull(store.Get("RC2", 7, "X", Crush));
+            Assert.AreEqual(new CrushContrastSetting(1, 9, 2), store.Get("RC2", 8, "X", Crush));
+            Assert.IsFalse(File.ReadAllText(_path).Contains("section=\"7\""), "the file is rewritten without it");
+        }
+
+        [TestMethod]
+        public void NoWindowForAChannelThatIsNotCrushed()
+        {
+            CrushContrastStore store = new(_path);
+            store.Set("RC2", 139, "TEM.Raw8", Crush, 5, 40);
+
+            Assert.IsNull(store.Get("RC2", 139, "TEM.Raw8", null));
+            Assert.IsNotNull(store.Get("RC2", 139, "TEM.Raw8", Crush), "and the saved window is kept");
         }
 
         [TestMethod]
         public void AutoGammaIsSavedAndReadBack()
         {
             CrushContrastStore store = new(_path);
-            store.Set("RC2", 139, "TEM.Raw8", 5, 40, 1.7, autoGamma: true);
-            store.Set("RC2", 140, "TEM.Raw8", 5, 40, 1.7);
+            store.Set("RC2", 139, "TEM.Raw8", Crush, 5, 40, 1.7, autoGamma: true);
+            store.Set("RC2", 140, "TEM.Raw8", Crush, 5, 40, 1.7);
 
-            Assert.IsTrue(new CrushContrastStore(_path).Get("RC2", 139, "TEM.Raw8")!.Value.AutoGamma);
-            Assert.IsFalse(new CrushContrastStore(_path).Get("RC2", 140, "TEM.Raw8")!.Value.AutoGamma);
+            Assert.IsTrue(new CrushContrastStore(_path).Get("RC2", 139, "TEM.Raw8", Crush)!.Value.AutoGamma);
+            Assert.IsFalse(new CrushContrastStore(_path).Get("RC2", 140, "TEM.Raw8", Crush)!.Value.AutoGamma);
         }
 
         [TestMethod]

@@ -150,7 +150,7 @@ namespace VolumeModelTests
             CrushInfo crush = new(step: 120, offset: 30, bits: 8, displayRange: null, codeHistogram: null);
             const double gain = 2.0;
 
-            (float scale, float bias) = crush.TileTransform(1, gain)!.Value;
+            (float scale, float bias) = crush.TileTransform(1, new TileCrushChunk(gain))!.Value;
 
             // Gain corrected counts of code c are (c*step + step/2 + offset)/gain; as a code of the section quanta that is
             // (counts - step/2 - offset)/step, and as a PNG sample it is divided by 255.
@@ -168,13 +168,13 @@ namespace VolumeModelTests
             CrushInfo crush = new(120, 0, 8, null, null);
 
             Assert.IsNull(crush.TileTransform(1, null));
-            Assert.IsNull(crush.TileTransform(1, 1.0));
-            Assert.IsNull(crush.TileTransform(1, 0));
-            Assert.IsNull(crush.TileTransform(1, -2));
-            Assert.IsNull(crush.TileTransform(1, double.NaN));
-            Assert.IsNull(crush.TileTransform(1, double.PositiveInfinity));
+            Assert.IsNull(crush.TileTransform(1, new TileCrushChunk(1.0)));
+            Assert.IsNull(crush.TileTransform(1, new TileCrushChunk(0)));
+            Assert.IsNull(crush.TileTransform(1, new TileCrushChunk(-2)));
+            Assert.IsNull(crush.TileTransform(1, new TileCrushChunk(double.NaN)));
+            Assert.IsNull(crush.TileTransform(1, new TileCrushChunk(double.PositiveInfinity)));
             Assert.IsNull(crush.TileTransform(16, null), "without CrushLevelRule every level shares the section quanta");
-            Assert.AreEqual(1f / 0.8f, crush.TileTransform(1, 0.8)!.Value.Scale, 1e-6);
+            Assert.AreEqual(1f / 0.8f, crush.TileTransform(1, new TileCrushChunk(0.8))!.Value.Scale, 1e-6);
         }
 
         private const string LevelRule =
@@ -204,7 +204,7 @@ namespace VolumeModelTests
 
             foreach (double gain in new[] { 1.0, 0.8, 2.0 })
             {
-                (float scale, float bias) = crush.TileTransform(16, gain)!.Value;
+                (float scale, float bias) = crush.TileTransform(16, new TileCrushChunk(gain))!.Value;
                 foreach (int code in new[] { 0, 3, 128, 255 })
                 {
                     // Level 16 code -> counts with that level's quanta and the tile's gain -> code of the full-resolution quanta.
@@ -213,6 +213,51 @@ namespace VolumeModelTests
                     Assert.AreEqual(expectedCode / 255.0, (code / 255.0 * scale) + bias, 1e-6, $"gain {gain} code {code}");
                 }
             }
+        }
+
+        [TestMethod]
+        public void ATileWhoseChunkDiffersFromVikingXmlIsDrawnWithTheChunksQuanta()
+        {
+            // VikingXML says level 16 is step 7.5, offset 1012.25; this tile was written with step 9 and offset 1000.
+            CrushInfo crush = CrushInfo.FromElement(XElement.Parse(LevelRule))!;
+            const double gain = 0.8;
+            TileCrushChunk stamped = new(gain, 9, 1000, EffectiveStep: 9 / gain, EffectiveOffset: (4.5 + 1000) / gain);
+            TileCrushChunk unstamped = new(Step: 9, Offset: 1000);
+
+            foreach ((TileCrushChunk chunk, double g) in new[] { (stamped, gain), (unstamped, 1.0) })
+            {
+                (float scale, float bias) = crush.TileTransform(16, chunk)!.Value;
+                foreach (int code in new[] { 0, 3, 128, 255 })
+                {
+                    double counts = (((code + 0.5) * 9.0) + 1000.0) / g;
+                    double expectedCode = ((counts - 30.0) / 120.0) - 0.5;
+                    Assert.AreEqual(expectedCode / 255.0, (code / 255.0 * scale) + bias, 1e-6, $"gain {g} code {code}");
+                }
+            }
+        }
+
+        [TestMethod]
+        public void TheEffectivePairAlreadyHoldsTheGainSoItIsNotAppliedTwice()
+        {
+            CrushInfo crush = new(120, 30, 8, null, null);
+
+            // Nornir's effective pair for step 120, offset 30 and gain 2 is the same transform as the gain alone.
+            (float Scale, float Bias)? fromGain = crush.TileTransform(1, new TileCrushChunk(2.0));
+            (float Scale, float Bias)? fromPair = crush.TileTransform(1, new TileCrushChunk(2.0, 120, 30, 60, 45));
+
+            Assert.AreEqual(0.5f, fromPair!.Value.Scale, 1e-7);
+            Assert.AreEqual(fromGain!.Value.Scale, fromPair.Value.Scale, 1e-7);
+            Assert.AreEqual(fromGain.Value.Bias, fromPair.Value.Bias, 1e-7);
+        }
+
+        [TestMethod]
+        public void AChunkWithoutQuantaUsesTheLevelsVikingXmlQuanta()
+        {
+            CrushInfo crush = CrushInfo.FromElement(XElement.Parse(LevelRule))!;
+
+            Assert.AreEqual(crush.TileTransform(16, new TileCrushChunk(0.8)), crush.TileTransform(16, new TileCrushChunk(0.8, Step: 9)),
+                "a step without an offset is not enough");
+            Assert.AreEqual((7.5, 1012.25 + 3.75), crush.TileCounts(16, new TileCrushChunk()));
         }
 
         [TestMethod]

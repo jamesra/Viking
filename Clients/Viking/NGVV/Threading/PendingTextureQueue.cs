@@ -382,7 +382,7 @@ namespace Viking
 
                     if (item.ReplacesShownTexture)
                     {
-                        if (texture != null && !(item.TileView?.TryReplaceTextureFromQueue(texture, item.Data.crushGain) ?? false))
+                        if (texture != null && !(item.TileView?.TryReplaceTextureFromQueue(texture, item.Data.crushChunk) ?? false))
                         {
                             texture.Dispose();
                             texture = null;
@@ -390,7 +390,7 @@ namespace Viking
                     }
                     else if (texture != null && item.TileView != null)
                     {
-                        item.TileView.SetTextureFromQueue(texture, item.Data.crushGain);
+                        item.TileView.SetTextureFromQueue(texture, item.Data.crushChunk);
                     }
                     item.Tcs.TrySetResult(texture);
                     texturesLoaded++;

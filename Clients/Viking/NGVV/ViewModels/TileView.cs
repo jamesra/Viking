@@ -118,17 +118,20 @@ namespace Viking.ViewModels
             }
         }
 
-        private double? _crushGain;
+        private TileCrushChunk? _crushChunk;
 
-        /// <summary>The gain of this tile's crushed PNG, or null when the file carried none. Applied by the shader, not to the pixels.</summary>
-        internal double? CrushGain => _crushGain;
+        /// <summary>
+        /// The <c>nornir_crush</c> chunk of this tile's PNG (gain and quanta), or null when the file carried none. Applied by the
+        /// shader (<see cref="CrushInfo.TileTransform"/>), not to the pixels.
+        /// </summary>
+        internal TileCrushChunk? CrushChunk => _crushChunk;
 
         /// <summary>
         /// Called from the main-thread texture queue pump to assign a newly created texture. Internal for use by PendingTextureQueue.
         /// </summary>
-        internal void SetTextureFromQueue(Texture2D tex, double? crushGain = null)
+        internal void SetTextureFromQueue(Texture2D tex, TileCrushChunk? crushChunk = null)
         {
-            _crushGain = crushGain;
+            _crushChunk = crushChunk;
             texture = tex;
             var previousCts = Interlocked.Exchange(ref TextureLoadCancellationTokenSource, null);
             previousCts?.Dispose();
@@ -142,12 +145,12 @@ namespace Viking.ViewModels
         /// (the tile was freed, disposed or found missing on the server meanwhile). The caller disposes a rejected texture.
         /// Unlike <see cref="SetTextureFromQueue"/> it leaves any load in progress alone.
         /// </summary>
-        internal bool TryReplaceTextureFromQueue(Texture2D tex, double? crushGain = null)
+        internal bool TryReplaceTextureFromQueue(Texture2D tex, TileCrushChunk? crushChunk = null)
         {
             if (tex is null || ServerTextureNotFound || !IsTextureUsable)
                 return false;
 
-            _crushGain = crushGain;
+            _crushChunk = crushChunk;
             texture = tex;
             return true;
         }
@@ -471,8 +474,8 @@ namespace Viking.ViewModels
             effect.Texture = currentTexture;
 
             // A crushed tile is turned into full-resolution codes in the shader: gain-corrected when it carries a gain, and mapped
-            // from its level's own quanta when the export gives levels their own. Every other tile is left alone.
-            effect.TileGain = crush is not null && crush.TileTransform(Downsample, _crushGain) is { } transform
+            // from the quanta its own chunk records (else its level's VikingXML quanta). Every other tile is left alone.
+            effect.TileGain = crush is not null && crush.TileTransform(Downsample, _crushChunk) is { } transform
                 ? transform
                 : (1f, 0f);
 
