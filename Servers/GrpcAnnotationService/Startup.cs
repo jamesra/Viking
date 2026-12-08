@@ -139,8 +139,9 @@ namespace gRPCAnnotationService
                     // see options.SetCacheEntryFlags to tune or disable it.
                     options.SaveToken = true;
 
-                    // Local DevTest Identity is HTTP-only. Set the introspection endpoint
-                    // explicitly so Duende does not require HTTPS discovery metadata.
+                    // With AllowHttpMetadata (a plain-HTTP issuer), set the introspection endpoint explicitly so
+                    // Duende does not require HTTPS discovery metadata. The DevTest Identity is HTTPS with a
+                    // self-signed certificate (docker-compose.test-identity.yml), so the test stack leaves it false.
                     var introspectionEndpoint = identityServer["IntrospectionEndpoint"];
                     if (string.IsNullOrWhiteSpace(introspectionEndpoint) &&
                         string.Equals(identityServer["AllowHttpMetadata"], "true", StringComparison.OrdinalIgnoreCase))
