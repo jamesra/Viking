@@ -45,7 +45,7 @@ namespace Viking.UI
                 return;
 
             string version = AboutBox.AssemblyVersion;
-            ChangelogWindow.Show(ChangelogPath, $"What's new in Viking {version}",
+            ChangelogWindow.Show(ChangelogPath, $"Viking Change Log: what's new in {version}",
                 $"Viking {version} is starting for the first time. The change log is always under Help > Change Log.");
         }
 

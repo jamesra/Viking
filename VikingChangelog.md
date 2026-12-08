@@ -55,7 +55,9 @@ Documentation/source/Client/versionhistory.rst.
 
 * **Error messages say what to do next.** Refused deletes, access denied, a missing volume address, a failed settings or bookmark import, an edit that leaves the aligned region and a review feed that could not load now each end with the next step. <!-- StructureDeletePrompt, ServerLoadErrors, LoginWindow.VolumeEndpointError, SectionViewerControl.ImportSettings, LocalBookmarks, LocationVolumeGeometry.Unmapped, ReviewChangeFeedBackfill. Docs RC, 2026-12-08. -->
 
-* **Go to ID explains its buttons.** Hover OK or Go in the Enter ID window: OK goes and closes it, Go (Enter) goes and keeps it open for the next ID. <!-- GoToActionForm.xaml tooltips. Docs RC, 2026-12-08. -->
+* **Go to ID explains its buttons.** Hover OK or Go in the Enter ID window: OK goes and closes it, Go (Enter) goes and keeps it open for the next ID. Enter Structure ID says it goes to the location nearest the point you last clicked. <!-- GoToActionForm.xaml tooltips and Hint. Docs RC, 2026-12-08. -->
+
+* **The help bar shows the section-step key as "=".** That is the key unshifted; a typed "+" is Shift+= and steps ten sections. The number pad's + also steps one. The startup change log is titled "Viking Change Log", as under Help. <!-- HelpEntry.LabelFor(Plus), ChangelogStartup. Docs RC, 2026-12-08. -->
 
 ## 1.2.158 — 2026-12-07 (release)
 

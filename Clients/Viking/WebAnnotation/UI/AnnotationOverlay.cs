@@ -2092,6 +2092,7 @@ break;
                 GoToStructureForm = new UI.Forms.GoToActionForm
                 {
                     Title = "Enter Structure ID",
+                    Hint = "Goes to the structure's location nearest the point you last clicked on this section.",
                     IsValidInput = (ID) => Store.Structures.GetObjectByID(ID, true) != null,
                     OnGo = GoToStructure
                 };
