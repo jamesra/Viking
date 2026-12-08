@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using VikingXNA;
-using VikingXNAGraphics;
+using VikingXNAGraphics;
 using Vector2 = Microsoft.Xna.Framework.Vector2;
 using Vector3 = Microsoft.Xna.Framework.Vector3;
 
@@ -145,13 +145,14 @@ namespace Viking.ViewModels
         {
             // Each point's number twice: above its control point and below its mapped point. (A "Control Points"/"Mapped
             // Points" legend used to be written into slots n and n+1, over point n/2's labels, at world (15,15) where nobody
-            // saw it; Docs RC, 2026-12-06.)
+            // saw it; Docs RC, 2026-12-06.) "C" and "M" name the set, so the two read apart without their position or the
+            // green/yellow mesh colour (Docs RC accessibility, 2026-12-08).
             LabelView[] labels = new LabelView[map_points.Length * 2];
 
             for (int i = 0; i < map_points.Length; i++)
             {
-                LabelView control_label = new(i.ToString(), map_points[i].ControlPoint, anchor: Anchor.TopCenter, scaleFontWithScene: true);
-                LabelView mapped_label = new(i.ToString(), map_points[i].MappedPoint, anchor: Anchor.BottomCenter, scaleFontWithScene: true);
+                LabelView control_label = new(ControlLabel(i), map_points[i].ControlPoint, anchor: Anchor.TopCenter, scaleFontWithScene: true);
+                LabelView mapped_label = new(MappedLabel(i), map_points[i].MappedPoint, anchor: Anchor.BottomCenter, scaleFontWithScene: true);
 
                 labels[i * 2] = control_label;
                 labels[(i * 2) + 1] = mapped_label;
@@ -159,6 +160,12 @@ namespace Viking.ViewModels
 
             return labels;
         }
+
+        /// <summary>The label of point <paramref name="i"/>'s control point (green mesh): "C12".</summary>
+        public static string ControlLabel(int i) => "C" + i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        /// <summary>The label of point <paramref name="i"/>'s mapped point (yellow mesh): "M12".</summary>
+        public static string MappedLabel(int i) => "M" + i.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
         public void DrawLabels(Viking.UI.Controls.SectionViewerControl _Parent, Scene scene) => LabelView.Draw(_Parent.spriteBatch, VikingXNAGraphics.Global.DefaultFont, scene, this.Labels);
 

@@ -35,7 +35,7 @@ Documentation/source/Client/versionhistory.rst.
 
 ## 1.2.159 — not yet released
 
-* **Cues that don't rely on colour.** An unmarked end shows **?** after its ID, as well as the orange ID. A missing section's number in the section column is struck through, as well as drawn in red. <!-- StructureLabelsBase.UnmarkedEndMark / IDRowText (circle, placed and open-curve labels); SectionNumberOverlayView._missingStrikes, a plain sprite pass after the digits. Docs RC accessibility pass, 2026-12-07. -->
+* **Cues that don't rely on colour.** An unmarked end shows **?** after its ID, as well as the orange ID. A missing section's number in the section column is struck through, as well as drawn in red. The triangulation view numbers its points **C**12 on the control (green) mesh and **M**12 on the mapped (yellow) mesh. <!-- TriangulationViewModel.ControlLabel/MappedLabel (2026-12-08); --> StructureLabelsBase.UnmarkedEndMark / IDRowText (circle, placed and open-curve labels); SectionNumberOverlayView._missingStrikes, a plain sprite pass after the digits. Docs RC accessibility pass, 2026-12-07. -->
 
 * **Links page in structure Properties.** Lists every link of the structure, with the structure at the other end and the direction, and deletes the ones you select. A link whose two structures share no section is drawn on none, so this is the only place in Viking to remove it. <!-- StructureLinksPage (review q001065, James, 2026-12-07); Delete is Store.StructureLinks.Remove + AnnotationOverlay.SaveStructureLinksWithMessageBoxOnError, as the line's Delete. -->
 
