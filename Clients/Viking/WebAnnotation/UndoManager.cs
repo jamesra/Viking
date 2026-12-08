@@ -141,7 +141,8 @@ namespace WebAnnotation
             restore(loc);
             if (ViewModel.StructureDeletePrompt.SaveFailure(Store.Locations.Save, () => Store.Locations.LastSaveFault) is Exception failure)
                 throw new UndoNotSavedException(failure);
-            Global.LastEditedAnnotationID = id;
+            // Global.LastEditedAnnotationID is left alone: only placing a location starts or continues an Enter chain, and
+            // the edits undone here (reshape, move, width, type) never set it (Docs RC, 2026-12-08).
             AnnotationOverlay.CurrentOverlay?.InvalidateParent();
         }
     }
