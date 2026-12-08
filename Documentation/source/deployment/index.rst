@@ -32,8 +32,8 @@ Before you start
 
 #. DNS: an A/CNAME record for every ``VIKING_HOSTNAME_*`` pointing at the **web** host's public
    address. Ask Pitt IT if the zone is theirs.
-#. Firewall on the web host: inbound 80 and 443 from anywhere, nothing else (Identity's issuer,
-   management site and WebApi are all served on 443). See `Ports and remote access <https://connectomes.pitt.edu/reference/ports-and-remote-access.html>`_.
+#. Firewall request for the web host: ask the deploy maintainers. Identity's issuer, management site
+   and WebApi are all served on 443. See `Ports and remote access <https://connectomes.pitt.edu/reference/ports-and-remote-access.html>`_.
 #. Accounts and tokens collected (Duende license, SQL logins, EAB key if using InCommon, SMTP):
    `Accounts and tokens <https://connectomes.pitt.edu/how-to/accounts-and-tokens.html>`_.
 #. Clone Viking on each Linux host and set ``VIKING_REPO_ROOT_HOST`` to it.

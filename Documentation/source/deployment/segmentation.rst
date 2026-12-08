@@ -235,7 +235,7 @@ What differs from the default setup:
 
 - The server listens on ``<IP>:443`` itself; nothing is published on the host, and the demo page stays
   on the container's loopback.
-- macvlan traffic bypasses the host firewall (ufw and the ``DOCKER-USER`` chain); filter on the network.
+- Ask the deploy maintainers for the firewall request for the container's IP.
 - The host cannot reach the container's IP. Test from another machine, e.g.
   ``openssl s_client -connect <IP>:443 -servername segmentation.<domain>``.
 - ``segmentation-server`` uses ``segmentation-net``'s network. If ``segmentation-net`` is restarted on its
