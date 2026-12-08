@@ -523,6 +523,9 @@ namespace WebAnnotation.ViewModel
             Global.Export.OpenNetwork(ParentID.Value, hops);
         }
 
+        /// <summary>Saves the location store for Change Shape; tests replace it.</summary>
+        internal static Func<bool> SaveShapeChange = AnnotationOverlay.SaveLocationsWithMessageBoxOnError;
+
         protected void ContextMenu_ConvertShape(object sender, EventArgs e)
         {
             ToolStripMenuItem? item = sender as ToolStripMenuItem;
@@ -539,10 +542,28 @@ namespace WebAnnotation.ViewModel
 
                         Geometry.Vector2 mosaicCenter = this.modelObj.Position;
                         double mosaicRadius = this.modelObj.Radius;
+                        Microsoft.SqlServer.Types.SqlGeometry oldShape = this.modelObj.MosaicShape;
                         Viking.AnnotationServiceTypes.Interfaces.LocationType oldType = this.modelObj.TypeCode;
                         this.modelObj.TypeCode = Viking.AnnotationServiceTypes.Interfaces.LocationType.CIRCLE;
                         if (!LocationActions.UpdateCircleLocationFromMosaicNoSaveCallback(this.modelObj, transform, mosaicCenter, mosaicRadius))
+                        {
                             this.modelObj.TypeCode = oldType;
+                            LocationActions.ShowUnmappedEdit(Viking.UI.State.ViewerForm, "The circle could not be mapped onto the volume.", "Could not change shape");
+                            break;
+                        }
+
+                        // Saved at once and undoable, as every other shape change is.
+                        if (SaveShapeChange())
+                        {
+                            if (oldShape is not null)
+                                UndoManager.PushLocationShape("Convert to Circle", this.modelObj, transform, oldShape, oldType);
+                        }
+                        else
+                        {
+                            this.modelObj.TypeCode = oldType;
+                            if (oldShape is not null)
+                                this.modelObj.SetShapeFromGeometryInSection(transform, oldShape);
+                        }
                     }
                     break;
             }
@@ -676,7 +697,7 @@ namespace WebAnnotation.ViewModel
                     return;
                 }
 
-                UpdateLocationShapeFromVolumePolygon(new Polygon(volumeRing));
+                UpdateLocationShapeFromVolumePolygon(new Polygon(volumeRing), "Convert to Polygon");
             }
             catch (Exception ex)
             {
@@ -734,7 +755,7 @@ namespace WebAnnotation.ViewModel
 
                 void callback(Polygon outputPolygon)
                 {
-                    UpdateLocationShapeFromVolumePolygon(outputPolygon);
+                    UpdateLocationShapeFromVolumePolygon(outputPolygon, "Segment to Polygon");
                 }
 
                 var channelManager = ServiceLocator.GetRequiredService<IGrpcChannelManager>();
@@ -883,7 +904,7 @@ namespace WebAnnotation.ViewModel
                 // The bitmap itself is the foreground mask, painted onto the canvas and segmented at once.
                 var channelManager = ServiceLocator.GetRequiredService<IGrpcChannelManager>();
                 parent.CurrentCommand = new SegmentationPaintCommand(
-                    parent, UpdateLocationShapeFromVolumePolygon, channelManager, seedMask: edited,
+                    parent, polygon => UpdateLocationShapeFromVolumePolygon(polygon, "Resegment"), channelManager, seedMask: edited,
                     pendingPreview: new ResegmentPendingView(edited, originalRings));
             }
             catch (Exception ex)
@@ -910,12 +931,13 @@ namespace WebAnnotation.ViewModel
         }
 
         /// <summary>
-        /// Update the location's shape from the segmented polygon and save
+        /// Update the location's shape from the segmented polygon and save: clipped against other cells and undoable as
+        /// <paramref name="undoDescription"/>.
         /// </summary>
-        private void UpdateLocationShapeFromVolumePolygon(Polygon volume_poly)
+        private void UpdateLocationShapeFromVolumePolygon(Polygon volume_poly, string undoDescription)
         {
             Viking.UI.Controls.SectionViewerControl parent = AnnotationOverlay.CurrentOverlay.Parent;
-            if (LocationShapeUpdate.ApplyVolumePolygon(modelObj, volume_poly, parent))
+            if (LocationShapeUpdate.ApplyVolumePolygon(modelObj, volume_poly, parent, undoDescription: undoDescription))
             {
                 // An accepted manual polygon merges into overlapping annotations of the same structure, as auto-segmentation accept does.
                 WebAnnotation.UI.AutoPolygonize.SameStructureMerge.MergeOverlappingSiblings(modelObj, parent);

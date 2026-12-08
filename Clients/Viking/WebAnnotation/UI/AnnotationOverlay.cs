@@ -2661,13 +2661,24 @@ break;
                     worldPos,
                     new ResizeCircleCommand.OnCommandSuccess((double radius) => {
 
+                                    if (SaveToStore)
+                                    {
+                                        // An existing location reshaped by the circle key: one undoable edit.
+                                        SaveReshape(Parent, newLocation, LocationType.CIRCLE, Parent.Volume.GetSectionToVolumeTransform(Parent.Section.Number), transform =>
+                                        {
+                                            if (!LocationActions.UpdateCircleLocationNoSaveCallback(newLocation, transform, worldPos, radius, out string failure))
+                                                return failure ?? "The circle could not be mapped into the section.";
+                                            newLocation.Width = null;
+                                            return null;
+                                        });
+                                        return;
+                                    }
+
                                     newLocation.TypeCode = LocationType.CIRCLE;
                                     // The user sized the circle in volume space; the mosaic circle is mapped from it.
                                     LocationActions.UpdateCircleLocationCallback(Parent, newLocation,
                                         Parent.Volume.GetSectionToVolumeTransform(Parent.Section.Number), worldPos, radius);
-                                    newLocation.Width = null;
-
-                                    if(SaveToStore) { SaveLocationsWithMessageBoxOnError(); } })});
+                                    newLocation.Width = null; })});
         }
 
         /// <summary>
@@ -2685,15 +2696,13 @@ break;
                 Parent.CommandQueue.EnqueueCommand(typeof(PlaceOpenCurveWithPenCommand), new object[] { Parent, typecolor, origin,  LineWidth,
                                                             new ControlPointCommandBase.OnCommandSuccess((object sender, Geometry.Vector2[] points) => {
                                                                     PlaceOpenCurveWithPenCommand cmd = (PlaceOpenCurveWithPenCommand)sender;
-                                                                    newLocation.TypeCode = typecode;
-                                                                    PlaceFromVolume(Parent, newLocation, cmd.PenInput.SimplifiedPath, LineWidth, SaveToStore); }) });
+                                                                    PlaceFromVolume(Parent, newLocation, typecode, cmd.PenInput.SimplifiedPath, LineWidth, SaveToStore); }) });
             }
             else
             {
                 Parent.CommandQueue.EnqueueCommand(typeof(PlaceOpenCurveCommand), new object[] { Parent, typecolor, origin,  LineWidth,
                                                             new ControlPointCommandBase.OnCommandSuccess((object sender, Geometry.Vector2[] points) => {
-                                                                    newLocation.TypeCode = typecode;
-                                                                    PlaceFromVolume(Parent, newLocation, points, LineWidth, SaveToStore); }) });
+                                                                    PlaceFromVolume(Parent, newLocation, typecode, points, LineWidth, SaveToStore); }) });
             }
         }
 
@@ -2711,15 +2720,13 @@ break;
             {
                 Parent.CommandQueue.EnqueueCommand(typeof(PlaceClosedCurveWithPenCommand), new object[] { Parent, typecolor, origin, LineWidth,
                                                             new ControlPointCommandBase.OnCommandSuccess((object sender, Geometry.Vector2[] points) => {
-                                                                    newLocation.TypeCode = typecode;
-                                                                    PlaceFromVolume(Parent, newLocation, points, LineWidth, SaveToStore); }) });
+                                                                    PlaceFromVolume(Parent, newLocation, typecode, points, LineWidth, SaveToStore); }) });
             }
             else
             {
                 Parent.CommandQueue.EnqueueCommand(typeof(PlaceClosedCurveCommand), new object[] { Parent, typecolor, origin, LineWidth,
                                                             new ControlPointCommandBase.OnCommandSuccess((object sender, Geometry.Vector2[] points) => {
-                                                                    newLocation.TypeCode = typecode;
-                                                                    PlaceFromVolume(Parent, newLocation, points, LineWidth, SaveToStore); }) });
+                                                                    PlaceFromVolume(Parent, newLocation, typecode, points, LineWidth, SaveToStore); }) });
             }
 
         }
@@ -2738,8 +2745,7 @@ break;
             {
                 Parent.CommandQueue.EnqueueCommand(typeof(PlaceClosedCurveWithPenCommand), new object[] { Parent, typecolor, origin, LineWidth,
                                                             new ControlPointCommandBase.OnCommandSuccess((object sender, Geometry.Vector2[] points) => {
-                                                                    newLocation.TypeCode = typecode;
-                                                                    PlaceFromVolume(Parent, newLocation, points, null, SaveToStore); }) });
+                                                                    PlaceFromVolume(Parent, newLocation, typecode, points, null, SaveToStore); }) });
             }
             else
             {
@@ -2747,8 +2753,7 @@ break;
 
                 Parent.CommandQueue.EnqueueCommand(typeof(PlaceClosedCurveCommand), new object[] { Parent, typecolor, origin, LineWidth,
                                                             new ControlPointCommandBase.OnCommandSuccess((object sender, Geometry.Vector2[] points) => {
-                                                                    newLocation.TypeCode = typecode;
-                                                                    PlaceFromVolume(Parent, newLocation, points, null, SaveToStore); }) });
+                                                                    PlaceFromVolume(Parent, newLocation, typecode, points, null, SaveToStore); }) });
             }
         }
 
@@ -2759,8 +2764,27 @@ break;
         /// and the rest of the placement (structure creation, linking) is dropped from the command queue.
         /// </summary>
         /// <param name="volumeWidth">The width the placement command drew, in volume units; null for shapes without one.</param>
-        private static void PlaceFromVolume(Viking.UI.Controls.SectionViewerControl Parent, LocationObj newLocation, Geometry.Vector2[] points, double? volumeWidth, bool saveToStore)
+        /// <param name="saveToStore">True when an existing location is reshaped (the shape keys): see <see cref="SaveReshape"/>.</param>
+        private static void PlaceFromVolume(Viking.UI.Controls.SectionViewerControl Parent, LocationObj newLocation, LocationType typecode, Geometry.Vector2[] points, double? volumeWidth, bool saveToStore)
         {
+            if (saveToStore)
+            {
+                SaveReshape(Parent, newLocation, typecode, Parent.Section.ActiveSectionToVolumeTransform, transform =>
+                {
+                    try
+                    {
+                        newLocation.SetShapeFromPointsInVolume(transform, points, null, volumeWidth);
+                        return null;
+                    }
+                    catch (ArgumentException e)
+                    {
+                        return e.Message;
+                    }
+                });
+                return;
+            }
+
+            newLocation.TypeCode = typecode;
             try
             {
                 newLocation.SetShapeFromPointsInVolume(Parent.Section.ActiveSectionToVolumeTransform, points, null, volumeWidth);
@@ -2771,9 +2795,44 @@ break;
                 LocationActions.ShowUnmappedEdit(Parent, e.Message, "Could not place annotation");
                 return;
             }
+        }
 
-            if (saveToStore)
-                SaveLocationsWithMessageBoxOnError();
+        /// <summary>
+        /// Reshapes a saved location into <paramref name="newType"/> (the shape keys) as one undoable edit: <paramref name="apply"/>
+        /// sets the new shape and returns null, or returns why it could not (the location then keeps its type and shape and the user
+        /// is told). An outline is clipped against other cells (<see cref="OutlineOverlapClip.ClipBeforeSave"/>) and merged into
+        /// overlapping outlines of its own structure, as Segment to Polygon is; a failed save puts the old shape back.
+        /// </summary>
+        internal static void SaveReshape(Viking.UI.Controls.SectionViewerControl Parent, LocationObj location, LocationType newType,
+            Viking.VolumeModel.IVolumeToSectionTransform transform, Func<Viking.VolumeModel.IVolumeToSectionTransform, string?> apply)
+        {
+            Microsoft.SqlServer.Types.SqlGeometry oldShape = location.MosaicShape;
+            LocationType oldType = location.TypeCode;
+            location.TypeCode = newType;
+            string? failure = apply(transform);
+            if (failure is not null)
+            {
+                location.TypeCode = oldType;
+                LocationActions.ShowUnmappedEdit(Parent, failure, "Could not change shape");
+                return;
+            }
+
+            if (!WebAnnotation.UI.AutoPolygonize.OutlineOverlapClip.ClipBeforeSave(location, transform, oldShape, oldType, Parent))
+                return;
+
+            if (!SaveLocationsWithMessageBoxOnError())
+            {
+                location.TypeCode = oldType;
+                if (oldShape is not null)
+                    location.SetShapeFromGeometryInSection(transform, oldShape);
+                return;
+            }
+
+            if (oldShape is not null)
+                UndoManager.PushLocationShape("Change Shape", location, transform, oldShape, oldType);
+
+            if (newType is LocationType.POLYGON or LocationType.CURVEPOLYGON)
+                WebAnnotation.UI.AutoPolygonize.SameStructureMerge.MergeOverlappingSiblings(location, Parent);
         }
 
 

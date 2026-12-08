@@ -41,6 +41,8 @@ Documentation/source/Client/versionhistory.rst.
 
 * **Outline editing explains itself.** With Pen Mode off, the help for an outline now matches what a drag does: near the middle it moves the outline, elsewhere inside it starts a link, on a control point it moves the point, and Shift+drag moves it from anywhere inside. Moving an outline to where the section has no registration now says why it was not saved. When an edge you drag stops short of a neighbouring cell, a status line says which cell cut it back. <!-- LocationPolygonView.Help (non-pen) per GetMouseClickActionForPositionOnAnnotationWithoutPen; TranslatePolygonCommand.Execute -> LocationActions.ShowUnmappedEdit; OutlineOverlapClip.ShowStatus on ClipDecision.SaveClipped. Docs RC, 2026-12-07. -->
 
+* **Shape changes save at once and can be undone.** Change Shape > Circle now saves straight away; before, the change reached the server only with your next saved edit. Ctrl+Z undoes Change Shape > Circle, Convert to Polygon, Segment to Polygon, Resegment and the shape keys. Like outlines drawn with the pen, the outlines these make are cut back where they would overlap another cell, and the shape keys merge a new outline into overlapping outlines of the same structure. <!-- Location_ViewModelBase.ContextMenu_ConvertShape (SaveShapeChange + "Convert to Circle" undo); LocationShapeUpdate.ApplyVolumePolygon(undoDescription:) clips via OutlineOverlapClip.ClipBeforeSave and pushes undo; AnnotationOverlay.SaveReshape for the shape keys (clip, undo "Change Shape", SameStructureMerge). Docs RC, 2026-12-07. -->
+
 ## 1.2.158 — 2026-12-07 (release)
 
 What changes how you trace, view and share since 1.2.152, grouped by what you are doing.

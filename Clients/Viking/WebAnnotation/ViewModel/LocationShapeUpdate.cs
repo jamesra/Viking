@@ -28,12 +28,16 @@ namespace WebAnnotation.ViewModel
         /// the section transform, and saves. Boolean carve/union output is often vertex-dense;
         /// this is the choke point that keeps the database ring at CreatedShapeSimplify size.
         /// </summary>
-        /// <returns>False when the location, polygon, or section is missing, a point cannot be mapped, or save throws.</returns>
+        /// <param name="undoDescription">For a user's edit of one location (Convert to Polygon, Segment to Polygon, Resegment): the
+        /// outline is clipped against other cells (<see cref="OutlineOverlapClip.ClipBeforeSave"/>) and a saved edit becomes a
+        /// Ctrl+Z step with this name. Null for proposals and merges, which are clipped before they get here.</param>
+        /// <returns>False when the location, polygon, or section is missing, a point cannot be mapped, the clip refuses, or save throws.</returns>
         public static bool ApplyVolumePolygon(
             LocationObj modelObj,
             Polygon volumePolygon,
             SectionViewerControl parent,
-            IReadOnlyList<Vector2>? mustContain = null)
+            IReadOnlyList<Vector2>? mustContain = null,
+            string? undoDescription = null)
         {
             if (modelObj is null || volumePolygon is null || parent?.Section is null)
                 return false;
@@ -48,6 +52,10 @@ namespace WebAnnotation.ViewModel
                     parent.Section.ActiveSectionToVolumeTransform,
                     parent.Downsample,
                     mustContain);
+                if (undoDescription is not null
+                    && !OutlineOverlapClip.ClipBeforeSave(modelObj, parent.Section.ActiveSectionToVolumeTransform, oldShape, oldType, parent))
+                    return false;
+
                 if (!AnnotationOverlay.SaveLocationsWithMessageBoxOnError())
                 {
                     // The store returns false (it does not throw); put the shape back so the screen shows what the server has.
@@ -56,6 +64,9 @@ namespace WebAnnotation.ViewModel
                         modelObj.SetShapeFromGeometryInSection(parent.Section.ActiveSectionToVolumeTransform, oldShape);
                     return false;
                 }
+
+                if (undoDescription is not null && oldShape is not null)
+                    UndoManager.PushLocationShape(undoDescription, modelObj, parent.Section.ActiveSectionToVolumeTransform, oldShape, oldType);
 
                 // In-place shape updates do not raise Location CollectionChanged Add/Replace.
                 ReviewChangeFeedIngress.PushUpsert(modelObj);

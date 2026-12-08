@@ -212,6 +212,8 @@ namespace WebAnnotationTests.Commands
                 @"UI\Actions\ChangeTypeAction.cs",
                 @"UI\Actions\CreateStructureAction.cs",
                 @"UI\Actions\CreateNewLinkedLocation.cs",
+                @"UI\AnnotationOverlay.cs",              // shape keys (SaveReshape)
+                @"ViewModel\LocationShapeUpdate.cs",     // Convert/Segment to Polygon, Resegment (undoDescription set)
             })
             {
                 StringAssert.Contains(File.ReadAllText(SourceFile(file)), "OutlineOverlapClip.ClipBeforeSave(", file);
@@ -219,6 +221,10 @@ namespace WebAnnotationTests.Commands
 
             string actions = File.ReadAllText(SourceFile(@"View\LocationActions.cs"));
             StringAssert.Contains(actions, "wholeOutlineMove: true", "the polygon move asks first");
+
+            string viewModel = File.ReadAllText(SourceFile(@"ViewModel\Location_ViewModelBase.cs"));
+            StringAssert.Contains(viewModel, "ApplyVolumePolygon(modelObj, volume_poly, parent, undoDescription: undoDescription)",
+                "the context-menu polygon conversions clip and record an undo step");
         }
 
         private static string SourceFile(string name, [CallerFilePath] string thisSourceFile = "") =>
