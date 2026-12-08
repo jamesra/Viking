@@ -115,7 +115,9 @@
                 # IDENTITY_SERVER_API_SECRET (introspection as API resource Viking.Annotation). Copy it into
                 # the host secrets.env before `secrets new viking-annotation`, which would otherwise generate
                 # a random value Identity does not know.
-                'IdentityServer__ClientId', 'VIKING_ANNOTATION_CLIENT_SECRET'
+                'IdentityServer__ClientId', 'VIKING_ANNOTATION_CLIENT_SECRET',
+                # The server does not start without it (VolumeRightsAuthorization).
+                'IdentityServer__AnnotationServerName'
             )
             Example      = 'deploy/examples/example.viking-annotation.run.env'
             Secrets      = @()
