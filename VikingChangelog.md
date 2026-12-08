@@ -65,6 +65,8 @@ Documentation/source/Client/versionhistory.rst.
 
 * **A segmentation service error shows its reason.** When the Seg chip turns to Error, the status text says why and how to change or clear the service. <!-- SegmentationServiceHealth.ShowNewErrorInStatus. Docs RC, 2026-12-08. -->
 
+* **Menus show their state.** Volume → Transform ticks None when no transform is on. Measurement → Show Scale Bar has a check mark. Section → Contrast says it needs a quantized channel when it is greyed out. In the Structure Types tab, hovering the eye says that a click hides or shows the type and the types under it. The bookmark folder menus both say New Folder, and deleting a folder that holds bookmarks asks first. <!-- menuVolume_DropDownOpening; MenuItemAttribute.CheckedBy (ExtensionManager); menuSection_DropDownOpening; StructureTypesTree.Tree_MouseMove; FolderUIObj.OnDeleteClick/DeleteConfirmation. Docs RC, 2026-12-08. -->
+
 ## 1.2.158 — 2026-12-07 (release)
 
 What changes how you trace, view and share since 1.2.152, grouped by what you are doing.

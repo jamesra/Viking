@@ -3449,7 +3449,7 @@ namespace Viking.UI.Controls
 
             if (CurrentCrushInfo() is not { IsSupported: true } crush)
             {
-                MessageBox.Show(this, "The channel on screen is not a crushed channel that Viking can adjust.", "Contrast", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, "The channel on screen is not a quantized channel that Viking can adjust. Pick a quantized channel under Section → Channel, then try again.", "Contrast", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
@@ -3465,7 +3465,10 @@ namespace Viking.UI.Controls
             menuSectionUseSpecific.Checked = State.UseSectionSpecificTransform;
             menuSectionShowMesh.Checked = State.ShowStosMesh;
             menuSectionShowTileMesh.Checked = State.ShowTileMesh;
-            menuSectionContrast.Enabled = CurrentCrushInfo() is { IsSupported: true };
+            // A greyed-out item says why (Docs RC); a dropdown does not show tooltips for disabled items reliably.
+            bool canAdjustContrast = CurrentCrushInfo() is { IsSupported: true };
+            menuSectionContrast.Enabled = canAdjustContrast;
+            menuSectionContrast.Text = canAdjustContrast ? "Contrast..." : "Contrast (needs a quantized channel)";
 
             if (State.volume is null)
                 return;
@@ -3782,7 +3785,10 @@ namespace Viking.UI.Controls
         {
             menuVolumeTransforms.DropDownItems.Clear();
 
-            ToolStripMenuItem menuNoneItem = new("None", null, OnVolumeTransformClicked);
+            ToolStripMenuItem menuNoneItem = new("None", null, OnVolumeTransformClicked)
+            {
+                Checked = string.IsNullOrEmpty(Volume.ActiveVolumeTransform)
+            };
             menuVolumeTransforms.DropDownItems.Add(menuNoneItem);
 
             foreach (string VolumeTransform in Viking.UI.State.volume.TransformNames)

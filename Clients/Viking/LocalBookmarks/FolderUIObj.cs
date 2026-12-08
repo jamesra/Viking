@@ -143,7 +143,7 @@ namespace LocalBookmarks
                 PlaceBookmarkMenu.Click += OnPlaceBookmark;
                 menu.Items.Insert(0, PlaceBookmarkMenu);
 
-                ToolStripMenuItem NewFolderMenu = new("New Folder...");
+                ToolStripMenuItem NewFolderMenu = new("New Folder");
                 NewFolderMenu.Click += OnNewFolder;
                 menu.Items.Insert(1, NewFolderMenu);
 
@@ -174,7 +174,7 @@ namespace LocalBookmarks
             PlaceBookmarkMenu.Click += OnPlaceBookmark;
             menu.Items.Add(PlaceBookmarkMenu);
 
-            ToolStripMenuItem NewFolderMenu = new("New Folder...");
+            ToolStripMenuItem NewFolderMenu = new("New Folder");
             NewFolderMenu.Click += OnNewFolder;
             menu.Items.Add(NewFolderMenu);
 
@@ -385,6 +385,51 @@ namespace LocalBookmarks
             Parent.RemoveChild(this);
             CallAfterDelete();
             Global.SaveOwningDocument(Parent);
+        }
+
+        /// <summary>
+        /// A folder with contents asks first: the delete takes every bookmark and folder inside it, and Undo (Bookmarks menu)
+        /// restores only the local bookmark file, one change back (Docs RC).
+        /// </summary>
+        protected override void OnDeleteClick(object sender, EventArgs e)
+        {
+            if (!IsDocumentRoot && DeleteConfirmation() is string question
+                && MessageBox.Show(question, "Delete Folder", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                return;
+
+            base.OnDeleteClick(sender, e);
+        }
+
+        /// <summary>The question to ask before deleting this folder, or null when it is empty.</summary>
+        internal string? DeleteConfirmation()
+        {
+            (int bookmarks, int folders) = CountContents(this);
+            if (bookmarks == 0 && folders == 0)
+                return null;
+
+            string contents = (bookmarks, folders) switch
+            {
+                (_, 0) => Plural(bookmarks, "bookmark"),
+                (0, _) => Plural(folders, "folder"),
+                _ => $"{Plural(bookmarks, "bookmark")} and {Plural(folders, "folder")}",
+            };
+            return $"Delete the folder \"{Name}\" and the {contents} in it?\n\nUndo Bookmark Change on the Bookmarks menu restores the last change to your local bookmarks.";
+
+            static string Plural(int n, string noun) => n == 1 ? $"1 {noun}" : $"{n} {noun}s";
+        }
+
+        private static (int Bookmarks, int Folders) CountContents(FolderUIObj folder)
+        {
+            int bookmarks = folder.Bookmarks.Count();
+            int folders = folder.Folders.Count();
+            foreach (FolderUIObj child in folder.Folders)
+            {
+                (int b, int f) = CountContents(child);
+                bookmarks += b;
+                folders += f;
+            }
+
+            return (bookmarks, folders);
         }
 
         public override Type[] AssignableParentTypes => IsDocumentRoot ? [] : [typeof(FolderUIObj)];

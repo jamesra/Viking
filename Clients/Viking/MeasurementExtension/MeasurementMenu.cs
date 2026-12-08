@@ -24,7 +24,9 @@ namespace MeasurementExtension
             }
         }
 
-        [Viking.Common.MenuItem("Show Scale Bar")]
+        private static bool ScaleBarShown => Measurement.Properties.Settings.Default.ShowScaleBar;
+
+        [Viking.Common.MenuItem("Show Scale Bar", CheckedBy = nameof(ScaleBarShown))]
         public static void OnMenuShowScaleBar(object sender, EventArgs e)
         {
             Debug.Print("Show Scale Bar");

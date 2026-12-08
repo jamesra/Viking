@@ -21,6 +21,8 @@ namespace WebAnnotation.UI
 
             Tree.DrawMode = TreeViewDrawMode.OwnerDrawText;
             Tree.DrawNode += Tree_DrawNode;
+            Tree.MouseMove += Tree_MouseMove;
+            Tree.MouseLeave += (_, _) => SetEyeToolTip(null);
 
             Store.StructureTypes.OnCollectionChanged += OnStructureTypeCollectionChanged;
         }
@@ -265,6 +267,35 @@ namespace WebAnnotation.UI
             Tree.Invalidate();
             AnnotationOverlay.CurrentOverlay?.InvalidateParent();
             return true;
+        }
+
+        private readonly ToolTip EyeToolTip = new();
+        private string? EyeToolTipText;
+
+        internal const string EyeHideTip = "Hide this type and the types under it";
+        internal const string EyeShowTip = "Show this type and the types under it";
+
+        /// <summary>Names what a click in the eye column does, so a click there is not a surprise (Docs RC).</summary>
+        private void Tree_MouseMove(object sender, MouseEventArgs e)
+        {
+            string? tip = null;
+            if (e.X >= Tree.ClientSize.Width - EyeColumnWidth && NodeAtRow(e.Y)?.Tag is StructureType type)
+            {
+                tip = HiddenStructureTypeSet.Current.StateOf(type.ID, ChildTypeIds) == StructureTypeEyeState.Hidden
+                    ? EyeShowTip
+                    : EyeHideTip;
+            }
+
+            SetEyeToolTip(tip);
+        }
+
+        private void SetEyeToolTip(string? tip)
+        {
+            if (tip == EyeToolTipText)
+                return;
+
+            EyeToolTipText = tip;
+            EyeToolTip.SetToolTip(Tree, tip ?? string.Empty);
         }
 
         private void Tree_MouseDown(object sender, MouseEventArgs e)
