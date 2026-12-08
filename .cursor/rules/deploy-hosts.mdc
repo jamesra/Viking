@@ -6,8 +6,13 @@ alwaysApply: false
 
 # Deploy hosts
 
-- **web = HypV1** (Ubuntu): viking-proxy, viking-certs, viking-identity, viking-annotation, viking-corrections,
-  viking-docs (joins the proxy network).
+- **web = HypV1** (Ubuntu). Live (checked 2026-12-07): viking-proxy, viking-certs, viking-docs (joins the proxy
+  network) and viking-identity against an empty throwaway database (for the Pitt network scan; clients use
+  identity.codepharm.net on the workstation), plus an nginx stand-in for the load balancer's health checks (until at
+  least 2026-12-12). host.env `NORNIR_DOCKER_HOST_STACKS` lists only viking-proxy and viking-certs; the others are
+  started by hand (`stack <name> up`). The proxy routes annotation, corrections and websvc to `127.0.0.1:9` (refused).
+  Planned there (connectomes-deploy web preset), not deployed: viking-annotation, viking-corrections, a production
+  viking-identity.
   The proxy sits on public VLAN 1811 (connectomes-deploy `docs/proxy-public-vlan.md`).
 - **compute = opr-marc-build2** (Ubuntu, GPU): viking-segmentation (Sam2Trainer), nornir-build,
   nornir-dashboard, viking-certs (`TLS_MODE=manual`, the web host's certificate).
