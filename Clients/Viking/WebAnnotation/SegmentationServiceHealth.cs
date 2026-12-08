@@ -28,8 +28,23 @@ namespace WebAnnotation
         {
             ServiceErrorTracker tracker = new();
             tracker.Changed += AnnotationStatusChips.Refresh;
+            tracker.Changed += ShowNewErrorInStatus;
             return tracker;
         }
+
+        /// <summary>
+        /// Puts a new error's reason in the status text, so the user need not hover the "Seg Error" chip to learn it (Docs RC).
+        /// Changed fires only when the message changes, so a repeating failure is shown once.
+        /// </summary>
+        private static void ShowNewErrorInStatus()
+        {
+            string? error = Tracker.LastError;
+            if (error is not null)
+                AnnotationOverlay.CurrentOverlay?.Parent?.ShowTransientStatus(StatusMessage(error), 12000);
+        }
+
+        internal static string StatusMessage(string error) =>
+            $"Segmentation service error: {error.TrimEnd('.')}. Click Seg in the status bar to change or clear the service.";
 
         /// <summary>The server answered a call; clears any error.</summary>
         public static void ReportSuccess() => Tracker.ReportSuccess();

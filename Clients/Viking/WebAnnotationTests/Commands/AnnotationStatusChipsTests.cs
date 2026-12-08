@@ -54,6 +54,13 @@ namespace WebAnnotationTests.Commands
         }
 
         [TestMethod]
+        public void SegmentationErrorStatusGivesTheReasonAndTheNextStep()
+        {
+            Assert.AreEqual("Segmentation service error: server down. Click Seg in the status bar to change or clear the service.",
+                global::WebAnnotation.SegmentationServiceHealth.StatusMessage("server down."));
+        }
+
+        [TestMethod]
         public void OnlyServerFailuresCountAsSegmentationErrors()
         {
             Assert.IsTrue(global::WebAnnotation.SegmentationServiceHealth.IsServiceFailure(new Grpc.Core.RpcException(new Grpc.Core.Status(Grpc.Core.StatusCode.Unavailable, "down"))));

@@ -331,7 +331,7 @@ namespace WebAnnotation
             {
                 MessageBox.Show(
                     $"Location ID {locId} could not be loaded in volume {volumeLabel} because the annotation service denied access.\n\nThe ID may still exist. This is not a missing location.",
-                    "Goto Location",
+                    "Go to Location ID",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Warning);
                 return;
@@ -339,7 +339,7 @@ namespace WebAnnotation
 
             MessageBox.Show(
                 $"Location ID {locId} was not found in volume {volumeLabel}.\n\nStructure and Location IDs are numbered per volume.",
-                "Goto Location",
+                "Go to Location ID",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);
         }
@@ -1732,8 +1732,8 @@ break;
                 "Tab: Place a new structure with segmentation",
                 "F5 Key: Reload section annotations",
                 "Back Key: Return to the last placed location",
-                "F12: Open goto location ID dialog",
-                "F11: Open goto structure ID dialog",
+                "F12: Open Go to Location ID",
+                "F11: Open Go to Structure ID",
                 "SHIFT + F8: Send the circles in view to auto-polygonize again",
                 "Numpad * or SHIFT + 8: Toggle Pen Mode",
                 "DEL: Hide the auto-segmentation ring, annotation or link under the mouse for a while (time is in Annotation Preferences) to reach one beneath it; it fades back in",

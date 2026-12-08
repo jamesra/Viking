@@ -75,7 +75,7 @@
             this.f.Name = "f";
             this.f.Size = new System.Drawing.Size(75, 23);
             this.f.TabIndex = 6;
-            this.f.Text = "Go!";
+            this.f.Text = "Go";
             this.f.UseVisualStyleBackColor = true;
             this.f.KeyDown += new System.Windows.Forms.KeyEventHandler(this.GoToLocationForm_KeyDown);
             // 
@@ -160,7 +160,7 @@
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedDialog;
             this.Icon = ((System.Drawing.Icon)(resources.GetObject("$this.Icon")));
             this.Name = "GoToLocationForm";
-            this.Text = "Go to location";
+            this.Text = "Go to X, Y, Z";
             this.KeyDown += new System.Windows.Forms.KeyEventHandler(this.GoToLocationForm_KeyDown);
             this.ResumeLayout(false);
             this.PerformLayout();

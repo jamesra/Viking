@@ -216,7 +216,7 @@ namespace Viking.UI.Controls
             // 
             this.menuGoToLocation.Name = "menuGoToLocation";
             this.menuGoToLocation.Size = new System.Drawing.Size(191, 22);
-            this.menuGoToLocation.Text = "Go To Location";
+            this.menuGoToLocation.Text = "Go to X, Y, Z";
             this.menuGoToLocation.Click += new System.EventHandler(this.menuGoToLocation_Click);
             // 
             // menuCaptureScreen

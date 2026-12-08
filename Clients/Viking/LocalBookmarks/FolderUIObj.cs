@@ -158,7 +158,7 @@ namespace LocalBookmarks
                 ExportXMLMenu.Click += OnExportXML;
                 ExportMenu.DropDownItems.Add(ExportXMLMenu);
 
-                ToolStripMenuItem ImportMenu = new("Import into folder...");
+                ToolStripMenuItem ImportMenu = new("Import Bookmark File into This Folder...");
                 ImportMenu.Click += OnImportXML;
                 menu.Items.Insert(3, ImportMenu);
 
@@ -189,7 +189,7 @@ namespace LocalBookmarks
             ExportXMLMenu.Click += OnExportThisDocument;
             ExportMenu.DropDownItems.Add(ExportXMLMenu);
 
-            ToolStripMenuItem OpenFileMenu = new("Open File...");
+            ToolStripMenuItem OpenFileMenu = new("Open Bookmark File as a Separate List...");
             OpenFileMenu.Click += (_, _) => Global.PromptAndLoadExtraDocuments();
             menu.Items.Add(OpenFileMenu);
 
