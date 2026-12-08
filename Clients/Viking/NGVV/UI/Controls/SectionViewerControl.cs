@@ -3310,6 +3310,26 @@ namespace Viking.UI.Controls
             base.OnKeyPress(e);
         }
 
+        /// <summary>The mouse events the clip recorder sends (<see cref="SendMouseForRecording"/>).</summary>
+        public enum RecordedMouseEvent { Move, Down, Up, Click, DoubleClick, Wheel }
+
+        /// <summary>
+        /// The clip recorder's mouse steps: raises the event as Windows would, so the viewer, the overlays and the current
+        /// command handle it as a real mouse. Hold modifiers with <see cref="InputModifiers.Override"/>. UI thread.
+        /// </summary>
+        public void SendMouseForRecording(RecordedMouseEvent kind, MouseEventArgs e)
+        {
+            switch (kind)
+            {
+                case RecordedMouseEvent.Move: OnMouseMove(e); break;
+                case RecordedMouseEvent.Down: OnMouseDown(e); break;
+                case RecordedMouseEvent.Up: OnMouseUp(e); break;
+                case RecordedMouseEvent.Click: OnMouseClick(e); break;
+                case RecordedMouseEvent.DoubleClick: OnMouseDoubleClick(e); break;
+                case RecordedMouseEvent.Wheel: OnMouseWheel(e); break;
+            }
+        }
+
 
         private void SectionViewerControl_MouseDown(object sender, MouseEventArgs e)
         {
@@ -3676,9 +3696,19 @@ namespace Viking.UI.Controls
             this.StatusSection = this.Section.Number;
             this.StatusMagnification = newDownsample;
 
+            // Every jump (Ctrl+G, bookmarks, deep links, link partners, location jumps) ends the chain of linked placements.
+            JumpedToLocation?.Invoke(this, EventArgs.Empty);
+
             //Redraw since we are at a new location
             this.Refresh();
         }
+
+        /// <summary>
+        /// Raised after <see cref="GoToLocation(Vector2, int, bool, double)"/> moves the view, whoever asked for the jump.
+        /// WebAnnotation forgets the last-edited location on it, so Enter or F3 after a jump never links from a location
+        /// placed before it.
+        /// </summary>
+        public static event EventHandler? JumpedToLocation;
 
         private void menuCaptureScreen_Click(object sender, EventArgs e) => this.CurrentCommand = new Viking.UI.Commands.ScreenCaptureCommand(this);
 

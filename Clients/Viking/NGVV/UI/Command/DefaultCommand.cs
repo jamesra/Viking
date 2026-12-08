@@ -180,6 +180,8 @@ namespace Viking.UI.Commands
                 }
 
                 menu?.Show(Parent, new System.Drawing.Point(e.X, e.Y));
+                if (Demo.RecordingOverrides.Active)
+                    Demo.RecordingOverrides.OpenMenu = menu; // the clip recorder's menu step chooses from it
             }
             else
             {

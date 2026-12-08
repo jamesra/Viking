@@ -40,12 +40,16 @@ namespace WebAnnotation
         /// Record that <paramref name="location"/> had <paramref name="oldShape"/> and <paramref name="oldType"/>
         /// before an edit that has already been saved.  Pass the mosaic shape captured before the edit.
         /// </summary>
-        public static void PushLocationShape(string description, LocationObj location, IVolumeToSectionTransform transform, SqlGeometry oldShape, LocationType oldType)
+        /// <param name="oldWidth">The mosaic width before the edit, for line and curve edits that can change it; null keeps the width.</param>
+        public static void PushLocationShape(string description, LocationObj location, IVolumeToSectionTransform transform, SqlGeometry oldShape, LocationType oldType,
+            double? oldWidth = null)
         {
             long id = location.ID;
             Push(description, () => RestoreLocation(id, location, loc =>
             {
                 loc.TypeCode = oldType;
+                if (oldWidth.HasValue)
+                    loc.Width = oldWidth;
                 loc.SetShapeFromGeometryInSection(transform, oldShape);
             }));
         }

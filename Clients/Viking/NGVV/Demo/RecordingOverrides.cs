@@ -27,5 +27,8 @@ namespace Viking.Demo
         /// the server's outline), which a capture normally leaves out.
         /// </summary>
         public static bool DrawActiveCommand { get; set; }
+
+        /// <summary>The context menu a right double-click opened during a recording, for the next <c>menu</c> step; null after it.</summary>
+        public static System.Windows.Forms.ContextMenuStrip? OpenMenu { get; set; }
     }
 }

@@ -201,7 +201,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
         /// <inheritdoc />
         protected override void OnMouseWheel(object sender, MouseEventArgs e)
         {
-            if ((Control.ModifierKeys & Keys.Control) != 0)
+            if ((Viking.UI.InputModifiers.Current & Keys.Control) != 0)
             {
                 base.OnMouseWheel(sender, e);
                 return;
@@ -211,7 +211,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
                 e.Delta / 120.0,
                 StepNanometers / NanometersPerWorld,
                 input.WorldPerPixel,
-                (Control.ModifierKeys & Keys.Shift) != 0);
+                (Viking.UI.InputModifiers.Current & Keys.Shift) != 0);
             ApplyRadius(radiusPixels + change);
         }
 

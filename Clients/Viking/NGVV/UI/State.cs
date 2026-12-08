@@ -356,6 +356,24 @@ namespace Viking.UI
         public static Func<Geometry.Vector2, Demo.IPenDemo>? PenForRecording { get; set; }
 
         /// <summary>
+        /// Set by the clip recorder while a mouse or menu step runs: warnings and save failures that would open a message
+        /// box (which would stop the recording) are added here instead, and the step fails with them. Null otherwise.
+        /// </summary>
+        public static System.Collections.Generic.List<string>? RecordingNotices { get; set; }
+
+        /// <summary>
+        /// Adds <paramref name="text"/> to <see cref="RecordingNotices"/> when a clip step is collecting them; returns false,
+        /// so the caller shows its box, otherwise.
+        /// </summary>
+        public static bool NoteForRecording(string text)
+        {
+            if (RecordingNotices is not System.Collections.Generic.List<string> notices)
+                return false;
+            notices.Add(text);
+            return true;
+        }
+
+        /// <summary>
         /// Registered by WebAnnotation for the clip recorder's <c>resegment</c> step: starts Resegment on the location's
         /// polygon, using the request's segmentation service for this run only (see <see cref="Demo.IResegmentDemo"/>).
         /// The request's strokes are not used. Nothing is ever saved.

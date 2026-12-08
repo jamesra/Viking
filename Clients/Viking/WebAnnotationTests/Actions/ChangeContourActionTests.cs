@@ -25,11 +25,22 @@ namespace WebAnnotationTests.Actions
             LocationObj location = ChangeTypeActionTests.NewLocation(LocationType.POLYLINE, "LINESTRING(10 10, 50 50, 90 10)");
             string originalShape = location.MosaicShape.ToString();
 
-            Change1DContourAction action = new(location, new Polyline(ChangeTypeActionTests.UnmappableRing()), ChangeTypeActionTests.CreateBoundedTransform());
-            action.OnExecute();
+            System.Collections.Generic.List<string> warnings = [];
+            var savedWarning = WebAnnotation.LocationActions.ShowWarning;
+            WebAnnotation.LocationActions.ShowWarning = (owner, text, caption) => warnings.Add(caption);
+            try
+            {
+                Change1DContourAction action = new(location, new Polyline(ChangeTypeActionTests.UnmappableRing()), ChangeTypeActionTests.CreateBoundedTransform());
+                action.OnExecute();
+            }
+            finally
+            {
+                WebAnnotation.LocationActions.ShowWarning = savedWarning;
+            }
 
             Assert.AreEqual(LocationType.POLYLINE, location.TypeCode);
             Assert.AreEqual(originalShape, location.MosaicShape.ToString());
+            CollectionAssert.AreEqual(new[] { "Could not replace line" }, warnings, "the user is told why the line was not replaced");
         }
     }
 }

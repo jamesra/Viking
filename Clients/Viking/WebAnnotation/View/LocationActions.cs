@@ -220,7 +220,7 @@ namespace WebAnnotation
                                                                  [.. geometry.ControlPoints],
                                                                  loc.Parent.Type.Color.ToXNAColor(0.5f),
                                                                  geometry.Width,
-                                                                 (VolumeControlPoints, LineWidth) => UpdateLineLocationCallback(Parent, loc, section_mapper, VolumeControlPoints, LineWidth));
+                                                                 (VolumeControlPoints, LineWidth) => UpdateLineLocationCallback(Parent, loc, section_mapper, VolumeControlPoints, LineWidth, "Move"));
                     }
                 case LocationAction.SCALE:
                     return null;
@@ -265,7 +265,7 @@ namespace WebAnnotation
                 return null;
 
             Geometry.Vector2[] controlPoints = [.. geometry.ControlPoints];
-            void Save(Geometry.Vector2[] VolumeControlPoints) => UpdateLineLocationCallback(Parent, loc, section_mapper, VolumeControlPoints, null);
+            void Save(Geometry.Vector2[] VolumeControlPoints) => UpdateLineLocationCallback(Parent, loc, section_mapper, VolumeControlPoints, null, "Edit Shape");
 
             return action switch
             {
@@ -308,7 +308,7 @@ namespace WebAnnotation
                                                                  [.. geometry.ControlPoints],
                                                                  loc.Parent.Type.Color.ToXNAColor().SetAlpha(0.5f),
                                                                  geometry.Width,
-                                                                 (VolumeControlPoints, LineWidth) => UpdateLineLocationCallback(Parent, loc, section_mapper, VolumeControlPoints, LineWidth));
+                                                                 (VolumeControlPoints, LineWidth) => UpdateLineLocationCallback(Parent, loc, section_mapper, VolumeControlPoints, LineWidth, "Move"));
                     }
                 case LocationAction.SCALE:
                     return null;
@@ -791,13 +791,38 @@ namespace WebAnnotation
             }
         }
 
-        /// <summary>Saves a line or curve edit (<see cref="SaveVolumeLineEdit"/>) and the store, or shows why it was not saved.</summary>
-        private static void UpdateLineLocationCallback(IWin32Window owner, LocationObj loc, IVolumeToSectionTransform transform, Geometry.Vector2[] volumeControlPoints, double? volumeWidth)
+        /// <summary>The store save of a line or curve edit; tests replace it, since they have no annotation server.</summary>
+        internal static Func<bool> SaveLineEdit = AnnotationOverlay.SaveLocationsWithMessageBoxOnError;
+
+        /// <summary>
+        /// Saves a line or curve edit (<see cref="SaveVolumeLineEdit"/>) and the store, or shows why it was not saved. A saved
+        /// edit becomes one Ctrl+Z step (<paramref name="undoDescription"/>) that restores the old shape and width; a failed
+        /// store save puts them back at once.
+        /// </summary>
+        internal static void UpdateLineLocationCallback(IWin32Window owner, LocationObj loc, IVolumeToSectionTransform transform, Geometry.Vector2[] volumeControlPoints, double? volumeWidth,
+            string undoDescription)
         {
-            if (SaveVolumeLineEdit(loc, transform, volumeControlPoints, volumeWidth, out string failure))
-                AnnotationOverlay.SaveLocationsWithMessageBoxOnError();
-            else
+            SqlGeometry undoShape = loc.MosaicShape;
+            LocationType undoType = loc.TypeCode;
+            double? undoWidth = loc.Width;
+            if (!SaveVolumeLineEdit(loc, transform, volumeControlPoints, volumeWidth, out string failure))
+            {
                 ShowUnmappedEdit(owner, failure, "Could not save annotation");
+                return;
+            }
+
+            if (undoShape is null)
+                return;
+
+            if (SaveLineEdit())
+            {
+                UndoManager.PushLocationShape(undoDescription, loc, transform, undoShape, undoType, undoWidth);
+            }
+            else
+            {
+                loc.Width = undoWidth;
+                loc.SetShapeFromGeometryInSection(transform, undoShape);
+            }
         }
 
         /// <summary>
@@ -890,7 +915,8 @@ namespace WebAnnotation
         internal static Action<IWin32Window, string, string> ShowWarning = (owner, text, caption) =>
         {
             System.Diagnostics.Trace.WriteLine($"{caption}: {text}", "WebAnnotation");
-            MessageBox.Show(owner, text, caption, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            if (!Viking.UI.State.NoteForRecording($"{caption}: {text}"))
+                MessageBox.Show(owner, text, caption, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         };
 
         /// <summary>

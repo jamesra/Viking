@@ -71,14 +71,14 @@ namespace WebAnnotation.UI.Commands
         /// True when Ctrl is held. Swaps which cut piece replaces the original location.
         /// Composes with <see cref="KeepBothPieces"/>: Ctrl still chooses which piece stays on the original.
         /// </summary>
-        protected bool SwitchSide => (Control.ModifierKeys & Keys.Control) == Keys.Control;
+        protected bool SwitchSide => (Viking.UI.InputModifiers.Current & Keys.Control) == Keys.Control;
 
         /// <summary>
         /// True when Shift is held on a finished exterior shrink, so both cut pieces are saved.
         /// Shift is the pen modifier that is free during this command; Ctrl already picks the kept side.
         /// </summary>
         protected bool KeepBothPieces =>
-            (Control.ModifierKeys & Keys.Shift) == Keys.Shift &&
+            (Viking.UI.InputModifiers.Current & Keys.Shift) == Keys.Shift &&
             CutAction == RetraceCommandAction.SHRINK_EXTERIOR_RING &&
             ClockwiseCutPolygon is not null &&
             CounterClockwiseCutPolygon is not null;

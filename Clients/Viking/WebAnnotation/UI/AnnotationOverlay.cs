@@ -192,6 +192,10 @@ namespace WebAnnotation
         {
             cacheSectionAnnotations.MaxCacheSize = Global.NumSectionsInMemory;
 
+            // Ctrl+G, bookmarks, deep links and Go to partner jump with the viewer's own GoToLocation: forget the last-edited
+            // location there too, so Enter after the jump does not link from a location far away (Docs RC).
+            Viking.UI.Controls.SectionViewerControl.JumpedToLocation += (sender, e) => Global.LastEditedAnnotationID = NextLastEditedAnnotationID(Global.LastEditedAnnotationID, keepLastEdited: false);
+
             // Same-volume deep-link activation in the running instance (Viking.exe has no compile-time WebAnnotation ref).
             Viking.UI.State.GoToAnnotationLocation = locId =>
             {
@@ -398,6 +402,10 @@ namespace WebAnnotation
                 return;
             }
 
+            // A clip step fails with the reason (record mode refuses creating and deleting) instead of stopping at a box.
+            if (Viking.UI.State.NoteForRecording("Change not saved: " + e.Message))
+                return;
+
             MessageBox.Show(
                 "The server did not confirm this change, so it was probably not saved.\n\n" +
                 "Check your network connection, then make the change again. If it fails again, press Ctrl+C to copy this message and send it to the Viking developers.\n\n" +
@@ -536,13 +544,14 @@ namespace WebAnnotation
             //Adjust downsample so the location fits nicely in the view
             double downsample = (loc.VolumeWidth() / Viking.UI.State.ViewerForm.Width) * Global.DefaultLocationJumpDownsample;
 
-            //SectionViewerForm.Show(section);
+            // The viewer's jump forgets the last-edited location (JumpedToLocation); Backspace puts it back.
+            long? lastEdited = Global.LastEditedAnnotationID;
             Viking.UI.State.ViewerForm.GoToLocation(new Microsoft.Xna.Framework.Vector2((float)loc.Position.X, (float)loc.Position.Y), (int)loc.Z, true, downsample);
 
             //BUG: This is because the way I handle commands changed dramatically between Plantmap and Viking.  I need to
             //set selected object to null to keep the UI from doing strange things
             Viking.UI.State.SelectedObject = null;
-            Global.LastEditedAnnotationID = NextLastEditedAnnotationID(Global.LastEditedAnnotationID, keepLastEdited);
+            Global.LastEditedAnnotationID = NextLastEditedAnnotationID(lastEdited, keepLastEdited);
         }
 
         /// <summary>The last-edited id after a jump: kept for Backspace, forgotten for F12, Ctrl+G and the other jumps.</summary>
@@ -801,7 +810,7 @@ namespace WebAnnotation
 
             // A right double-click on a shaded overlap gives the area to one of the two cells; Shift opens the cell's own menu instead.
             if ((button == MouseButtons.Right || button == MouseButtons.Middle) &&
-                (Control.ModifierKeys & Keys.Shift) == 0 &&
+                (Viking.UI.InputModifiers.Current & Keys.Shift) == 0 &&
                 autoPolygonizeController?.TryHit(worldPosition, out _, out _) != true &&
                 cellOverlap is not null && cellOverlap.TryHit(worldPosition, out WebAnnotation.UI.CellOverlap.CellOverlapRegion region) && region is not null)
             {
@@ -1294,7 +1303,7 @@ namespace WebAnnotation
                 LastMouseOverObject,
                 LastMouseMoveVolumeCoords,
                 CurrentSectionNumber,
-                Control.ModifierKeys,
+                Viking.UI.InputModifiers.Current,
                 penContact: false);
             _Parent.Cursor = action.GetCursor();
         }
@@ -1309,7 +1318,7 @@ namespace WebAnnotation
                 LastMouseOverObject,
                 LastMouseMoveVolumeCoords,
                 CurrentSectionNumber,
-                Control.ModifierKeys,
+                Viking.UI.InputModifiers.Current,
                 penContact: true);
             _Parent.Cursor = action.GetCursor();
         }
@@ -1340,7 +1349,7 @@ namespace WebAnnotation
                     obj,
                     worldPosition,
                     CurrentSectionNumber,
-                    Control.ModifierKeys,
+                    Viking.UI.InputModifiers.Current,
                     penContact,
                     out LocationAction action,
                     out long locationId))
@@ -2165,7 +2174,7 @@ break;
                     () => overlay?.OnContinueLastTrace()),
                 Unhandled(HelpEntry.For(HelpInput.F5, "Reload section annotations"), () => overlay?.ResetAnnotations()),
                 Unhandled(HelpEntry.For(HelpInput.F6, "Open favorite structure types"), () => overlay?.OpenFavoriteStructureTypes()),
-                Unhandled(HelpEntry.For(HelpInput.F7, "Open structure type management"), () => overlay?.OpenStructureTypeManagement()),
+                Unhandled(HelpEntry.For(HelpInput.F7, "Open the Structure Type Manager"), () => overlay?.OpenStructureTypeManagement()),
                 // Plain F8 is the Done tag hotkey in the shipped settings, so only Shift+F8 is the overlay's.
                 Unhandled(HelpEntry.For(HelpInput.F8, "Send the circles in view to auto-polygonize again", HelpModifiers.Shift),
                     () => overlay?.autoPolygonizeController?.ResubmitVisible(), anyModifiers: false),

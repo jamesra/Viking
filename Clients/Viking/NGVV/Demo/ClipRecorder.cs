@@ -181,6 +181,22 @@ namespace Viking.Demo
                     await AutoPolygonizeAsync(step, token);
                     break;
 
+                case ClipOp.Drag:
+                    await MouseStepAsync(step, () => DragAsync(step, token));
+                    break;
+
+                case ClipOp.Click:
+                    await MouseStepAsync(step, () => ClickAsync(step, token));
+                    break;
+
+                case ClipOp.Wheel:
+                    await MouseStepAsync(step, () => WheelAsync(step, token));
+                    break;
+
+                case ClipOp.Menu:
+                    await MouseStepAsync(step, () => MenuAsync(step, token));
+                    break;
+
                 case ClipOp.Zoom:
                     double from = Math.Log(_viewer.Downsample);
                     double to = Math.Log(step.Downsample!.Value);
@@ -349,6 +365,208 @@ namespace Viking.Demo
         }
 
         /// <summary>
+        /// Runs a mouse or menu step with its modifiers held (<see cref="InputModifiers.Override"/>) and the active command
+        /// drawn. A warning or failed save that would open a message box fails the step with its text instead
+        /// (<see cref="State.RecordingNotices"/>); record mode keeps edits in memory and refuses creating or deleting.
+        /// </summary>
+        private static async Task MouseStepAsync(ClipStep step, Func<Task> body)
+        {
+            List<string> notices = [];
+            State.RecordingNotices = notices;
+            InputModifiers.Override =
+                (step.Modifiers.HasFlag(ClipModifiers.Shift) ? System.Windows.Forms.Keys.Shift : System.Windows.Forms.Keys.None)
+                | (step.Modifiers.HasFlag(ClipModifiers.Ctrl) ? System.Windows.Forms.Keys.Control : System.Windows.Forms.Keys.None)
+                | (step.Modifiers.HasFlag(ClipModifiers.Alt) ? System.Windows.Forms.Keys.Alt : System.Windows.Forms.Keys.None);
+            RecordingOverrides.DrawActiveCommand = true;
+            try
+            {
+                await body();
+            }
+            finally
+            {
+                InputModifiers.Override = null;
+                State.RecordingNotices = null;
+                RecordingOverrides.DrawActiveCommand = false;
+            }
+
+            if (notices.Count > 0)
+                throw new ClipStepException(step, string.Join(" ", notices));
+        }
+
+        /// <summary>Sends one mouse event at a volume point on the current section, in the viewer's own screen pixels.</summary>
+        private System.Drawing.Point SendMouse(SectionViewerControl.RecordedMouseEvent kind, ClipButton? button, double x, double y, int clicks = 0, int delta = 0)
+        {
+            Geometry.Vector2 screen = _viewer.WorldToScreen(x, y);
+            System.Drawing.Point at = new((int)Math.Round(screen.X), (int)Math.Round(screen.Y));
+            System.Windows.Forms.MouseButtons pressed = button switch
+            {
+                ClipButton.Left => System.Windows.Forms.MouseButtons.Left,
+                ClipButton.Right => System.Windows.Forms.MouseButtons.Right,
+                ClipButton.Middle => System.Windows.Forms.MouseButtons.Middle,
+                _ => System.Windows.Forms.MouseButtons.None,
+            };
+            _viewer.SendMouseForRecording(kind, new System.Windows.Forms.MouseEventArgs(pressed, clicks, at.X, at.Y, delta));
+            return at;
+        }
+
+        /// <summary>
+        /// Presses the button at the step's <c>from</c>, moves to <c>to</c> over <see cref="ClipStep.Frames"/> frames, releases
+        /// and holds <see cref="ClipStep.HoldFrames"/>: a control-point drag, a whole-shape move, Shift+drag on a line.
+        /// </summary>
+        private async Task DragAsync(ClipStep step, CancellationToken token)
+        {
+            SendMouse(SectionViewerControl.RecordedMouseEvent.Move, null, step.X, step.Y);
+            SendMouse(SectionViewerControl.RecordedMouseEvent.Down, step.Button, step.X, step.Y, clicks: 1);
+            for (int i = 1; i <= step.Frames; i++)
+            {
+                double t = i / (double)step.Frames;
+                SendMouse(SectionViewerControl.RecordedMouseEvent.Move, step.Button, step.X + (step.ToX - step.X) * t, step.Y + (step.ToY - step.Y) * t);
+                await RenderFrameAsync(step, token);
+            }
+
+            SendMouse(SectionViewerControl.RecordedMouseEvent.Up, step.Button, step.ToX, step.ToY, clicks: 1);
+            await HoldFramesAsync(step, step.HoldFrames, token);
+        }
+
+        /// <summary>Where the last click step clicked, for the menu a right double-click opens there.</summary>
+        private (double X, double Y, System.Drawing.Point Viewer)? _lastClick;
+
+        /// <summary>A click or double-click at <c>at</c> as Windows sends it, then <see cref="ClipStep.HoldFrames"/>.</summary>
+        private async Task ClickAsync(ClipStep step, CancellationToken token)
+        {
+            SendMouse(SectionViewerControl.RecordedMouseEvent.Move, null, step.X, step.Y);
+            SendMouse(SectionViewerControl.RecordedMouseEvent.Down, step.Button, step.X, step.Y, clicks: 1);
+            SendMouse(SectionViewerControl.RecordedMouseEvent.Click, step.Button, step.X, step.Y, clicks: 1);
+            System.Drawing.Point at = SendMouse(SectionViewerControl.RecordedMouseEvent.Up, step.Button, step.X, step.Y, clicks: 1);
+            if (step.Double)
+            {
+                SendMouse(SectionViewerControl.RecordedMouseEvent.Down, step.Button, step.X, step.Y, clicks: 2);
+                SendMouse(SectionViewerControl.RecordedMouseEvent.DoubleClick, step.Button, step.X, step.Y, clicks: 2);
+                SendMouse(SectionViewerControl.RecordedMouseEvent.Up, step.Button, step.X, step.Y, clicks: 2);
+            }
+
+            _lastClick = (step.X, step.Y, at);
+            await HoldFramesAsync(step, step.HoldFrames, token);
+        }
+
+        /// <summary>Turns the wheel <see cref="ClipStep.Delta"/> notches at <c>at</c>, spread over <see cref="ClipStep.Frames"/>, then holds.</summary>
+        private async Task WheelAsync(ClipStep step, CancellationToken token)
+        {
+            const int Notch = 120; // WHEEL_DELTA
+            SendMouse(SectionViewerControl.RecordedMouseEvent.Move, null, step.X, step.Y);
+            int sent = 0;
+            for (int i = 1; i <= step.Frames; i++)
+            {
+                int upTo = (int)Math.Round(step.Delta * (double)i / step.Frames, MidpointRounding.AwayFromZero);
+                if (upTo != sent)
+                    SendMouse(SectionViewerControl.RecordedMouseEvent.Wheel, null, step.X, step.Y, delta: (upTo - sent) * Notch);
+                sent = upTo;
+                await RenderFrameAsync(step, token);
+            }
+
+            await HoldFramesAsync(step, step.HoldFrames, token);
+        }
+
+        /// <summary>
+        /// Chooses an item of the context menu the last right double-click opened (<c>"Change Shape &gt; Circle"</c> walks a
+        /// submenu): the menu is drawn into <see cref="ClipStep.HoldFrames"/> frames with the item highlighted, where it
+        /// opened; with <c>keep</c> the item runs (edits stay in memory) and the result is held for <see cref="ClipStep.KeepFrames"/>.
+        /// </summary>
+        private async Task MenuAsync(ClipStep step, CancellationToken token)
+        {
+            System.Windows.Forms.ContextMenuStrip menu = RecordingOverrides.OpenMenu
+                ?? throw new ClipStepException(step, "no context menu is open: a click step with \"button\": \"right\" and \"double\": true opens one");
+            RecordingOverrides.OpenMenu = null;
+            if (_lastClick is not (double clickX, double clickY, System.Drawing.Point clickViewer))
+                throw new ClipStepException(step, "the menu was not opened by a click step");
+
+            try
+            {
+                string[] path = [.. step.Choose!.Split('>').Select(p => p.Trim())];
+                System.Windows.Forms.ToolStrip strip = menu;
+                List<System.Windows.Forms.ToolStrip> shown = [menu];
+                System.Windows.Forms.ToolStripMenuItem? item = null;
+                for (int level = 0; level < path.Length; level++)
+                {
+                    System.Windows.Forms.ToolStripMenuItem[] offered = [.. strip.Items.OfType<System.Windows.Forms.ToolStripMenuItem>().Where(i => i.Available)];
+                    item = offered.FirstOrDefault(i => string.Equals(MenuCaption(i), path[level], StringComparison.OrdinalIgnoreCase))
+                        ?? throw new ClipStepException(step, $"no menu item \"{path[level]}\"; the menu offers: {string.Join("; ", offered.Select(MenuCaption))}");
+                    item.Select();
+                    if (level < path.Length - 1)
+                    {
+                        if (!item.HasDropDownItems)
+                            throw new ClipStepException(step, $"\"{path[level]}\" has no submenu");
+                        item.ShowDropDown();
+                        strip = item.DropDown;
+                        shown.Add(item.DropDown);
+                    }
+                }
+
+                await Task.Delay(100, token); // let the menus paint the highlight before they are captured
+                string viewPath = await RenderFrameAsync(step, token);
+                WriteWithMenus(viewPath, shown, clickX, clickY, _viewer.PointToScreen(clickViewer));
+                for (int i = 1; i < step.HoldFrames; i++)
+                    File.Copy(viewPath, NextFramePath(), overwrite: true);
+
+                menu.Close();
+                if (step.Keep)
+                {
+                    item!.PerformClick();
+                    Trace.WriteLine($"[ClipRecorder] {step}: ran \"{step.Choose}\"");
+                    await HoldFramesAsync(step, step.KeepFrames, token);
+                }
+            }
+            finally
+            {
+                menu.Close();
+            }
+        }
+
+        private static string MenuCaption(System.Windows.Forms.ToolStripItem item) =>
+            item.Text.Replace("&&", "\u0001").Replace("&", "").Replace("\u0001", "&");
+
+        /// <summary>
+        /// Draws the shown menus into the frame at <paramref name="framePath"/>, placed relative to the clicked point as they
+        /// are on screen (<paramref name="clickOnScreen"/>), moved left or up as needed to stay inside the frame.
+        /// </summary>
+        private void WriteWithMenus(string framePath, IReadOnlyList<System.Windows.Forms.ToolStrip> menus, double clickX, double clickY, System.Drawing.Point clickOnScreen)
+        {
+            Geometry.Vector2 anchor;
+            using (VikingXNA.Scene scene = ClipScene())
+                anchor = scene.WorldToScreen(clickX, clickY);
+            List<(System.Drawing.Bitmap Image, System.Drawing.Rectangle Where)> parts = [];
+            try
+            {
+                foreach (System.Windows.Forms.ToolStrip menu in menus)
+                {
+                    System.Drawing.Rectangle bounds = menu.Bounds;
+                    parts.Add((WindowCapture.Capture(menu.Handle),
+                        new System.Drawing.Rectangle((int)Math.Round(anchor.X) + bounds.X - clickOnScreen.X, (int)Math.Round(anchor.Y) + bounds.Y - clickOnScreen.Y, bounds.Width, bounds.Height)));
+                }
+
+                byte[] view = File.ReadAllBytes(framePath);
+                using MemoryStream stream = new(view);
+                using System.Drawing.Bitmap frame = new(stream);
+                int right = parts.Max(p => p.Where.Right), bottom = parts.Max(p => p.Where.Bottom);
+                int left = parts.Min(p => p.Where.Left), top = parts.Min(p => p.Where.Top);
+                int dx = right > frame.Width ? Math.Max(frame.Width - right, -left) : Math.Max(0, -left);
+                int dy = bottom > frame.Height ? Math.Max(frame.Height - bottom, -top) : Math.Max(0, -top);
+                using (System.Drawing.Graphics g = System.Drawing.Graphics.FromImage(frame))
+                {
+                    foreach ((System.Drawing.Bitmap image, System.Drawing.Rectangle where) in parts)
+                        g.DrawImage(image, where.X + dx, where.Y + dy, where.Width, where.Height);
+                }
+
+                frame.Save(framePath, System.Drawing.Imaging.ImageFormat.Png);
+            }
+            finally
+            {
+                foreach ((System.Drawing.Bitmap image, _) in parts)
+                    image.Dispose();
+            }
+        }
+
+        /// <summary>
         /// Draws the step's dialog over the view, placed where Viking puts it (F11 at the viewer's top right, F12 at its
         /// bottom right, Ctrl+G centred), with the text typed over <see cref="ClipStep.TypeFrames"/> and then held for
         /// <see cref="ClipStep.Frames"/>. The dialog is the real one, shown off screen and captured; nothing is opened.
@@ -455,8 +673,8 @@ namespace Viking.Demo
             _viewer.GoToLocation(new Vector2((float)step.X, (float)step.Y), step.Z, false, step.Downsample!.Value);
         }
 
-        /// <summary>Waits for the view's data, renders it at the clip size and saves the next frame; returns its path.</summary>
-        private async Task<string> RenderFrameAsync(ClipStep step, CancellationToken token)
+        /// <summary>The viewer's view at the clip's frame size: what a frame shows.</summary>
+        private VikingXNA.Scene ClipScene()
         {
             VikingXNA.Camera camera = new()
             {
@@ -464,7 +682,14 @@ namespace Viking.Demo
                 Rotation = _viewer.Camera.Rotation,
             };
             camera.LookAt = _viewer.Camera.LookAt;
-            VikingXNA.Scene scene = new(new Viewport(0, 0, _clip.Width, _clip.Height), camera);
+            return new VikingXNA.Scene(new Viewport(0, 0, _clip.Width, _clip.Height), camera);
+        }
+
+        /// <summary>Waits for the view's data, renders it at the clip size and saves the next frame; returns its path.</summary>
+        private async Task<string> RenderFrameAsync(ClipStep step, CancellationToken token)
+        {
+            VikingXNA.Scene scene = ClipScene();
+            VikingXNA.Camera camera = scene.Camera;
             int z = _viewer.Section.Number;
 
             // Every visible tile must have its texture (or a 404) before the draw: a downloaded tile becomes a texture

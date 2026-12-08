@@ -167,7 +167,7 @@ namespace WebAnnotation.UI.Commands
         {
             Trace.WriteLine(e.Delta.ToString());
 
-            if (Control.ModifierKeys.ShiftPressed())
+            if (Viking.UI.InputModifiers.Current.ShiftPressed())
             {
                 scroll_delta_sum += (int)(e.Delta / 5.0);
             }

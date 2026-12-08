@@ -180,6 +180,43 @@ namespace VikingTests
         }
 
         [TestMethod]
+        public void MouseStepsReadPointsButtonsModifiersAndHolds()
+        {
+            ClipSpec clip = ClipSpec.Parse("{" + Volume + ", \"steps\": [" +
+                "{\"op\": \"drag\", \"from\": [1, 2], \"to\": [3.5, 4], \"frames\": 20, \"hold\": 10, \"modifiers\": [\"shift\"]}," +
+                "{\"op\": \"click\", \"at\": [5, 6], \"button\": \"right\", \"double\": true, \"hold\": 3}," +
+                "{\"op\": \"click\", \"at\": [5, 6], \"modifiers\": [\"ctrl\", \"alt\"], \"hold\": 1}," +
+                "{\"op\": \"wheel\", \"at\": [7, 8], \"delta\": -3, \"frames\": 6, \"hold\": 2, \"modifiers\": [\"shift\"]}," +
+                "{\"op\": \"menu\", \"choose\": \" Change Shape > Circle \", \"hold\": 12, \"keep\": true, \"keep_hold\": 24}]}");
+
+            ClipStep drag = clip.Steps[0];
+            Assert.AreEqual((ClipOp.Drag, 1.0, 2.0, 3.5, 4.0, 20, 10, ClipButton.Left, ClipModifiers.Shift),
+                (drag.Op, drag.X, drag.Y, drag.ToX, drag.ToY, drag.Frames, drag.HoldFrames, drag.Button, drag.Modifiers));
+            ClipStep menuClick = clip.Steps[1];
+            Assert.AreEqual((ClipOp.Click, 5.0, 6.0, ClipButton.Right, true, 3, ClipModifiers.None),
+                (menuClick.Op, menuClick.X, menuClick.Y, menuClick.Button, menuClick.Double, menuClick.HoldFrames, menuClick.Modifiers));
+            Assert.AreEqual((ClipModifiers.Ctrl | ClipModifiers.Alt, false), (clip.Steps[2].Modifiers, clip.Steps[2].Double));
+            ClipStep wheel = clip.Steps[3];
+            Assert.AreEqual((ClipOp.Wheel, 7.0, 8.0, -3, 6, 2, ClipModifiers.Shift), (wheel.Op, wheel.X, wheel.Y, wheel.Delta, wheel.Frames, wheel.HoldFrames, wheel.Modifiers));
+            ClipStep menu = clip.Steps[4];
+            Assert.AreEqual((ClipOp.Menu, "Change Shape > Circle", 12, true, 24), (menu.Op, menu.Choose, menu.HoldFrames, menu.Keep, menu.KeepFrames));
+        }
+
+        [TestMethod]
+        [DataRow("{\"op\": \"drag\", \"from\": [1, 2], \"frames\": 1, \"hold\": 1}", "\"to\"")]
+        [DataRow("{\"op\": \"drag\", \"from\": [1, 2], \"to\": [3, 4], \"frames\": 1, \"hold\": 1, \"button\": \"x1\"}", "\"button\"")]
+        [DataRow("{\"op\": \"click\", \"at\": [1, 2], \"hold\": 1, \"modifiers\": [\"win\"]}", "\"modifiers\"")]
+        [DataRow("{\"op\": \"wheel\", \"at\": [1, 2], \"delta\": 0, \"frames\": 1, \"hold\": 1}", "\"delta\"")]
+        [DataRow("{\"op\": \"menu\", \"hold\": 1}", "\"choose\"")]
+        [DataRow("{\"op\": \"menu\", \"choose\": \"Delete\", \"hold\": 1, \"keep\": true}", "\"keep_hold\"")]
+        public void ABadMouseStepNamesTheProblem(string step, string expected)
+        {
+            FormatException ex = Assert.ThrowsException<FormatException>(() => ClipSpec.Parse("{" + Volume + ", \"steps\": [" + step + "]}"));
+
+            StringAssert.Contains(ex.Message, expected);
+        }
+
+        [TestMethod]
         public void SegmentWithOnlyAPointIsADiscWithNoExtras()
         {
             ClipStep step = ClipSpec.Parse("{" + Volume + ", \"steps\": [{\"op\": \"segment\", \"endpoint\": \"s:1\", \"x\": 0, \"y\": 0, \"hold\": 1}]}").Steps[0];

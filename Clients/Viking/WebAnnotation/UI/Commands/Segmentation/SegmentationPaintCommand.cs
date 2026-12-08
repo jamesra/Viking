@@ -580,7 +580,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
         {
             if (e.Button == MouseButtons.Left && !IsFinished)
             {
-                BeginStroke(Parent.ScreenToWorld(e.X, e.Y), (Control.ModifierKeys & Keys.Shift) != 0);
+                BeginStroke(Parent.ScreenToWorld(e.X, e.Y), (Viking.UI.InputModifiers.Current & Keys.Shift) != 0);
                 return;
             }
 
@@ -636,7 +636,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
         /// <summary>Shift + wheel sizes the brush; the wheel alone zooms as in every command.</summary>
         protected override void OnMouseWheel(object sender, MouseEventArgs e)
         {
-            if ((Control.ModifierKeys & Keys.Shift) != 0)
+            if ((Viking.UI.InputModifiers.Current & Keys.Shift) != 0)
             {
                 ResizeBrush(e.Delta / 120.0);
                 return;

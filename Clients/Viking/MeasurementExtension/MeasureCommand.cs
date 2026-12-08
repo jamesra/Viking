@@ -123,8 +123,8 @@ namespace MeasurementExtension
 
             //Retrieve the mouse position from the last update, the base class records this for us
             Geometry.Vector2 target = MeasureAxisLock.Apply(Origin, this.oldWorldPosition,
-                horizontal: Control.ModifierKeys == Keys.Shift,
-                vertical: Control.ModifierKeys == Keys.Control);
+                horizontal: Viking.UI.InputModifiers.Current == Keys.Shift,
+                vertical: Viking.UI.InputModifiers.Current == Keys.Control);
 
             LengthMeasurement volumeDistance = GetVolumeDistance(target);
             var mosaicDistance = GetMosaicDistance(target);

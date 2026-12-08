@@ -83,7 +83,14 @@ namespace Viking.Demo
         }
     }
 
-    public enum ClipOp { Open, Section, Pan, Zoom, Hold, Caption, Overlays, Channel, Contrast, Segment, Ui, Pen, Resegment, Autopoly, Transform }
+    public enum ClipOp { Open, Section, Pan, Zoom, Hold, Caption, Overlays, Channel, Contrast, Segment, Ui, Pen, Resegment, Autopoly, Transform, Drag, Click, Wheel, Menu }
+
+    /// <summary>The mouse button of a <c>drag</c> or <c>click</c> step.</summary>
+    public enum ClipButton { Left, Right, Middle }
+
+    /// <summary>Modifier keys a mouse step holds.</summary>
+    [Flags]
+    public enum ClipModifiers { None = 0, Shift = 1, Ctrl = 2, Alt = 4 }
 
     /// <summary>The dialogs a <c>ui</c> step can show.</summary>
     public static class ClipDialogs
@@ -122,6 +129,7 @@ namespace Viking.Demo
         /// <summary>
         /// section: sections to move, signed. Counts the sections the volume has, as the up and down keys do, so a step
         /// skips missing section numbers: +29 from section 1 lands on 32 when two numbers in between are missing.
+        /// wheel: notches turned, signed (positive is away from the user), spread over <see cref="Frames"/>.
         /// </summary>
         public int Delta { get; private set; }
 
@@ -176,7 +184,8 @@ namespace Viking.Demo
         /// <summary>pen: frames the highlighted <see cref="Choose"/> is shown.</summary>
         public int ChooseFrames { get; private set; }
 
-        /// <summary>pen: run <see cref="Choose"/> and keep the edited outline in memory for later steps (never saved).</summary>
+        /// <summary>pen: run <see cref="Choose"/> and keep the edited outline in memory for later steps (never saved); menu: run
+        /// the chosen item the same way.</summary>
         public bool Keep { get; private set; }
 
         /// <summary>pen: frames showing the kept outline once the choice has run.</summary>
@@ -206,6 +215,23 @@ namespace Viking.Demo
 
         /// <summary>segment: frames showing the accepted outline after the proposal's <see cref="Frames"/>, or null to stop at the proposal.</summary>
         public int? AcceptFrames { get; private set; }
+
+        /// <summary>drag: where the drag ends, volume pixels on the current section (it starts at <see cref="X"/>, <see cref="Y"/>).
+        /// click and wheel use <see cref="X"/>, <see cref="Y"/> ("at").</summary>
+        public double ToX { get; private set; }
+        public double ToY { get; private set; }
+
+        /// <summary>drag, click: the button; left by default.</summary>
+        public ClipButton Button { get; private set; }
+
+        /// <summary>drag, click, wheel: the modifier keys held for the whole step.</summary>
+        public ClipModifiers Modifiers { get; private set; }
+
+        /// <summary>click: a double-click.</summary>
+        public bool Double { get; private set; }
+
+        /// <summary>drag, click, wheel, menu: frames held at the end of the step (drag and wheel: after their <see cref="Frames"/>).</summary>
+        public int HoldFrames { get; private set; }
 
         internal static ClipStep Parse(JObject o, int index)
         {
@@ -361,8 +387,46 @@ namespace Viking.Demo
                     step.Frames = FrameCount(o, index, "hold");
                     step.TypeFrames = o["type_frames"] is JToken tf && tf.Type != JTokenType.Null ? FrameCount(o, index, "type_frames") : null;
                     break;
+                case "drag":
+                    step.Op = ClipOp.Drag;
+                    (step.X, step.Y) = Point(o, "from", index);
+                    (step.ToX, step.ToY) = Point(o, "to", index);
+                    step.Frames = FrameCount(o, index, "frames");
+                    step.HoldFrames = FrameCount(o, index, "hold");
+                    step.Button = ParseButton(o, index);
+                    step.Modifiers = ParseModifiers(o, index);
+                    break;
+                case "click":
+                    step.Op = ClipOp.Click;
+                    (step.X, step.Y) = Point(o, "at", index);
+                    step.HoldFrames = FrameCount(o, index, "hold");
+                    step.Button = ParseButton(o, index);
+                    step.Modifiers = ParseModifiers(o, index);
+                    step.Double = OptionalBool(o, "double", index);
+                    break;
+                case "wheel":
+                    step.Op = ClipOp.Wheel;
+                    (step.X, step.Y) = Point(o, "at", index);
+                    step.Delta = (int)Long(o, "delta", index);
+                    if (step.Delta == 0)
+                        throw new FormatException($"Step {index} (wheel): \"delta\" (wheel notches, signed) must not be 0.");
+                    step.Frames = FrameCount(o, index, "frames");
+                    step.HoldFrames = FrameCount(o, index, "hold");
+                    step.Modifiers = ParseModifiers(o, index);
+                    break;
+                case "menu":
+                    step.Op = ClipOp.Menu;
+                    string? item = ((string?)o["choose"])?.Trim();
+                    if (string.IsNullOrEmpty(item))
+                        throw new FormatException($"Step {index} (menu): \"choose\" must be the item's caption (\"Change Shape > Circle\" for a submenu item).");
+                    step.Choose = item;
+                    step.HoldFrames = FrameCount(o, index, "hold");
+                    step.Keep = OptionalBool(o, "keep", index);
+                    if (step.Keep)
+                        step.KeepFrames = FrameCount(o, index, "keep_hold");
+                    break;
                 default:
-                    throw new FormatException($"Step {index}: unknown op \"{op}\" (open, section, pan, zoom, hold, caption, overlays, channel, contrast, segment, ui, pen, resegment, autopoly, transform).");
+                    throw new FormatException($"Step {index}: unknown op \"{op}\" (open, section, pan, zoom, hold, caption, overlays, channel, contrast, segment, ui, pen, resegment, autopoly, transform, drag, click, wheel, menu).");
             }
 
             return step;
@@ -386,6 +450,57 @@ namespace Viking.Demo
             if (t is null || (t.Type != JTokenType.Integer && t.Type != JTokenType.Float))
                 throw new FormatException($"Step {index}: \"{name}\" must be a number.");
             return (double)t;
+        }
+
+        /// <summary>An [x, y] field, volume pixels.</summary>
+        private static (double X, double Y) Point(JObject o, string name, int index)
+        {
+            if (o[name] is not JArray xy || xy.Count != 2 || !xy.All(v => v.Type is JTokenType.Integer or JTokenType.Float))
+                throw new FormatException($"Step {index}: \"{name}\" must be [x, y] in volume pixels.");
+            return ((double)xy[0], (double)xy[1]);
+        }
+
+        private static bool OptionalBool(JObject o, string name, int index)
+        {
+            JToken? t = o[name];
+            if (t is null || t.Type == JTokenType.Null)
+                return false;
+            if (t.Type != JTokenType.Boolean)
+                throw new FormatException($"Step {index}: \"{name}\" must be true or false.");
+            return (bool)t;
+        }
+
+        private static ClipButton ParseButton(JObject o, int index)
+        {
+            string? button = ((string?)o["button"])?.Trim().ToLowerInvariant();
+            return button switch
+            {
+                null or "" or "left" => ClipButton.Left,
+                "right" => ClipButton.Right,
+                "middle" => ClipButton.Middle,
+                _ => throw new FormatException($"Step {index}: \"button\" must be left, right or middle."),
+            };
+        }
+
+        private static ClipModifiers ParseModifiers(JObject o, int index)
+        {
+            JToken? t = o["modifiers"];
+            if (t is null || t.Type == JTokenType.Null)
+                return ClipModifiers.None;
+            if (t is not JArray names)
+                throw new FormatException($"Step {index}: \"modifiers\" must be a list of shift, ctrl, alt.");
+            ClipModifiers held = ClipModifiers.None;
+            foreach (JToken name in names)
+            {
+                held |= ((string?)name)?.Trim().ToLowerInvariant() switch
+                {
+                    "shift" => ClipModifiers.Shift,
+                    "ctrl" or "control" => ClipModifiers.Ctrl,
+                    "alt" => ClipModifiers.Alt,
+                    _ => throw new FormatException($"Step {index}: \"modifiers\" must be a list of shift, ctrl, alt, not \"{name}\"."),
+                };
+            }
+            return held;
         }
 
         private static long Long(JObject o, string name, int index)

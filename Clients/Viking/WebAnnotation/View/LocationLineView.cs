@@ -148,27 +148,8 @@ namespace WebAnnotation.View
             return LocationAction.NONE;
         }
 
-        public override LocationAction GetMouseClickActionForPositionOnAnnotation(Geometry.Vector2 WorldPosition, int VisibleSectionNumber, System.Windows.Forms.Keys ModifierKeys, out long LocationID)
-        {
-            LocationID = ID;
-            if (ModifierKeys.ShiftPressed())
-            {
-                return LocationAction.NONE;
-            }
-            else if (ModifierKeys.CtrlPressed())
-            {
-                //Allow user to add a control point if the mouse is not over an existing control point
-                if (!polyLineView.ControlPoints.Select(p => new Circle(p, LineWidth / 2.0)).Any(c => c.Covers(WorldPosition)))
-                {
-                    return LocationAction.ADDCONTROLPOINT;
-                }
-
-                return LocationAction.NONE;
-            }
-
-            return LocationAction.CREATELINKEDLOCATION;
-        }
-
+        // Mouse handling is the base class's, shared with curves: drag a control point to move it, Shift+drag to move the
+        // line, Ctrl+click to add or remove a point, drag off a point to link.
     }
 
     internal abstract class LocationLineViewBase(LocationObj obj, LocationVolumeGeometry geometry) : MultipleControlPointLocationCanvasViewBase(obj, geometry)
@@ -338,6 +319,7 @@ namespace WebAnnotation.View
         }
 
         public override Viking.Common.HelpEntry[] Help => [
+                    Viking.Common.HelpEntry.For(Viking.Common.HelpInput.LeftDrag, "Move control point", where: "on control point"),
                     Viking.Common.HelpEntry.For(Viking.Common.HelpInput.LeftDrag, "Move all control points", Viking.Common.HelpModifiers.Shift, "on control point"),
                     Viking.Common.HelpEntry.For(Viking.Common.HelpInput.LeftDrag, "Create/Link annotation", where: "off control point"),
                     Viking.Common.HelpEntry.For(Viking.Common.HelpInput.LeftClick, "Remove control point", Viking.Common.HelpModifiers.Ctrl, "on control point"),

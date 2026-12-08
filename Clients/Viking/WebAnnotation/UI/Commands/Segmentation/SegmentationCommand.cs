@@ -617,7 +617,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
             }
 
             Geometry.Vector2 worldPos = Parent.ScreenToWorld(e.X, e.Y);
-            bool ctrlHeld = Control.ModifierKeys.HasFlag(Keys.Control);
+            bool ctrlHeld = Viking.UI.InputModifiers.Current.HasFlag(Keys.Control);
 
             if (e.Button.Left())
             {
@@ -741,7 +741,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
         /// </summary>
         protected override void OnMouseDoubleClick(object sender, MouseEventArgs e)
         {
-            if (PlacesPoints && !placementFinished && e.Button.Left() && !Control.ModifierKeys.HasFlag(Keys.Control))
+            if (PlacesPoints && !placementFinished && e.Button.Left() && !Viking.UI.InputModifiers.Current.HasFlag(Keys.Control))
             {
                 Geometry.Vector2 worldPos = Parent.ScreenToWorld(e.X, e.Y);
                 Polygon clickedPolygon = ForegroundPointsContain(worldPos)
@@ -902,7 +902,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
                 return;
             }
 
-            bool ctrlHeld = Control.ModifierKeys.HasFlag(Keys.Control);
+            bool ctrlHeld = Viking.UI.InputModifiers.Current.HasFlag(Keys.Control);
             // When Ctrl+RMB is held we delete background points; do not let base command pan the scene
             if (!(ctrlHeld && e.Button.Right()))
                 base.OnMouseMove(sender, e);

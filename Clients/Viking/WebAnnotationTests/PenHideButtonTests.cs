@@ -137,8 +137,9 @@ namespace WebAnnotationTests
         [TestMethod]
         public void ClickHidesExactlyAsDelDoes()
         {
-            string overlay = File.ReadAllText(SourceFile("AnnotationOverlay.cs"));
-            string eye = File.ReadAllText(SourceFile("AnnotationOverlay.PenHideButtons.cs"));
+            // A Windows clone (core.autocrlf=true) checks these out with CRLF; the regexes below match LF only.
+            string overlay = File.ReadAllText(SourceFile("AnnotationOverlay.cs")).Replace("\r\n", "\n");
+            string eye = File.ReadAllText(SourceFile("AnnotationOverlay.PenHideButtons.cs")).Replace("\r\n", "\n");
 
             string del = Regex.Match(overlay, @"private void HideAnnotationUnderMouse\(\)[\s\S]*?\n        }\n").Value;
             StringAssert.Contains(del, "HideLocation(target);");

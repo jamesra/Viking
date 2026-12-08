@@ -276,7 +276,8 @@ namespace Geometry.Transforms
             //Check the parts to make sure they are actually numbers
             TransformParameters transform_parts = TransformParameters.Parse(lines[6]);
 
-            Debug.Assert(transform_parts.FixedParameters.Length > 0 && transform_parts.VariableParameters.Length > 0, "StosGridTransform::ParseGridTransform");
+            // Fixed parameters may be empty: CenteredSimilarity2DTransform writes "fp 0".
+            Debug.Assert(transform_parts.VariableParameters.Length > 0, "StosGridTransform::ParseGridTransform");
 
 
             switch (transform_parts.TransformName.ToLower())
