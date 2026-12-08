@@ -184,6 +184,13 @@ namespace Viking.Common
                     System.Windows.Forms.ToolStripItem NewItem = ParentItem.DropDownItems.Add(ItemAttribute.LabelName);
                     NewItem.Tag = methods[i];
                     NewItem.Click += new EventHandler(ExtensionManager.ExtensionMenuItemCallback);
+
+                    if (ItemAttribute.CheckedBy is not null && NewItem is System.Windows.Forms.ToolStripMenuItem toggle)
+                    {
+                        PropertyInfo checkedBy = T.GetProperty(ItemAttribute.CheckedBy, BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public)
+                            ?? throw new InvalidOperationException($"{T}.{methods[i].Name}: no static property {ItemAttribute.CheckedBy} for its check mark");
+                        ParentItem.DropDownOpening += (_, _) => toggle.Checked = (bool)checkedBy.GetValue(null);
+                    }
                 }
             }
 

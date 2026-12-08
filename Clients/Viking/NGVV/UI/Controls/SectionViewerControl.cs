@@ -3618,7 +3618,10 @@ namespace Viking.UI.Controls
         {
             menuVolumeTransforms.DropDownItems.Clear();
 
-            ToolStripMenuItem menuNoneItem = new("None", null, OnVolumeTransformClicked);
+            ToolStripMenuItem menuNoneItem = new("None", null, OnVolumeTransformClicked)
+            {
+                Checked = string.IsNullOrEmpty(Volume.ActiveVolumeTransform)
+            };
             menuVolumeTransforms.DropDownItems.Add(menuNoneItem);
 
             foreach (string VolumeTransform in Viking.UI.State.volume.TransformNames)

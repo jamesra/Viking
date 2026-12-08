@@ -26,6 +26,12 @@ namespace Viking.Common
     public sealed class MenuItemAttribute(string Label) : System.Attribute
     {
         public string LabelName = Label;
+
+        /// <summary>
+        /// Optional: the name of a static bool property on the same class. The item is a toggle and shows a check mark
+        /// while the property is true, read each time the menu opens.
+        /// </summary>
+        public string? CheckedBy { get; set; }
     }
 
 
