@@ -152,7 +152,7 @@ Each completed slice mesh must be merged into a single final mesh to represent o
    :align: right
    :scale: 50 %
    
-   The completed mesh of a glial cell 
+   The completed mesh of a glial cell in RPC1, the retinal pathoconnectome volume (Pfeiffer et al. 2020, Exp Eye Res 199:108196).
 
 To address this the MeshAssemblyPlanner class takes a SliceGraph as input and assignes each node to a leaf in a binary tree.  When a branch in the tree has all meshes generated it composites them into a single mesh.  This allows us to merge many small meshes in parallel and only at the root of the tree are a handful of large meshes merged.  The speedup was considerable.
 
