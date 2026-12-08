@@ -12,8 +12,10 @@ alwaysApply: false
 - **compute = opr-marc-build2** (Ubuntu, GPU): viking-segmentation (Sam2Trainer), nornir-build,
   nornir-dashboard, viking-certs (`TLS_MODE=manual`, the web host's certificate).
 - **iis**: Windows/IIS for WCF annotation, OData, Export, tiles (`deploy-iis-services` skill).
-- **workstation (dev box)**: Docker Desktop. Also live: the codepharm.net services (Identity, annotation on 5011/5013
-  for RC1/RC2, gallery, Nginx Proxy Manager). Tests use only the annotation test stack on 5019.
+- **workstation (dev box)**: Docker Desktop. It runs the live production services behind Nginx Proxy Manager
+  (codepharm.net): Identity (identity.codepharm.net, 5001/4001/6001), gRPC annotation RC1/RC2 (5011/5013), section
+  correction (41443), segmentation models (latest, v3, sem-v1), the annotation gallery and the DAB database readers
+  (3001-3007). Tests use only the annotation test stack on 5019.
 - **Workstation Docker networks: pin a subnet.** Docker's default pools 172.17-31 are used up there, so the next new
   network gets 192.168.0.0/20, which captures the LAN (SQL Server 192.168.0.110) for every container. On 2026-12-07 a
   renamed test-stack project did exactly that and took the live Identity down. Any new compose project or network
