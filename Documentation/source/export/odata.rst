@@ -49,7 +49,7 @@ The connectome analysis package also contains unit tests and examples which are 
    https://connectomes.pitt.edu/how-to/get-a-cell-skeleton.html
 
 
-.. _ATOM: https://www.rfc-editor.org/rfc/rfc4287
+.. _ATOM: https://www.rfc-editor.org/rfc/rfc4287.html
 .. _export portal: https://websvc.codepharm.net/Export/
 .. _connectome analysis package: https://github.com/jamesra/py-connectome-analysis
 .. _documentation: https://github.com/jamesra/py-connectome-analysis/wiki  
