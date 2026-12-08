@@ -263,6 +263,13 @@ namespace VikingXNAGraphics
 
         private readonly SharedDigitTextureCache _digitCache = new SharedDigitTextureCache();
         private NumberDisplayDrawContext _drawContext;
+
+        /// <summary>
+        /// Strike-through bars over missing section numbers, collected while the digits are drawn. The bar is the cue that
+        /// does not depend on telling <see cref="MissingColor"/> from <see cref="NormalColor"/> (accessibility pass, 2026-12-07).
+        /// </summary>
+        private readonly List<(Rectangle Bar, Color Color)> _missingStrikes = new List<(Rectangle, Color)>();
+        private Texture2D _strikePixel;
         private double _lastScreenHeight = 0;
         private double _lastScreenWidth = 0;
         /// <summary>
@@ -670,6 +677,12 @@ namespace VikingXNAGraphics
             return hasTransforms ? MissingColor : NormalColor;
         }
 
+        /// <summary>True for a section in range that is drawn as missing (<see cref="MissingColor"/>), and so struck through.</summary>
+        private bool IsMissing(int sectionNumber) =>
+            sectionNumber >= MinSectionNumber && sectionNumber <= MaxSectionNumber
+            && !(SectionExistsFunc?.Invoke(sectionNumber) ?? true)
+            && (HasTransformsFunc?.Invoke() ?? false);
+
         /// <summary>
         /// Get the width in pixels of the largest section number label at 1x display size.
         /// Used for fade calculation (so CenterMagnification does not affect opacity) and as base for bar width.
@@ -760,6 +773,23 @@ namespace VikingXNAGraphics
                     batchBegun = true;
                     DrawNumbers();
                 }
+
+                if (_missingStrikes.Count > 0)
+                {
+                    // A plain pass: the outline effect samples a glyph map, which the one-pixel texture is not.
+                    spriteBatch.End();
+                    batchBegun = false;
+                    if (_strikePixel == null || _strikePixel.IsDisposed)
+                    {
+                        _strikePixel = new Texture2D(spriteBatch.GraphicsDevice, 1, 1);
+                        _strikePixel.SetData(new[] { Color.White });
+                    }
+
+                    spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
+                    batchBegun = true;
+                    foreach ((Rectangle bar, Color color) in _missingStrikes)
+                        spriteBatch.Draw(_strikePixel, bar, color);
+                }
             }
             finally
             {
@@ -779,6 +809,7 @@ namespace VikingXNAGraphics
             // Draw all section numbers visible given current PID position (bottom to top, higher Z at top)
             void DrawNumbers()
             {
+                _missingStrikes.Clear();
                 for (int sectionNumber = sectionMin; sectionNumber <= sectionMax; sectionNumber++)
                 {
                     if (sectionNumber < MinSectionNumber || sectionNumber > MaxSectionNumber)
@@ -803,6 +834,14 @@ namespace VikingXNAGraphics
                     float drawScale = (float)(sectionDrawScale * _displayScale);
 
                     NumberDisplayView.Draw(_drawContext, sectionNumber, new Vector2((float)xPos, (float)yPos), color, drawScale);
+
+                    if (IsMissing(sectionNumber))
+                    {
+                        float width = _digitCache.GetWidthForNumber(sectionNumber.ToString()) * drawScale;
+                        float thickness = Math.Max(2f, SharedDigitTextureCache.DigitTextureResolution * drawScale * 0.08f);
+                        _missingStrikes.Add((new Rectangle((int)(xPos - width / 2f), (int)(yPos - thickness / 2f),
+                            (int)Math.Ceiling(width), (int)Math.Ceiling(thickness)), color));
+                    }
                 }
             }
         }

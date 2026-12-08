@@ -39,7 +39,7 @@ namespace WebAnnotation.View
         {
             {
                 double Height = VolumeCircle.Radius / 3.0f;
-                StructureIDLabelView = new LabelView(StructureIDLabelWithTypeCode(locationObj.Parent), VolumeCircle.Center - new Geometry.Vector2(0, Height), fontSize: DefaultFontSize)
+                StructureIDLabelView = new LabelView(IDRowText(locationObj), VolumeCircle.Center - new Geometry.Vector2(0, Height), fontSize: DefaultFontSize)
                 {
                     MaxLineWidth = Circle.WidthAtHeight(Height / Radius) * (Radius * 2.0),
                     Outlined = true,
