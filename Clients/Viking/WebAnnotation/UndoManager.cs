@@ -132,7 +132,8 @@ namespace WebAnnotation
 
             restore(loc);
             _ = AnnotationOverlay.SaveLocationsWithMessageBoxOnError();
-            Global.LastEditedAnnotationID = id;
+            // Global.LastEditedAnnotationID is left alone: only placing a location starts or continues an Enter chain, and
+            // the edits undone here (reshape, move, width, type) never set it (Docs RC, 2026-12-08).
             AnnotationOverlay.CurrentOverlay?.InvalidateParent();
         }
     }
