@@ -640,6 +640,9 @@ namespace WebAnnotation
                         help.AddRange(AutoPolygonizeProposal.ButtonHelp);
                 }
 
+                if (IsCommandDefault() && !Global.PenMode)
+                    help.Add(ContinueTraceClickHelp);
+
                 if (PenHideButtonsShown)
                     help.AddRange(PenHideButtonHelp);
 
@@ -1478,12 +1481,17 @@ namespace WebAnnotation
                     return;
                 }
 
+                // ContinueTraceClickHelp
                 if (CanContinueLastTrace)
                 {
                     OnContinueLastTrace(LastMouseDownCoords);
                 }
             }
         }
+
+        /// <summary>Help for the left click above that continues the trace, as Enter and F3 do (Docs RC, 2026-12-08).</summary>
+        internal static readonly HelpEntry ContinueTraceClickHelp =
+            HelpEntry.For(HelpInput.LeftClick, "Place a location here linked to the last placed one (when that one is on another section)", where: "on empty tissue");
 
         protected void OnPenEnterRange(object sender, Viking.UI.PenEventArgs e)
         {
@@ -2170,17 +2178,17 @@ break;
             {
                 KeyBinding.Do(HelpEntry.For(HelpInput.Tab, "Place a new structure with segmentation"),
                     _ => overlay?.StartNewStructureSegmentation(), anyModifiers: true),
-                Unhandled(new HelpEntry("Create new annotation linked to the last placed annotation", HelpModifiers.None, [HelpInput.F3, HelpInput.Enter]),
+                Unhandled(new HelpEntry("Place a location on this section linked to the last placed one (when that one is on another section)", HelpModifiers.None, [HelpInput.F3, HelpInput.Enter]),
                     () => overlay?.OnContinueLastTrace()),
                 Unhandled(HelpEntry.For(HelpInput.F5, "Reload section annotations"), () => overlay?.ResetAnnotations()),
                 Unhandled(HelpEntry.For(HelpInput.F6, "Open favorite structure types"), () => overlay?.OpenFavoriteStructureTypes()),
-                Unhandled(HelpEntry.For(HelpInput.F7, "Open the Structure Type Manager"), () => overlay?.OpenStructureTypeManagement()),
+                Unhandled(HelpEntry.For(HelpInput.F7, "Open structure type management"), () => overlay?.OpenStructureTypeManagement()),
                 // Plain F8 is the Done tag hotkey in the shipped settings, so only Shift+F8 is the overlay's.
                 Unhandled(HelpEntry.For(HelpInput.F8, "Send the circles in view to auto-polygonize again", HelpModifiers.Shift),
                     () => overlay?.autoPolygonizeController?.ResubmitVisible(), anyModifiers: false),
                 Unhandled(HelpEntry.For(HelpInput.F11, "Open goto structure ID dialog"), () => overlay?.OpenGotoStructureForm()),
                 Unhandled(HelpEntry.For(HelpInput.F12, "Open goto location ID dialog"), () => overlay?.OpenGotoLocationForm()),
-                Unhandled(HelpEntry.For(HelpInput.Backspace, "Return to last edited location"), () => overlay?.ReturnToLastEditedLocation()),
+                Unhandled(HelpEntry.For(HelpInput.Backspace, "Return to the last placed location"), () => overlay?.ReturnToLastEditedLocation()),
                 KeyBinding.Do(HelpEntry.For(HelpInput.Delete,
                         "Hide the auto-segmentation ring, annotation or link under the mouse for a while (time is in Annotation Preferences) to reach one beneath it; it fades back in"),
                     _ => overlay?.HideAnnotationUnderMouse()),
