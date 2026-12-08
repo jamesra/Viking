@@ -3548,9 +3548,19 @@ namespace Viking.UI.Controls
             this.StatusSection = this.Section.Number;
             this.StatusMagnification = newDownsample;
 
+            // Every jump (Ctrl+G, bookmarks, deep links, link partners, location jumps) ends the chain of linked placements.
+            JumpedToLocation?.Invoke(this, EventArgs.Empty);
+
             //Redraw since we are at a new location
             this.Refresh();
         }
+
+        /// <summary>
+        /// Raised after <see cref="GoToLocation(Vector2, int, bool, double)"/> moves the view, whoever asked for the jump.
+        /// WebAnnotation forgets the last-edited location on it, so Enter or F3 after a jump never links from a location
+        /// placed before it.
+        /// </summary>
+        public static event EventHandler? JumpedToLocation;
 
         private void menuCaptureScreen_Click(object sender, EventArgs e) => this.CurrentCommand = new Viking.UI.Commands.ScreenCaptureCommand(this);
 

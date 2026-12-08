@@ -151,26 +151,8 @@ namespace WebAnnotation.View
             return LocationAction.NONE;
         }
 
-        public override LocationAction GetMouseClickActionForPositionOnAnnotation(Geometry.Vector2 WorldPosition, int VisibleSectionNumber, Viking.Input.ModifierKeys modifierKeys, out long LocationID)
-        {
-            LocationID = ID;
-            if (modifierKeys.ShiftPressed())
-            {
-                return LocationAction.NONE;
-            }
-            else if (modifierKeys.CtrlPressed())
-            {
-                //Allow user to add a control point if the mouse is not over an existing control point
-                if (!polyLineView.ControlPoints.Select(p => new Circle(p, LineWidth / 2.0)).Any(c => c.Covers(WorldPosition)))
-                {
-                    return LocationAction.ADDCONTROLPOINT;
-                }
-
-                return LocationAction.NONE;
-            }
-
-            return LocationAction.CREATELINKEDLOCATION;
-        }
+        // Mouse handling is the base class's, shared with curves: drag a control point to move it, Shift+drag to move the
+        // line, Ctrl+click to add or remove a point, drag off a point to link.
 
     }
 
@@ -341,6 +323,7 @@ namespace WebAnnotation.View
         }
 
         public override string[] HelpStrings => [
+                    "Hold left click on control point: Move control point",
                     "Hold left click + SHIFT on control point: Move all control points",
                     "Hold left click off control point: Create/Link annotation",
                     "Left click + CTRL on control point: Remove control point",

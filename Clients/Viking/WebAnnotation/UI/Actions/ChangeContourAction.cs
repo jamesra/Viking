@@ -219,6 +219,8 @@ namespace WebAnnotation.UI.Actions
             if (mosaic_shape is null)
             {
                 Trace.WriteLine("Change1DContourAction: new polyline crosses an unmapped region of the section; location " + Location.ID + " unchanged.", "WebAnnotation");
+                WebAnnotation.LocationActions.ShowUnmappedEdit(AnnotationOverlay.CurrentOverlay?.Parent,
+                    "Part of the new line lies where this section has no registration mapping.", "Could not replace line");
                 return;
             }
 
@@ -229,6 +231,7 @@ namespace WebAnnotation.UI.Actions
             catch (ArgumentException e)
             {
                 Trace.WriteLine($"Change1DContourAction: location {Location.ID} unchanged: {e.Message}", "WebAnnotation");
+                WebAnnotation.LocationActions.ShowUnmappedEdit(AnnotationOverlay.CurrentOverlay?.Parent, e.Message, "Could not replace line");
                 return;
             }
 

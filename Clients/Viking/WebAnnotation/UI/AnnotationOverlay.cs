@@ -182,6 +182,10 @@ namespace WebAnnotation
         {
             cacheSectionAnnotations.MaxCacheSize = Global.NumSectionsInMemory;
 
+            // Ctrl+G, bookmarks, deep links and Go to partner jump with the viewer's own GoToLocation: forget the last-edited
+            // location there too, so Enter after the jump does not link from a location far away (Docs RC).
+            Viking.UI.Controls.SectionViewerControl.JumpedToLocation += (sender, e) => Global.LastEditedAnnotationID = NextLastEditedAnnotationID(Global.LastEditedAnnotationID, keepLastEdited: false);
+
             // Same-volume deep-link activation in the running instance (Viking.exe has no compile-time WebAnnotation ref).
             Viking.UI.State.GoToAnnotationLocation = async locId =>
             {
@@ -596,13 +600,14 @@ namespace WebAnnotation
             //Adjust downsample so the location fits nicely in the view. The viewer shows volume space, so the size is the volume width.
             double downsample = (loc.VolumeWidth() / Viking.UI.State.ViewerForm.Width) * Global.DefaultLocationJumpDownsample;
 
-            //SectionViewerForm.Show(section);
+            // The viewer's jump forgets the last-edited location (JumpedToLocation); Backspace puts it back.
+            long? lastEdited = Global.LastEditedAnnotationID;
             Viking.UI.State.ViewerForm.GoToLocation(new Microsoft.Xna.Framework.Vector2((float)loc.Position.X, (float)loc.Position.Y), (int)loc.Z, true, downsample);
 
             //BUG: This is because the way I handle commands changed dramatically between Plantmap and Viking.  I need to
             //set selected object to null to keep the UI from doing strange things
             Viking.UI.State.SelectedObject = null;
-            Global.LastEditedAnnotationID = NextLastEditedAnnotationID(Global.LastEditedAnnotationID, keepLastEdited);
+            Global.LastEditedAnnotationID = NextLastEditedAnnotationID(lastEdited, keepLastEdited);
         }
 
         /// <summary>The last-edited id after a jump: kept for Backspace, forgotten for F12, Ctrl+G and the other jumps.</summary>

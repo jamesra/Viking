@@ -97,6 +97,57 @@ namespace WebAnnotationTests.Commands
             }
         }
 
+        /// <summary>
+        /// A saved line move or control-point edit is one Ctrl+Z step that puts back the old shape and width. Without it,
+        /// Ctrl+Z after a line edit reverted the previous undoable edit, possibly on another location (Docs RC).
+        /// </summary>
+        [TestMethod]
+        public async System.Threading.Tasks.Task ASavedLineEditIsOneUndoStepAndAFailedSaveRestoresTheLine()
+        {
+            IVolumeToSectionTransform transform = new ScaleTransform(2, new Vector2(300, -100));
+            Func<System.Threading.Tasks.Task<bool>> savedSave = LocationActions.SaveLineEdit;
+            try
+            {
+                foreach (bool saveSucceeds in new[] { true, false })
+                {
+                    LocationObj location = LocationVolumeGeometryTests.NewLocation(LocationType.POLYLINE, Wkt("LINESTRING (1800 2800, 1950 3050, 2100 2900)"), width: 12);
+                    string beforeShape = LocationVolumeGeometry.ToSqlGeometry(location.MosaicShape).ToString();
+                    LocationVolumeGeometry before = LocationVolumeGeometry.For(location, transform);
+                    Vector2[] moved = [.. before.ControlPoints.Select(p => p + new Vector2(240, -130))];
+                    LocationActions.SaveLineEdit = () => System.Threading.Tasks.Task.FromResult(saveSucceeds);
+
+                    await LocationActions.UpdateLineLocationCallback(null, location, transform, moved, before.Width * 1.5, "Move");
+
+                    string afterShape = LocationVolumeGeometry.ToSqlGeometry(location.MosaicShape).ToString();
+                    if (saveSucceeds)
+                    {
+                        Assert.AreEqual("Move", WebAnnotation.UndoManager.NextUndoDescription, "a saved edit is one undo step");
+                        Assert.AreNotEqual(beforeShape, afterShape);
+                    }
+                    else
+                    {
+                        Assert.AreEqual(beforeShape, afterShape, "a failed save puts the old shape back");
+                        Assert.AreEqual(12, location.Width, "and the old width");
+                    }
+                }
+            }
+            finally
+            {
+                LocationActions.SaveLineEdit = savedSave;
+            }
+        }
+
+        /// <summary>
+        /// Straight-segment lines (POLYLINE) take the mouse handling of every other line and curve: the view used to override
+        /// it so Ctrl+click could only add, Shift did nothing and a plain drag always started a linked location (Docs RC).
+        /// </summary>
+        [TestMethod]
+        public void PolylinesUseTheSharedLineMouseHandling()
+        {
+            Assert.AreEqual(typeof(WebAnnotation.View.LocationLineViewBase),
+                typeof(WebAnnotation.View.LocationLineView).GetMethod(nameof(WebAnnotation.View.LocationLineViewBase.GetMouseClickActionForPositionOnAnnotation))!.DeclaringType);
+        }
+
         [TestMethod]
         public void ALineEditWithAPointOutsideTheTransformIsRefusedAndNothingIsSaved()
         {
