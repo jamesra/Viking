@@ -332,7 +332,7 @@ namespace WebAnnotation
             {
                 MessageBox.Show(
                     $"Location ID {locId} could not be loaded in volume {volumeLabel} because the annotation service denied access.\n\nThe ID may still exist. This is not a missing location.",
-                    "Goto Location",
+                    "Go to Location ID",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Warning);
                 return;
@@ -340,7 +340,7 @@ namespace WebAnnotation
 
             MessageBox.Show(
                 $"Location ID {locId} was not found in volume {volumeLabel}.\n\nStructure and Location IDs are numbered per volume.",
-                "Goto Location",
+                "Go to Location ID",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);
         }
@@ -2187,8 +2187,8 @@ break;
                 // Plain F8 is the Done tag hotkey in the shipped settings, so only Shift+F8 is the overlay's.
                 Unhandled(HelpEntry.For(HelpInput.F8, "Send the circles in view to auto-polygonize again", HelpModifiers.Shift),
                     () => overlay?.autoPolygonizeController?.ResubmitVisible(), anyModifiers: false),
-                Unhandled(HelpEntry.For(HelpInput.F11, "Open goto structure ID dialog"), () => overlay?.OpenGotoStructureForm()),
-                Unhandled(HelpEntry.For(HelpInput.F12, "Open goto location ID dialog"), () => overlay?.OpenGotoLocationForm()),
+                Unhandled(HelpEntry.For(HelpInput.F11, "Open Go to Structure ID"), () => overlay?.OpenGotoStructureForm()),
+                Unhandled(HelpEntry.For(HelpInput.F12, "Open Go to Location ID"), () => overlay?.OpenGotoLocationForm()),
                 Unhandled(HelpEntry.For(HelpInput.Backspace, "Return to the last placed location"), () => overlay?.ReturnToLastEditedLocation()),
                 KeyBinding.Do(HelpEntry.For(HelpInput.Delete,
                         "Hide the auto-segmentation ring, annotation or link under the mouse for a while (time is in Annotation Preferences) to reach one beneath it; it fades back in"),

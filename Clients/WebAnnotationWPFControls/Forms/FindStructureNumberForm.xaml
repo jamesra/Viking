@@ -22,7 +22,7 @@
             </StackPanel>
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="10">
-                <Button x:Name="GoButton" Content="Go!" Margin="5" Width="80" Click="Go_Button_Click" IsDefault="True" IsEnabled="False"/>
+                <Button x:Name="GoButton" Content="Go" Margin="5" Width="80" Click="Go_Button_Click" IsDefault="True" IsEnabled="False"/>
                 <Button Content="Close" Margin="5" Width="80" Click="Close_Button_Click" IsCancel="True"/>
             </StackPanel>
         </StackPanel>

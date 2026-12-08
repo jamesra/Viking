@@ -1231,18 +1231,18 @@ namespace WebAnnotation
             WebAnnotation.AnnotationOverlay.CurrentOverlay.OpenFindStructureForm();
         }
 
-        [MenuItem("Goto Structure")]
+        [MenuItem("Go to Structure ID")]
         public static void GotoStructure(object sender, EventArgs e)
         {
-            Debug.Print("Goto Structure");
+            Debug.Print("Go to Structure ID");
 
             WebAnnotation.AnnotationOverlay.CurrentOverlay.OpenGotoStructureForm();
         }
 
-        [MenuItem("Goto Location")]
+        [MenuItem("Go to Location ID")]
         public static void GotoLocation(object sender, EventArgs e)
         {
-            Debug.Print("Goto Location");
+            Debug.Print("Go to Location ID");
 
             WebAnnotation.AnnotationOverlay.CurrentOverlay.OpenGotoLocationForm();
         }

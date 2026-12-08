@@ -59,6 +59,12 @@ Documentation/source/Client/versionhistory.rst.
 
 * **The help bar shows the section-step key as "=".** That is the key unshifted; a typed "+" is Shift+= and steps ten sections. The number pad's + also steps one. The startup change log is titled "Viking Change Log", as under Help. <!-- HelpEntry.LabelFor(Plus), ChangelogStartup. Docs RC, 2026-12-08. -->
 
+* **One name per Go-to box.** The Annotation menu has Go to Structure ID and Go to Location ID (F11, F12); the viewer's right-click Go to X, Y, Z opens the coordinate box. Every Go button reads "Go". <!-- AnnotationMenu, SectionViewerControl.Designer, GoToLocationForm, FindStructureNumberForm. Docs RC, 2026-12-08. -->
+
+* **Bookmark menus say whether a file opens as its own list or is imported.** "Open Bookmark File as a Separate List..." and "Import Bookmark File into This Folder...". <!-- FolderTreeControl, FolderUIObj. Docs RC, 2026-12-08. -->
+
+* **A segmentation service error shows its reason.** When the Seg chip turns to Error, the status text says why and how to change or clear the service. <!-- SegmentationServiceHealth.ShowNewErrorInStatus. Docs RC, 2026-12-08. -->
+
 ## 1.2.158 — 2026-12-07 (release)
 
 What changes how you trace, view and share since 1.2.152, grouped by what you are doing.
