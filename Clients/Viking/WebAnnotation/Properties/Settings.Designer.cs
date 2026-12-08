@@ -382,6 +382,30 @@ namespace WebAnnotation.Properties {
 
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool PenUsed {
+            get {
+                return ((bool)(this["PenUsed"]));
+            }
+            set {
+                this["PenUsed"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool BarrelButtonUsed {
+            get {
+                return ((bool)(this["BarrelButtonUsed"]));
+            }
+            set {
+                this["BarrelButtonUsed"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("10")]
         public double SmallestRenderedSize {
             get {

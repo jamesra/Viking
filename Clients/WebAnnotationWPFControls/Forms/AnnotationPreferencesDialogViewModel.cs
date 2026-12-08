@@ -140,6 +140,12 @@ namespace WebAnnotation.WPF.Forms
 
         #region Advanced Settings Properties
 
+        /// <summary>
+        /// Opens Advanced Settings expanded, read once when the dialog is built: set for a pen user who has not pressed the
+        /// barrel button yet, since that is where the button is set (review q001281).
+        /// </summary>
+        public bool ExpandAdvancedSettings { get; set; }
+
         private double _defaultLocationJumpDownsample;
         public double DefaultLocationJumpDownsample
         {

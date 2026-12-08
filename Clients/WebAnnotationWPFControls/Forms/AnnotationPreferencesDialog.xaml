@@ -736,7 +736,7 @@
                     </StackPanel>
                 </Expander>
 
-                <Expander Header="Advanced Settings" IsExpanded="False" Margin="10">
+                <Expander Header="Advanced Settings" IsExpanded="{Binding ExpandAdvancedSettings, Mode=OneTime}" Margin="10">
                     <StackPanel Margin="10">
                         <!-- General -->
                         <TextBlock Text="General" FontWeight="Bold" Margin="5,5,5,2"/>
