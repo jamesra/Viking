@@ -1129,7 +1129,7 @@
                                    FontSize="10"
                                    Foreground="Gray"
                                    TextWrapping="Wrap"
-                                   Text="Draws the green foreground and red background clicks sent with each auto-polygonize request. Debug builds start with this on; turn it off for normal tracing."/>
+                                   Text="Draws, in blue, the foreground points sent with each auto-polygonize request. Debug builds start with this on; turn it off for normal tracing."/>
                     </StackPanel>
                 </Expander>
             </StackPanel>
