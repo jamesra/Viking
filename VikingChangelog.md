@@ -69,6 +69,8 @@ Documentation/source/Client/versionhistory.rst.
 
 * **Pen users find the barrel button setting.** Once you have used a pen, Edit → Annotation Preferences opens with Advanced Settings already expanded, where the pen's barrel (side) button is set, until you first press that button. <!-- PenSetupDiscovery (user settings PenUsed, BarrelButtonUsed; OnPenEnterRange / OnPenButtonDown); AnnotationPreferencesDialogViewModel.ExpandAdvancedSettings. Review q001281, James, 2026-12-08. -->
 
+* **A location's links are on its right-click menu.** Links lists every location it is linked to as section: location, sorted by section, with Go to and Delete Link for each. This includes links to far-away sections, which Viking never draws. Location and structure menus are now grouped: Properties first, then parent and links, ends, shape, other tools, and Delete last. <!-- LocationLinksMenu (partners read when the submenu opens); Location_ViewModelBase.ContextMenu shared by the canvas (Location_CanvasContextMenuView) and the structure's location list; Structure.ContextMenu regrouped. Review q001265, James, 2026-12-08. -->
+
 ## 1.2.158 — 2026-12-07 (release)
 
 What changes how you trace, view and share since 1.2.152, grouped by what you are doing.

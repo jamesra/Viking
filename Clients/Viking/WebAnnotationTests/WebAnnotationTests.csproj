@@ -86,6 +86,7 @@
         <Compile Include="AnnotationPreferencesLivePreviewTests.cs" />
         <Compile Include="AnnotationPreferencesBarrelButtonTests.cs" />
         <Compile Include="BarrelButtonBindingTests.cs" />
+        <Compile Include="LocationLinksMenuTests.cs" />
         <Compile Include="Commands\PaintCanvasTests.cs" />
         <Compile Include="Commands\PaintBrushTests.cs" />
         <Compile Include="Commands\PaintCanvasSeedTests.cs" />
