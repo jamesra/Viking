@@ -1177,7 +1177,7 @@ namespace WebAnnotationModel
         /// <see cref="RecordingWrites.KeepInMemory"/>: the updates stay in memory as if saved (clean, change events raised);
         /// nothing reaches the server. Any insert or delete is put back unsaved and throws.
         /// </summary>
-        private bool KeepUpdatesInMemory(List<OBJECT> changedObjects)
+        protected bool KeepUpdatesInMemory(List<OBJECT> changedObjects)
         {
             if (changedObjects.Any(obj => obj.DBAction != DBACTION.UPDATE))
             {

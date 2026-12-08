@@ -37,6 +37,10 @@ namespace WebAnnotationModel
             if (input.Count == 0)
                 return true;
 
+            // Locations and structures save through this override, so it needs the same record-mode guard as the base Save.
+            if (RecordingWrites.KeepInMemory)
+                return KeepUpdatesInMemory(input);
+
             ChangeInventory<OBJECT> inventory;
             List<OBJECT> output = new(input.Count);
             List<WCFOBJECT> changedDBObj = null;
