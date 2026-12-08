@@ -223,6 +223,56 @@ namespace WebAnnotationTests.Commands
         }
 
         /// <summary>
+        /// Change Shape > Circle from an open curve (a caveola, about 60 px long, width 8): the circle has no width, because the
+        /// database refuses a circle row with one (chk_Location_Width) and the server faulted every such save (Slack
+        /// #ai-requests, 2026-12-08). A failed save gives the curve back its type, shape and width.
+        /// </summary>
+        [TestMethod]
+        public void ChangeShapeToCircleFromAnOpenCurveDropsTheWidth()
+        {
+            foreach (bool saved in new[] { true, false })
+            {
+                IVolumeToSectionTransform transform = AffineTransform.RotateScaleShear();
+                SqlGeometry curve = Wkt("LINESTRING (2000 3000, 2010 3020, 2030 3026, 2050 3020, 2060 3000)");
+                LocationObj location = LocationVolumeGeometryTests.NewLocation(LocationType.OPENCURVE, curve, width: 8);
+                location.VolumeShape = Wkt("LINESTRING (0 0, 10 20, 30 26)");
+                Vector2 mosaicCenter = location.Position;
+                double mosaicRadius = location.Radius;
+
+                Func<IVolumeTransformProvider?> savedProvider = LocationVolumeGeometryExtensions.Provider;
+                Func<bool> savedSave = Location_ViewModelBase.SaveShapeChange;
+                double? widthAtSave = -1;
+                LocationVolumeGeometryExtensions.Provider = () => new SingleTransformProvider(transform);
+                Location_ViewModelBase.SaveShapeChange = () => { widthAtSave = location.StoredWidth; return saved; };
+                try
+                {
+                    ConvertProbe.For(location).Convert(LocationType.CIRCLE);
+                }
+                finally
+                {
+                    LocationVolumeGeometryExtensions.Provider = savedProvider;
+                    Location_ViewModelBase.SaveShapeChange = savedSave;
+                }
+
+                Assert.IsNull(widthAtSave, "the circle is sent without a width");
+                if (saved)
+                {
+                    Assert.AreEqual(LocationType.CIRCLE, location.TypeCode);
+                    Assert.IsNull(location.StoredWidth);
+                    Assert.AreEqual(SupportedGeometryType.CURVEPOLYGON, location.MosaicShape.GeometryType());
+                    Assert.AreEqual(0, Vector2.Distance(mosaicCenter, location.Position), 0.01);
+                    Assert.AreEqual(mosaicRadius, location.Radius, 0.01);
+                }
+                else
+                {
+                    Assert.AreEqual(LocationType.OPENCURVE, location.TypeCode, "a failed save keeps the curve");
+                    Assert.AreEqual(8, location.StoredWidth, "and its width");
+                    Assert.IsTrue(location.MosaicShape.STEquals(curve).IsTrue, "and its shape");
+                }
+            }
+        }
+
+        /// <summary>
         /// Adjust, add or remove a control point of a line or curve: the edited volume control points are what the forward
         /// owner draws afterwards, and the mosaic width is left as it was.
         /// </summary>

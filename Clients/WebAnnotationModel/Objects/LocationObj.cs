@@ -43,6 +43,19 @@ namespace WebAnnotationModel
                 _ => false,
             };
         }
+
+        /// <summary>
+        /// True for the types that have a width (polyline, open and closed curve). The database's chk_Location_Width requires
+        /// a width for these and refuses one on every other type, so a save that breaks the rule faults on the server.
+        /// </summary>
+        public static bool HasWidth(this LocationType value)
+        {
+            return value switch
+            {
+                LocationType.POLYLINE or LocationType.OPENCURVE or LocationType.CLOSEDCURVE => true,
+                _ => false,
+            };
+        }
     }
 
     public class LocationObj : WCFObjBaseWithKey<long, Location>, ILocationReadOnly
@@ -424,6 +437,12 @@ namespace WebAnnotationModel
         }
 
         private const double g_MinimumWidth = 1.0;
+        /// <summary>
+        /// The width as stored and sent to the server: null when the location has none. <see cref="Width"/> never returns null
+        /// (it reads at least the minimum width), so save and restore code that must keep a missing width missing reads this.
+        /// </summary>
+        public double? StoredWidth => Data.Width;
+
         public double? Width
         {
             get

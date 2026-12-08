@@ -544,23 +544,29 @@ namespace WebAnnotation.ViewModel
                         double mosaicRadius = this.modelObj.Radius;
                         Microsoft.SqlServer.Types.SqlGeometry oldShape = this.modelObj.MosaicShape;
                         Viking.AnnotationServiceTypes.Interfaces.LocationType oldType = this.modelObj.TypeCode;
+                        double? oldWidth = this.modelObj.StoredWidth;
                         this.modelObj.TypeCode = Viking.AnnotationServiceTypes.Interfaces.LocationType.CIRCLE;
+                        // A circle has no width (LocationTypeExtensions.HasWidth): a line or curve's width must go, or the
+                        // server faults the save. Failure and undo put it back.
+                        this.modelObj.Width = null;
                         if (!LocationActions.UpdateCircleLocationFromMosaicNoSaveCallback(this.modelObj, transform, mosaicCenter, mosaicRadius))
                         {
                             this.modelObj.TypeCode = oldType;
+                            this.modelObj.Width = oldWidth;
                             LocationActions.ShowUnmappedEdit(Viking.UI.State.ViewerForm, "The circle could not be mapped onto the volume.", "Could not change shape");
                             break;
                         }
 
-                        // Saved at once and undoable, as every other shape change is.
+                        // Saved at once and undoable, as every other shape change is; undo gives a line or curve its width back.
                         if (SaveShapeChange())
                         {
                             if (oldShape is not null)
-                                UndoManager.PushLocationShape("Convert to Circle", this.modelObj, transform, oldShape, oldType);
+                                UndoManager.PushLocationShape("Convert to Circle", this.modelObj, transform, oldShape, oldType, oldWidth);
                         }
                         else
                         {
                             this.modelObj.TypeCode = oldType;
+                            this.modelObj.Width = oldWidth;
                             if (oldShape is not null)
                                 this.modelObj.SetShapeFromGeometryInSection(transform, oldShape);
                         }

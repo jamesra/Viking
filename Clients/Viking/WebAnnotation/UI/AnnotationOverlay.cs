@@ -2825,28 +2825,39 @@ break;
         {
             Microsoft.SqlServer.Types.SqlGeometry oldShape = location.MosaicShape;
             LocationType oldType = location.TypeCode;
+            // The width goes with the type (chk_Location_Width: lines and curves have one, other shapes none), so a failed
+            // save and Ctrl+Z put it back with the old shape.
+            double? oldWidth = location.StoredWidth;
             location.TypeCode = newType;
             string? failure = apply(transform);
             if (failure is not null)
             {
                 location.TypeCode = oldType;
+                location.Width = oldWidth;
                 LocationActions.ShowUnmappedEdit(Parent, failure, "Could not change shape");
                 return;
             }
 
+            if (!newType.HasWidth())
+                location.Width = null;
+
             if (!WebAnnotation.UI.AutoPolygonize.OutlineOverlapClip.ClipBeforeSave(location, transform, oldShape, oldType, Parent))
+            {
+                location.Width = oldWidth;
                 return;
+            }
 
             if (!SaveLocationsWithMessageBoxOnError())
             {
                 location.TypeCode = oldType;
+                location.Width = oldWidth;
                 if (oldShape is not null)
                     location.SetShapeFromGeometryInSection(transform, oldShape);
                 return;
             }
 
             if (oldShape is not null)
-                UndoManager.PushLocationShape("Change Shape", location, transform, oldShape, oldType);
+                UndoManager.PushLocationShape("Change Shape", location, transform, oldShape, oldType, oldWidth);
 
             if (newType is LocationType.POLYGON or LocationType.CURVEPOLYGON)
                 WebAnnotation.UI.AutoPolygonize.SameStructureMerge.MergeOverlappingSiblings(location, Parent);

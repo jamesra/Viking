@@ -50,6 +50,8 @@ namespace WebAnnotation
                 loc.TypeCode = oldType;
                 if (oldWidth.HasValue)
                     loc.Width = oldWidth;
+                else if (!oldType.HasWidth())
+                    loc.Width = null; // a shape without a width (circle, polygon) may not keep the width of a line it became
                 loc.SetShapeFromGeometryInSection(transform, oldShape);
             }));
         }
