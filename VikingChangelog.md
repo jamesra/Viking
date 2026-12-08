@@ -89,7 +89,6 @@ What changes how you trace, view and share since 1.2.152, grouped by what you ar
 
 ### Segmentation
 
-* **Segment with the pen.** In **Segment** mode, tap to add a foreground (green) point, or hold the pen's barrel button and tap for a background (red) point. Tap a point to remove it, or tap a green point inside a result to accept it. A hovering pen highlights the result as the mouse does, and the first tap shows the pen's **Accept** and **Skip** buttons.
 <!-- SegmentationCommand.OnPenContact/OnPenMove/OnPenLeaveRange + PenHelp (PlacesPoints only; the paint command keeps its own). The base command's barrel-press cancel is skipped while placing points; the eraser end still pans. User, 2026-12-04 (pen-hover audit item). -->
 * **Segmentation paint and foreground points are blue, not green.** Green and red look alike to many colour-blind users, and green paint faded into an orange result; blue stays distinct from red, orange and yellow. The paint is now drawn above the proposed outline, so you can compare what you painted with what came back.
 <!-- SegmentationCommand.ForegroundPromptColor (DodgerBlue) for foreground points, auto-polygonize prompt dots, the brush ring; SegmentationPaintCommand.ForegroundColor (20,110,255,130). Checked by the docs session under Machado 2009 deuteranopia/protanopia/tritanopia simulation, 2026-12-06. -->
