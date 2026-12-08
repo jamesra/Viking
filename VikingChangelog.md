@@ -47,6 +47,10 @@ Documentation/source/Client/versionhistory.rst.
 
 * **Enter after a jump no longer links from far away.** Ctrl+G, bookmarks, Viking links and Go to partner now forget the last location you placed, as F11 and F12 already did, so Enter on the new section starts a new chain instead of linking back across sections. Backspace still returns to the last location and carries on from it. <!-- SectionViewerControl.JumpedToLocation raised by every GoToLocation; AnnotationOverlay clears Global.LastEditedAnnotationID on it and restores it for keepLastEdited (Backspace). Docs RC, 2026-12-07. -->
 
+* **Volume addresses ending in a folder with a dot open.** An address such as `…/RC1.v2/` now opens that folder's `volume.vikingxml`; before, a dot anywhere in the address was taken to name the file. <!-- VolumeUrls.AppendDefaultVolumeFilenameIfMissing tests the last path segment. Docs RC, 2026-12-08. -->
+
+* **Go to ID explains its buttons.** Hover OK or Go in the Enter ID window: OK goes and closes it, Go (Enter) goes and keeps it open for the next ID. <!-- GoToActionForm.xaml tooltips. Docs RC, 2026-12-08. -->
+
 ## 1.2.158 — 2026-12-07 (release)
 
 What changes how you trace, view and share since 1.2.152, grouped by what you are doing.

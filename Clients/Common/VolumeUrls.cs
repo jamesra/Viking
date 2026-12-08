@@ -15,9 +15,10 @@ namespace Viking.Common
         public const string DefaultVolumeFileName = "volume.vikingxml";
 
         /// <summary>
-        /// Appends <see cref="DefaultVolumeFileName"/> to <paramref name="url"/> when its URI path has no dot, adding a
-        /// '/' first if the string does not already end in one. A path with a dot anywhere (including a directory
-        /// such as <c>/vol.1/sub</c>) is taken to name a file and returned unchanged.
+        /// Appends <see cref="DefaultVolumeFileName"/> to <paramref name="url"/> when the last segment of its URI path has
+        /// no dot, adding a '/' first if the string does not already end in one. A last segment with a dot
+        /// (<c>SliceToVolume.VikingXML</c>) names a file and is returned unchanged; a dot in a folder name
+        /// (<c>/RC1.v2/</c>, <c>/vol.1/sub</c>) does not (Docs RC, 2026-12-08: such folders never got the file name).
         /// </summary>
         /// <param name="url">Absolute volume URL, or null.</param>
         /// <returns>null for null input; otherwise the URL, with the default file name appended when needed.</returns>
@@ -30,7 +31,8 @@ namespace Viking.Common
 
             Uri websiteUri = new Uri(url);
             string path = websiteUri.GetComponents(UriComponents.Path, UriFormat.SafeUnescaped);
-            if (path.IndexOf('.') < 0)
+            string lastSegment = path.Substring(path.LastIndexOf('/') + 1);
+            if (lastSegment.IndexOf('.') < 0)
             {
                 if (!url.EndsWith("/"))
                     url += "/";

@@ -18,9 +18,9 @@
             </TextBox>
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Stretch">
-                <Button Content="OK" Margin="5" Width="100" Click="OK_Button_Click" IsEnabled="{Binding Path=IsActionEnabled, RelativeSource={RelativeSource FindAncestor, AncestorType=local:GoToActionForm}, UpdateSourceTrigger=PropertyChanged}"/>
+                <Button Content="OK" Margin="5" Width="100" Click="OK_Button_Click" ToolTip="Go to this ID and close the window" ToolTipService.ShowOnDisabled="True" IsEnabled="{Binding Path=IsActionEnabled, RelativeSource={RelativeSource FindAncestor, AncestorType=local:GoToActionForm}, UpdateSourceTrigger=PropertyChanged}"/>
                 <Button Content="Cancel" Margin="5" Width="102" Click="Cancel_Button_Click" IsCancel="True"/>
-                <Button Content="Go" Margin="5" Width="100" Click="Go_Button_Click" IsDefault="True" IsEnabled="{Binding Path=IsActionEnabled, RelativeSource={RelativeSource FindAncestor, AncestorType=local:GoToActionForm}, UpdateSourceTrigger=PropertyChanged}"/>
+                <Button Content="Go" Margin="5" Width="100" Click="Go_Button_Click" IsDefault="True" ToolTip="Go to this ID and keep the window open for the next one (Enter)" ToolTipService.ShowOnDisabled="True" IsEnabled="{Binding Path=IsActionEnabled, RelativeSource={RelativeSource FindAncestor, AncestorType=local:GoToActionForm}, UpdateSourceTrigger=PropertyChanged}"/>
             </StackPanel>
         </StackPanel>
     </Grid>
