@@ -179,25 +179,16 @@ namespace WebAnnotation.ViewModel
         {
             get
             {
+                // Grouped like a location's menu (review q001265): Properties; appearance; other tools; Delete.
                 ContextMenuStrip menu = new();
-                if (Global.Export != null)
-                {
-                    ToolStripMenuItem exportItem = new("Export Morphology To Tulip");
-                    exportItem.Click += ContextMenu_OnMorphology;
-                    menu.Items.Add(exportItem);
-                }
-
                 ToolStripMenuItem propertiesItem = new("Properties");
                 propertiesItem.Click += ContextMenu_OnProperties;
                 menu.Items.Add(propertiesItem);
 
-                long? cellId = SbfsemToolsLauncher.GetRootStructureId(modelObj);
-                if (cellId.HasValue)
-                    SbfsemToolsLauncher.AddOpenMenuItem(menu, cellId.Value, locationId: null);
-
                 // Only cells draw with a color of their own; other structures use their type's color.
                 if (modelObj.TypeID == 1)
                 {
+                    menu.Items.Add(new ToolStripSeparator());
                     ToolStripMenuItem newColorItem = new("New Color")
                     {
                         ToolTipText = "Gives this cell a new random display color. Only changes what you see; it is not saved."
@@ -205,6 +196,21 @@ namespace WebAnnotation.ViewModel
                     newColorItem.Click += ContextMenu_OnNewColor;
                     menu.Items.Add(newColorItem);
                 }
+
+                int toolsStart = menu.Items.Count;
+                if (Global.Export != null)
+                {
+                    ToolStripMenuItem exportItem = new("Export Morphology To Tulip");
+                    exportItem.Click += ContextMenu_OnMorphology;
+                    menu.Items.Add(exportItem);
+                }
+
+                long? cellId = SbfsemToolsLauncher.GetRootStructureId(modelObj);
+                if (cellId.HasValue)
+                    SbfsemToolsLauncher.AddOpenMenuItem(menu, cellId.Value, locationId: null);
+
+                if (menu.Items.Count > toolsStart)
+                    menu.Items.Insert(toolsStart, new ToolStripSeparator());
 
                 menu.Items.Add(new ToolStripSeparator());
                 ToolStripMenuItem deleteItem = new("Delete");

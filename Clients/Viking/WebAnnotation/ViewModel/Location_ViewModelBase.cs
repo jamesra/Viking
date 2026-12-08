@@ -298,9 +298,16 @@ namespace WebAnnotation.ViewModel
             return menu;
         }
 
+        /// <summary>Starts a new group of items: a separator, unless the menu is empty or already ends with one.</summary>
+        protected static void _AddGroupSeparator(ContextMenuStrip menu)
+        {
+            if (menu.Items.Count > 0 && menu.Items[menu.Items.Count - 1] is not ToolStripSeparator)
+                menu.Items.Add(new ToolStripSeparator());
+        }
+
         protected ContextMenuStrip _AddDeleteMenu(ContextMenuStrip menu)
         {
-            menu.Items.Add(new ToolStripSeparator());
+            _AddGroupSeparator(menu);
             ToolStripMenuItem menuDelete = new("Delete");
             menuDelete.Click += ContextMenu_OnDelete;
 
@@ -400,6 +407,11 @@ namespace WebAnnotation.ViewModel
             }
         }
 
+        /// <summary>
+        /// The location's right-click menu, the same on the canvas and in the structure's location list, in groups (review
+        /// q001265): what it is (Properties, Copy ID); how it connects (links); its ends (Terminal, Off Edge, unmarked
+        /// terminals); its shape; other tools (Export, sbfsem-tools); Delete.
+        /// </summary>
         public override ContextMenuStrip ContextMenu
         {
             get
@@ -408,13 +420,24 @@ namespace WebAnnotation.ViewModel
                 ToolStripMenuItem propertiesItem = new("Properties");
                 propertiesItem.Click += ContextMenu_OnProperties;
                 menu.Items.Add(propertiesItem);
-
                 _AddCopyLocationIDMenu(menu);
-                _AddOpenInSbfsemToolsMenu(menu);
+
+                _AddGroupSeparator(menu);
+                LocationLinksMenu.Add(menu, modelObj);
+
+                _AddGroupSeparator(menu);
                 _AddTerminalOffEdgeMenus(menu);
+                Parent?.ContextMenu_AddUnverifiedBranchTerminals(menu);
+
+                _AddGroupSeparator(menu);
                 _AddConvertShapeMenus(menu);
                 _AddSimplifyPolygonMenus(menu);
                 _AddRandomColorMenu(menu);
+
+                _AddGroupSeparator(menu);
+                _AddExportMenus(menu);
+                _AddOpenInSbfsemToolsMenu(menu);
+
                 _AddDeleteMenu(menu);
 
                 return menu;

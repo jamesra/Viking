@@ -27,22 +27,7 @@ namespace WebAnnotation.View
         {
             get
             {
-                ContextMenuStrip menu = new();
-                ToolStripMenuItem propertiesItem = new("Properties");
-                propertiesItem.Click += ContextMenu_OnProperties;
-                menu.Items.Add(propertiesItem);
-
-                _AddExportMenus(menu);
-                _AddCopyLocationIDMenu(menu);
-                _AddOpenInSbfsemToolsMenu(menu);
-                _AddTerminalOffEdgeMenus(menu);
-                Parent.ContextMenu_AddUnverifiedBranchTerminals(menu);
-                _AddConvertShapeMenus(menu);
-                _AddSimplifyPolygonMenus(menu);
-                _AddRandomColorMenu(menu);
-                _AddDeleteMenu(menu);
-
-                return menu;
+                return base.ContextMenu;
             }
         }
     }
