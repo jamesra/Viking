@@ -398,6 +398,6 @@ Navigation between Viking and Tulip
             :alt: Tulip Elements panel searching the LocationID column for the copied ID, with the matching row and red arrows pointing at the search box and column.
          
 .. _Tulip: https://tulip.labri.fr/site/
-.. _Graphviz: http://www.graphviz.org/
+.. _Graphviz: https://graphviz.org/
 .. _export portal: https://websvc.codepharm.net/Export/
 .. _TulipPaths: https://github.com/visdesignlab/TulipPaths

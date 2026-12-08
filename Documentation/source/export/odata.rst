@@ -54,5 +54,5 @@ The connectome analysis package also contains unit tests and examples which are 
 .. _connectome analysis package: https://github.com/jamesra/py-connectome-analysis
 .. _documentation: https://github.com/jamesra/py-connectome-analysis/wiki  
 .. _JSON: http://www.json.org/
-.. _OData: http://www.odata.org/
+.. _OData: https://www.odata.org/
 .. _Power Query: https://learn.microsoft.com/en-us/power-query/connectors/odata-feed

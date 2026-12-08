@@ -97,4 +97,4 @@ Shared by clients and servers:
 * The generated gRPC contract libraries (``*.gRPC``) built from the ``gRPC_Protos`` submodule.
 
 
-.. _The Viking source is available on Github: http://github.com/jamesra/Viking
+.. _The Viking source is available on Github: https://github.com/jamesra/Viking

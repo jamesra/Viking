@@ -84,7 +84,7 @@ signed-in user, not on the scopes in the token.
 Logging a user in
 =================
 
-The example below uses `Authlib <https://docs.authlib.org/>`_ with Flask. The equivalent Authlib
+The example below uses `Authlib <https://docs.authlib.org/en/stable/>`_ with Flask. The equivalent Authlib
 integrations for FastAPI, Django, and Starlette work the same way.
 
 .. code-block:: bash
