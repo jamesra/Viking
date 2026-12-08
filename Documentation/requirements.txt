@@ -1,0 +1,7 @@
+# Packages the Sphinx build needs (conf.py extensions and theme).
+# pip install -r Documentation/requirements.txt
+sphinx>=9.1
+alabaster>=1.0
+sphinxcontrib-httpdomain>=2.0
+sphinx-argparse>=0.6
+myst-parser

@@ -1,0 +1,5 @@
+/* Long HTTP route signatures (for example GET /( volume )/Export/( report )/( format )) wrap inside the text
+   column instead of overflowing it. Alabaster loads _static/custom.css on every page. */
+dl.http > dt {
+    overflow-wrap: anywhere;
+}

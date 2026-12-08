@@ -44,8 +44,10 @@ The verticies are then projected to XY space and triangulated.  The triangulatio
    :align: right
 
    The classified triangulation edges added to the mesh.
-   
+
    +-----------+-----------------------------------------------------------------------+
+   |Colour     | Edge type                                                             |
+   +===========+=======================================================================+
    |Blue       | A valid edge crossing contours.                                       |
    +-----------+-----------------------------------------------------------------------+
    |Pink       | Flying edge over open space.                                          |

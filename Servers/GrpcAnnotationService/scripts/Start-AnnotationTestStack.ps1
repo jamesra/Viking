@@ -45,7 +45,8 @@
     Rebuild the gRPC image.
 
 .PARAMETER AnnotationSqlEnv
-    Env file with MSSQL_SA_PASSWORD (interpolation only). Created from the AnnotationDatabase template when missing.
+    Env file with MSSQL_SA_PASSWORD (interpolation only). Default <DockerRoot>\Builds\AnnotationSql\.env. Created from
+    the AnnotationDatabase template when missing.
 
 .PARAMETER GrpcEnvFile
     Container env file for grpc-annotation-service. Default: written to %TEMP%\annotation-test-stack-stack.env.
@@ -63,7 +64,7 @@
 [CmdletBinding()]
 param(
     [switch] $Build,
-    [string] $AnnotationSqlEnv = "D:\Docker\Builds\AnnotationSql\.env",
+    [string] $AnnotationSqlEnv = "",
     [string] $GrpcEnvFile = "",
     [string] $DockerRoot = "",
     [string] $RepoRoot = ""
@@ -76,6 +77,9 @@ if (-not $RepoRoot) {
 }
 if (-not $DockerRoot) {
     $DockerRoot = if ($env:NORNIR_DOCKER_USER_ROOT) { $env:NORNIR_DOCKER_USER_ROOT } else { "D:\Docker" }
+}
+if (-not $AnnotationSqlEnv) {
+    $AnnotationSqlEnv = Join-Path $DockerRoot "Builds\AnnotationSql\.env"
 }
 
 $templateEnv = Join-Path $RepoRoot "Servers\AnnotationDatabase\config-template\build\env-template.txt"

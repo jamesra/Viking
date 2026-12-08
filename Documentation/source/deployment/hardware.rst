@@ -27,9 +27,9 @@ Requirements:
 
   ========== =========
   Extension  MIME Type
-  ---------- ---------
-  .mosaic    plain/text
-  .stos      plain/text
+  ========== =========
+  .mosaic    text/plain
+  .stos      text/plain
   .vikingxml application/xhtml+xml
   ========== =========
   

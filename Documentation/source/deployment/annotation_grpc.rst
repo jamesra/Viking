@@ -104,7 +104,8 @@ Run it before each test run; every run starts from the same data:
 
 #. The DevTest Identity container (``identity-devtest``, ``https://host.docker.internal:5020``).
 #. ``annotation-sql`` (profile ``local-sql``): the local SQL Server container ``viking-annotation-sql`` on port 1433,
-   sa password from ``D:\Docker\Builds\AnnotationSql\.env`` (created from
+   sa password from ``<DockerRoot>\Builds\AnnotationSql\.env`` (``-DockerRoot``, default ``NORNIR_DOCKER_USER_ROOT``
+   or ``D:\Docker``; created from
    ``Servers/AnnotationDatabase/config-template/build/env-template.txt``).
 #. ``Servers/AnnotationDatabase/scripts/Reset-AnnotationTestDatabase.ps1``: drops ``AnnotationTest``, builds it with
    ``Servers/SQL/DatabaseCreateUpdate/CreateUpdateDatabase.sql`` (the deploy script, so the tests see what deployed
