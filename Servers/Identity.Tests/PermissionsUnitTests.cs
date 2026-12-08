@@ -33,9 +33,11 @@ namespace TestIdentityModel
                 Log?.LogInformation(rt.ToString());
             }
 
-            var admins = _dbContext.GetUsersInAdminRole();
-            Assert.Equal(1, admins.Count());
-            Assert.True(admins.First().UserName == "admin");
+            // The seed creates the Admin role and the resource types, but no admin user: the first registered user
+            // gets admin rights (ApplicationDbContext.OnModelCreating).
+            Assert.Contains(_dbContext.Roles, r => r.Id == Special.Roles.AdminId && r.Name == Special.Roles.Admin);
+            foreach (string type in new[] { nameof(AnnotationServer), nameof(AnnotationContext), nameof(CorrectionService) })
+                Assert.Contains(resourceTypes, rt => rt.Id == type);
         }
 
         [Fact]
