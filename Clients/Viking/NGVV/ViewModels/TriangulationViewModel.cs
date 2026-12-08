@@ -150,8 +150,8 @@ namespace Viking.ViewModels
 
             for (int i = 0; i < map_points.Length; i++)
             {
-                LabelView control_label = new(i.ToString(), map_points[i].ControlPoint, anchor: Anchor.TopCenter, scaleFontWithScene: true);
-                LabelView mapped_label = new(i.ToString(), map_points[i].MappedPoint, anchor: Anchor.BottomCenter, scaleFontWithScene: true);
+                LabelView control_label = new(ControlLabel(i), map_points[i].ControlPoint, anchor: Anchor.TopCenter, scaleFontWithScene: true);
+                LabelView mapped_label = new(MappedLabel(i), map_points[i].MappedPoint, anchor: Anchor.BottomCenter, scaleFontWithScene: true);
 
                 labels[i * 2] = control_label;
                 labels[(i * 2) + 1] = mapped_label;
@@ -159,6 +159,13 @@ namespace Viking.ViewModels
 
             return labels;
         }
+
+        /// <summary>The label of point <paramref name="i"/>'s control point (green mesh): "C12". The prefixes let the two sets read
+        /// apart without their position or colour (Docs RC accessibility, 2026-12-08).</summary>
+        public static string ControlLabel(int i) => "C" + i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        /// <summary>The label of point <paramref name="i"/>'s mapped point (yellow mesh): "M12".</summary>
+        public static string MappedLabel(int i) => "M" + i.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
         public void DrawLabels(Viking.UI.Controls.SectionViewerControl _Parent, Scene scene) => LabelView.Draw(_Parent.spriteBatch, VikingXNAGraphics.Global.DefaultFont, scene, this.Labels);
 
