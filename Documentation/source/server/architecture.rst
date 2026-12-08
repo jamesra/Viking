@@ -75,7 +75,7 @@ through OData (``AnnotationVizLibODataClient``), not SQL, and corrections from t
 ``Identity.DataContext``.
 
 **Neo4JGenerator**, **Neo4JService:** build a Neo4j graph database from annotations, and a web service that queries
-it.
+it. They are in the solution but not deployed.
 
 The WCF annotation service is built and deployed from Viking-Net4.8 only. The segmentation server lives in
 Sam2Trainer.
