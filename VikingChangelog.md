@@ -11,7 +11,7 @@ Notes for whoever updates this file. Comments like this one are not shown in Vik
   changes, rename the unreleased heading to the new version; when a version ships, replace "not yet released" with the date
   and channel, for example "2026-10-26 (Viking Test, unsigned)".
 
-Committed application version: 1.2.159.0. Last Viking Test build: 1.2.157 (2026-12-07).
+Committed application version: 1.2.159.0. Last Viking Test build: 1.2.159 (2026-12-08).
 Viking Test builds 1.2.153 to 1.2.157 and the 1.2.158 changes were folded into the 1.2.158 release on 2026-12-07, grouped
 by what an annotator does (### subheadings); none of their fixes was marked as a bug only those test builds had. The two
 Split bullets became one with the final behaviour; the 1.2.156 GrpcTrust bullet was dropped because that change was reverted.
@@ -33,7 +33,7 @@ version recorded in Clients/Viking/Viking/Viking.csproj when that work shipped. 
 Documentation/source/Client/versionhistory.rst.
 -->
 
-## 1.2.159 — not yet released
+## 1.2.159 — 2026-12-08 (Viking Test, unsigned)
 
 * **Change Shape > Circle works on lines and curves.** Changing an open curve or line (a caveola, for example) to a circle no longer fails with "Change not saved". The shape keys and Ctrl+Z no longer hit the same error when they change a shape between a line or curve and a circle or outline. <!-- The circle kept the curve's Width; chk_Location_Width allows a width only on POLYLINE/OPENCURVE/CLOSEDCURVE, so the WCF Update faulted. ContextMenu_ConvertShape and AnnotationOverlay.SaveReshape clear it (LocationTypeExtensions.HasWidth) and restore LocationObj.StoredWidth on failure/undo; UndoManager.PushLocationShape clears it when the old type has none. Becca Pfeiffer, Slack #ai-requests, 2026-12-08. -->
 
