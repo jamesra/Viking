@@ -48,10 +48,8 @@ First-time IIS setup
 (From the former *Web Services* developer page.)
 
 IIS must be installed with WCF and .NET 4.x support (:download:`installed roles
-<../server/IIS/IISServerConfig.png>`). The AnnotationService refers to its certificate by serial number:
-
-.. image:: ../server/IIS/IISSSLCert.png
-   :alt: IIS Manager Server Certificates page with a certificate's Details tab open, showing the serial number the AnnotationService configuration refers to.
+<../server/IIS/IISServerConfig.png>`). The AnnotationService refers to its certificate by serial
+number, shown in IIS Manager under *Server Certificates*, the certificate's *Details* tab, *Serial number*.
 
 In the AnnotationService ``web.config`` set the ``serviceCertificate`` ``findValue`` to that serial
 number::
@@ -68,26 +66,19 @@ Publish to the deployment directory:
 * **DataExport**, Production and Test configurations.
 
 All volumes share one copy of the binaries: the deployment directory lives outside IIS and every
-volume's applications point at it, so updating it upgrades every volume.
-
-.. image:: ../server/IIS/WebServiceApplicationFolders.png
-   :alt: Windows Explorer showing the C:/Services folder with Debug and Release folders and a web.config file; Release holds AnnotationService, Export, OData and Viz.
+volume's applications point at it, so updating it upgrades every volume. The directory holds
+``Debug`` and ``Release`` folders, each with one folder per service, and the default ``web.config``.
 
 Per volume
 ----------
 
 #. Create a folder for the volume under the site root and copy the default ``web.config`` from the
-   deployment directory into it (for example ``C:\inetpub\wwwroot\RC1\web.config``).
-
-   .. image:: ../server/IIS/WebServiceFolders.png
-      :alt: Windows Explorer showing C:/inetpub/wwwroot with App_Data, aspnet_client, RC1 and RC2 folders.
+   deployment directory into it (for example ``<site root>\RC1\web.config``).
 
 #. Create a .NET 4 application pool for the volume. When the database is on another machine, run it
    as an Active Directory account with database access. A separate pool with write permission is
-   used for the annotation service in production.
-
-   .. image:: ../server/IIS/IISVolumeApplicationPoolConfig.png
-      :alt: IIS Manager Application Pools page with the Advanced Settings dialog of the RC1 pool open, showing .NET CLR version v4.0 and the pool identity.
+   used for the annotation service in production. In the pool's *Advanced Settings* set
+   *.NET CLR Version* to v4.0 and *Identity* to that account.
 
 #. Convert the folder to an application on that pool. Add the connection strings
    *VikingApplicationServices* (ASP.NET roles/membership database) and *VikingDatabaseConnection*
@@ -95,15 +86,11 @@ Per volume
 #. Add one application per service: **Annotation**, **OData**, **Export**. ``-Action Export`` creates
    the Export application. A volume's test set is a sibling application named after it with ``Test``
    appended (``/RC1Test``, ``/RC2Test``), with its own **OData**, **Annotation** and **Export**
-   children, normally on the Debug binaries.
+   children, normally on the Debug binaries. In *Add Application* give the alias, the volume's
+   application pool and the service's folder in the deployment directory as the physical path.
 
-   .. image:: ../server/IIS/IISCreateApplication.png
-      :alt: IIS Manager Add Application dialog with an alias, the RC1 application pool and a physical path under C:/Services/Debug/Export filled in.
-
-#. Application settings at the volume level (inherited by the child applications):
-
-   .. image:: ../server/IIS/IISAppSettings.png
-      :alt: IIS Manager Application Settings page for the RC1 Export application, listing settings such as the database connection string, endpoint URL and X, Y and Z scale values.
+#. Application settings at the volume level (inherited by the child applications), in IIS Manager's
+   *Application Settings* page:
 
    **Shared**
       :DatabaseConnectionString: Annotation and OData connection string name, *VikingDatabaseConnection* by default.

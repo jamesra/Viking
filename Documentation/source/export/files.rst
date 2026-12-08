@@ -291,9 +291,6 @@ Motif connectivity
 		* **StdDevOfOutputsPerSource** - The standard deviation of outgoing connections an individual cell makes to the target type
 		* **StdDevOfInputsPerTarget** - The standard deviation of incoming connections an individual cell receives from the source type
 		
-.. figure::  Motif_Export1.png 
-   :alt: Motif connectivity graph: each node is a cell type label and colored lines show the connections between types.
-		 
 
 Morphology
 ==========
@@ -376,9 +373,6 @@ Morphology
    Before December 2026 Morphology **JSON** returned an empty object for every structure
    (``{"Morphology":[{}]}``).  Servers deployed after the fix return the layout above.
 
-.. figure:: Morphology_Export1.png
-   :alt: Two cell morphology graphs drawn in Tulip: nodes are locations along each cell, with colored points for the structures linked to it.
-      
 
       
 Navigation between Viking and Tulip
@@ -387,8 +381,8 @@ Navigation between Viking and Tulip
     * Tulip to Viking: Morphology nodes in Tulip contain a **LocationInViking** column.  The contents of that column can be copied into the clip board.  Then in Viking use CTRL+G and paste the coordinates to jump to that location
     * Viking to Tulip: The context menus for annotations in Viking contain a **Copy Location ID** column.  Selecting that option puts the ID into the clipboard.  Then switch to Tulip and use the ID value to search the **LocationID** column of all nodes.  The resulting node matches the annotation in Viking.
          
-         Viking **Copy Location ID** context menu
-         
+         Viking **Copy Location ID** context menu (RC1, cell 476)
+
          .. figure:: TulipLocationIDSearch0.png
             :alt: Viking context menu on an annotated cell with the Copy Location ID entry highlighted by a red arrow.
             
