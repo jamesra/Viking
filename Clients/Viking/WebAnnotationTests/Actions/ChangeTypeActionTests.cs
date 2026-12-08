@@ -22,7 +22,19 @@ namespace WebAnnotationTests.Actions
         /// The action constructors read smoothing settings from WebAnnotation's Global, whose type initializer needs a volume name.
         /// </summary>
         [TestInitialize]
-        public void EnsureGlobalCanInitialize() => SegmentationServiceSessionTests.EnsureVolumeCachePathAvailable();
+        public void EnsureGlobalCanInitialize()
+        {
+            SegmentationServiceSessionTests.EnsureVolumeCachePathAvailable();
+            savedWarning = WebAnnotation.LocationActions.ShowWarning;
+            warnings.Clear();
+            WebAnnotation.LocationActions.ShowWarning = (owner, text, caption) => warnings.Add(caption);
+        }
+
+        [TestCleanup]
+        public void RestoreWarning() => WebAnnotation.LocationActions.ShowWarning = savedWarning;
+
+        private System.Action<System.Windows.Forms.IWin32Window, string, string> savedWarning;
+        private readonly System.Collections.Generic.List<string> warnings = [];
 
         /// <summary>
         /// A 3x3 grid covering section and volume 0..200; volume points far outside it cannot be mapped.
@@ -70,6 +82,7 @@ namespace WebAnnotationTests.Actions
 
             Assert.AreEqual(LocationType.POLYLINE, location.TypeCode);
             Assert.AreEqual(originalShape, location.MosaicShape.ToString());
+            CollectionAssert.AreEqual(new[] { "Could not convert to polygon" }, warnings, "the user is told why nothing changed");
         }
 
         [TestMethod]
@@ -83,6 +96,7 @@ namespace WebAnnotationTests.Actions
 
             Assert.AreEqual(LocationType.CURVEPOLYGON, location.TypeCode);
             Assert.AreEqual(originalShape, location.MosaicShape.ToString());
+            CollectionAssert.AreEqual(new[] { "Could not convert to line" }, warnings, "the user is told why nothing changed");
         }
     }
 }

@@ -70,6 +70,8 @@ namespace WebAnnotation.UI.Actions
             if (mosaic_polygon is null)
             {
                 Trace.WriteLine("ChangeToPolygonAction: new polygon crosses an unmapped region of the section; location " + Location.ID + " unchanged.", "WebAnnotation");
+                WebAnnotation.LocationActions.ShowUnmappedEdit(AnnotationOverlay.CurrentOverlay?.Parent,
+                    "Part of the new outline lies where this section has no registration mapping.", "Could not convert to polygon");
                 return;
             }
 
@@ -207,6 +209,8 @@ namespace WebAnnotation.UI.Actions
             if (mosaic_polygon is null)
             {
                 Trace.WriteLine("ChangeToPolylineAction: new polyline crosses an unmapped region of the section; location " + Location.ID + " unchanged.", "WebAnnotation");
+                WebAnnotation.LocationActions.ShowUnmappedEdit(AnnotationOverlay.CurrentOverlay?.Parent,
+                    "Part of the new line lies where this section has no registration mapping.", "Could not convert to line");
                 return;
             }
 
