@@ -164,6 +164,11 @@ namespace Viking
             SynchronizedDebugWriter?.Flush();
             InitializeMathnet();
             Viking.UI.GpuExceptionHandling.Register();
+            if (record != null)
+            {
+                // No error window may wait for a click in a recording: the run ends with exit 3 and error.txt instead.
+                Viking.UI.GpuExceptionHandling.RecordModeFailure = record.FailUnexpected;
+            }
 
             // Bookmarks, section references and contrast settings move out of the install folder (q000965), before
             // anything reads them; traced to the session log.

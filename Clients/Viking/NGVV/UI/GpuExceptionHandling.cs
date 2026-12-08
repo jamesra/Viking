@@ -28,8 +28,21 @@ namespace Viking.UI
             AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
         }
 
+        /// <summary>
+        /// Set by record mode (<c>--demo --record</c>): an unhandled exception ends the recording through it instead of
+        /// opening an error window that nobody is there to close. Null otherwise.
+        /// </summary>
+        public static Action<Exception>? RecordModeFailure { get; set; }
+
         static void OnUiThreadException(object sender, ThreadExceptionEventArgs e)
         {
+            if (e?.Exception != null && RecordModeFailure is Action<Exception> fail)
+            {
+                System.Diagnostics.Trace.WriteLine($"Unhandled UI exception: {e.Exception}");
+                fail(e.Exception);
+                return;
+            }
+
             if (e?.Exception != null && GpuDeviceRemovedDiagnostics.IsDeviceRemovedError(e.Exception))
             {
                 GpuDeviceRemovedDialog.LogAndShowOnce(e.Exception, GraphicsDeviceService.CurrentDevice);
@@ -56,6 +69,11 @@ namespace Viking.UI
         {
             if (e.ExceptionObject is not Exception ex)
                 return;
+            if (RecordModeFailure is Action<Exception> fail)
+            {
+                fail(ex);
+                return;
+            }
             if (!GpuDeviceRemovedDiagnostics.IsDeviceRemovedError(ex))
                 return;
 

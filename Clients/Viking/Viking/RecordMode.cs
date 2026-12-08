@@ -136,6 +136,7 @@ namespace Viking
         {
             main.Shown += (_, _) => main.BeginInvoke(new Action(async () =>
             {
+                StartUiWatchdog(main);
                 try
                 {
                     var viewer = UI.State.ViewerControl
@@ -154,6 +155,56 @@ namespace Viking
                 }
             }));
         }
+
+        /// <summary>
+        /// How long the UI thread may stay blocked before the recording gives up. Longer than
+        /// <see cref="ClipRecorder.FrameTimeout"/>, which covers waits that do not block it.
+        /// </summary>
+        internal static readonly TimeSpan UiStallTimeout = TimeSpan.FromSeconds(90);
+
+        /// <summary>
+        /// Ends the recording with <see cref="ExitStepFailed"/> when the UI thread stops answering for
+        /// <see cref="UiStallTimeout"/>. A GPU readback that never returns (Texture2D.GetData in a frame save) blocks the UI
+        /// thread, so the recorder's own frame timeout never runs and the process would hang until something killed it.
+        /// </summary>
+        private void StartUiWatchdog(Control ui)
+        {
+            long lastAnswer = Stopwatch.GetTimestamp();
+            Thread watchdog = new(() =>
+            {
+                while (true)
+                {
+                    Thread.Sleep(5000);
+                    try
+                    {
+                        ui.BeginInvoke(new Action(() => Interlocked.Exchange(ref lastAnswer, Stopwatch.GetTimestamp())));
+                    }
+                    catch (Exception ex) when (ex is InvalidOperationException || ex is ObjectDisposedException)
+                    {
+                        return; // the window is closing
+                    }
+
+                    double silentSeconds = (Stopwatch.GetTimestamp() - Interlocked.Read(ref lastAnswer)) / (double)Stopwatch.Frequency;
+                    if (silentSeconds > UiStallTimeout.TotalSeconds)
+                    {
+                        Fail(OutDir, ExitStepFailed,
+                            $"Viking stopped responding for {silentSeconds:0} s while recording (a frame's GPU readback or another call on the UI thread never returned). See the Viking log for the last step.");
+                    }
+                }
+            })
+            {
+                IsBackground = true,
+                Name = "Record mode UI watchdog",
+            };
+            watchdog.Start();
+        }
+
+        /// <summary>
+        /// An unhandled exception during a recording (<see cref="UI.GpuExceptionHandling.RecordModeFailure"/>), such as a
+        /// build without its Content\*.xnb files: ends the process with <see cref="ExitStepFailed"/> and the reason in
+        /// <c>error.txt</c>, where Viking would otherwise open an error window and wait for a click.
+        /// </summary>
+        public void FailUnexpected(Exception ex) => Fail(OutDir, ExitStepFailed, $"Unexpected error: {ex.GetType().Name}: {ex.Message}");
 
         /// <summary>Ends the process: the volume did not load.</summary>
         public void FailLoad(string? reason) =>
