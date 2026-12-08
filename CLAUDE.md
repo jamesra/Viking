@@ -36,8 +36,4 @@ server counterparts (`viking-server-ai-watch`, `viking-server-improve-loop`) liv
 
 ## Notes
 - `.cursor/plans/` and `.cursor/Built Plans/` hold past design plans; consult them for background on segmentation and pen-mode work.
-- Cursor-specific wording ("workspace", "Task" tool) maps to this session's equivalents. For `viking-client-ai-loop`:
-  a `Task` worker is an Agent tool subagent (`general-purpose`), and resuming it by `agentId` is `SendMessage` to that
-  agent; the `loop` skill's one-shot `AGENT_LOOP_WAKE_viking_client_ai` sleeper is a `Start-Sleep` + sentinel
-  `Write-Output` command run with `run_in_background: true` (Claude is woken when it exits, with the payload in its
-  output); `GetDynamicTools` is `ToolSearch`.
+- Cursor wording maps to Claude Code equivalents; the skills name them.
