@@ -31,15 +31,16 @@ namespace WebAnnotationModel
         /// </summary>
         protected override bool Save(List<OBJECT> input)
         {
-            Trace.WriteLine("Saving this number of objects: " + input.Count, "WebAnnotation");
-
             /*Don't make the call if there are no changes */
             if (input.Count == 0)
                 return true;
 
             // Locations and structures save through this override, so it needs the same record-mode guard as the base Save.
+            // Logged below the guard, so "Saving" in a log is always a real server save.
             if (RecordingWrites.KeepInMemory)
                 return KeepUpdatesInMemory(input);
+
+            Trace.WriteLine("Saving this number of objects: " + input.Count, "WebAnnotation");
 
             ChangeInventory<OBJECT> inventory;
             List<OBJECT> output = new(input.Count);

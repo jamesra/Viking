@@ -1070,14 +1070,14 @@ namespace WebAnnotationModel
         /// <exception cref="FaultException"></exception>
         protected virtual bool Save(List<OBJECT> changedObjects)
         {
-            Trace.WriteLine("Saving this number of objects: " + changedObjects.Count, "WebAnnotation");
-
             /*Don't make the call if there are no changes */
             if (changedObjects.Count == 0)
                 return true;
 
             if (RecordingWrites.KeepInMemory)
                 return KeepUpdatesInMemory(changedObjects);
+
+            Trace.WriteLine("Saving this number of objects: " + changedObjects.Count, "WebAnnotation");
 
             List<WCFOBJECT> changedDBObj = new(changedObjects.Count);
             KEY[] keys;
