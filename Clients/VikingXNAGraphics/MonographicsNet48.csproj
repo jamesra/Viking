@@ -41,7 +41,9 @@
 		<MGCBConfigFile Include="$(MSBuildThisFileDirectory)Content\Content.mgcb" />
 	</ItemGroup>
 	
-	<Target Name="CompileContent" BeforeTargets="Build"
+	<!-- BeforeBuild, not Build: Build's own dependencies (CoreBuild) copy Content items to the output first, so on a fresh
+	     clone the .xnb files did not exist yet and a second build was needed (Docs RC, 2026-12-08). -->
+	<Target Name="CompileContent" BeforeTargets="BeforeBuild"
 	        Condition="Exists('$(MGCBPath)')"
 	        Inputs="@(MGCBShaderFiles);@(MGCBContentFiles);@(MGCBConfigFile)"
 	        Outputs="$(MSBuildThisFileDirectory)Content\bin\Windows\.mgcb_timestamp">
@@ -52,6 +54,15 @@
 		
 		<!-- Create timestamp file to track when content was built -->
 		<Touch Files="$(MSBuildThisFileDirectory)Content\bin\Windows\.mgcb_timestamp" AlwaysCreate="true" />
+	</Target>
+
+	<!-- The Content item above is evaluated when the project loads, before CompileContent has written anything. -->
+	<Target Name="IncludeCompiledContent" AfterTargets="CompileContent" BeforeTargets="BeforeBuild">
+		<ItemGroup>
+			<_CompiledXnb Include="Content\bin\Windows\**\*.xnb" />
+			<Content Remove="@(_CompiledXnb)" />
+			<Content Include="@(_CompiledXnb)" CopyToOutputDirectory="PreserveNewest" Link="Content\%(_CompiledXnb.Filename)%(_CompiledXnb.Extension)" />
+		</ItemGroup>
 	</Target>
 	
 	<Target Name="WarnMissingMGCB" BeforeTargets="Build" Condition="!Exists('$(MGCBPath)')">
