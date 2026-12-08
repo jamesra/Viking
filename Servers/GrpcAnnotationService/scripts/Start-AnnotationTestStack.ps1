@@ -169,22 +169,6 @@ $env:GRPC_ANNOTATION_ENV_FILE = $GrpcEnvFile.Replace('\', '/')
 # viking-annotation-test. Servers/IdentityServer/DevTest/docker-compose.yml names the same project.
 $testProject = "annotation-test-stack"
 
-# One-time move: until 2026-12-07 this stack ran as project viking-annotation. Its containers have fixed names
-# (viking-annotation-sql, identity-devtest), so they must go before the new project can create them. Only containers
-# this stack makes are removed; named volumes are kept, and the database is reset below anyway.
-$oldProjectContainers = @(docker ps -a --filter "label=com.docker.compose.project=viking-annotation" --format '{{.Names}}' 2>$null |
-    Where-Object { $_ })
-$ownNames = 'viking-annotation-sql', 'identity-devtest', 'viking-annotation-grpc-annotation-service-1'
-$foreign = @($oldProjectContainers | Where-Object { $ownNames -notcontains $_ })
-if ($foreign.Count -gt 0) {
-    throw "Project viking-annotation holds containers this script did not make ($($foreign -join ', ')); move or remove them by hand first."
-}
-if ($oldProjectContainers.Count -gt 0) {
-    Write-Host "Moving the test stack from project viking-annotation to $testProject (removing: $($oldProjectContainers -join ', '))"
-    docker container rm -f @oldProjectContainers | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "Could not remove the old test stack containers (exit $LASTEXITCODE)." }
-}
-
 # identity-devtest first: it creates the certificate volume the annotation container mounts.
 $identityCompose = Join-Path $RepoRoot "Servers\IdentityServer\DevTest\docker-compose.yml"
 $testIdentityOverride = Join-Path $RepoRoot "Servers\GrpcAnnotationService\docker-compose.test-identity.yml"
