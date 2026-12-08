@@ -679,7 +679,7 @@
                     </StackPanel>
                 </Expander>
 
-                <Expander Header="Advanced Settings" IsExpanded="False" Margin="10">
+                <Expander Header="Advanced Settings" IsExpanded="{Binding ExpandAdvancedSettings, Mode=OneTime}" Margin="10">
                     <StackPanel Margin="10">
                         <!-- Default Location Jump Downsample -->
                         <Grid>

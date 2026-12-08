@@ -101,5 +101,13 @@ namespace WebAnnotationTests
             Assert.IsTrue(HorizontalWheelMessage.IsHorizontalWheel(0x024F));
             Assert.IsFalse(HorizontalWheelMessage.IsHorizontalWheel(0x020A), "the ordinary wheel is not it");
         }
+
+        [TestMethod]
+        public void AdvancedSettingsOpenForPenUsersUntilTheBarrelButtonIsUsed()
+        {
+            Assert.IsFalse(WebAnnotation.UI.PenSetupDiscovery.ShouldExpand(penUsed: false, barrelButtonUsed: false), "no pen yet");
+            Assert.IsTrue(WebAnnotation.UI.PenSetupDiscovery.ShouldExpand(penUsed: true, barrelButtonUsed: false));
+            Assert.IsFalse(WebAnnotation.UI.PenSetupDiscovery.ShouldExpand(penUsed: true, barrelButtonUsed: true), "button found");
+        }
     }
 }

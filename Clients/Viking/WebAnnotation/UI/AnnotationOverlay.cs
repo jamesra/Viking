@@ -967,6 +967,7 @@ namespace WebAnnotation
             _Parent.OnPenLeaveContact += new Viking.UI.PenEventHandler(OnPenLeaveContact);
             _Parent.OnPenLeaveRange += new Viking.UI.PenEventHandler(OnPenLeaveRange);
             _Parent.ButtonLayer.Register(this);
+            PenSetupDiscovery.Attach(_Parent);
 
 
             _Parent.Camera.PropertyChanged += new System.ComponentModel.PropertyChangedEventHandler(OnCameraPropertyChanged);

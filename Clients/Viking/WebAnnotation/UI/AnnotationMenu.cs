@@ -307,6 +307,7 @@ namespace WebAnnotation
                 StartDebouncedCircleOpacityUpdate(parentlessOpacity, withParentOpacity);
             };
 
+            viewModel.ExpandAdvancedSettings = PenSetupDiscovery.ShouldExpandAdvancedSettings;
             _preferencesDialog = new WebAnnotation.WPF.Forms.AnnotationPreferencesDialog(viewModel);
 
             // Wire up event handlers to save settings
