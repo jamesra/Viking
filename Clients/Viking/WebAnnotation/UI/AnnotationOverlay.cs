@@ -1825,6 +1825,7 @@ break;
                 GoToStructureForm = new UI.Forms.GoToActionForm
                 {
                     Title = "Enter Structure ID",
+                    Hint = "Goes to the structure's location nearest the point you last clicked on this section.",
                     IsValidInput = async (ID, token) => await Store.Structures.GetObjectByID(ID, token) != null,
                     OnGo = id => _ = GoToStructure(id)
                 };

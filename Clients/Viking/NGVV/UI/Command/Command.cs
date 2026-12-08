@@ -240,8 +240,8 @@ namespace Viking.UI.Commands
 
         public static string[] DefaultKeyHelpStrings = [
             "Escape Key: Cancel command",
-            "+/- key: Step up/down a section",
-            "Shift +/- key: Step up/down ten sections",
+            "=/- key (or number pad +/-): Step up/down a section",
+            "Shift =/- key: Step up/down ten sections (a typed \"+\" is Shift+=)",
             "Page up/down key: Zoom in/out",
             "Arrow key: Move view",
             "Home key: Round magnification to nearest power of 2"

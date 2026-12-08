@@ -16,6 +16,7 @@
         <StackPanel>
             <TextBox Margin="10" Name="NumberTextbox" PreviewTextInput="NumberTextbox_PreviewTextInput" TextChanged="NumberTextbox_OnTextChanged" Text="{Binding Path=Input, Mode=OneWay, UpdateSourceTrigger=PropertyChanged,RelativeSource={RelativeSource FindAncestor, AncestorType=local:GoToActionForm}}">
             </TextBox>
+            <TextBlock Name="HintText" Margin="10,0,10,5" FontSize="12" TextWrapping="Wrap" MaxWidth="330" Visibility="Collapsed"/>
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Stretch">
                 <Button Content="OK" Margin="5" Width="100" Click="OK_Button_Click" ToolTip="Go to this ID and close the window" ToolTipService.ShowOnDisabled="True" IsEnabled="{Binding Path=IsActionEnabled, RelativeSource={RelativeSource FindAncestor, AncestorType=local:GoToActionForm}, UpdateSourceTrigger=PropertyChanged}"/>

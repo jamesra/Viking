@@ -57,6 +57,17 @@ namespace WebAnnotation.UI.Forms
         /// </summary>
         public Action<long> OnGo;
 
+        /// <summary>A line under the ID box saying what Go does (e.g. which location it lands on); hidden when empty.</summary>
+        public string Hint
+        {
+            get => HintText.Text;
+            set
+            {
+                HintText.Text = value ?? "";
+                HintText.Visibility = string.IsNullOrWhiteSpace(value) ? Visibility.Collapsed : Visibility.Visible;
+            }
+        }
+
         public GoToActionForm()
         {
             DataContext = this;
