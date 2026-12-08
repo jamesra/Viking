@@ -29,6 +29,7 @@
   <ItemGroup>
         <Compile Include="View\LocationShapeChangeEventTests.cs" />
         <Compile Include="MergeSharedLinkTests.cs" />
+        <Compile Include="StructureLinksPageTests.cs" />
         <Compile Include="LastEditedJumpTests.cs" />
         <Compile Include="ObjAttributeUnreadableTagsTests.cs" />
         <Compile Include="ShortcutAnnotationTypeTests.cs" />

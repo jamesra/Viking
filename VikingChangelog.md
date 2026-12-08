@@ -30,6 +30,10 @@ version recorded in Clients/Viking/Viking/Viking.csproj when that work shipped. 
 Documentation/source/Client/versionhistory.rst.
 -->
 
+## 1.2.159 — not yet released
+
+* **Links page in structure Properties.** Lists every link of the structure, with the structure at the other end and the direction, and deletes the ones you select. A link whose two structures share no section is drawn on none, so this is the only place in Viking to remove it. <!-- StructureLinksPage (review q001065, James, 2026-12-07); Delete is Store.StructureLinks.Remove + AnnotationOverlay.SaveStructureLinksWithMessageBoxOnError, as the line's Delete. -->
+
 ## 1.2.158 — not yet released
 
 * **Split removes only the link when the cell is still joined elsewhere.** When the two locations of the link you split are also joined by another chain of links, **Split structure** now removes just that link and leaves the structure as it is. A message lists the other chain from the kept location, with each location's section (a long chain shows its first and last four locations). Right-click the link on that chain that should not be there and choose **Split structure** to finish the split. <!-- Replaces 1.2.157's refusal; fold the two Split bullets into this behaviour at the next release (James, 2026-12-07): no server split is called; Store.LocationLinks.DeleteLink (now returns false when the server call fails) removes the link. SplitSides.OtherPath decides; SplitSides.LinkRemovedMessage / LinkNotRemovedMessage give the text. -->
