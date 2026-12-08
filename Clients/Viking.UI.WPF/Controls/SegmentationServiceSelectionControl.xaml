@@ -29,12 +29,18 @@
         </Grid.ColumnDefinitions>
 
         <!-- Title -->
-        <TextBlock Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="3"
-                   Text="Select Segmentation Service" 
-                   FontSize="24" 
-                   FontWeight="Bold" 
-                   Margin="0,0,0,20"
-                   HorizontalAlignment="Center"/>
+        <StackPanel Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="3" Margin="0,0,0,20">
+            <TextBlock Text="Select Segmentation Service"
+                       FontSize="24"
+                       FontWeight="Bold"
+                       HorizontalAlignment="Center"/>
+            <!-- Newcomers see None and a list of servers with no reason to pick either (Docs RC, 2026-12-08). -->
+            <TextBlock Text="Optional: a segmentation service outlines cells for you. Choose None to view and annotate by hand."
+                       Foreground="#555555"
+                       TextWrapping="Wrap"
+                       TextAlignment="Center"
+                       Margin="0,6,0,0"/>
+        </StackPanel>
 
         <!-- Services Tree (Left Side) -->
         <Grid Grid.Row="1" Grid.Column="0">
