@@ -1728,10 +1728,10 @@ break;
         {
             return new string[]
             {
-                "F3 or Enter Key: Create new annotation linked to the last placed annotation",
+                "F3, Enter or left click on empty tissue: Place a location linked to the last placed one (when that one is on another section)",
                 "Tab: Place a new structure with segmentation",
                 "F5 Key: Reload section annotations",
-                "Back Key: Return to last edited location",
+                "Back Key: Return to the last placed location",
                 "F12: Open goto location ID dialog",
                 "F11: Open goto structure ID dialog",
                 "SHIFT + F8: Send the circles in view to auto-polygonize again",

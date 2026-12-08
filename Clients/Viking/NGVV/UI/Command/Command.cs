@@ -242,7 +242,7 @@ namespace Viking.UI.Commands
             "Escape Key: Cancel command",
             "+/- key: Step up/down a section",
             "Shift +/- key: Step up/down ten sections",
-            "Page up/down key: Change Magnification",
+            "Page up/down key: Zoom in/out",
             "Arrow key: Move view",
             "Home key: Round magnification to nearest power of 2"
             ];

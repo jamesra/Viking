@@ -218,7 +218,7 @@ namespace WebAnnotation.UI.Commands
 
         public new static string[] DefaultKeyHelpStrings = [
             "Escape Key: Cancel command",
-            "Page up/down key: Change Magnification",
+            "Page up/down key: Zoom in/out",
             "Arrow key: Move view",
             "Home key: Round magnification to nearest power of 2"
             ];
