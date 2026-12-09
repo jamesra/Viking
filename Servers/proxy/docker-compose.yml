@@ -47,6 +47,12 @@ services:
       - "${PROXY_HTTPS_PORT:-443}:443"
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    # Only what the nginx master needs: bind 80/443, start its workers as user nginx, and the entrypoint's
+    # chown of the cache folders.
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, NET_BIND_SERVICE]
+    pids_limit: 256
     # No viking.tls-reload label: ssl_certificate is a variable path (templates/identity.conf.template), so nginx
     # reads /certs at each handshake and a renewal takes effect without a restart that would cut every name.
     # Because of that the worker (user nginx), not the root master, reads privkey.pem: with TLS_KEY_GID (key

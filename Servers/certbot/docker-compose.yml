@@ -39,6 +39,12 @@ services:
     # VIKING_CERTS_IMAGE=ghcr.io/jamesra/viking-certs:<tag> runs the published image (stack.ps1 pull).
     image: ${VIKING_CERTS_IMAGE:-viking-certs:latest}
     restart: unless-stopped
+    # Runs as root: it writes /certs (which may belong to another host user) and gives privkey.pem to
+    # root:TLS_KEY_GID. Nothing else is needed.
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    pids_limit: 128
     environment:
       <<: *viking-hostnames
       TLS_MODE: ${TLS_MODE:-manual}

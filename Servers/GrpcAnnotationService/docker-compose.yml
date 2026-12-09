@@ -33,6 +33,11 @@ services:
       - ${GRPC_ANNOTATION_ENV_FILE:-${STACK_RUN_DIR:?STACK_RUN_DIR must be set (stack.ps1 exports it)}/${STACK_NAME:-viking-annotation}.run.env}
     ports:
       - "${GRPC_ANNOTATION_HTTPS_PORT:-5011}:443"
+    # Runs as root and binds 443; it writes nothing outside /tmp.
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    pids_limit: 512
     labels:
       viking.tls-reload: "true"
     volumes:

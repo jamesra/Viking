@@ -29,8 +29,11 @@ services:
       - ${SECTION_CORRECTION_ENV_FILE:-${STACK_RUN_DIR:?STACK_RUN_DIR must be set (stack.ps1 exports it)}/${STACK_NAME:-viking-corrections}.run.env}
     ports:
       - "${SECTION_CORRECTION_HTTPS_PORT:-41443}:443"
-    cap_add:
-      - NET_BIND_SERVICE
+    # Runs as root and binds 443; it writes /corrections and /cache, which may belong to another host user.
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE, CHOWN, DAC_OVERRIDE, FOWNER]
+    pids_limit: 2048
     labels:
       viking.tls-reload: "true"
     volumes:
