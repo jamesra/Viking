@@ -13,7 +13,7 @@ namespace WebAnnotationTests
 {
     /// <summary>
     /// Pins what closing the F7 Structure Type Manager with the title-bar X asks (decision D-StructureTypeCloseSemantics):
-    /// nothing when no edit is pending, otherwise a Yes (save) / No (close, keep pending) question naming how many
+    /// nothing when no edit is pending, otherwise a Yes (save) / No (close, discard; review q001272) question naming how many
     /// structure types and link rules are unsaved, read from the stores' <see cref="PermittedStructureLinkStore.PendingChangeCount"/>.
     /// </summary>
     [TestClass]
@@ -35,7 +35,79 @@ namespace WebAnnotationTests
             Assert.IsNotNull(question);
             StringAssert.StartsWith(question, firstLine + "\n\n");
             StringAssert.Contains(question, "Yes saves them now");
-            StringAssert.Contains(question, "No closes this window and keeps them pending");
+            StringAssert.Contains(question, "No closes this window and discards them");
+        }
+
+        /// <summary>Apply asks first and names the volume whose shared list changes (review q001272).</summary>
+        [TestMethod]
+        public void Apply_AsksOnlyWhenPending_AndNamesTheVolume()
+        {
+            Assert.IsNull(StructureTypeManagerClosePrompt.ApplyQuestion(0, 0, "RC1"));
+
+            string? question = StructureTypeManagerClosePrompt.ApplyQuestion(1, 2, "RC1");
+            Assert.IsNotNull(question);
+            StringAssert.StartsWith(question, "Save changes to 1 structure type and 2 link rules?");
+            StringAssert.Contains(question, "for everyone annotating RC1");
+
+            StringAssert.Contains(StructureTypeManagerClosePrompt.ApplyQuestion(1, 0, null), "everyone annotating this volume");
+        }
+
+        [TestMethod]
+        public void Discard_ReportsOnlyWhatStayedPending()
+        {
+            Assert.IsNull(StructureTypeManagerClosePrompt.DiscardFailureMessage(0));
+            StringAssert.StartsWith(StructureTypeManagerClosePrompt.DiscardFailureMessage(1), "1 change could not be discarded");
+            StringAssert.StartsWith(StructureTypeManagerClosePrompt.DiscardFailureMessage(3), "3 changes could not be discarded");
+        }
+
+        /// <summary>The read-only line says which part is read-only and which right it needs; nothing when all is editable.</summary>
+        [DataTestMethod]
+        [DataRow(true, true, "")]
+        [DataRow(true, false, "review access")]
+        [DataRow(false, true, "annotate access")]
+        [DataRow(false, false, "may not change structure types or link rules")]
+        public void ReadOnlyNote_NamesTheMissingRight(bool types, bool links, string expected)
+        {
+            string note = StructureTypeManagerClosePrompt.ReadOnlyNote(types, links);
+            if (expected.Length == 0)
+                Assert.AreEqual("", note);
+            else
+                StringAssert.Contains(note, expected);
+        }
+
+        /// <summary>The roles that may write structure types make F7 editable; read-only roles do not (q001272).</summary>
+        [DataTestMethod]
+        [DataRow("annotate", true)]
+        [DataRow("RC1.Annotate", true)]
+        [DataRow("write", true)]
+        [DataRow("modify", true)]
+        [DataRow("review", true)]
+        [DataRow("RC1/admin", true)]
+        [DataRow("read", false)]
+        [DataRow("RC1.read", false)]
+        [DataRow("openid", false)]
+        [DataRow("", false)]
+        public void WriteClassRoles(string role, bool expected) =>
+            Assert.AreEqual(expected, WebAnnotation.VolumeAccessRoles.IsWriteClassRole(role));
+
+        /// <summary>
+        /// Discarding on No reloads the types listed by <c>PendingChangeKeys</c>, so it must list the dirty set. The
+        /// store is built without its constructor, which needs a server endpoint.
+        /// </summary>
+        [TestMethod]
+        public void PendingChangeKeys_ListTheDirtySet()
+        {
+            PermittedStructureLinkStore store = (PermittedStructureLinkStore)FormatterServices.GetUninitializedObject(typeof(PermittedStructureLinkStore));
+            ConcurrentDictionary<PermittedStructureLinkKey, PermittedStructureLinkObj> dirty = new();
+            typeof(PermittedStructureLinkStore).BaseType!
+                .GetField("ChangedObjects", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(store, dirty);
+
+            PermittedStructureLinkObj added = new(3, 7, false);
+            dirty[added.ID] = added;
+
+            Assert.AreEqual(1, store.PendingChangeCount);
+            CollectionAssert.AreEqual(new[] { added.ID }, store.PendingChangeKeys);
         }
 
         /// <summary>Asks exactly when something is pending, and names only the kinds that are.</summary>

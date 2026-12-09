@@ -18,6 +18,19 @@ namespace WebAnnotation.WPF.Forms
     public partial class StructureTypeManagementForm : Window
     {
         private readonly Func<StructureTypeObj> createNewType;
+        private readonly string volumeName;
+
+        /// <summary>True when the user may change structure types (the server's write right); false makes them read-only.</summary>
+        public bool CanEditTypes { get; }
+
+        /// <summary>True when the user may change link rules (the server's review right); false makes them read-only.</summary>
+        public bool CanEditLinkRules { get; }
+
+        /// <summary>The negation of <see cref="CanEditTypes"/>, for the text boxes' IsReadOnly.</summary>
+        public bool TypesReadOnly => !CanEditTypes;
+
+        /// <summary>Apply is enabled when anything here may be changed.</summary>
+        public bool CanEditAny => CanEditTypes || CanEditLinkRules;
 
         /// <summary>Creates the window; the host sets <see cref="FrameworkElement.DataContext"/> to the structure type store.</summary>
         /// <param name="createNewType">
@@ -25,10 +38,18 @@ namespace WebAnnotation.WPF.Forms
         /// the type the server created, or null when nothing was created. This library cannot reach the WinForms
         /// properties dialog that flow shows, so the host supplies it.
         /// </param>
-        public StructureTypeManagementForm(Func<StructureTypeObj> createNewType)
+        /// <param name="canEditTypes">Whether the user may change structure types (review q001272).</param>
+        /// <param name="canEditLinkRules">Whether the user may change link rules (review q001272).</param>
+        /// <param name="volumeName">The open volume, named in the question Apply asks.</param>
+        public StructureTypeManagementForm(Func<StructureTypeObj> createNewType, bool canEditTypes, bool canEditLinkRules, string volumeName)
         {
             this.createNewType = createNewType ?? throw new ArgumentNullException(nameof(createNewType));
+            CanEditTypes = canEditTypes;
+            CanEditLinkRules = canEditLinkRules;
+            this.volumeName = volumeName;
             InitializeComponent();
+            ReadOnlyNote.Text = StructureTypeManagerClosePrompt.ReadOnlyNote(canEditTypes, canEditLinkRules);
+            ReadOnlyNote.Visibility = ReadOnlyNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             /*
             ListPermittedBidirectional.Items.Filter = new Predicate<object>(o => FilterBidirectional(StructureTypeDetailsTabControl.DataContext, o as IPermittedStructureLinkReadOnly));
             ListPermittedInputs.Items.Filter = new Predicate<object>(o => FilterInputs(StructureTypeDetailsTabControl.DataContext, o as IPermittedStructureLinkReadOnly));
@@ -55,22 +76,60 @@ namespace WebAnnotation.WPF.Forms
 
 
         /// <summary>
+        /// Apply: asks first, because the structure type list is shared by everyone on the volume (review q001272),
+        /// then saves every pending structure type and link rule change.
+        /// </summary>
+        private void OnApply(object sender, RoutedEventArgs e)
+        {
+            CommitFocusedTextBox();
+
+            string question = StructureTypeManagerClosePrompt.ApplyQuestion(Store.StructureTypes.PendingChangeCount,
+                                                                            Store.PermittedStructureLinks.PendingChangeCount,
+                                                                            volumeName);
+            if (question is null ||
+                MessageBox.Show(this, question, Title, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+                return;
+
+            string failure = StructureTypeManagerClosePrompt.SaveFailureMessage(StructureTypeObjViewModel.SaveAllPending,
+                                                                                () => Store.StructureTypes.LastSaveFault);
+            if (failure is not null)
+                MessageBox.Show(this, failure, Title, MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+
+        /// <summary>
+        /// The General tab's text boxes update the type on lost focus, and clicking X or Apply does not always move
+        /// focus, so the edit being typed would otherwise be neither counted nor saved.
+        /// </summary>
+        private static void CommitFocusedTextBox()
+        {
+            if (Keyboard.FocusedElement is TextBox focused)
+                focused.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+        }
+
+        /// <summary>
         /// Title-bar X or Alt+F4 while structure type or link rule edits are pending: asks whether to save them (as
-        /// Apply does) or close and leave them pending in the stores. A failed save shows why and keeps the window
-        /// open, with the unsaved edits still pending.
+        /// Apply does) or discard them. A failed save, or a discard that could not reach the server, shows why and
+        /// keeps the window open with the edits still pending.
         /// </summary>
         private void OnClosing(object sender, CancelEventArgs e)
         {
-            // The General tab's text boxes update the type on lost focus, and clicking X does not move focus, so the
-            // edit being typed would otherwise be neither counted nor saved.
-            if (Keyboard.FocusedElement is TextBox focused)
-                focused.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+            CommitFocusedTextBox();
 
             string question = StructureTypeManagerClosePrompt.Question(Store.StructureTypes.PendingChangeCount,
                                                                        Store.PermittedStructureLinks.PendingChangeCount);
-            if (question is null ||
-                MessageBox.Show(this, question, Title, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            if (question is null)
                 return;
+
+            if (MessageBox.Show(this, question, Title, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            {
+                string notDiscarded = StructureTypeManagerClosePrompt.DiscardFailureMessage(StructureTypeObjViewModel.DiscardAllPending());
+                if (notDiscarded is null)
+                    return;
+
+                MessageBox.Show(this, notDiscarded, Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+                e.Cancel = true;
+                return;
+            }
 
             string failure = StructureTypeManagerClosePrompt.SaveFailureMessage(StructureTypeObjViewModel.SaveAllPending,
                                                                                 () => Store.StructureTypes.LastSaveFault);
@@ -155,7 +214,7 @@ namespace WebAnnotation.WPF.Forms
 
         private void On_Drop_ParentStructure(object sender, DragEventArgs e)
         {
-            if (e.Data.GetData(typeof(StructureTypeObj)) is StructureTypeObj newParent)
+            if (CanEditTypes && e.Data.GetData(typeof(StructureTypeObj)) is StructureTypeObj newParent)
             {
                 if (this.StructureTypeDetailsTabControl.DataContext is StructureTypeObjViewModel model)
                 {

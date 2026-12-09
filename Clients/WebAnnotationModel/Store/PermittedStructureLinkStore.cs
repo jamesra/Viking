@@ -2,6 +2,7 @@ using AnnotationService.Types;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using System.ServiceModel;
 using WebAnnotationModel.Objects;
 using WebAnnotationModel.Service;
@@ -156,6 +157,33 @@ namespace WebAnnotationModel
 
             changedObjects.TryRemove(link.ID, out _);
             return true;
+        }
+
+        /// <summary>
+        /// Drops every link rule change the next Save would send, putting the store and the structure types back as the
+        /// server has them: an added link is removed, a removed link comes back. Used when the F7 Structure Type
+        /// Manager is closed and the user chooses not to save (review q001272).
+        /// </summary>
+        public void DiscardPendingChanges()
+        {
+            foreach (PermittedStructureLinkObj link in ChangedObjects.Values.ToArray())
+            {
+                switch (link.DBAction)
+                {
+                    case DBACTION.INSERT:
+                        Remove(link.ID);
+                        break;
+                    case DBACTION.DELETE:
+                        ChangedObjects.TryRemove(link.ID, out _);
+                        link.DBAction = DBACTION.NONE;
+                        Add(link);
+                        break;
+                    default:
+                        ChangedObjects.TryRemove(link.ID, out _);
+                        link.DBAction = DBACTION.NONE;
+                        break;
+                }
+            }
         }
 
         protected override List<PermittedStructureLinkObj> InternalDelete(PermittedStructureLinkKey[] linkKeys)

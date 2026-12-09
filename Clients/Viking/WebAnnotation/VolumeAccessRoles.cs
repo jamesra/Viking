@@ -43,6 +43,57 @@ namespace WebAnnotation
         }
 
         /// <summary>
+        /// False only when the session token can be read and grants no role that may write annotations on this
+        /// volume (annotate, write, modify, review, admin). An unreadable or missing token returns true: the client
+        /// cannot tell, so it leaves the decision to the server, which still refuses a save without the right.
+        /// Used to make the F7 Structure Type Manager read-only (review q001272).
+        /// </summary>
+        public static bool MayWriteAnnotations()
+        {
+            string? token = State.UserBearerToken?.AccessToken;
+            if (!TryReadJwtPayload(token, out _))
+                return true;
+
+            string? volumeName = State.IdentityVolumeName ?? State.volume?.Name;
+            string scopeResource = IdentityEndpoints.ResolveScopeResourceName(
+                volumeName ?? string.Empty,
+                AccessibleVolumeSession.AnnotationServerName);
+
+            foreach (string role in EnumerateTokenRoles(token, scopeResource))
+            {
+                if (IsWriteClassRole(role))
+                    return true;
+            }
+
+            if (!string.IsNullOrWhiteSpace(volumeName))
+            {
+                foreach (string role in EnumerateTokenRoles(token, volumeName))
+                {
+                    if (IsWriteClassRole(role))
+                        return true;
+                }
+            }
+
+            return HasReviewAccess();
+        }
+
+        private static readonly string[] WriteClassRoles = ["annotate", "write", "modify", "review", "admin"];
+
+        /// <summary>
+        /// A role that may save annotations and structure types: bare, or still prefixed by a resource name as in
+        /// <see cref="IsReviewClassRole"/>.
+        /// </summary>
+        internal static bool IsWriteClassRole(string role)
+        {
+            if (string.IsNullOrWhiteSpace(role))
+                return false;
+
+            int sep = Math.Max(role.LastIndexOf('.'), role.LastIndexOf('/'));
+            string suffix = sep >= 0 && sep < role.Length - 1 ? role.Substring(sep + 1) : role;
+            return Array.Exists(WriteClassRoles, r => r.Equals(suffix, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>
         /// Review or admin on the volume token. Login requests scopes as <c>{resource}.{permission}</c>
         /// where resource is AnnotationServerName when Identity provides one.
         /// </summary>

@@ -5,8 +5,8 @@ namespace WebAnnotation.WPF.Forms
 {
     /// <summary>
     /// The question the F7 Structure Type Manager asks when it is closed with the title-bar X (or Alt+F4) while
-    /// structure type or link rule edits were never applied. Yes saves them as Apply does; No closes and leaves them
-    /// pending in the stores. Also turns a failed save into the message the window shows before staying open. Kept
+    /// structure type or link rule edits were never applied. Yes saves them as Apply does; No closes and discards
+    /// them (review q001272, so a later Apply cannot send them by surprise). Also the question Apply asks. Also turns a failed save into the message the window shows before staying open. Kept
     /// apart from the window so the wording, the "ask or not" rule and the failure rule are testable without a server.
     /// </summary>
     public static class StructureTypeManagerClosePrompt
@@ -19,15 +19,55 @@ namespace WebAnnotation.WPF.Forms
         /// <param name="pendingLinkRules">Permitted link (link rule) changes the next link save would send.</param>
         public static string Question(int pendingTypes, int pendingLinkRules)
         {
-            string types = pendingTypes > 0 ? Count(pendingTypes, "structure type") : null;
-            string links = pendingLinkRules > 0 ? Count(pendingLinkRules, "link rule") : null;
-            string pending = types is not null && links is not null ? $"{types} and {links}" : types ?? links;
+            string pending = Pending(pendingTypes, pendingLinkRules);
             if (pending is null)
                 return null;
 
             return $"You have unsaved changes to {pending}.\n\n" +
                    "Yes saves them now, as Apply does.\n" +
-                   "No closes this window and keeps them pending; the next Apply saves them.";
+                   "No closes this window and discards them.";
+        }
+
+        /// <summary>
+        /// The question Apply asks before it saves (review q001272): the structure type list is shared by everyone
+        /// annotating the volume. Null when nothing is pending, so Apply has nothing to save.
+        /// </summary>
+        /// <param name="pendingTypes">Structure types the save would send.</param>
+        /// <param name="pendingLinkRules">Link rule changes the save would send.</param>
+        /// <param name="volumeName">The open volume's name, or null.</param>
+        public static string ApplyQuestion(int pendingTypes, int pendingLinkRules, string volumeName)
+        {
+            string pending = Pending(pendingTypes, pendingLinkRules);
+            if (pending is null)
+                return null;
+
+            string everyone = string.IsNullOrWhiteSpace(volumeName) ? "everyone annotating this volume" : $"everyone annotating {volumeName}";
+            return $"Save changes to {pending}?\n\n" +
+                   $"The structure type list is shared: this changes it for {everyone}.";
+        }
+
+        /// <summary>The message shown when No could not discard everything (a type could not be reloaded).</summary>
+        public static string DiscardFailureMessage(int stillPending) =>
+            stillPending <= 0
+                ? null
+                : $"{Count(stillPending, "change")} could not be discarded because the server could not be reached. " +
+                  "They are still pending; close this window again to save or discard them.";
+
+        /// <summary>The line under the type tree saying what is read-only and why; empty when everything is editable.</summary>
+        public static string ReadOnlyNote(bool canEditTypes, bool canEditLinkRules) =>
+            (canEditTypes, canEditLinkRules) switch
+            {
+                (false, false) => "Read-only: your account may not change structure types or link rules on this volume.",
+                (true, false) => "Link rules are read-only: changing them needs review access.",
+                (false, true) => "Structure types are read-only: changing them needs annotate access.",
+                _ => "",
+            };
+
+        private static string Pending(int pendingTypes, int pendingLinkRules)
+        {
+            string types = pendingTypes > 0 ? Count(pendingTypes, "structure type") : null;
+            string links = pendingLinkRules > 0 ? Count(pendingLinkRules, "link rule") : null;
+            return types is not null && links is not null ? $"{types} and {links}" : types ?? links;
         }
 
         private static string Count(int n, string noun) => n == 1 ? $"1 {noun}" : $"{n} {noun}s";

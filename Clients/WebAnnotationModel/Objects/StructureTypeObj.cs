@@ -130,6 +130,23 @@ namespace WebAnnotationModel
 
         protected override StructureTypeObj OnMissingParent() => Store.StructureTypes.GetObjectByID(this.ParentID.Value, true);
 
+        /// <summary>
+        /// Takes the server's copy (Revert, or discarding unsaved F7 edits): the type is no longer pending, so the store
+        /// drops it from the next save and the close prompt stops counting it, and the fields the F7 window shows
+        /// refresh. The base replaced the data without either.
+        /// </summary>
+        internal override void Update(StructureType newdata)
+        {
+            newdata.Code = newdata.Code?.Trim(); // as the constructor does
+            base.Update(newdata);
+            DBAction = AnnotationService.Types.DBACTION.NONE;
+            OnPropertyChanged(nameof(Name));
+            OnPropertyChanged(nameof(Code));
+            OnPropertyChanged(nameof(Notes));
+            OnPropertyChanged(nameof(Color));
+            OnPropertyChanged(nameof(ParentID));
+        }
+
         private readonly object LinksLock = new();
         private ObservableCollection<PermittedStructureLinkObj> _PermittedLinks = null;
         public ObservableCollection<PermittedStructureLinkObj> PermittedLinks

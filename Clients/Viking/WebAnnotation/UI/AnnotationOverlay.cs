@@ -2225,7 +2225,11 @@ break;
         /// <summary>F7: the structure type management window.</summary>
         private void OpenStructureTypeManagement()
         {
-            WPF.Forms.StructureTypeManagementForm StructureTypeManagementForm = new(() => ViewModel.StructureType.CreateWithPropertiesDialog(null, null))
+            // The rights the server checks: structure types need write (annotate), link rules need review (q001272).
+            WPF.Forms.StructureTypeManagementForm StructureTypeManagementForm = new(() => ViewModel.StructureType.CreateWithPropertiesDialog(null, null),
+                canEditTypes: VolumeAccessRoles.MayWriteAnnotations(),
+                canEditLinkRules: VolumeAccessRoles.HasReviewAccess(),
+                volumeName: Viking.UI.State.volume?.Name)
             {
                 DataContext = Store.StructureTypes
             };

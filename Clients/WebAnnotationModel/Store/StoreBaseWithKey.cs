@@ -73,6 +73,9 @@ namespace WebAnnotationModel
         /// </summary>
         public int PendingChangeCount => ChangedObjects.Count;
 
+        /// <summary>The keys of the objects <see cref="PendingChangeCount"/> counts, as a snapshot.</summary>
+        public KEY[] PendingChangeKeys => [.. ChangedObjects.Keys];
+
         protected System.ComponentModel.PropertyChangedEventHandler OnOBJECTPropertyChangedEventHandler;
 
         public StoreBaseWithKey()

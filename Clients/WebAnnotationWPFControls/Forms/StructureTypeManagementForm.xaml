@@ -50,7 +50,8 @@
                                 d:DataContext="{Binding}">
                     <Button DataContext="{Binding RelativeSource={RelativeSource AncestorType=ListBox, Mode=FindAncestor}, Mode=OneWay, Path=DataContext}" 
                             Command="{Binding Path=DeletePermittedLinkSourceTypeCommand}"
-                            CommandParameter="{Binding RelativeSource={RelativeSource AncestorType=ListBoxItem, Mode=FindAncestor}, Path=DataContext, Mode=OneWay}">X</Button>
+                            CommandParameter="{Binding RelativeSource={RelativeSource AncestorType=ListBoxItem, Mode=FindAncestor}, Path=DataContext, Mode=OneWay}"
+                            IsEnabled="{Binding CanEditLinkRules, RelativeSource={RelativeSource AncestorType=Window}}">X</Button>
                 </ContentControl>
             </DataTemplate>
 
@@ -60,7 +61,8 @@
                                 d:DataContext="{Binding}">
                     <Button DataContext="{Binding RelativeSource={RelativeSource AncestorType=ListBox, Mode=FindAncestor}, Mode=OneWay, Path=DataContext}" 
                             Command="{Binding Path=DeletePermittedLinkTargetTypeCommand}"
-                            CommandParameter="{Binding RelativeSource={RelativeSource AncestorType=ListBoxItem, Mode=FindAncestor}, Path=DataContext, Mode=OneWay}">X</Button>
+                            CommandParameter="{Binding RelativeSource={RelativeSource AncestorType=ListBoxItem, Mode=FindAncestor}, Path=DataContext, Mode=OneWay}"
+                            IsEnabled="{Binding CanEditLinkRules, RelativeSource={RelativeSource AncestorType=Window}}">X</Button>
                 </ContentControl>
             </DataTemplate>
 
@@ -70,7 +72,8 @@
                                 d:DataContext="{Binding}">
                     <Button DataContext="{Binding RelativeSource={RelativeSource AncestorType=ListBox, Mode=FindAncestor}, Mode=OneWay, Path=DataContext}" 
                             Command="{Binding Path=DeletePermittedLinkBidirectionalTypeCommand}"
-                            CommandParameter="{Binding RelativeSource={RelativeSource AncestorType=ListBoxItem, Mode=FindAncestor}, Path=DataContext, Mode=OneWay}">X</Button>
+                            CommandParameter="{Binding RelativeSource={RelativeSource AncestorType=ListBoxItem, Mode=FindAncestor}, Path=DataContext, Mode=OneWay}"
+                            IsEnabled="{Binding CanEditLinkRules, RelativeSource={RelativeSource AncestorType=Window}}">X</Button>
                 </ContentControl>
             </DataTemplate>
 
@@ -109,7 +112,9 @@
         </Grid.RowDefinitions>
 
         <DockPanel Grid.Column="0" Grid.Row="0" Grid.RowSpan="2">
-            <Button DockPanel.Dock="Bottom" Click="OnCreateNewType">Create New Type</Button>
+            <!-- Read-only reason (review q001272); text and visibility set by the code-behind. -->
+            <TextBlock DockPanel.Dock="Bottom" Name="ReadOnlyNote" TextWrapping="Wrap" MaxWidth="220" Margin="4,4,4,0" Foreground="#555555"/>
+            <Button DockPanel.Dock="Bottom" Click="OnCreateNewType" IsEnabled="{Binding CanEditTypes, ElementName=_this}">Create New Type</Button>
             <TreeView
                       SelectedValuePath="ID"
                       Name="StructureTypesTree"
@@ -152,31 +157,33 @@
                             <RowDefinition></RowDefinition>
                         </Grid.RowDefinitions>
                         <Label Grid.Row="0"  Grid.Column="0" DockPanel.Dock="Left" Margin="0,0,8,0" HorizontalAlignment="Left" FontWeight="Bold">Code:</Label>
-                        <TextBox Grid.Row="1"  Grid.Column="0" DockPanel.Dock="Left" Margin="0,0,8,0" Text="{Binding Path=Code}" MinWidth="32" HorizontalAlignment="Left" VerticalAlignment="Center"></TextBox>
+                        <TextBox Grid.Row="1"  Grid.Column="0" DockPanel.Dock="Left" Margin="0,0,8,0" Text="{Binding Path=Code}" IsReadOnly="{Binding TypesReadOnly, ElementName=_this}" MinWidth="32" HorizontalAlignment="Left" VerticalAlignment="Center"></TextBox>
 
                         <Label Grid.Row="0"  Grid.Column="1" DockPanel.Dock="Left" FontWeight="Bold">Color</Label>
                         <xctk:ColorPicker Grid.Row="1" Grid.Column="1" Name="ClrPcker_Background" SelectedColor="{Binding Path=Color, Converter={StaticResource IntToBrushConverter}}"
                                           DisplayColorAndName="True" MinWidth="64"
+                                          IsEnabled="{Binding CanEditTypes, ElementName=_this}"
                                           Margin="0,0,10,0"></xctk:ColorPicker>
                         <!--<Button DockPanel.Dock="Left"  Background="{Binding Path=Color, Converter={StaticResource IntToBrushConverter}}" MinWidth="50" HorizontalAlignment="Right" ToolTip="Choose Color" Click="OnChooseColor">
                              
                         </Button>-->
                         <Label Grid.Row="0"  Grid.Column="2" DockPanel.Dock="Left" FontWeight="Bold">Name</Label>
-                        <TextBox Grid.Row="1"  Grid.Column="2" Text="{Binding Path=Name}" VerticalAlignment="Center" IsEnabled="True"/>
+                        <TextBox Grid.Row="1"  Grid.Column="2" Text="{Binding Path=Name}" VerticalAlignment="Center" IsReadOnly="{Binding TypesReadOnly, ElementName=_this}"/>
                     </Grid>
                     <DockPanel DockPanel.Dock="Top" Margin="0,5,0,5" ToolTip="{StaticResource StructureTypeDropTargetTooltip}">
 
                         <Label DockPanel.Dock="Left" FontWeight="Bold">Parent Type</Label>
-                        <Border BorderThickness="0.5" BorderBrush="Black" CornerRadius="5"  AllowDrop="True" DragDrop.Drop="On_Drop_ParentStructure" >
+                        <Border BorderThickness="0.5" BorderBrush="Black" CornerRadius="5"  AllowDrop="{Binding CanEditTypes, ElementName=_this}" DragDrop.Drop="On_Drop_ParentStructure" >
                             <ContentControl Template="{StaticResource StructureTypeLabel}"  Margin="5,2,5,2" Background="Gainsboro" FontWeight="Normal" HorizontalAlignment="Left"
                                          ToolTip="{StaticResource StructureTypeDropTargetTooltip}"
-                                         Name="ParentStructureType" AllowDrop="True">
-                                <Button Command="{Binding ElementName=StructureTypeDetailsTabControl, Path=DataContext.AssignParentCommand}">Clear</Button>
+                                         Name="ParentStructureType" AllowDrop="{Binding CanEditTypes, ElementName=_this}">
+                                <Button Command="{Binding ElementName=StructureTypeDetailsTabControl, Path=DataContext.AssignParentCommand}"
+                                        IsEnabled="{Binding CanEditTypes, ElementName=_this}">Clear</Button>
                             </ContentControl>
                         </Border>
                     </DockPanel>
                     <Label DockPanel.Dock="top" FontWeight="Bold">Notes:</Label>
-                    <TextBox Text="{Binding Path=Notes}" TextWrapping="Wrap"></TextBox>
+                    <TextBox Text="{Binding Path=Notes}" TextWrapping="Wrap" IsReadOnly="{Binding TypesReadOnly, ElementName=_this}"></TextBox>
                 </DockPanel>
             </TabItem>
             <TabItem Header="Link Rules" Name="PermittedLinks"
@@ -204,7 +211,7 @@
                              ItemTemplate="{StaticResource InputItemsPanelStructureType}"
                              x:Name="ListPermittedInputs"
                              Margin="1,0,0.667,-0.333"
-                             AllowDrop="True"
+                             AllowDrop="{Binding CanEditLinkRules, ElementName=_this}"
                              DropCommand="{Binding Path=AddPermittedLinkSourceTypeCommand}" Grid.ColumnSpan="2" Grid.RowSpan="1">
                     </ctrl:DropList>
                     <ctrl:DropList Grid.Column="2" Grid.Row="2"  
@@ -213,7 +220,7 @@
                              ItemTemplate="{StaticResource OutputItemsPanelStructureType }"
                              x:Name="ListPermittedOutputs"
                              Margin="1,0,0.667,-0.333"
-                             AllowDrop="True"
+                             AllowDrop="{Binding CanEditLinkRules, ElementName=_this}"
                              DropCommand="{Binding Path=AddPermittedLinkTargetTypeCommand}" Grid.RowSpan="1">
                     </ctrl:DropList>
                     <ctrl:DropList Grid.Column="3" Grid.Row="2" 
@@ -222,7 +229,7 @@
                              ItemTemplate="{StaticResource BidirectionalItemsPanelStructureType }"
                              x:Name="ListPermittedBidirectional"
                              Margin="1.333,0,0.667,-0.333"
-                             AllowDrop="True"
+                             AllowDrop="{Binding CanEditLinkRules, ElementName=_this}"
                              DropCommand="{Binding Path=AddPermittedLinkBidirectionalTypeCommand}" Grid.RowSpan="1"
                              >
                     </ctrl:DropList>
@@ -235,8 +242,10 @@
                 <ColumnDefinition></ColumnDefinition>
                 <ColumnDefinition></ColumnDefinition>
             </Grid.ColumnDefinitions>
+            <!-- Apply asks before it saves (review q001272), so it is a click handler rather than the save command. -->
             <Button Grid.Column="0" Margin="15,5,15,5" Padding="10,2,10,2"
-                    Command="{Binding ElementName=StructureTypeDetailsTabControl, Path=DataContext.SaveModelCommand}">Apply</Button>
+                    IsEnabled="{Binding CanEditAny, ElementName=_this}"
+                    Click="OnApply">Apply</Button>
             <Button Grid.Column="2" Margin="15,5,15,5" Padding="10,2,10,2"
                     ToolTip="Reload the selected type from the server"
                     Command="{Binding ElementName=StructureTypeDetailsTabControl, Path=DataContext.ResetModelCommand}">Revert</Button>

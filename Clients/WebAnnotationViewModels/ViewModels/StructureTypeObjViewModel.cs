@@ -371,6 +371,21 @@ namespace Annotation.ViewModels
             return typesSaved;
         }
 
+        /// <summary>
+        /// What No does when the F7 structure type manager is closed with unsaved edits (review q001272): link rule
+        /// changes are undone first (they also mark their structure types changed), then every changed structure type
+        /// is reloaded from the server. A type that cannot be reloaded (no connection) stays pending.
+        /// </summary>
+        /// <returns>How many changes are still pending afterwards; 0 when everything was discarded.</returns>
+        public static int DiscardAllPending()
+        {
+            Store.PermittedStructureLinks.DiscardPendingChanges();
+            foreach (long id in Store.StructureTypes.PendingChangeKeys)
+                Store.StructureTypes.GetObjectByID(id, AskServer: true, ForceRefreshFromServer: true);
+
+            return Store.StructureTypes.PendingChangeCount + Store.PermittedStructureLinks.PendingChangeCount;
+        }
+
         private bool CanRestoreModel(object item) => Model.DBAction != AnnotationService.Types.DBACTION.NONE;
 
         private void RestoreModel(object item) => Store.StructureTypes.GetObjectByID(Model.ID, AskServer: true, ForceRefreshFromServer: true);
