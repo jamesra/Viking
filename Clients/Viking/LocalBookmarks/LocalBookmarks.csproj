@@ -19,8 +19,10 @@
 	  <ProjectContentDir>$(ProjectDir)\Content\</ProjectContentDir>
 	  <ProjectContentOutputDir>$(TargetDir)\Content\</ProjectContentOutputDir>
   </PropertyGroup>
-  <!-- Post-build event to copy output to Modules folder -->
-  <Target Name="PostBuild" AfterTargets="Build">
+  <!-- Post-build event to copy output to Modules folder. It depends on CompileContent so the bookmark .xnb files exist
+       before the copy: both run after Build, and PostBuild came first, so a clean build shipped no Ring/Star/Arrow
+       textures (found building a clean docs snapshot, 2026-12-08). -->
+  <Target Name="PostBuild" AfterTargets="Build" DependsOnTargets="CompileContent">
     <PropertyGroup>
       <OutputDirectory>$(OutDir)</OutputDirectory>
       <OutputDirectory Condition="'$(OutputDirectory)' == ''">$(OutputPath)</OutputDirectory>
