@@ -2,6 +2,7 @@
 # This Dockerfile builds and runs IdentityServerStandalone, WebApi, and IdentityServer
 # Build context must be Servers/. Direct build from Servers/: docker build -f IdentityServer.dockerfile -t identity-all-services:latest .
 # Compose: run from IdentityServer/; uses context: .. and dockerfile: ../IdentityServer.dockerfile
+# Targets: final (default, last stage) and debug (adds vsdbg, curl and dos2unix): --target debug.
 
 # Build arguments for port configuration
 ARG IDENTITY_STANDALONE_HTTPS_PORT=5001
@@ -22,15 +23,10 @@ ENV HOSTING_ENVIRONMENT=$HOSTING_ENVIRONMENT
 ENV IDENTITY_ENABLE_REMOTE_DEBUG=$IDENTITY_ENABLE_REMOTE_DEBUG
 ENV REMOTE_DEBUG_PORT=$REMOTE_DEBUG_PORT
 
-# Install supervisor for process management and dos2unix for line ending conversion
+# Install supervisor for process management (it also brings python3, which the health check uses).
+# The remote debugger, curl and dos2unix are only in the debug target at the end of this file.
 # upgrade: take the Debian security updates released since the base image was built.
-RUN apt-get update && apt-get upgrade -y && apt-get install -y supervisor curl dos2unix && rm -rf /var/lib/apt/lists/*
-
-# Install Visual Studio remote debugger (vsdbg)
-RUN curl -sSL https://aka.ms/getvsdbgsh | bash /dev/stdin -v latest -l /vsdbg
-
-# Set proper permissions for vsdbg
-RUN chmod +x /vsdbg/vsdbg
+RUN apt-get update && apt-get upgrade -y && apt-get install -y supervisor && rm -rf /var/lib/apt/lists/*
 
 # Create directories for each service
 RUN mkdir -p /app/identity-standalone /app/identity-webapi /app/identity-server /app/DataProtectionKeys
@@ -90,8 +86,8 @@ RUN dotnet publish "IdentityManagementWebsite.csproj" -c $BUILD_CONFIGURATION -o
 WORKDIR "/src/IdentityServer/KeyGenerator"
 RUN dotnet publish "KeyGenerator.csproj" -c $BUILD_CONFIGURATION -o /app/publish/keygen /p:UseAppHost=false --runtime linux-x64 --self-contained false
 
-# Final stage
-FROM base AS final
+# App stage: everything the service needs. The targets "final" (default) and "debug" at the end build on it.
+FROM base AS app
 # Pass build arguments to final stage
 ARG ASPNETCORE_ENVIRONMENT
 ARG HOSTING_ENVIRONMENT
@@ -181,7 +177,7 @@ RUN chmod +x /app/identity-server/Viking.Identity.Server.WebManagement.dll
 
 # Wait for external SQL Server before starting apps (host reboot / DB VM lag)
 COPY IdentityServer/scripts/wait-for-sql.sh /app/wait-for-sql.sh
-RUN dos2unix /app/wait-for-sql.sh && chmod +x /app/wait-for-sql.sh && chown app:app /app/wait-for-sql.sh
+RUN sed -i 's/\r$//' /app/wait-for-sql.sh && chmod +x /app/wait-for-sql.sh && chown app:app /app/wait-for-sql.sh
 
 # Create startup script
 RUN echo '#!/bin/bash' > /app/start-services.sh && \
@@ -190,8 +186,8 @@ RUN echo '#!/bin/bash' > /app/start-services.sh && \
     echo 'echo "ASPNETCORE_ENVIRONMENT=${ASPNETCORE_ENVIRONMENT}"' >> /app/start-services.sh && \
     echo 'echo "HOSTING_ENVIRONMENT=${HOSTING_ENVIRONMENT}"' >> /app/start-services.sh && \
     echo '' >> /app/start-services.sh && \
-    echo '# Start Visual Studio remote debugger if enabled' >> /app/start-services.sh && \
-    echo 'if [ "$IDENTITY_ENABLE_REMOTE_DEBUG" = "true" ] || [ "$ASPNETCORE_ENVIRONMENT" = "Development" ] || [ "$ASPNETCORE_ENVIRONMENT" = "Debug" ]; then' >> /app/start-services.sh && \
+    echo '# Start Visual Studio remote debugger if enabled (only the debug target has it)' >> /app/start-services.sh && \
+    echo 'if [ -x /vsdbg/vsdbg ] && { [ "$IDENTITY_ENABLE_REMOTE_DEBUG" = "true" ] || [ "$ASPNETCORE_ENVIRONMENT" = "Development" ] || [ "$ASPNETCORE_ENVIRONMENT" = "Debug" ]; }; then' >> /app/start-services.sh && \
     echo '  DEBUG_PORT=${REMOTE_DEBUG_PORT:-4024}' >> /app/start-services.sh && \
     echo '  echo "Starting Visual Studio remote debugger on port $DEBUG_PORT..."' >> /app/start-services.sh && \
     echo '  /vsdbg/vsdbg --interpreter=vscode --pauseEngineForDebugger &' >> /app/start-services.sh && \
@@ -269,17 +265,27 @@ RUN echo '#!/bin/bash' > /app/run-identity-server.sh && \
     chmod +x /app/run-identity-server.sh && \
     chown app:app /app/run-identity-server.sh
 
-# Health check: HTTPS ports the processes bind. -k skips TLS verify for localhost probes.
-# Heredocs from Windows hosts can inject CRLF; dos2unix so the shebang is executable.
+# Health check: each HTTPS port the processes bind must answer below HTTP 400 (redirects count as up and are
+# not followed; no TLS verification for localhost). Python from supervisor's dependencies, so no curl in the image.
+# The .sh name stays because the compose files' healthchecks call /app/health-check.sh.
+# Heredocs from Windows hosts can inject CRLF; strip it so the shebang is executable.
 RUN cat > /app/health-check.sh <<'EOF'
-#!/bin/bash
-set -e
-curl -fsSk https://localhost:5001/.well-known/openid-configuration >/dev/null
-curl -fsSk https://localhost:6001/health >/dev/null
-curl -fsSk https://localhost:4001/ >/dev/null
+#!/usr/bin/python3
+import http.client, ssl, sys
+ctx = ssl._create_unverified_context()
+for port, path in ((5001, "/.well-known/openid-configuration"), (6001, "/health"), (4001, "/")):
+    try:
+        conn = http.client.HTTPSConnection("localhost", port, timeout=3, context=ctx)
+        conn.request("GET", path)
+        status = conn.getresponse().status
+        conn.close()
+    except Exception as e:
+        sys.exit(f"https://localhost:{port}{path}: {e}")
+    if status >= 400:
+        sys.exit(f"https://localhost:{port}{path}: HTTP {status}")
 EOF
 
-RUN dos2unix /app/health-check.sh /app/start-services.sh /app/wait-for-sql.sh \
+RUN sed -i 's/\r$//' /app/health-check.sh /app/start-services.sh /app/wait-for-sql.sh \
         /app/run-identity-standalone.sh /app/run-identity-webapi.sh /app/run-identity-server.sh && \
     chmod +x /app/health-check.sh /app/start-services.sh /app/wait-for-sql.sh \
         /app/run-identity-standalone.sh /app/run-identity-webapi.sh /app/run-identity-server.sh
@@ -295,3 +301,15 @@ USER 1654
 
 # Use supervisor to manage all services
 ENTRYPOINT ["/app/start-services.sh"]
+
+# Debug target (docker build --target debug): the app plus the Visual Studio remote debugger, which
+# start-services.sh starts when IDENTITY_ENABLE_REMOTE_DEBUG=true or ASPNETCORE_ENVIRONMENT is Development/Debug.
+FROM app AS debug
+USER root
+RUN apt-get update && apt-get install -y curl dos2unix && rm -rf /var/lib/apt/lists/* && \
+    curl -sSL https://aka.ms/getvsdbgsh | bash /dev/stdin -v latest -l /vsdbg && \
+    chmod +x /vsdbg/vsdbg
+USER 1654
+
+# Default target, without debugging tools. Keep it the last stage: builds without --target (the compose files) get it.
+FROM app AS final
