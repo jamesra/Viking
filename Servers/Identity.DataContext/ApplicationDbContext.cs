@@ -244,8 +244,11 @@ namespace Viking.Identity.Data
         {
             /////////////////////////////////////////
             /// Create admin role (no default admin user - first registered user gets admin rights)
+            // ConcurrencyStamp = null: since .NET 10 the IdentityRole constructor sets a random stamp, which would make
+            // the seed data differ on every model build (a pending model change that blocks Database.Migrate()).
+            // The existing migrations seed this role with no stamp, so keep it null.
             builder.Entity<ApplicationRole>().HasData(
-                new ApplicationRole() { Name = Models.Special.Roles.Admin, NormalizedName = Models.Special.Roles.Admin, Id = Special.Roles.AdminId});
+                new ApplicationRole() { Name = Models.Special.Roles.Admin, NormalizedName = Models.Special.Roles.Admin, Id = Special.Roles.AdminId, ConcurrencyStamp = null });
               
             ///////////////////////////////////////
             /// Create resource types and standard resource permisssions
