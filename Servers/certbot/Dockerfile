@@ -1,5 +1,5 @@
 # viking-certs: the single certificate renewer (see renew-loop.sh and docker-compose.yml here).
-FROM alpine:3.20
+FROM alpine:3.23
 
 RUN apk add --no-cache bash certbot certbot-dns-cloudflare docker-cli tzdata openssl dos2unix coreutils
 
