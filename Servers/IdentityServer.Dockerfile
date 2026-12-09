@@ -223,7 +223,7 @@ RUN echo '#!/bin/bash' > /app/run-identity-standalone.sh && \
     echo 'ENV_FILES="/app/.env"' >> /app/run-identity-standalone.sh && \
     echo 'if [ -n "${ASPNETCORE_ENVIRONMENT}" ] && [ -f "/app/.env.${ASPNETCORE_ENVIRONMENT}" ]; then ENV_FILES="$ENV_FILES /app/.env.${ASPNETCORE_ENVIRONMENT}"; fi' >> /app/run-identity-standalone.sh && \
     echo 'if [ -n "${HOSTING_ENVIRONMENT}" ] && [ -f "/app/.env.${HOSTING_ENVIRONMENT}" ]; then ENV_FILES="$ENV_FILES /app/.env.${HOSTING_ENVIRONMENT}"; fi' >> /app/run-identity-standalone.sh && \
-    echo 'export $(cat $ENV_FILES 2>/dev/null | sed "s/\\r\$//" | grep -v "^#" | grep -v "^$" | grep "=" | cut -d= -f1 | grep -E "^[A-Za-z_][A-Za-z0-9_]*$" | tr "\n" " ")' >> /app/run-identity-standalone.sh && \
+    echo 'ENV_NAMES=$(cat $ENV_FILES 2>/dev/null | sed "s/\\r\$//" | grep -v "^#" | grep -v "^$" | grep "=" | cut -d= -f1 | grep -E "^[A-Za-z_][A-Za-z0-9_]*$" | tr "\n" " "); if [ -n "$ENV_NAMES" ]; then export $ENV_NAMES; fi' >> /app/run-identity-standalone.sh && \
     echo 'cd /app/identity-standalone' >> /app/run-identity-standalone.sh && \
     echo 'dotnet Viking.Identity.Server.Standalone.dll 2>&1 | while IFS= read -r line; do echo -e "\033[32m[IS]\033[0m $line"; done' >> /app/run-identity-standalone.sh && \
     chmod +x /app/run-identity-standalone.sh && \
@@ -241,7 +241,7 @@ RUN echo '#!/bin/bash' > /app/run-identity-webapi.sh && \
     echo 'ENV_FILES="/app/.env"' >> /app/run-identity-webapi.sh && \
     echo 'if [ -n "${ASPNETCORE_ENVIRONMENT}" ] && [ -f "/app/.env.${ASPNETCORE_ENVIRONMENT}" ]; then ENV_FILES="$ENV_FILES /app/.env.${ASPNETCORE_ENVIRONMENT}"; fi' >> /app/run-identity-webapi.sh && \
     echo 'if [ -n "${HOSTING_ENVIRONMENT}" ] && [ -f "/app/.env.${HOSTING_ENVIRONMENT}" ]; then ENV_FILES="$ENV_FILES /app/.env.${HOSTING_ENVIRONMENT}"; fi' >> /app/run-identity-webapi.sh && \
-    echo 'export $(cat $ENV_FILES 2>/dev/null | sed "s/\\r\$//" | grep -v "^#" | grep -v "^$" | grep "=" | cut -d= -f1 | grep -E "^[A-Za-z_][A-Za-z0-9_]*$" | tr "\n" " ")' >> /app/run-identity-webapi.sh && \
+    echo 'ENV_NAMES=$(cat $ENV_FILES 2>/dev/null | sed "s/\\r\$//" | grep -v "^#" | grep -v "^$" | grep "=" | cut -d= -f1 | grep -E "^[A-Za-z_][A-Za-z0-9_]*$" | tr "\n" " "); if [ -n "$ENV_NAMES" ]; then export $ENV_NAMES; fi' >> /app/run-identity-webapi.sh && \
     echo 'cd /app/identity-webapi' >> /app/run-identity-webapi.sh && \
     echo 'dotnet Viking.Identity.Server.WebApi.dll 2>&1 | while IFS= read -r line; do echo -e "\033[34m[API]\033[0m $line"; done' >> /app/run-identity-webapi.sh && \
     chmod +x /app/run-identity-webapi.sh && \
@@ -259,7 +259,7 @@ RUN echo '#!/bin/bash' > /app/run-identity-server.sh && \
     echo 'ENV_FILES="/app/.env"' >> /app/run-identity-server.sh && \
     echo 'if [ -n "${ASPNETCORE_ENVIRONMENT}" ] && [ -f "/app/.env.${ASPNETCORE_ENVIRONMENT}" ]; then ENV_FILES="$ENV_FILES /app/.env.${ASPNETCORE_ENVIRONMENT}"; fi' >> /app/run-identity-server.sh && \
     echo 'if [ -n "${HOSTING_ENVIRONMENT}" ] && [ -f "/app/.env.${HOSTING_ENVIRONMENT}" ]; then ENV_FILES="$ENV_FILES /app/.env.${HOSTING_ENVIRONMENT}"; fi' >> /app/run-identity-server.sh && \
-    echo 'export $(cat $ENV_FILES 2>/dev/null | sed "s/\\r\$//" | grep -v "^#" | grep -v "^$" | grep "=" | cut -d= -f1 | grep -E "^[A-Za-z_][A-Za-z0-9_]*$" | tr "\n" " ")' >> /app/run-identity-server.sh && \
+    echo 'ENV_NAMES=$(cat $ENV_FILES 2>/dev/null | sed "s/\\r\$//" | grep -v "^#" | grep -v "^$" | grep "=" | cut -d= -f1 | grep -E "^[A-Za-z_][A-Za-z0-9_]*$" | tr "\n" " "); if [ -n "$ENV_NAMES" ]; then export $ENV_NAMES; fi' >> /app/run-identity-server.sh && \
     echo 'cd /app/identity-server' >> /app/run-identity-server.sh && \
     echo 'dotnet Viking.Identity.Server.WebManagement.dll 2>&1 | while IFS= read -r line; do echo -e "\033[33m[MGMT]\033[0m $line"; done' >> /app/run-identity-server.sh && \
     chmod +x /app/run-identity-server.sh && \
@@ -267,13 +267,20 @@ RUN echo '#!/bin/bash' > /app/run-identity-server.sh && \
 
 # Health check: each HTTPS port the processes bind must answer below HTTP 400 (redirects count as up and are
 # not followed; no TLS verification for localhost). Python from supervisor's dependencies, so no curl in the image.
+# The ports are the IDENTITY_*_CONTAINER_HTTPS_PORT settings the apps listen on (container environment, from the
+# compose env_file), 5001 / 6001 / 4001 when unset.
 # The .sh name stays because the compose files' healthchecks call /app/health-check.sh.
 # Heredocs from Windows hosts can inject CRLF; strip it so the shebang is executable.
 RUN cat > /app/health-check.sh <<'EOF'
 #!/usr/bin/python3
-import http.client, ssl, sys
+import http.client, os, ssl, sys
 ctx = ssl._create_unverified_context()
-for port, path in ((5001, "/.well-known/openid-configuration"), (6001, "/health"), (4001, "/")):
+def port(name, default):
+    return int(os.environ.get(name) or default)
+checks = ((port("IDENTITY_STANDALONE_CONTAINER_HTTPS_PORT", 5001), "/.well-known/openid-configuration"),
+          (port("IDENTITY_WEBAPI_CONTAINER_HTTPS_PORT", 6001), "/health"),
+          (port("IDENTITY_MANAGEMENT_CONTAINER_HTTPS_PORT", 4001), "/"))
+for port, path in checks:
     try:
         conn = http.client.HTTPSConnection("localhost", port, timeout=3, context=ctx)
         conn.request("GET", path)
