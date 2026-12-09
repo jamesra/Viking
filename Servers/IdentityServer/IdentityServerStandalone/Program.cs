@@ -108,7 +108,7 @@ namespace Viking.Identity.Server.Standalone
                 var https_port = configuration.GetValue<int>("IDENTITY_STANDALONE_CONTAINER_HTTPS_PORT");
 
                 // HTTPS only (.cursor/rules/https-only-servers.mdc): no plain HTTP listener.
-                options.ListenAnyIP(https_port, listenOptions => // HTTPS port
+                KestrelListenAddress.Listen(options, configuration, KestrelListenAddress.StandaloneSetting, https_port, listenOptions => // HTTPS port
                 {
                     // Configure HTTPS with custom certificate 
                     var cert = Certs.LoadSSLCertificate(sslOptions);

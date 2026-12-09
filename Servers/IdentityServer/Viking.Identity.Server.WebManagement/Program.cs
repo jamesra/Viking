@@ -280,7 +280,7 @@ namespace Viking.Identity.Server.WebManagement
 
                 Log.Information("Configuring Kestrel to listen on HTTPS port {HttpsPort} only", https_port);
 
-                options.ListenAnyIP(https_port, listenOptions => // HTTPS port
+                KestrelListenAddress.Listen(options, configuration, KestrelListenAddress.ManagementSetting, https_port, listenOptions => // HTTPS port
                 {
                     var sslCert = Certs.LoadSSLCertificate(sslOptions);
                     if (sslCert != null)

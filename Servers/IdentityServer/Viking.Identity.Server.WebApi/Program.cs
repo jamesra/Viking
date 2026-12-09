@@ -87,7 +87,7 @@ public class Program
             {
                 
                 // HTTPS only (.cursor/rules/https-only-servers.mdc): no plain HTTP listener.
-                options.ListenAnyIP(https_port, listenOptions => // HTTPS port
+                KestrelListenAddress.Listen(options, builder.Configuration, KestrelListenAddress.WebApiSetting, https_port, listenOptions => // HTTPS port
                 {
                     if (sslCert != null)
                     {
