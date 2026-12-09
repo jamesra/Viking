@@ -319,7 +319,7 @@ namespace WebAnnotation
             if (!newShape.STIsValid().IsTrue)
                 return false;
 
-            double? oldWidth = location.Width;
+            double? oldWidth = location.StoredWidth; // Width reads a minimum for a shape without one
             location.Width = width;
             try
             {

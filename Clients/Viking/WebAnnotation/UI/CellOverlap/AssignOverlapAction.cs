@@ -105,8 +105,8 @@ namespace WebAnnotation.UI.CellOverlap
                 foreach (Polygon extra in plan.Extras)
                 {
                     LocationObj sibling = new(loser.Parent, loser.Section, loser.TypeCode);
-                    if (loser.Width.HasValue)
-                        sibling.Width = loser.Width;
+                    if (loser.StoredWidth is double width) // Width is never null (it reads a minimum)
+                        sibling.Width = width;
 
                     LocationShapeUpdate.AssignVolumePolygon(sibling, extra, transform);
                     siblings.Add(sibling);

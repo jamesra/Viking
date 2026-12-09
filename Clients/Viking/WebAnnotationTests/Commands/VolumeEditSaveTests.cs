@@ -273,6 +273,28 @@ namespace WebAnnotationTests.Commands
         }
 
         /// <summary>
+        /// A polygon edit that is refused when it is applied (here the section's transform does not reach it) leaves the polygon
+        /// without a width. The restore wrote back the Width getter's minimum (1), so the polygon carried a width the database
+        /// refuses and every later save faulted with "Change not saved" (Slack #ai-requests, 2026-12-09, adding onto a polygon
+        /// in 1.2.159).
+        /// </summary>
+        [TestMethod]
+        public void ARefusedPolygonEditLeavesThePolygonWithoutAWidth()
+        {
+            IVolumeToSectionTransform identity = new ScaleTransform(1, Vector2.Zero);
+            IVolumeToSectionTransform clipped = new ClippedTransform(identity, new Rectangle(0, 1000, 0, 1000));
+            LocationObj location = LocationVolumeGeometryTests.NewLocation(LocationType.POLYGON,
+                Wkt("POLYGON ((1800 2800, 2300 2800, 2300 3200, 1800 3200, 1800 2800))"));
+            SqlGeometry edited = Wkt("POLYGON ((1800 2800, 2400 2800, 2400 3200, 1800 3200, 1800 2800))");
+
+            MosaicGeometry mosaic = LocationVolumeGeometry.ToMosaic(LocationType.POLYGON, edited, identity);
+            Assert.IsTrue(mosaic.Succeeded, mosaic.Failure);
+            Assert.ThrowsException<ArgumentException>(() => location.TryApply(mosaic, clipped));
+
+            Assert.IsNull(location.StoredWidth, "a polygon keeps no width");
+        }
+
+        /// <summary>
         /// Adjust, add or remove a control point of a line or curve: the edited volume control points are what the forward
         /// owner draws afterwards, and the mosaic width is left as it was.
         /// </summary>

@@ -387,8 +387,9 @@ namespace WebAnnotation.UI.Commands
                 return () => UndoManager.PushLocationShape("Change Boundary", location, mapping, oldShape, oldType);
 
             LocationObj sibling = new(location.Parent, location.Section, location.TypeCode);
-            if (location.Width.HasValue)
-                sibling.Width = location.Width;
+            // StoredWidth: Width is never null (it reads a minimum), which gave a polygon piece a width the database refuses.
+            if (location.StoredWidth is double width)
+                sibling.Width = width;
 
             sibling.SetShapeFromGeometryInSection(mapping, SplitOffMosaicPolygon.ToSqlGeometry());
             Store.Locations.Create(sibling);

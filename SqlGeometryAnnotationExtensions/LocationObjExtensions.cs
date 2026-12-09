@@ -90,7 +90,9 @@ namespace Viking.VolumeModel
             if (!mosaic.Succeeded)
                 return false;
 
-            double? oldWidth = location.Width;
+            // StoredWidth, not Width: Width reads a minimum width for a shape that has none, and writing that back gave a
+            // polygon a width the database refuses (chk_Location_Width), so every later save faulted.
+            double? oldWidth = location.StoredWidth;
             if (mosaic.Width is double width)
                 location.Width = width;
 
