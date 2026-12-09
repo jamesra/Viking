@@ -13,7 +13,8 @@ ARG REMOTE_DEBUG_PORT=4024
 ARG ASPNETCORE_ENVIRONMENT=Production
 ARG HOSTING_ENVIRONMENT=Docker
 
-FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS base
+# Patch tags, not 9.0: a host with an older cached 9.0 would otherwise build on it without --pull.
+FROM mcr.microsoft.com/dotnet/aspnet:9.0.23 AS base
 WORKDIR /app
 
 ENV ASPNETCORE_ENVIRONMENT=$ASPNETCORE_ENVIRONMENT
@@ -22,7 +23,8 @@ ENV IDENTITY_ENABLE_REMOTE_DEBUG=$IDENTITY_ENABLE_REMOTE_DEBUG
 ENV REMOTE_DEBUG_PORT=$REMOTE_DEBUG_PORT
 
 # Install supervisor for process management and dos2unix for line ending conversion
-RUN apt-get update && apt-get install -y supervisor curl dos2unix && rm -rf /var/lib/apt/lists/*
+# upgrade: take the Debian security updates released since the base image was built.
+RUN apt-get update && apt-get upgrade -y && apt-get install -y supervisor curl dos2unix && rm -rf /var/lib/apt/lists/*
 
 # Install Visual Studio remote debugger (vsdbg)
 RUN curl -sSL https://aka.ms/getvsdbgsh | bash /dev/stdin -v latest -l /vsdbg
@@ -42,7 +44,7 @@ ENV REMOTE_DEBUG_PORT=$REMOTE_DEBUG_PORT
 # Expose ports for all services (HTTP, HTTPS, and single Debug port)
 EXPOSE 4001 5001 6001 443 4024
 
-FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:9.0.321 AS build
 # Pass build arguments to build stage
 ARG ASPNETCORE_ENVIRONMENT
 ARG BUILD_CONFIGURATION=Release
