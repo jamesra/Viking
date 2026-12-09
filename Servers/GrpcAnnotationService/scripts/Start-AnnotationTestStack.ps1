@@ -237,12 +237,14 @@ finally {
 
 # The service is HTTPS only. Save the container's self-signed certificate where the tests pin it
 # (WebAnnotationModel.gRPC.Tests TestServerTls); the container makes it at start, so retry briefly.
+# Read with exec cat: /tmp is a tmpfs (read-only root filesystem), which docker cp cannot see.
 $testCertPath = Join-Path ([System.IO.Path]::GetTempPath()) 'annotation-test-stack-stack.pem'
 $certSaved = $false
 for ($i = 0; $i -lt 30 -and -not $certSaved; $i++) {
-    docker compose -p $testProject -f $composeFile cp 'grpc-annotation-service:/tmp/https/cert.pem' $testCertPath 2>$null
-    $certSaved = ($LASTEXITCODE -eq 0) -and (Test-Path $testCertPath)
-    if (-not $certSaved) { Start-Sleep -Seconds 2 }
+    $pem = docker compose -p $testProject -f $composeFile exec -T grpc-annotation-service cat /tmp/https/cert.pem 2>$null
+    $certSaved = ($LASTEXITCODE -eq 0) -and ($pem -match 'BEGIN CERTIFICATE')
+    if ($certSaved) { Set-Content -Path $testCertPath -Value $pem -Encoding ascii }
+    else { Start-Sleep -Seconds 2 }
 }
 if ($certSaved) { Write-Host "Saved the service's self-signed certificate to $testCertPath" }
 else { Write-Warning "Could not copy the service certificate to $testCertPath; the tests will fail the TLS handshake unless a real certificate is mounted." }
