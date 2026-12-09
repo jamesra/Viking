@@ -29,7 +29,9 @@ x-identity-build: &identity-build
     IDENTITY_MANAGEMENT_HTTPS_PORT: ${IDENTITY_MANAGEMENT_HTTPS_PORT:-4001}
     IDENTITY_ENABLE_REMOTE_DEBUG: ${IDENTITY_ENABLE_REMOTE_DEBUG:-false}
     REMOTE_DEBUG_PORT: ${REMOTE_DEBUG_PORT:-4024}
-    ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+    # Baked into each app's supervisord environment, which wins over the container's: keep the default
+    # equal to the runtime default below (Production).
+    ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
     HOSTING_ENVIRONMENT: ${HOSTING_ENVIRONMENT:-Docker}
     BUILD_CONFIGURATION: ${BUILD_CONFIGURATION:-Release}
     IMAGE_VERSION: ${IMAGE_VERSION:-latest}
