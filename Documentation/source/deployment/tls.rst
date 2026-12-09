@@ -16,7 +16,14 @@ certificate lineage named ``TLS_CERT_NAME`` and publishes it to the host's ``DOC
 Every TLS service mounts ``${DOCKER_CERTS_DIR}:/certs:ro`` and reads
 ``/certs/${TLS_CERT_NAME}/fullchain.pem`` and ``privkey.pem`` at start. Services that must restart
 after a renewal carry the label ``viking.tls-reload: "true"``; the renewer restarts every running
-container with that label (through the Docker socket) whenever the published files change.
+container with that label whenever the published files change.
+
+The renewer has no Docker socket of its own. The stack's ``docker-api-proxy`` (wollomatic/socket-proxy
+1.14.0, no network, read-only, no capabilities) holds the host socket and offers the renewer a filtered
+one in a shared volume (``DOCKER_HOST=unix:///run/docker-api/docker.sock``). It passes only
+``GET /v1.NN/containers/json``, ``GET /v1.NN/containers/<id>/json``, ``POST /v1.NN/containers/<id>/restart``
+and ``/_ping`` (API-version negotiation); everything else gets 403 (405 for methods it never allows).
+``DOCKER_SOCKET_PATH`` now sets the socket the proxy opens.
 
 ``privkey.pem`` and ``cert.pfx`` both hold the private key. With ``TLS_KEY_GID`` (a numeric group id in
 ``host.env``) the renewer publishes them as ``root:<gid>`` mode 640 on every cycle; the other files stay

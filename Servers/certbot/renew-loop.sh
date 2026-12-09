@@ -4,7 +4,7 @@
 # It keeps one certificate lineage (TLS_CERT_NAME) covering TLS_HOSTNAMES and publishes it to
 #   /certs/${TLS_CERT_NAME}/{fullchain.pem,privkey.pem,cert.pem,chain.pem,cert.pfx,.renewed-at}
 # (/certs is the host's DOCKER_CERTS_DIR). When the published files change it restarts every
-# container labelled viking.tls-reload=true through the Docker socket, because most services read
+# container labelled viking.tls-reload=true through the Docker API (DOCKER_HOST), because most services read
 # their PEM files only at start (viking-proxy reads them per handshake and carries no label).
 #
 # TLS_MODE
@@ -221,16 +221,21 @@ content_hash() {
   cat "$1/fullchain.pem" "$1/privkey.pem" 2>/dev/null | sha256sum | awk '{print $1}'
 }
 
-# Restarts every running container labelled ${TLS_RELOAD_LABEL}=true. Without the Docker socket it only
-# logs.
+# Restarts every running container labelled ${TLS_RELOAD_LABEL}=true, through DOCKER_HOST (the compose file points
+# it at docker-api-proxy, which allows only list, inspect and restart) or /var/run/docker.sock. Without either it
+# only logs.
 restart_labelled() {
-  if [ ! -S /var/run/docker.sock ]; then
-    log "No Docker socket at /var/run/docker.sock; restart the TLS services yourself."
+  local sock="${DOCKER_HOST:-unix:///var/run/docker.sock}"
+  if [[ "${sock}" == unix://* ]] && [ ! -S "${sock#unix://}" ]; then
+    log "No Docker API socket at ${sock#unix://}; restart the TLS services yourself."
     return 0
   fi
   local self ids id name
   self="$(hostname)"
-  ids="$(docker ps -q --filter "label=${TLS_RELOAD_LABEL}=true" 2>/dev/null || true)"
+  if ! ids="$(docker ps -q --filter "label=${TLS_RELOAD_LABEL}=true" 2>&1)"; then
+    log "Could not list containers through ${sock} (${ids}); restart the TLS services yourself."
+    return 0
+  fi
   ids="$(echo "${ids}" | tr ' ' '\n' | awk 'NF && !seen[$0]++')"
   if [ -z "${ids}" ]; then
     log "No running container carries ${TLS_RELOAD_LABEL}=true; nothing to restart."

@@ -71,6 +71,8 @@ services:
       # DNS-01 through Cloudflare (TLS_MODE=dns-cloudflare, see tls.rst Modes); token file in STACK_SECRETS_DIR.
       CF_DNS_API_CREDENTIALS_FILE: ${CF_DNS_API_CREDENTIALS_FILE:-/run/secrets/viking-certs/cloudflare.ini}
       CF_DNS_PROPAGATION_SECONDS: ${CF_DNS_PROPAGATION_SECONDS:-60}
+      # The filtered Docker API of docker-api-proxy (below); this container has no Docker socket of the host.
+      DOCKER_HOST: unix:///run/docker-api/docker.sock
     volumes:
       # Published certificates, read by every TLS service as /certs:ro.
       - ${DOCKER_CERTS_DIR:?DOCKER_CERTS_DIR must be set (stack.ps1 exports it)}:/certs
@@ -83,11 +85,47 @@ services:
       - ${STACK_SECRETS_DIR:?STACK_SECRETS_DIR must be set (stack.ps1 exports it)}:/run/secrets/viking-certs:ro
       # Extra host names to put on the certificate, one per line in *.names files.
       - ${VIKING_CERT_NAMES_DIR:-${STACK_DATA_DIR}/names.d}:/etc/viking-certs/names.d:ro
-      # Restarts labelled containers after a renewal. Same path on Linux and Docker Desktop.
+      # Docker API for restarting labelled containers: docker-api-proxy's filtered socket, not the host's.
+      - docker-api:/run/docker-api
+    depends_on:
+      - docker-api-proxy
+
+  # The only holder of the host's Docker socket in this stack. It passes on list, inspect and restart of
+  # containers (what restart_labelled in renew-loop.sh uses) and answers 403 to every other call, so a
+  # compromised renewer cannot create, exec into or reconfigure containers. It has no network: it listens
+  # on a Unix socket in the docker-api volume, which viking-certs reaches through DOCKER_HOST.
+  # Root without capabilities: it can open the host socket (root:docker 660) and create its own socket
+  # in the volume, nothing more.
+  docker-api-proxy:
+    image: wollomatic/socket-proxy:1.14.0
+    restart: unless-stopped
+    user: "0:0"
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    pids_limit: 32
+    network_mode: none
+    command:
+      - -proxysocketendpoint=/run/docker-api/docker.sock
+      # 0600: only root in viking-certs connects.
+      - -proxysocketendpointfilemode=384
+      # Regexes on the path only (no query string); the proxy anchors them (^...$). The CLI sends the
+      # /v1.NN API-version prefix. /_ping (version negotiation, no data) is allowed too: without it the CLI
+      # falls back to its own newest API version, which an older daemon refuses as "too new".
+      - -allowHEAD=/_ping
+      # The outer group keeps both alternatives inside the proxy's anchors.
+      - -allowGET=(/_ping|/v1\.[0-9]+/containers/(json|[a-zA-Z0-9_.-]+/json))
+      - -allowPOST=/v1\.[0-9]+/containers/[a-zA-Z0-9_.-]+/restart
+      - -watchdoginterval=300
+      - -stoponwatchdog
+    volumes:
+      # Same path on Linux and Docker Desktop.
       - type: bind
         source: ${DOCKER_SOCKET_PATH:-/var/run/docker.sock}
         target: /var/run/docker.sock
+      - docker-api:/run/docker-api
 
 volumes:
   letsencrypt:
   certbot-lib:
+  docker-api:
