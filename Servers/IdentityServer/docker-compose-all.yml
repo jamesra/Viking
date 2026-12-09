@@ -44,6 +44,10 @@ services:
     # VIKING_IDENTITY_IMAGE=ghcr.io/jamesra/viking-identity:<tag> runs the published image (stack.ps1 pull).
     image: ${VIKING_IDENTITY_IMAGE:-viking-identity:latest}
     user: "0"
+    # Root only to create the state folders and chown them to the app user.
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
     entrypoint: ["/bin/sh", "-c"]
     command:
       - >-
@@ -66,6 +70,10 @@ services:
     # that is set. Unset, the default is the app's own group, which changes nothing.
     group_add:
       - "${TLS_KEY_GID:-1654}"
+    # Runs as the app user (1654) on ports above 1024: no capabilities needed.
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    pids_limit: 1024
     labels:
       viking.tls-reload: "true"
     depends_on:
