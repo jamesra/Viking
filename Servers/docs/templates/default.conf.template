@@ -11,6 +11,9 @@ server {
     ssl_certificate_key /certs/${TLS_CERT_NAME}/privkey.pem;
     ssl_protocols       TLSv1.2 TLSv1.3;
 
+    # No nginx version in the Server header or on error pages (viking-proxy's nginx.conf does the same).
+    server_tokens off;
+
     gzip on;
     gzip_vary on;
     gzip_types text/plain text/css application/javascript application/json image/svg+xml;

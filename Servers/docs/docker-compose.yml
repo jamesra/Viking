@@ -24,6 +24,11 @@ services:
     labels:
       # Restarted by viking-certs after a renewal so nginx loads the new certificate.
       viking.tls-reload: "true"
+    # Only what the nginx master needs to start its workers as user nginx (8450 is not a privileged port).
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID]
+    pids_limit: 256
     environment:
       TLS_CERT_NAME: ${TLS_CERT_NAME:?TLS_CERT_NAME must be set}
       VIKING_HOSTNAME_LANDING: ${VIKING_HOSTNAME_LANDING:-${VIKING_DOMAIN:?VIKING_DOMAIN must be set}}
@@ -45,10 +50,13 @@ services:
       start_period: 10s
 
   viking-docs-sync:
-    image: alpine/git:${DOCS_GIT_TAG:-v2.47.2}
+    image: alpine/git:${DOCS_GIT_TAG:-v2.56.1}
     restart: unless-stopped
     # Owner of STACK_DATA_DIR on the host (HypV1: 1000); the files it writes stay readable to nginx.
     user: "${DOCS_SYNC_UID:-1000}:${DOCS_SYNC_UID:-1000}"
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    pids_limit: 64
     environment:
       HOME: /tmp
       DOCS_REPO: ${DOCS_REPO:-}
