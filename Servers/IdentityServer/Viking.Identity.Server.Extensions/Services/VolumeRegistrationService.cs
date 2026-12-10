@@ -109,6 +109,9 @@ namespace Viking.Identity.Server.Extensions.Services
         /// </summary>
         public const string RegisteredUnitsGroupName = "Capture watcher units";
 
+        /// <summary>Prefix of the watcher's automatic approval marker (e.g. "capture-watcher:auto").</summary>
+        public const string AutomaticApprovalPrefix = "capture-watcher:";
+
         /// <summary>Serializes registrations in this process, so two requests for one name or URL cannot both create it.</summary>
         private static readonly SemaphoreSlim RegistrationLock = new SemaphoreSlim(1, 1);
 
@@ -258,6 +261,12 @@ namespace Viking.Identity.Server.Extensions.Services
         {
             if (string.IsNullOrWhiteSpace(approvedBy))
                 return Fail(VolumeRegistrationStatus.Invalid, "approvedBySlackUserId is required.");
+
+            // The watcher marks its own unattended volume creates "capture-watcher:auto"; a new lab always needs a
+            // person's approval, so an automatic marker is refused here.
+            if (approvedBy.Trim().StartsWith(AutomaticApprovalPrefix, StringComparison.OrdinalIgnoreCase))
+                return Fail(VolumeRegistrationStatus.Invalid,
+                    "A new organizational unit needs a person's approval; automatic approvals are refused.");
 
             name = name?.Trim();
             if (string.IsNullOrEmpty(name))

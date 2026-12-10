@@ -365,6 +365,22 @@ namespace TestIdentityModel
         }
 
         [Theory]
+        [InlineData("capture-watcher:auto")]
+        [InlineData(" Capture-Watcher:anything")]
+        public async Task CreateUnit_RefusesAutomaticApproval_ButVolumesAcceptIt(string approvedBy)
+        {
+            await using var db = CatalogDb.Create();
+            var h = await SeedAsync(db);
+            var before = await db.OrgUnit.CountAsync();
+
+            Assert.Equal(VolumeRegistrationStatus.Invalid, (await CreateUnit(h, "Capture Lab", approvedBy: approvedBy)).Status);
+            Assert.Equal(before, await db.OrgUnit.CountAsync());
+
+            // The same marker is fine for an automatic volume create in an allowed unit.
+            Assert.Equal(VolumeRegistrationStatus.Created, (await Register(h, h.LabId, approvedBy: approvedBy)).Status);
+        }
+
+        [Theory]
         [InlineData("", "owner")]
         [InlineData("Lab", "")]
         public async Task CreateUnit_RequiresNameOwnerAndApprovedBy(string name, string owner)
