@@ -19,5 +19,15 @@ namespace Viking.Identity.Server
 
         /// <summary>The only scope of <see cref="ReviewKitApiResourceName"/>; granted only to the review-kit agent clients.</summary>
         public const string ReviewApiScope = "review.api";
+
+        /// <summary>
+        /// Scope of the WebApi's volume registration endpoints (POST/GET /api/volumes, GET /api/organizationalUnits).
+        /// Part of <see cref="PermissionsApiResourceName"/>, so its tokens carry that audience; granted only to the
+        /// capture-watcher client.
+        /// </summary>
+        public const string VolumeCreateScope = "identity.volumes.create";
+
+        /// <summary>Scope of POST /api/organizationalUnits; like <see cref="VolumeCreateScope"/>, capture-watcher only.</summary>
+        public const string OrganizationCreateScope = "identity.organizations.create";
     }
 }

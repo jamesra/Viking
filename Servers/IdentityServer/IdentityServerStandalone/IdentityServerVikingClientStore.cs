@@ -44,6 +44,9 @@ namespace Viking.Identity
         public const string ReviewKitAgentWorkstationClientId = VikingOAuthClients.ReviewKitAgentWorkstation;
         public const string ReviewKitAgentBuild2ClientId = VikingOAuthClients.ReviewKitAgentBuild2;
 
+        /// <summary>Client id of the NAS capture watcher: client credentials, scopes identity.volumes.create and identity.organizations.create only.</summary>
+        public const string CaptureWatcherClientId = VikingOAuthClients.CaptureWatcher;
+
         ApplicationDbContext _context;
         IResourceStore _resourceStore;
         private readonly VikingIdentityServerOptions _options;
@@ -63,7 +66,7 @@ namespace Viking.Identity
                 clientId != SbfsemToolsClientId && clientId != CorrectionClientId && clientId != SegmentationClientId &&
                 clientId != GalleryTemClientId && clientId != GallerySemClientId &&
                 clientId != ReviewKitClientId && clientId != ReviewKitAgentWorkstationClientId &&
-                clientId != ReviewKitAgentBuild2ClientId)
+                clientId != ReviewKitAgentBuild2ClientId && clientId != CaptureWatcherClientId)
                 return null;
 
             // GetClientSecret throws when a secret is unconfigured. For the third-party client that
@@ -86,15 +89,17 @@ namespace Viking.Identity
                 return null;
             if (clientId == ReviewKitAgentBuild2ClientId && string.IsNullOrWhiteSpace(_options.ReviewKitAgentBuild2Secret))
                 return null;
+            if (clientId == CaptureWatcherClientId && string.IsNullOrWhiteSpace(_options.CaptureWatcherClientSecret))
+                return null;
 
             // Rebuild AllowedScopes from the live resource store on every lookup so newly
             // created volumes (e.g. Yiu) are usable without restarting Identity Server.
             var allResources = await _resourceStore.GetAllResourcesAsync();
 
-            // review.api belongs to the review-kit agents alone.
+            // review.api belongs to the review-kit agents alone, identity.volumes.create to capture-watcher alone.
             var scopes = allResources.ApiScopes.Where(s => s != null)
                 .Select(s => s.Name)
-                .Except(IdentityServerCustomResourceStore.ReviewKitScopes.Select(s => s.Name))
+                .Except(IdentityServerCustomResourceStore.RestrictedScopeNames)
                 .ToList();
 
             var readonlyScopes = new List<string>
@@ -212,6 +217,19 @@ namespace Viking.Identity
                     ClientSecrets = { clientSecret },
                     // Exactly review.api: no identity scopes, no Viking.Annotation, no volume scopes.
                     AllowedScopes = IdentityServerCustomResourceStore.ReviewKitScopes.Select(s => s.Name).ToList()
+                };
+            }
+            else if (clientId == CaptureWatcherClientId) /* NAS capture watcher (machine to machine) */
+            {
+                return new Client
+                {
+                    ClientId = clientId,
+                    ClientName = "NAS capture watcher",
+                    AllowedGrantTypes = GrantTypes.ClientCredentials,
+                    ClientSecrets = { clientSecret },
+                    // Exactly identity.volumes.create and identity.organizations.create: no identity scopes, no Viking.Annotation, no volume scopes.
+                    AllowedScopes = IdentityServerCustomResourceStore.CaptureWatcherScopes.Select(s => s.Name).ToList(),
+                    AccessTokenType = AccessTokenType.Reference
                 };
             }
             else if (clientId == SbfsemToolsClientId) /* Third party web tool with a confidential backend */

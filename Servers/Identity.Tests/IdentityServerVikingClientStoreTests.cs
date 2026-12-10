@@ -34,7 +34,8 @@ namespace TestIdentityModel
                 ReviewKitRedirectUris = ReviewKitCallback,
                 ReviewKitPostLogoutRedirectUris = new[] { "https://review.codepharm.net/" },
                 ReviewKitAgentWorkstationSecret = "agent-workstation-secret",
-                ReviewKitAgentBuild2Secret = "agent-build2-secret"
+                ReviewKitAgentBuild2Secret = "agent-build2-secret",
+                CaptureWatcherClientSecret = "capture-watcher-secret"
             };
             configure?.Invoke(options);
             return options;
@@ -171,6 +172,63 @@ namespace TestIdentityModel
 
             var all = await resources.GetAllResourcesAsync();
             Assert.Contains(all.ApiScopes, s => s.Name == IdentityApiResources.ReviewApiScope);
+        }
+
+        private static readonly string[] CaptureWatcherScopes =
+            { IdentityApiResources.OrganizationCreateScope, IdentityApiResources.VolumeCreateScope };
+
+        [Fact]
+        public async Task CaptureWatcher_IsClientCredentialsOnly_WithExactlyItsTwoScopes()
+        {
+            var client = await Find(VikingOAuthClients.CaptureWatcher, Options());
+            Assert.Equal(new[] { GrantType.ClientCredentials }, client.AllowedGrantTypes);
+            Assert.Equal(CaptureWatcherScopes, client.AllowedScopes.OrderBy(s => s, StringComparer.Ordinal));
+            Assert.Equal(AccessTokenType.Reference, client.AccessTokenType);
+            Assert.False(client.AllowOfflineAccess);
+        }
+
+        [Fact]
+        public async Task CaptureWatcher_IsNotServedWithoutSecret()
+        {
+            Assert.Null(await Find(VikingOAuthClients.CaptureWatcher, Options(o => o.CaptureWatcherClientSecret = "")));
+        }
+
+        [Theory]
+        [InlineData("mvc")]
+        [InlineData("api")]
+        [InlineData("Viking")]
+        [InlineData("ro.viking")]
+        [InlineData(VikingOAuthClients.GalleryTem)]
+        [InlineData(VikingOAuthClients.ReviewKit)]
+        [InlineData(VikingOAuthClients.ReviewKitAgentWorkstation)]
+        public async Task OtherClients_DoNotGetCaptureWatcherScopes(string clientId)
+        {
+            var client = await Find(clientId, Options(o =>
+            {
+                o.Secret = "viking-secret";
+                o.RoVikingSecret = "ro-secret";
+            }));
+            Assert.NotNull(client);
+            foreach (var scope in CaptureWatcherScopes)
+                Assert.DoesNotContain(scope, client.AllowedScopes);
+        }
+
+        [Fact]
+        public async Task CaptureWatcherScopes_BelongToTheWebApiResource()
+        {
+            var resources = Stores(Options()).Resources;
+
+            var byScope = await resources.FindApiResourcesByScopeNameAsync(CaptureWatcherScopes);
+            var resource = Assert.Single(byScope);
+            Assert.Equal(IdentityApiResources.PermissionsApiResourceName, resource.Name);
+            Assert.NotEmpty(resource.ApiSecrets);
+
+            var scopes = await resources.FindApiScopesByNameAsync(CaptureWatcherScopes);
+            Assert.Equal(CaptureWatcherScopes, scopes.Select(s => s.Name).OrderBy(s => s, StringComparer.Ordinal));
+
+            var all = await resources.GetAllResourcesAsync();
+            foreach (var scope in CaptureWatcherScopes)
+                Assert.Contains(all.ApiScopes, s => s.Name == scope);
         }
     }
 }

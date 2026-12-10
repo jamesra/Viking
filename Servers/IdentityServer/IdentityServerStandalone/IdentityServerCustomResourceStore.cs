@@ -38,6 +38,21 @@ namespace Viking.Identity
         };
 
         /// <summary>
+        /// Scopes of the WebApi's registration endpoints (volumes, organizational units). Part of the
+        /// Viking.Annotation resource (the WebApi's audience) but, like <see cref="ReviewKitScopes"/>, kept out of
+        /// every client except capture-watcher.
+        /// </summary>
+        internal static ApiScope[] CaptureWatcherScopes = new ApiScope[]
+        {
+            new ApiScope(IdentityApiResources.VolumeCreateScope, "Register volumes in allowed organizational units"),
+            new ApiScope(IdentityApiResources.OrganizationCreateScope, "Create organizational units with an owner")
+        };
+
+        /// <summary>Scopes that only their dedicated clients may request.</summary>
+        internal static IEnumerable<string> RestrictedScopeNames =>
+            ReviewKitScopes.Concat(CaptureWatcherScopes).Select(s => s.Name);
+
+        /// <summary>
         /// ApiResource name used for Permissions WebApi introspection (client_id at /connect/introspect).
         /// Must match <see cref="StandardResources"/>; must not be the OAuth client id "api".
         /// </summary>
@@ -71,7 +86,8 @@ namespace Viking.Identity
                 {
                     UserClaims = { JwtClaimTypes.Role, JwtClaimTypes.Id, JwtClaimTypes.Name},
                     ApiSecrets = { _Secret },
-                    Scopes = options.ApiScopes.Select(s => s.Name).Append("Viking.Annotation").ToArray()
+                    Scopes = options.ApiScopes.Select(s => s.Name).Append("Viking.Annotation")
+                        .Concat(CaptureWatcherScopes.Select(s => s.Name)).Distinct().ToArray()
                 },
                 // No ApiSecrets: its tokens are JWTs the review site validates against the issuer's keys with
                 // audience review-kit-api, so it needs no introspection secret.
@@ -196,9 +212,9 @@ namespace Viking.Identity
             if (scopeNames == null) throw new ArgumentNullException(nameof(scopeNames));
 
             var scopeNameList = scopeNames.ToList();
-            var standard_scopes = StandardScopes.Concat(ReviewKitScopes).Where(s => scopeNameList.Contains(s.Name)).ToList();
+            var standard_scopes = StandardScopes.Concat(ReviewKitScopes).Concat(CaptureWatcherScopes).Where(s => scopeNameList.Contains(s.Name)).ToList();
 
-            var resource_scope = ParseScopeNames(scopeNameList.Where(n => !ReviewKitScopes.Any(r => r.Name == n)))
+            var resource_scope = ParseScopeNames(scopeNameList.Where(n => !RestrictedScopeNames.Contains(n)))
                 .Where(r => r.ResourceName != null && !string.Equals(r.ResourceName, "Viking", StringComparison.OrdinalIgnoreCase))
                 .ToList();
 
@@ -269,6 +285,7 @@ namespace Viking.Identity
             var ApiScopes = results.SelectMany(r => r.ApiScopes).ToList();
             ApiScopes.AddRange(StandardScopes);
             ApiScopes.AddRange(ReviewKitScopes);
+            ApiScopes.AddRange(CaptureWatcherScopes);
               
             return new Resources(StandardIdentityResources,
                 results.Select(r => r.ApiResource),

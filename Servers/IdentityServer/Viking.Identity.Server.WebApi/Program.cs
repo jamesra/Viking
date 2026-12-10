@@ -42,6 +42,12 @@ public class Program
     /// </summary>
     public const string IntrospectionScheme = "Introspection";
 
+    /// <summary>Authorization policy of the volume registration endpoints (scope identity.volumes.create).</summary>
+    public const string VolumeRegistrationPolicy = "VolumeRegistration";
+
+    /// <summary>Authorization policy of POST /api/organizationalUnits (scope identity.organizations.create).</summary>
+    public const string OrganizationCreatePolicy = "OrganizationCreate";
+
     public static void Main(string[] args)
     {
         // Configure Serilog
@@ -197,6 +203,16 @@ public class Program
                     .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme, IntrospectionScheme)
                     .RequireAuthenticatedUser()
                     .Build();
+
+                // Volume registration (capture-watcher): the token must carry identity.volumes.create.
+                options.AddPolicy(VolumeRegistrationPolicy, policy => policy
+                    .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme, IntrospectionScheme)
+                    .RequireAuthenticatedUser()
+                    .RequireAssertion(ctx => OAuthTokenClient.HasScope(ctx.User, IdentityApiResources.VolumeCreateScope)));
+                options.AddPolicy(OrganizationCreatePolicy, policy => policy
+                    .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme, IntrospectionScheme)
+                    .RequireAuthenticatedUser()
+                    .RequireAssertion(ctx => OAuthTokenClient.HasScope(ctx.User, IdentityApiResources.OrganizationCreateScope)));
             });
 
             builder.Services.AddScoped<IAuthorizationHandler, ResourceIdPermissionsAuthorizationHandler>();
@@ -218,6 +234,7 @@ public class Program
             builder.Services.AddScoped<Viking.Identity.Server.Extensions.Services.VikingLaunchCodeService>();
             builder.Services.Configure<DebugLoggingOptions>(builder.Configuration.GetSection("DebugLogging"));
             builder.Services.AddSingleton<IDebugLoggingService, DebugLoggingService>();
+            builder.Services.AddVolumeRegistration(builder.Configuration);
 
             builder.Services.AddHttpClient();
 

@@ -20,5 +20,8 @@ namespace Viking.Identity.Server
 
         /// <summary>Review site agent on build2 (client credentials, scope review.api only). May not mint desktop launch codes.</summary>
         public const string ReviewKitAgentBuild2 = "review-kit-agent-build2";
+
+        /// <summary>NAS capture watcher (client credentials, scopes identity.volumes.create and identity.organizations.create only): registers volumes and lab units.</summary>
+        public const string CaptureWatcher = "capture-watcher";
     }
 }

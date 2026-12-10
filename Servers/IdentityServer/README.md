@@ -133,6 +133,20 @@ Mirrors of one image set must be exact clones; clients may load-balance across e
 |-----|---------|
 | `VikingXmlCatalog:AllowedInternalHosts` | Host names or IPs on private networks the catalog sync may fetch VikingXML from (e.g. a VPN-only image host). Set with `VikingXmlCatalog__AllowedInternalHosts__0=10.226.68.238`. Other private and loopback hosts are refused. |
 | `VikingXmlCatalog:CatalogMaxResponseBytes` | Size limit for whole-volume VikingXML fetches (default 64 MiB). |
+| `VolumeRegistration:AllowedOrganizationalUnitIds` | WebApi: Ids of existing organizational units the capture-watcher client may add volumes to (`VolumeRegistration__AllowedOrganizationalUnitIds__0=12`, `__1=...`). Units that client creates are allowed without being listed: they are members of the group "Capture watcher units", which grants no rights. |
+| `VikingIdentityServerOptions:CaptureWatcherClientSecret` | Secret of the `capture-watcher` client (client credentials, scopes `identity.volumes.create` and `identity.organizations.create`). Empty: the client is not served. |
+
+### Registration API (capture-watcher)
+
+The WebApi's registration endpoints take a `capture-watcher` access token. Every POST needs `approvedBySlackUserId`, which
+is logged with the client id.
+
+| Endpoint | Scope | Answers |
+|----------|-------|---------|
+| `GET /api/organizationalUnits` | `identity.volumes.create` | Every unit with `allowed`, and the volumes (`volumeId`, `name`, preferred enabled mirror `vikingXmlUrl`) of allowed units. |
+| `POST /api/organizationalUnits` `{name, ownerEmail, approvedBySlackUserId}` | `identity.organizations.create` | 201 `{organizationalUnitId, created: true, owner: "granted"}`: a top-level unit; the owner and the site administrators become its Administrators. 200 `created: false` for a unit of exactly that name this client may manage (the owner grant is restored). 409 for any other unit of that name. 422 `{error: "unknown_owner"}` when no user has that email; nothing is created. |
+| `POST /api/volumes` `{organizationalUnitId, name, description, vikingXmlUrl, approvedBySlackUserId}` | `identity.volumes.create` | 201 `{volumeId, annotationContextId, created: true}` once the VikingXML was read and the catalog sync ran; the unit's direct Administrators get Access on the context and Read on its annotation server. 200 `created: false` when the URL (endpoint or mirror) is already registered in that unit. 409 when it is registered in another unit or the name is taken. 403 for a unit that is not allowed. 422 when the VikingXML cannot be read; nothing is created. |
+| `GET /api/volumes?vikingXmlUrl=` | `identity.volumes.create` | The same body as the POST for a URL registered in an allowed unit, else 404. |
 
 ### Upgrade order
 

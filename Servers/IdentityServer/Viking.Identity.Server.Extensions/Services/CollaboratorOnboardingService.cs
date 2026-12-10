@@ -112,8 +112,7 @@ namespace Viking.Identity.Server.Extensions.Services
             string createdByUserId,
             VikingXmlFetchResult catalog)
         {
-            var org = await _provisioning.CreateOrganizationalUnitAsync(orgName, orgDescription, parentOrgId);
-            await _provisioning.GrantSiteAdminsOrgUnitAdminAsync(org.Id);
+            var org = await CreateLabAsync(orgName, orgDescription, parentOrgId);
 
             var volume = await _provisioning.CreateAnnotationContextAsync(volumeName, volumeDescription, org.Id, vikingXmlUrl);
             if (catalog != null)
@@ -128,10 +127,10 @@ namespace Viking.Identity.Server.Extensions.Services
                 CollaboratorEmail = collaboratorEmail.Trim()
             };
 
-            var existingUser = await _userManager.FindByEmailAsync(result.CollaboratorEmail);
+            var existingUser = await FindOwnerAsync(result.CollaboratorEmail);
             if (existingUser != null)
             {
-                await _provisioning.GrantUserOrgUnitAdminAsync(existingUser.Id, org.Id);
+                await GrantLabOwnerAsync(existingUser.Id, org.Id);
                 await _provisioning.GrantUserAnnotationContextFullAccessAsync(existingUser.Id, volume.Id);
                 result.ExistingUserGranted = true;
                 return result;
@@ -155,6 +154,24 @@ namespace Viking.Identity.Server.Extensions.Services
             result.InviteToken = invite.Token;
             return result;
         }
+
+        /// <summary>
+        /// Creates a lab's organizational unit and makes every site administrator its administrator. Does not check
+        /// the name; callers do.
+        /// </summary>
+        public async Task<OrganizationalUnit> CreateLabAsync(string orgName, string orgDescription, long? parentOrgId)
+        {
+            var org = await _provisioning.CreateOrganizationalUnitAsync(orgName, orgDescription, parentOrgId);
+            await _provisioning.GrantSiteAdminsOrgUnitAdminAsync(org.Id);
+            return org;
+        }
+
+        /// <summary>The registered user with <paramref name="email"/>, or null.</summary>
+        public Task<ApplicationUser> FindOwnerAsync(string email) =>
+            string.IsNullOrWhiteSpace(email) ? Task.FromResult<ApplicationUser>(null) : _userManager.FindByEmailAsync(email.Trim());
+
+        /// <summary>Makes the user an administrator of the lab's unit; does nothing when they already are.</summary>
+        public Task GrantLabOwnerAsync(string userId, long orgId) => _provisioning.GrantUserOrgUnitAdminAsync(userId, orgId);
 
         public async Task<CollaboratorInviteInfo> GetInviteInfoAsync(string token)
         {

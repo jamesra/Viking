@@ -106,6 +106,12 @@ namespace Viking.Identity.Server
         /// </summary>
         public string ReviewKitAgentBuild2Secret { get; set; } = string.Empty;
 
+        /// <summary>
+        /// Secret for the "capture-watcher" client (client credentials, scope identity.volumes.create only).
+        /// When empty the client is not served at all.
+        /// </summary>
+        public string CaptureWatcherClientSecret { get; set; } = string.Empty;
+
         /// <summary>Redirect URIs accepted for the sbfsem-tools authorization code flow; empty means the default.</summary>
         public string[] SbfsemToolsRedirectUris { get; set; } = Array.Empty<string>();
 
@@ -187,6 +193,7 @@ namespace Viking.Identity.Server
                 "review-kit" => (ReviewKitClientSecret, nameof(ReviewKitClientSecret)),
                 "review-kit-agent-workstation" => (ReviewKitAgentWorkstationSecret, nameof(ReviewKitAgentWorkstationSecret)),
                 "review-kit-agent-build2" => (ReviewKitAgentBuild2Secret, nameof(ReviewKitAgentBuild2Secret)),
+                "capture-watcher" => (CaptureWatcherClientSecret, nameof(CaptureWatcherClientSecret)),
                 _ => throw new InvalidOperationException($"Unknown OAuth client id '{clientId}'.")
             };
 

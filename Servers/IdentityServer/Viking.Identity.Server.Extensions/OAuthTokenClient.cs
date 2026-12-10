@@ -20,6 +20,27 @@ namespace Viking.Identity.Server
                 ?? user.FindFirst("azp")?.Value;
         }
 
+        /// <summary>
+        /// True when the token carries <paramref name="scope"/>. JWTs list each scope as its own <c>scope</c> claim;
+        /// some introspection responses give one space-separated <c>scope</c> claim.
+        /// </summary>
+        public static bool HasScope(ClaimsPrincipal user, string scope)
+        {
+            if (user == null || string.IsNullOrEmpty(scope))
+                return false;
+
+            foreach (var claim in user.FindAll("scope"))
+            {
+                foreach (var value in claim.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                {
+                    if (string.Equals(value, scope, StringComparison.Ordinal))
+                        return true;
+                }
+            }
+
+            return false;
+        }
+
         /// <summary>True when the token was issued to the sbfsem-tools confidential client.</summary>
         public static bool IsSbfsemTools(ClaimsPrincipal user) =>
             string.Equals(GetClientId(user), VikingOAuthClients.SbfsemTools, StringComparison.Ordinal);

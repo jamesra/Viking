@@ -231,14 +231,7 @@ namespace Viking.Identity.Server.WebManagement
             services.AddOperationalDbContext(options =>
                 options.ConfigureDbContext = db => db.UseSqlServer(persistedGrantConnectionString));
             services.AddScoped<UserTokenRevocation>();
-            services.Configure<VikingXmlCatalogOptions>(configuration.GetSection(VikingXmlCatalogOptions.SectionName));
-            services.AddHttpClient<VikingXmlMetadataService>()
-                .ConfigurePrimaryHttpMessageHandler(() => new System.Net.Http.HttpClientHandler
-                {
-                    AllowAutoRedirect = false
-                });
-            services.AddTransient<IVikingXmlSource>(sp => sp.GetRequiredService<VikingXmlMetadataService>());
-            services.AddScoped<AnnotationServerCatalogSync>();
+            services.AddVikingXmlCatalog(configuration);
 
             // Add HTTP context accessor
             services.AddHttpContextAccessor();
