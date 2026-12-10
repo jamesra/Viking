@@ -15,14 +15,32 @@ namespace WebAnnotation.UI
         private DateTime start = DateTime.MinValue;
         private TimeSpan length = TimeSpan.Zero;
 
+        // The last target the value reached and held, and from when until when; heldUntil null while it still holds.
+        private double heldValue = initial;
+        private DateTime heldFrom = DateTime.MinValue;
+        private DateTime? heldUntil;
+
         /// <summary>Where the value is heading.</summary>
         public double Target => to;
 
         /// <summary>The value now.</summary>
         public double Value => ValueAt(utcNow());
 
-        /// <summary>True while the value is still moving.</summary>
+        /// <summary>True while the value is still moving, or waiting out its delay before it moves.</summary>
         public bool IsRunning => utcNow() < start + length;
+
+        /// <summary>
+        /// How long the value sat at <paramref name="value"/> after arriving there: still counting while it holds, frozen
+        /// once it moves away (so an eye closing keeps the glance it had), zero when it never arrived.
+        /// </summary>
+        public TimeSpan TimeHeldAt(double value)
+        {
+            DateTime now = utcNow();
+            if (to == value && now >= start + length)
+                return now - (start + length);
+
+            return heldValue == value && heldUntil is DateTime until ? until - heldFrom : TimeSpan.Zero;
+        }
 
         private double ValueAt(DateTime now)
         {
@@ -36,17 +54,30 @@ namespace WebAnnotation.UI
 
         /// <summary>
         /// Starts moving from the current value to <paramref name="target"/> over <paramref name="duration"/> (zero or less
-        /// jumps). Asking for the target it already has changes nothing, so a running animation keeps its own time.
+        /// jumps), after holding still for <paramref name="delay"/>. Asking for the target it already has changes nothing,
+        /// so a running animation keeps its own time.
         /// </summary>
-        public void AnimateTo(double target, TimeSpan duration)
+        public void AnimateTo(double target, TimeSpan duration, TimeSpan delay = default)
         {
             if (target == to)
                 return;
 
             DateTime now = utcNow();
+            if (now >= start + length)
+            {
+                heldValue = to;
+                heldFrom = start + length;
+                heldUntil = now;
+            }
+            else
+            {
+                heldUntil = null; // left before it arrived: it held nothing
+                heldValue = double.NaN;
+            }
+
             from = ValueAt(now);
             to = target;
-            start = now;
+            start = delay > TimeSpan.Zero ? now + delay : now;
             length = duration > TimeSpan.Zero ? duration : TimeSpan.Zero;
         }
     }
@@ -67,7 +98,7 @@ namespace WebAnnotation.UI
         public double Value(TKey key) => tweens.TryGetValue(key, out IconTween? tween) ? tween.Value : rest;
 
         /// <summary>Moves <paramref name="key"/>'s value towards <paramref name="target"/>; see <see cref="IconTween.AnimateTo"/>.</summary>
-        public void AnimateTo(TKey key, double target, TimeSpan duration)
+        public void AnimateTo(TKey key, double target, TimeSpan duration, TimeSpan delay = default)
         {
             if (!tweens.TryGetValue(key, out IconTween? tween))
             {
@@ -78,8 +109,12 @@ namespace WebAnnotation.UI
                 tweens[key] = tween;
             }
 
-            tween.AnimateTo(target, duration);
+            tween.AnimateTo(target, duration, delay);
         }
+
+        /// <summary>How long <paramref name="key"/> has held <paramref name="value"/>; see <see cref="IconTween.TimeHeldAt"/>.</summary>
+        public TimeSpan TimeHeldAt(TKey key, double value) =>
+            tweens.TryGetValue(key, out IconTween? tween) ? tween.TimeHeldAt(value) : TimeSpan.Zero;
 
         /// <summary>The key's target, or the resting value.</summary>
         public double Target(TKey key) => tweens.TryGetValue(key, out IconTween? tween) ? tween.Target : rest;

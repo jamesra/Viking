@@ -38,7 +38,8 @@ namespace WebAnnotation.UI.AutoPolygonize
     /// <param name="Openness">0 closed (at rest) to 1 open (under the cursor).</param>
     /// <param name="Key">Picks the animal: the proposal's location, so it matches the circle's own hide eye.</param>
     /// <param name="Alpha">The buttons' opacity this frame (setting x zoom fade x the proposal's fade-in).</param>
-    internal readonly record struct ProposalEye(Vector2 Center, double Radius, double Openness, long Key, float Alpha);
+    /// <param name="GazeSeconds">Where its glancing is (<see cref="PenHideButtonLayout.GazeSeconds"/>); negative looks straight ahead.</param>
+    internal readonly record struct ProposalEye(Vector2 Center, double Radius, double Openness, long Key, float Alpha, double GazeSeconds);
 
     /// <summary>Sizes of the proposal buttons, from the auto-segmentation preferences.</summary>
     /// <param name="SizePixels">Button diameter in screen pixels at 1x, which is volume units: the size in the image.</param>

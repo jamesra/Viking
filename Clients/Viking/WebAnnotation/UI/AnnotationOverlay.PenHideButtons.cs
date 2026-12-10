@@ -501,7 +501,8 @@ namespace WebAnnotation
         /// fixations last 0.5 to 1.5 s. Each fixation looks straight ahead (<see cref="GazeCentreChance"/>), jumps anywhere
         /// in reach, mostly down (<see cref="GazeJumpChance"/>), or else takes a small step of at most
         /// <see cref="GazeStep"/> from the last one, kept in reach. The move takes <see cref="SaccadeSeconds"/>, eased. The
-        /// same key and time give the same gaze.
+        /// same key and time give the same gaze. <paramref name="seconds"/> counts from when the eye starts glancing
+        /// (<see cref="GazeSeconds"/>): before 0, and until fixation 0 starts, it looks straight ahead.
         /// </summary>
         internal static GeometryVector2 GazeOffset(long key, double seconds)
         {
@@ -542,6 +543,14 @@ namespace WebAnnotation
                 GeometryVector2 gaze = new(0, 0);
                 for (long back = n; back > n - GazeMaxWalk; back--)
                 {
+                    // Before fixation 0 the eye looks straight ahead, so the first glance leaves from the centre.
+                    if (back < 0)
+                    {
+                        gaze = new GeometryVector2(0, 0);
+                        first = 0;
+                        break;
+                    }
+
                     if (Reset(back) is GeometryVector2 reset)
                     {
                         gaze = reset;
@@ -560,6 +569,9 @@ namespace WebAnnotation
 
                 return gaze;
             }
+
+            if (seconds < 0)
+                return new GeometryVector2(0, 0);
 
             long slot = (long)Math.Floor(seconds);
             if (seconds < Start(slot))
@@ -775,6 +787,18 @@ namespace WebAnnotation
 
         /// <summary>How long a hovered eye takes to open: slow enough to see the lid sweep up (user, 2026-12-04: 500 ms was slow, 300 too fast).</summary>
         internal static readonly TimeSpan HoverOpenTime = TimeSpan.FromMilliseconds(400);
+
+        /// <summary>How long the cursor rests on an eye before it starts to open (user, 2026-12-10).</summary>
+        internal static readonly TimeSpan HoverOpenDelay = TimeSpan.FromSeconds(1.5);
+
+        /// <summary>How long a fully open eye looks straight ahead before it starts to glance around (user, 2026-12-10).</summary>
+        internal static readonly TimeSpan GazeStartDelay = TimeSpan.FromSeconds(1);
+
+        /// <summary>
+        /// The time <see cref="GazeOffset"/> runs on for an eye that has been fully open for <paramref name="heldOpen"/>:
+        /// negative, straight ahead, until <see cref="GazeStartDelay"/> has passed.
+        /// </summary>
+        internal static double GazeSeconds(TimeSpan heldOpen) => (heldOpen - GazeStartDelay).TotalSeconds;
 
         /// <summary>
         /// How long an eye that is <paramref name="openness"/> open takes to close when the cursor leaves it without a
@@ -1011,7 +1035,7 @@ namespace WebAnnotation
             if (hoveredPenHideLocation is long left && !hiddenAnnotations.IsHidden(left))
                 penHideEyeOpenness.AnimateTo(left, 0, PenHideButtonLayout.ReverseCloseTime(penHideEyeOpenness.Value(left)));
             if (hovered is long entered)
-                penHideEyeOpenness.AnimateTo(entered, 1, PenHideButtonLayout.HoverOpenTime);
+                penHideEyeOpenness.AnimateTo(entered, 1, PenHideButtonLayout.HoverOpenTime, PenHideButtonLayout.HoverOpenDelay);
 
             hoveredPenHideLocation = hovered;
             InvalidateParent();
@@ -1056,7 +1080,8 @@ namespace WebAnnotation
                     discs.Add(ring);
                 }
 
-                AddEye(eyes, center, radius, openness, view.ID, restAlpha: 0.3f, alpha: 1f, downsample);
+                double gazeSeconds = PenHideButtonLayout.GazeSeconds(penHideEyeOpenness.TimeHeldAt(view.ID, 1));
+                AddEye(eyes, center, radius, openness, gazeSeconds, view.ID, restAlpha: 0.3f, alpha: 1f, downsample);
             }
 
             // Drawn before the proposal buttons, which lay themselves out around these in the same frame.
@@ -1087,18 +1112,16 @@ namespace WebAnnotation
             public EyeBatch LayerParts => layerParts ??= new EyeBatch();
         }
 
-        /// <summary>The time open eyes glance by (<see cref="PenHideButtonLayout.GazeOffset"/>).</summary>
-        private static readonly System.Diagnostics.Stopwatch GazeClock = System.Diagnostics.Stopwatch.StartNew();
-
         /// <summary>The image open translucent eyes are drawn into before they are composited (<see cref="DrawEyes"/>).</summary>
         private readonly OffscreenImageRenderer eyeLayer = new();
 
         /// <summary>
         /// Adds one eye at screen <paramref name="center"/> and <paramref name="radius"/> (pixels) to <paramref name="batch"/>,
-        /// <paramref name="openness"/> open, its animal picked by <paramref name="key"/>. The strokes are at
+        /// <paramref name="openness"/> open, its animal picked by <paramref name="key"/>, glancing as
+        /// <see cref="PenHideButtonLayout.GazeOffset"/> gives at <paramref name="gazeSeconds"/>. The strokes are at
         /// <paramref name="restAlpha"/> when closed, <see cref="OpenEyeOpacity"/> when open; everything is times <paramref name="alpha"/>.
         /// </summary>
-        private void AddEye(EyeBatch batch, GeometryVector2 center, double radius, double openness, long key, float restAlpha, float alpha, double downsample)
+        private void AddEye(EyeBatch batch, GeometryVector2 center, double radius, double openness, double gazeSeconds, long key, float restAlpha, float alpha, double downsample)
         {
             float pop = (float)openness;
             float glyphAlpha = alpha * (restAlpha + (OpenEyeOpacity - restAlpha) * pop);
@@ -1122,7 +1145,7 @@ namespace WebAnnotation
             if (openness > 0)
             {
                 // An open eye glances around; the lids crop the moved iris. Times openness, so a closing eye looks ahead.
-                GeometryVector2 gaze = PenHideButtonLayout.GazeOffset(key, GazeClock.Elapsed.TotalSeconds);
+                GeometryVector2 gaze = PenHideButtonLayout.GazeOffset(key, gazeSeconds);
                 anatomy = anatomy with { IrisCenter = new GeometryVector2(anatomy.IrisCenter.X + gaze.X * openness, anatomy.IrisCenter.Y + gaze.Y * openness) };
                 VikingXNAGraphics.FrameRequests.Request("eye gaze");
             }
@@ -1267,7 +1290,7 @@ namespace WebAnnotation
                 double radius = eye.Radius / downsample;
                 GeometryVector2 oval = _Parent.WorldToScreen(eye.Center.X, eye.Center.Y);
                 GeometryVector2 center = new(oval.X, oval.Y - PenHideButtonLayout.IrisCenter.Y * radius);
-                AddEye(batch, center, radius, eye.Openness, eye.Key, restAlpha: 1f, eye.Alpha, downsample);
+                AddEye(batch, center, radius, eye.Openness, eye.GazeSeconds, eye.Key, restAlpha: 1f, eye.Alpha, downsample);
             }
 
             DrawEyes(graphicsDevice, scene, batch, downsample);

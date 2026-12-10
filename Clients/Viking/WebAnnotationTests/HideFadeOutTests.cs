@@ -72,6 +72,54 @@ namespace WebAnnotationTests
             Assert.AreEqual(0.5, tween.Value, 1e-9, "no jump");
         }
 
+        /// <summary>A hovered eye waits 1.5 s before it opens, and keeps running (asking for frames) while it waits (user, 2026-12-10).</summary>
+        [TestMethod]
+        public void TweenWaitsOutItsDelayBeforeMoving()
+        {
+            DateTime now = T0;
+            IconTween tween = new(0, () => now);
+            tween.AnimateTo(1, PenHideButtonLayout.HoverOpenTime, PenHideButtonLayout.HoverOpenDelay);
+            now = T0.AddMilliseconds(1499);
+            Assert.AreEqual(0, tween.Value, 1e-9, "still closed during the delay");
+            Assert.IsTrue(tween.IsRunning, "waiting counts as running, so frames keep coming");
+            now = T0 + PenHideButtonLayout.HoverOpenDelay + PenHideButtonLayout.HoverOpenTime;
+            Assert.AreEqual(1, tween.Value, 1e-9);
+        }
+
+        /// <summary>The gaze clock: zero until fully open, counting while open, frozen while the eye closes.</summary>
+        [TestMethod]
+        public void TimeHeldOpenCountsFromFullyOpenAndFreezesOnClose()
+        {
+            DateTime now = T0;
+            IconTween tween = new(0, () => now);
+            tween.AnimateTo(1, TimeSpan.FromMilliseconds(400), TimeSpan.FromMilliseconds(1500));
+            now = T0.AddMilliseconds(1800);
+            Assert.AreEqual(TimeSpan.Zero, tween.TimeHeldAt(1), "still opening");
+            now = T0.AddMilliseconds(2900);
+            Assert.AreEqual(TimeSpan.FromMilliseconds(1000), tween.TimeHeldAt(1));
+            tween.AnimateTo(0, TimeSpan.FromMilliseconds(400));
+            now = T0.AddMilliseconds(3100);
+            Assert.AreEqual(TimeSpan.FromMilliseconds(1000), tween.TimeHeldAt(1), "a closing eye keeps its glance");
+
+            // Leaving during the delay, before it ever opened, holds nothing.
+            tween.AnimateTo(1, TimeSpan.FromMilliseconds(400), TimeSpan.FromMilliseconds(1500));
+            now = T0.AddMilliseconds(3200);
+            tween.AnimateTo(0, TimeSpan.Zero);
+            Assert.AreEqual(TimeSpan.Zero, tween.TimeHeldAt(1));
+        }
+
+        /// <summary>An open eye looks straight ahead for its first second, then its first glance leaves from the centre.</summary>
+        [TestMethod]
+        public void GazeStartsStraightAheadAfterTheEyeHasBeenOpenASecond()
+        {
+            for (long key = 1; key <= 500; key++)
+            {
+                Assert.AreEqual(new Vector2(0, 0), PenHideButtonLayout.GazeOffset(key, PenHideButtonLayout.GazeSeconds(TimeSpan.Zero)));
+                Assert.AreEqual(new Vector2(0, 0), PenHideButtonLayout.GazeOffset(key, PenHideButtonLayout.GazeSeconds(TimeSpan.FromMilliseconds(999))));
+                Assert.AreEqual(new Vector2(0, 0), PenHideButtonLayout.GazeOffset(key, 0), "before fixation 0 starts");
+            }
+        }
+
         [TestMethod]
         public void AnimationsDropIconsAtRest()
         {

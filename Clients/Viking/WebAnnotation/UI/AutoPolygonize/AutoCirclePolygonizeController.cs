@@ -238,9 +238,10 @@ namespace WebAnnotation.UI.AutoPolygonize
                 return;
 
             long key = proposal.LocationId;
-            eyeOpenness.AnimateTo(key, open ? 1 : 0, open
-                ? PenHideButtonLayout.HoverOpenTime
-                : PenHideButtonLayout.ReverseCloseTime(eyeOpenness.Value(key)));
+            if (open)
+                eyeOpenness.AnimateTo(key, 1, PenHideButtonLayout.HoverOpenTime, PenHideButtonLayout.HoverOpenDelay);
+            else
+                eyeOpenness.AnimateTo(key, 0, PenHideButtonLayout.ReverseCloseTime(eyeOpenness.Value(key)));
         }
 
         /// <summary>When the pending redraw for a button's "?" or timeout is due (<see cref="Stopwatch"/> ticks), or 0.</summary>
@@ -504,7 +505,8 @@ namespace WebAnnotation.UI.AutoPolygonize
             ProposalButtonKind? hovered = ReferenceEquals(hoveredButtonProposal, proposal) ? hoveredButton : null;
             buttonsView.Add(placement, kind => buttonState.PhaseOf(proposal, kind), hovered, alpha);
             queuedEyes.Add(new ProposalEye(placement.Eye, placement.Radius * ProposalButtonAtlas.EyeGlyphRadius,
-                                           eyeOpenness.Value(proposal.LocationId), proposal.LocationId, alpha));
+                                           eyeOpenness.Value(proposal.LocationId), proposal.LocationId, alpha,
+                                           PenHideButtonLayout.GazeSeconds(eyeOpenness.TimeHeldAt(proposal.LocationId, 1))));
         }
 
         public bool IsEnabled => enabled;
