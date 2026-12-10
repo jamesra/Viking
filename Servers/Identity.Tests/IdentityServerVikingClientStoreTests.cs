@@ -35,6 +35,7 @@ namespace TestIdentityModel
                 ReviewKitPostLogoutRedirectUris = new[] { "https://review.codepharm.net/" },
                 ReviewKitAgentWorkstationSecret = "agent-workstation-secret",
                 ReviewKitAgentBuild2Secret = "agent-build2-secret",
+                PyreReviewClientSecret = "pyre-review-secret",
                 CaptureWatcherClientSecret = "capture-watcher-secret"
             };
             configure?.Invoke(options);
@@ -112,6 +113,7 @@ namespace TestIdentityModel
         [Theory]
         [InlineData(VikingOAuthClients.ReviewKitAgentWorkstation)]
         [InlineData(VikingOAuthClients.ReviewKitAgentBuild2)]
+        [InlineData(VikingOAuthClients.PyreReview)]
         public async Task ReviewAgent_IsServedOnlyWithItsSecret(string clientId)
         {
             Assert.NotNull(await Find(clientId, Options()));
@@ -121,8 +123,10 @@ namespace TestIdentityModel
             {
                 if (clientId == VikingOAuthClients.ReviewKitAgentWorkstation)
                     o.ReviewKitAgentWorkstationSecret = "";
-                else
+                else if (clientId == VikingOAuthClients.ReviewKitAgentBuild2)
                     o.ReviewKitAgentBuild2Secret = "";
+                else
+                    o.PyreReviewClientSecret = "";
             });
             Assert.Null(await Find(clientId, noOwnSecret));
         }
@@ -132,11 +136,17 @@ namespace TestIdentityModel
         {
             Assert.NotNull(await Find(VikingOAuthClients.ReviewKitAgentWorkstation, Options(o => o.ReviewKitAgentBuild2Secret = "")));
             Assert.NotNull(await Find(VikingOAuthClients.ReviewKitAgentBuild2, Options(o => o.ReviewKitAgentWorkstationSecret = "")));
+            Assert.NotNull(await Find(VikingOAuthClients.PyreReview, Options(o =>
+            {
+                o.ReviewKitAgentWorkstationSecret = "";
+                o.ReviewKitAgentBuild2Secret = "";
+            })));
         }
 
         [Theory]
         [InlineData(VikingOAuthClients.ReviewKitAgentWorkstation)]
         [InlineData(VikingOAuthClients.ReviewKitAgentBuild2)]
+        [InlineData(VikingOAuthClients.PyreReview)]
         public async Task ReviewAgent_IsClientCredentialsOnly_WithExactlyReviewApi(string clientId)
         {
             var client = await Find(clientId, Options());

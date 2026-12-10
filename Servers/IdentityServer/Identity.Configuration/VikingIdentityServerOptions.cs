@@ -107,6 +107,12 @@ namespace Viking.Identity.Server
         public string ReviewKitAgentBuild2Secret { get; set; } = string.Empty;
 
         /// <summary>
+        /// Secret for the "pyre-review" client (Pyre's review site agent: client credentials, scope review.api only).
+        /// When empty the client is not served at all.
+        /// </summary>
+        public string PyreReviewClientSecret { get; set; } = string.Empty;
+
+        /// <summary>
         /// Secret for the "capture-watcher" client (client credentials, scope identity.volumes.create only).
         /// When empty the client is not served at all.
         /// </summary>
@@ -193,6 +199,7 @@ namespace Viking.Identity.Server
                 "review-kit" => (ReviewKitClientSecret, nameof(ReviewKitClientSecret)),
                 "review-kit-agent-workstation" => (ReviewKitAgentWorkstationSecret, nameof(ReviewKitAgentWorkstationSecret)),
                 "review-kit-agent-build2" => (ReviewKitAgentBuild2Secret, nameof(ReviewKitAgentBuild2Secret)),
+                "pyre-review" => (PyreReviewClientSecret, nameof(PyreReviewClientSecret)),
                 "capture-watcher" => (CaptureWatcherClientSecret, nameof(CaptureWatcherClientSecret)),
                 _ => throw new InvalidOperationException($"Unknown OAuth client id '{clientId}'.")
             };

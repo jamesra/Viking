@@ -71,6 +71,7 @@ namespace TestIdentityModel
         [InlineData(VikingOAuthClients.ReviewKit, false)]
         [InlineData(VikingOAuthClients.ReviewKitAgentWorkstation, false)]
         [InlineData(VikingOAuthClients.ReviewKitAgentBuild2, false)]
+        [InlineData(VikingOAuthClients.PyreReview, false)]
         [InlineData("Viking", false)]
         [InlineData("correction", false)]
         public void OAuthTokenClient_OnlyTrustedWebClientsMintLaunchCodes(string clientId, bool allowed)

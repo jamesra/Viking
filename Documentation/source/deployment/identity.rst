@@ -85,6 +85,8 @@ Consumers that need the new URLs:
     secrets ``VIKING_REVIEW_AGENT_WORKSTATION_CLIENT_SECRET`` / ``VIKING_REVIEW_AGENT_BUILD2_CLIENT_SECRET``, scope
     ``review.api`` only. Their access tokens are JWTs with audience ``review-kit-api`` (the
     ApiResource carrying ``review.api``); validate them against the issuer's signing keys.
+  * ``pyre-review``, Pyre's review site agent: the same as the agents above, with the secret in
+    ``VikingIdentityServerOptions__PyreReviewClientSecret``.
 
   None of them may mint desktop launch codes.
 * VikingXML ``IdentityApi`` / ``Authentication``: ``https://<identity host>/``. Viking desktop clients

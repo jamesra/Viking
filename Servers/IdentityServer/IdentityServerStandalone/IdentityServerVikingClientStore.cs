@@ -43,6 +43,7 @@ namespace Viking.Identity
         /// <summary>Client ids of the review site's agents: client credentials, scope review.api only.</summary>
         public const string ReviewKitAgentWorkstationClientId = VikingOAuthClients.ReviewKitAgentWorkstation;
         public const string ReviewKitAgentBuild2ClientId = VikingOAuthClients.ReviewKitAgentBuild2;
+        public const string PyreReviewClientId = VikingOAuthClients.PyreReview;
 
         /// <summary>Client id of the NAS capture watcher: client credentials, scopes identity.volumes.create and identity.organizations.create only.</summary>
         public const string CaptureWatcherClientId = VikingOAuthClients.CaptureWatcher;
@@ -66,7 +67,8 @@ namespace Viking.Identity
                 clientId != SbfsemToolsClientId && clientId != CorrectionClientId && clientId != SegmentationClientId &&
                 clientId != GalleryTemClientId && clientId != GallerySemClientId &&
                 clientId != ReviewKitClientId && clientId != ReviewKitAgentWorkstationClientId &&
-                clientId != ReviewKitAgentBuild2ClientId && clientId != CaptureWatcherClientId)
+                clientId != ReviewKitAgentBuild2ClientId && clientId != PyreReviewClientId &&
+                clientId != CaptureWatcherClientId)
                 return null;
 
             // GetClientSecret throws when a secret is unconfigured. For the third-party client that
@@ -88,6 +90,8 @@ namespace Viking.Identity
             if (clientId == ReviewKitAgentWorkstationClientId && string.IsNullOrWhiteSpace(_options.ReviewKitAgentWorkstationSecret))
                 return null;
             if (clientId == ReviewKitAgentBuild2ClientId && string.IsNullOrWhiteSpace(_options.ReviewKitAgentBuild2Secret))
+                return null;
+            if (clientId == PyreReviewClientId && string.IsNullOrWhiteSpace(_options.PyreReviewClientSecret))
                 return null;
             if (clientId == CaptureWatcherClientId && string.IsNullOrWhiteSpace(_options.CaptureWatcherClientSecret))
                 return null;
@@ -205,14 +209,15 @@ namespace Viking.Identity
                     AccessTokenType = AccessTokenType.Reference
                 };
             }
-            else if (clientId == ReviewKitAgentWorkstationClientId || clientId == ReviewKitAgentBuild2ClientId) /* Review site agents (machine to machine) */
+            else if (clientId == ReviewKitAgentWorkstationClientId || clientId == ReviewKitAgentBuild2ClientId ||
+                     clientId == PyreReviewClientId) /* Review site agents (machine to machine) */
             {
                 return new Client
                 {
                     ClientId = clientId,
-                    ClientName = clientId == ReviewKitAgentWorkstationClientId
-                        ? "Review site agent (workstation)"
-                        : "Review site agent (build2)",
+                    ClientName = clientId == ReviewKitAgentWorkstationClientId ? "Review site agent (workstation)"
+                        : clientId == ReviewKitAgentBuild2ClientId ? "Review site agent (build2)"
+                        : "Review site agent (Pyre)",
                     AllowedGrantTypes = GrantTypes.ClientCredentials,
                     ClientSecrets = { clientSecret },
                     // Exactly review.api: no identity scopes, no Viking.Annotation, no volume scopes.
