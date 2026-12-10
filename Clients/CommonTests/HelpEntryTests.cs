@@ -91,7 +91,7 @@ namespace CommonTests
         [TestMethod]
         public void TheTextOfAnEntryNamesItsKeysAlternativesAndPlace()
         {
-            Assert.AreEqual("Ctrl+⇧ Shift+=/−: Brighten/darken",
+            Assert.AreEqual("Ctrl+⇧ Shift++/−: Brighten/darken",
                 new HelpEntry("Brighten/darken", HelpModifiers.Ctrl | HelpModifiers.Shift, [HelpInput.Plus, HelpInput.Minus]).ToString());
             Assert.AreEqual("Ctrl+click on a control point: Remove control point",
                 HelpEntry.For(HelpInput.LeftClick, "Remove control point", HelpModifiers.Ctrl, "on a control point").ToString());

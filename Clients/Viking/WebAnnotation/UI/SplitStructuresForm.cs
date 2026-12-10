@@ -186,6 +186,12 @@ namespace WebAnnotation.UI
             }
             catch (Exception except)
             {
+                if (SplitSides.ServerRefusalMessage(KeepLocID, MergeLocID, except) is string refused)
+                {
+                    MessageBox.Show(refused, "Structure not split", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
                 MessageBox.Show(
                     ServerErrorText.Format(
                         $"The server did not split the structure at the link between locations #{KeepLocID} and #{MergeLocID}.",

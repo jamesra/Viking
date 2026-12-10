@@ -187,8 +187,8 @@ namespace Viking.Common
         public static string LabelFor(HelpInput input, string? label = null) => input switch
         {
             >= HelpInput.D0 and <= HelpInput.D9 => ((int)(input - HelpInput.D0)).ToString(System.Globalization.CultureInfo.InvariantCulture),
-            // The main keyboard's =/+ key, unshifted: a typed "+" is Shift+= and would read as the Shift row (Docs RC).
-            HelpInput.Plus => "=",
+            // "+", as users know the key (review q001404, James kept it over "=" and "= +").
+            HelpInput.Plus => "+",
             HelpInput.Minus => "−",
             HelpInput.NumStar => "Num *",
             HelpInput.Arrows => "← ↑ → ↓",

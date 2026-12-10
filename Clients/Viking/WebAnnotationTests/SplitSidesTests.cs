@@ -121,5 +121,20 @@ namespace WebAnnotationTests
             StringAssert.Contains(text, "the link between locations #1 and #2 could not be removed");
             StringAssert.Contains(text, string.Join(Environment.NewLine, "  #1", "  #3", "  #2"));
         }
+
+        /// <summary>The server's "connected to the entire keep cell" refusal is reworded (q001402); other failures are not.</summary>
+        [TestMethod]
+        public void ServerStillConnectedRefusalIsReworded()
+        {
+            // The stored procedure's text, double space included, as the WCF fault carries it, wrapped by the caller.
+            Exception fault = new System.ServiceModel.FaultException(
+                "The split structure is connected to the entire keep cell.  Break a location link to create two subgraphs and try again");
+            string? text = SplitSides.ServerRefusalMessage(10, 20, new InvalidOperationException("wrapper", fault));
+
+            Assert.IsNotNull(text);
+            StringAssert.StartsWith(text, "Nothing was changed.");
+            StringAssert.Contains(text, "#10 and #20 are still joined by another chain");
+            Assert.IsNull(SplitSides.ServerRefusalMessage(10, 20, new TimeoutException("The server did not answer")));
+        }
     }
 }

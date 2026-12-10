@@ -107,6 +107,37 @@ namespace WebAnnotation.UI
         }
 
         /// <summary>
+        /// The words SplitStructure.sql throws (THROW 50000) when the split end still reaches the kept end by another chain;
+        /// the WCF server passes them through as the fault's message.
+        /// </summary>
+        internal const string ServerStillConnectedText = "connected to the entire keep cell";
+
+        /// <summary>
+        /// What the Split window says when the server refused the split because another chain still joins the two ends
+        /// (review q001402: reworded in the client, not the server), or null for any other failure. Reached only when the
+        /// window could not find that chain itself (<see cref="OtherPath"/>), for example when the links changed after it
+        /// read them.
+        /// </summary>
+        public static string? ServerRefusalMessage(long keep, long split, System.Exception error)
+        {
+            for (System.Exception? e = error; e is not null; e = e.InnerException)
+            {
+                if (e.Message is string text &&
+                    System.Text.RegularExpressions.Regex.Replace(text, @"\s+", " ").IndexOf(ServerStillConnectedText, System.StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    string nl = System.Environment.NewLine;
+                    return $"Nothing was changed. The structure was not split.{nl}{nl}" +
+                           $"Locations #{keep} and #{split} are still joined by another chain of links, so removing their link " +
+                           $"alone would not divide the structure.{nl}{nl}" +
+                           "Find the link on that other chain that should not be there, right-click it and choose Split " +
+                           "structure. If you just changed links, open Split again: it then lists the chain.";
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
         /// One line per location of <paramref name="path"/>, kept end (the last element) first; a long chain keeps its first
         /// and last <see cref="ChainEndsShown"/> lines and says how many are left out.
         /// </summary>

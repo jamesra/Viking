@@ -33,6 +33,10 @@ version recorded in Clients/Viking/Viking/Viking.csproj when that work shipped. 
 Documentation/source/Client/versionhistory.rst.
 -->
 
+## 1.2.163 — not yet released
+
+* **Split Structure explains why it refused.** When the two locations are still joined by another chain of links, the message now says so in plain words and tells you to split at the link on that chain that should not be there, instead of showing the server's text. <!-- SplitSides.ServerRefusalMessage on SplitStructure.sql's THROW 50000; review q001402 (client, not server). -->
+
 ## 1.2.162 — 2026-12-10 (Viking Test, unsigned)
 
 * **Fix: outline edits next to another cell failed with an error.** Redrawing or reshaping an outline where it overlaps another structure could stop with "Exterior polygon ring must be valid" and lose the edit. The trimmed outline now saves. If it ever cannot be trimmed, the edit is saved as you drew it and the line at the bottom of the viewer says it was not trimmed. <!-- LocationVolumeGeometry.TryMapPolygonToMosaic threw from the Polygon constructor: clipped vertices ~0.001 px apart merged under Vector2's epsilon once mapped. It now cleans each ring (CleanRing) and returns a failure instead of throwing. OutlineOverlapClip.ClipBeforeSave keeps the unclipped edit (TrySetClipped) with a status line instead of refusing. Not a test-build regression: the mapping dates from e03f2f8fd (2026-10-30) and the clip shipped in signed 1.2.158. Becca Pfeiffer, Slack #ai-requests, 2026-12-10. -->
@@ -51,7 +55,7 @@ Documentation/source/Client/versionhistory.rst.
 
 * **Error messages say what to do next.** Refused deletes, access denied, a missing volume address, a failed settings or bookmark import, an edit that leaves the aligned region and a review feed that could not load now each end with the next step. <!-- StructureDeletePrompt, ServerLoadErrors, LoginWindow.VolumeEndpointError, SectionViewerControl.ImportSettings, LocalBookmarks, LocationVolumeGeometry.Unmapped, ReviewChangeFeedBackfill. Docs RC, 2026-12-08. -->
 
-* **The help bar shows the section-step key as "=".** That is the key unshifted; a typed "+" is Shift+= and steps ten sections. The number pad's + also steps one. The startup change log is titled "Viking Change Log", as under Help. <!-- HelpEntry.LabelFor(Plus), ChangelogStartup. Docs RC, 2026-12-08. -->
+* **The startup change log is titled "Viking Change Log"**, as under Help. <!-- ChangelogStartup. Docs RC, 2026-12-08. This build also showed the section-step key as "=" in help; review q001404 (2026-12-10) put "+" back, so that is not listed. -->
 
 * **One name per Go-to box.** The Annotation menu has Go to Structure ID and Go to Location ID (F11, F12); the viewer's right-click Go to X, Y, Z opens the coordinate box. Every Go button reads "Go". <!-- AnnotationMenu, SectionViewerControl.Designer, GoToLocationForm, FindStructureNumberForm. Docs RC, 2026-12-08. -->
 
