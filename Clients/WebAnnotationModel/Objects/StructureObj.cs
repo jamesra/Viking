@@ -254,6 +254,16 @@ namespace WebAnnotationModel
             return InList;
         }
 
+        /// <summary>Moves the tag one step along <paramref name="values"/> (<see cref="AttributeExtensions.CycleAttribute"/>).</summary>
+        /// <returns>The tag's value afterwards; null when the tag was removed.</returns>
+        public string CycleAttribute(string tag, IReadOnlyList<string> values, string owner)
+        {
+            List<ObjAttribute> listAttributes = [.. this.Attributes];
+            string value = listAttributes.CycleAttribute(tag, values, owner);
+            this.Attributes = listAttributes;
+            return value;
+        }
+
         public string Label
         {
             get => Data.Label;

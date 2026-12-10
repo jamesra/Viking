@@ -195,5 +195,56 @@ namespace WebAnnotationTests
             Assert.IsFalse(list.ToggleAttribute("t", "other"));
             Assert.AreEqual(0, list.Count);
         }
+
+        [TestMethod]
+        public void CycleAttribute_StepsThroughTheValuesThenRemovesTheTag()
+        {
+            List<ObjAttribute> list = [new("Other", "x")];
+            string[] values = ["Link", "Outline"];
+
+            Assert.AreEqual("Link", list.CycleAttribute("Questionable", values, "ann"));
+            Assert.AreEqual(("Link", "ann"), (list.Single(a => a.Name == "Questionable").Value, list.Single(a => a.Name == "Questionable").Owner));
+
+            Assert.AreEqual("Outline", list.CycleAttribute("Questionable", values, "bob"));
+            Assert.AreEqual(("Outline", "bob"), (list.Single(a => a.Name == "Questionable").Value, list.Single(a => a.Name == "Questionable").Owner),
+                "the user who set the current value is recorded");
+
+            Assert.IsNull(list.CycleAttribute("Questionable", values, "ann"));
+            Assert.IsFalse(list.Contains("Questionable"));
+            Assert.AreEqual(1, list.Count, "other tags are untouched");
+        }
+
+        [TestMethod]
+        public void CycleAttribute_AValueNotInTheListStartsAtTheFirst()
+        {
+            // RC1's Questionable tags from before the list have no value (Viking-Server, 2026-12-08).
+            List<ObjAttribute> list = ObjAttribute.Parse("<Structure><Attrib Name=\"Questionable\" /></Structure>");
+            Assert.AreEqual("Link", list.CycleAttribute("Questionable", ["Link", "Outline"], "ann"));
+
+            list = [new("Questionable", "jamesan")];
+            Assert.AreEqual("Link", list.CycleAttribute("Questionable", ["Link", "Outline"], "ann"), "a username value is not a reason");
+
+            list = [new("Questionable", "outline")];
+            Assert.IsNull(list.CycleAttribute("Questionable", ["Link", "Outline"], "ann"), "values match without case");
+        }
+
+        [TestMethod]
+        public void Owner_RoundTripsThroughXmlAndIsOmittedWhenNotSet()
+        {
+            string xml = ObjAttribute.ToXml([new("Questionable", "Link") { Owner = "ann" }, new("Untraceable", null)]);
+            StringAssert.Contains(xml, "<Attrib Name=\"Questionable\" Value=\"Link\" Owner=\"ann\" />");
+            StringAssert.Contains(xml, "<Attrib Name=\"Untraceable\" />");
+
+            List<ObjAttribute> back = ObjAttribute.Parse(xml);
+            Assert.AreEqual("ann", back.Single(a => a.Name == "Questionable").Owner);
+            Assert.IsNull(back.Single(a => a.Name == "Untraceable").Owner);
+        }
+
+        [TestMethod]
+        public void ParseValueList_TrimsAndDropsBlanks()
+        {
+            CollectionAssert.AreEqual(new[] { "Link", "Outline" }, AttributeExtensions.ParseValueList(" Link ;; Outline;"));
+            Assert.AreEqual(0, AttributeExtensions.ParseValueList(null).Length);
+        }
     }
 }

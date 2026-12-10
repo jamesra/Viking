@@ -55,7 +55,7 @@
 		<ToggleLocationTagCommandAction Name="Toggle Cell Morphology Region Boundary Tag" Tag="Cell Morphology Region Boundary"/>
 		<ToggleLocationTagCommandAction Name="Toggle Marker Tag" Tag="Study Specific Marker"/>
 		<ToggleLocationTagCommandAction Name="Toggle VaricosityCap Tag" Tag="Varicosity Cap"/>
-		<ToggleLocationTagCommandAction Name="Toggle Questionable Tag" Tag="Questionable" Value="@Username"/>
+		<ToggleLocationTagCommandAction Name="Toggle Questionable Tag" Tag="Questionable" Value="@Username" Values="Link;Outline"/>
 		<ToggleLocationTagCommandAction Name="Toggle Untraceable Tag" Tag="Untraceable" Value="@Username"/>
 		<ToggleLocationTerminalCommandAction Name="Toggle Terminal Tag"/>
 		<ChangeLocationAnnotationTypeAction Name="Convert Annotation To Circle" AnnotationType="Circle"/>

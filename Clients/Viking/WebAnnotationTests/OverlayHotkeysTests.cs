@@ -202,5 +202,33 @@ namespace WebAnnotationTests
             Assert.IsFalse(help.Any(e => e.IsToggle && e.Description.StartsWith("Toggle ", System.StringComparison.Ordinal)),
                 "every shipped tag is named Toggle …, so the help can drop the word");
         }
+
+        [TestMethod]
+        public void RepoQuestionableTagCyclesThroughItsReasonsAndHelpSaysSo()
+        {
+            // James, #ai 2026-12-08: Shift+Q sets Questionable: Link, then Outline, then clears it.
+            UserSettings settings = UserSettings.Load(FindRepoUserSettings());
+            Dictionary<string, string[]> cycles = AnnotationOverlay.HotkeyCycleValues(settings);
+            CollectionAssert.AreEqual(new[] { "Link", "Outline" }, cycles["Toggle Questionable Tag"]);
+            Assert.IsFalse(cycles.ContainsKey("Toggle Untraceable Tag"), "a tag without Values still toggles");
+
+            HelpEntry[] help = AnnotationOverlay.BuildUserHotkeyHelp(settings.Shortcuts.Hotkey, null, null,
+                AnnotationOverlay.HotkeyActionKinds(settings), cycles);
+            HelpEntry questionable = help.Single(e => e.Description.StartsWith("Questionable", StringComparison.Ordinal));
+            Assert.AreEqual("Questionable: Link → Outline → off", questionable.Description);
+            Assert.AreEqual(HelpModifiers.Shift, questionable.Modifiers);
+        }
+
+        [TestMethod]
+        public void SettingsWithAnAttributeTheSchemaDoesNotKnowStillLoad()
+        {
+            // A served shortcuts file with Values is read by clients built before the attribute existed.
+            XDocument doc = XDocument.Load(FindRepoUserSettings());
+            XElement action = doc.Descendants().First(e => e.Name.LocalName == "ToggleLocationTagCommandAction");
+            action.SetAttributeValue("SomeFutureSetting", "x");
+
+            UserSettings settings = UserSettings.Parse(doc.ToString());
+            Assert.IsTrue(settings.Actions.ToggleLocationTagCommandAction.Any(a => a.Name == (string)action.Attribute("Name")));
+        }
     }
 }

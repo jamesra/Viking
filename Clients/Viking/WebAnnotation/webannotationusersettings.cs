@@ -634,6 +634,24 @@ namespace rogue1.codepharm.net.XSD.WebAnnotationUserSettings.xsd {
             }
         }
         
+        /// <summary>
+        /// <para>
+        /// Semicolon delimited values the hotkey cycles through: the first press sets the tag to the first value, each press moves to the next, and the press after the last removes the tag. The user who set the value is recorded in the tag's Owner attribute. When set, Value and SetValueToUsername are not used.
+        /// </para>
+        /// <para>
+        /// Occurrence: optional
+        /// </para>
+        /// </summary>
+        public string Values {
+            get {
+                XAttribute x = this.Attribute(XName.Get("Values", ""));
+                return XTypedServices.ParseValue<string>(x, XmlSchemaType.GetBuiltInSimpleType(XmlTypeCode.String).Datatype);
+            }
+            set {
+                this.SetAttribute(XName.Get("Values", ""), value, XmlSchemaType.GetBuiltInSimpleType(XmlTypeCode.String).Datatype);
+            }
+        }
+        
         [DebuggerBrowsable(DebuggerBrowsableState.Never)]
         XName IXMetaData.SchemaName {
             get {
@@ -740,6 +758,24 @@ namespace rogue1.codepharm.net.XSD.WebAnnotationUserSettings.xsd {
             }
             set {
                 this.SetAttribute(XName.Get("Value", ""), value, XmlSchemaType.GetBuiltInSimpleType(XmlTypeCode.String).Datatype);
+            }
+        }
+        
+        /// <summary>
+        /// <para>
+        /// Semicolon delimited values the hotkey cycles through: the first press sets the tag to the first value, each press moves to the next, and the press after the last removes the tag. The user who set the value is recorded in the tag's Owner attribute. When set, Value is not used.
+        /// </para>
+        /// <para>
+        /// Occurrence: optional
+        /// </para>
+        /// </summary>
+        public string Values {
+            get {
+                XAttribute x = this.Attribute(XName.Get("Values", ""));
+                return XTypedServices.ParseValue<string>(x, XmlSchemaType.GetBuiltInSimpleType(XmlTypeCode.String).Datatype);
+            }
+            set {
+                this.SetAttribute(XName.Get("Values", ""), value, XmlSchemaType.GetBuiltInSimpleType(XmlTypeCode.String).Datatype);
             }
         }
         

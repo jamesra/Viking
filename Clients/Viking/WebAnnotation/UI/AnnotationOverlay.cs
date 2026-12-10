@@ -1868,7 +1868,7 @@ break;
             if (!ReferenceEquals(settings, _userHotkeyHelpSettings))
             {
                 _userHotkeyHelp = BuildUserHotkeyHelp(settings.Shortcuts.Hotkey, _Parent?.KeyTable,
-                    message => Trace.WriteLine(message, "Hotkeys"), HotkeyActionKinds(settings));
+                    message => Trace.WriteLine(message, "Hotkeys"), HotkeyActionKinds(settings), HotkeyCycleValues(settings));
                 _userHotkeyHelpSettings = settings;
             }
 
@@ -1889,8 +1889,10 @@ break;
         /// <param name="actionKinds">What kind of action each action name is (<see cref="HotkeyActionKinds"/>). A hotkey for a
         /// known kind is listed under that kind's heading (<see cref="GroupOf"/>), without the words the heading or its marks
         /// say (<see cref="PhraseFor"/>): "Toggle Soma Tag" is "⇌ Soma" under "Structure tags".</param>
+        /// <param name="cycleValues">The values each cycling tag action steps through (<see cref="HotkeyCycleValues"/>); its
+        /// help says them in order and that the next press removes the tag: "Questionable: Link → Outline → off".</param>
         internal static HelpEntry[] BuildUserHotkeyHelp(IEnumerable<Hotkey> hotkeys, IReadOnlyList<KeyBinding>? viewerTable, System.Action<string>? report,
-            IReadOnlyDictionary<string, HotkeyActionKind>? actionKinds = null)
+            IReadOnlyDictionary<string, HotkeyActionKind>? actionKinds = null, IReadOnlyDictionary<string, string[]>? cycleValues = null)
         {
             List<HelpEntry> help = [];
             Dictionary<Keys, Hotkey> firstByChord = [];
@@ -1904,6 +1906,8 @@ break;
 
                 HotkeyActionKind kind = actionKinds is not null && actionKinds.TryGetValue(hotkey.Action, out HotkeyActionKind k) ? k : HotkeyActionKind.Other;
                 string description = PhraseFor(kind, hotkey.Action);
+                if (cycleValues is not null && cycleValues.TryGetValue(hotkey.Action, out string[]? values) && values.Length > 0)
+                    description += ": " + string.Join(" → ", values) + " → off";
                 if (usedBy is not null)
                 {
                     description += $" (not available: used by {usedBy})";
@@ -2010,6 +2014,25 @@ break;
                         kinds.Add(name, kind);
                 }
             }
+        }
+
+        /// <summary>The values of each tag action that cycles (has <c>Values</c>), by action name.</summary>
+        internal static Dictionary<string, string[]> HotkeyCycleValues(UserSettings settings)
+        {
+            Dictionary<string, string[]> cycles = new(StringComparer.Ordinal);
+            UserSettings.ActionsLocalType? actions = settings.Actions;
+            if (actions is null)
+                return cycles;
+
+            foreach ((string name, string values) in actions.ToggleStructureTagCommandAction.Select(a => (a.Name, a.Values))
+                         .Concat(actions.ToggleLocationTagCommandAction.Select(a => (a.Name, a.Values))))
+            {
+                string[] list = AttributeExtensions.ParseValueList(values);
+                if (!string.IsNullOrEmpty(name) && list.Length > 0 && !cycles.ContainsKey(name))
+                    cycles.Add(name, list);
+            }
+
+            return cycles;
         }
 
         /// <summary>What owns <paramref name="chord"/> before the hotkeys see it: the overlay's or the viewer's binding, else null.</summary>
@@ -2466,6 +2489,13 @@ break;
                         ToggleStructureTagCommandAction tagStructureAction = Global.UserSettings.Actions.ToggleStructureTagCommandAction.FirstOrDefault(action => action.Name == h.Action);
                         if (tagStructureAction != null)
                         {
+                            string[] cycle = AttributeExtensions.ParseValueList(tagStructureAction.Values);
+                            if (cycle.Length > 0)
+                            {
+                                OnCycleStructureTag(tagStructureAction.Tag, cycle);
+                                return;
+                            }
+
                             // SetValueToUsername="1" is the schema's spelling of Value="@Username" (q000973).
                             OnToggleStructureTag(tagStructureAction.Tag, tagStructureAction.SetValueToUsername ? "@Username" : tagStructureAction.Value);
 
@@ -2475,6 +2505,13 @@ break;
                         ToggleLocationTagCommandAction tagLocationAction = Global.UserSettings.Actions.ToggleLocationTagCommandAction.FirstOrDefault(action => action.Name == h.Action);
                         if (tagLocationAction != null)
                         {
+                            string[] cycle = AttributeExtensions.ParseValueList(tagLocationAction.Values);
+                            if (cycle.Length > 0)
+                            {
+                                OnCycleLocationTag(tagLocationAction.Tag, cycle);
+                                return;
+                            }
+
                             OnToggleLocationTag(tagLocationAction.Tag, tagLocationAction.Value);
 
                             return;
@@ -2908,6 +2945,30 @@ break;
 
             Parent.CommandQueue.EnqueueCommand(typeof(ToggleLocationTag), new object[] { Parent, Store.Locations[loc.ID], tag, TryConvertTagValue(value, out bool _) });
             return;
+        }
+
+        /// <summary>A structure tag hotkey with <c>Values</c>: the structure under the mouse moves one value along.</summary>
+        protected void OnCycleStructureTag(string tag, IReadOnlyList<string> values)
+        {
+            if (LastMouseOverObject is not LocationCanvasView loc || loc.ParentID is null)
+            {
+                Trace.WriteLine("No mouse over location to cycle tag");
+                return;
+            }
+
+            Parent.CommandQueue.EnqueueCommand(typeof(CycleStructureTag), new object[] { Parent, Store.Structures[loc.ParentID.Value], tag, values, State.UserCredentials.UserName });
+        }
+
+        /// <summary>A location tag hotkey with <c>Values</c>: the location under the mouse moves one value along.</summary>
+        protected void OnCycleLocationTag(string tag, IReadOnlyList<string> values)
+        {
+            if (LastMouseOverObject is not LocationCanvasView loc)
+            {
+                Trace.WriteLine("No mouse over location to cycle tag");
+                return;
+            }
+
+            Parent.CommandQueue.EnqueueCommand(typeof(CycleLocationTag), new object[] { Parent, Store.Locations[loc.ID], tag, values, State.UserCredentials.UserName });
         }
 
         protected string TryConvertTagValue(string input, out bool conversionFound)

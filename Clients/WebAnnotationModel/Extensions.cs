@@ -64,6 +64,45 @@ namespace WebAnnotationModel
             }
         }
 
+        /// <summary>
+        /// Moves <paramref name="tag"/> one step along <paramref name="values"/>: no tag becomes the first value, each value
+        /// the next, and the last value removes the tag. A value not in the list (a tag set before the list existed, or by
+        /// another hotkey) counts as no value, so it becomes the first value. Matching ignores case. <paramref name="owner"/> is
+        /// recorded as who set the new value.
+        /// </summary>
+        /// <returns>The tag's value afterwards; null when the tag was removed.</returns>
+        public static string CycleAttribute(this List<WebAnnotationModel.ObjAttribute> listAttributes, string tag, IReadOnlyList<string> values, string owner)
+        {
+            if (values is null || values.Count == 0)
+                throw new ArgumentException("A cycling tag needs at least one value.", nameof(values));
+
+            ObjAttribute current = listAttributes.Find(a => a.Name == tag);
+            int index = -1;
+            if (current is not null && current.Value is not null)
+            {
+                for (int i = 0; i < values.Count; i++)
+                {
+                    if (string.Equals(values[i], current.Value.Trim(), StringComparison.OrdinalIgnoreCase))
+                    {
+                        index = i;
+                        break;
+                    }
+                }
+            }
+
+            listAttributes.RemoveAll(tag);
+            if (current is not null && index == values.Count - 1)
+                return null;
+
+            string next = values[index + 1];
+            listAttributes.Add(new ObjAttribute(tag, next) { Owner = owner });
+            return next;
+        }
+
+        /// <summary>The values of a semicolon delimited list (a <c>Values</c> setting), trimmed, without blanks.</summary>
+        public static string[] ParseValueList(string values) =>
+            values is null ? [] : Array.FindAll(Array.ConvertAll(values.Split(';'), v => v.Trim()), v => v.Length > 0);
+
         public static bool Contains(this List<WebAnnotationModel.ObjAttribute> listAttributes, string tag) =>
             //We cannot use the built-in contains function because ObjAttribute equality comparer also checks the value of the attribute
             listAttributes.Exists(a => a.Name == tag);

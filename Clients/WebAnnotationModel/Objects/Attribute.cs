@@ -14,6 +14,13 @@ namespace WebAnnotationModel
         public string Name { get; set; }
         public string Value { get; set; }
 
+        /// <summary>
+        /// Who set the tag to its value, stored as the optional <c>Owner</c> XML attribute (James, #ai 2026-12-08: an optional
+        /// attribute, not a new column); null when not recorded. Cycling tags (<see cref="AttributeExtensions.CycleAttribute"/>)
+        /// record it; readers that only know Name and Value ignore it.
+        /// </summary>
+        public string Owner { get; set; }
+
         public ObjAttribute()
         {
             this.Name = "";
@@ -65,6 +72,9 @@ namespace WebAnnotationModel
                             xwriter.WriteAttributeString("Value", attrib.Value);
                         }
                     }
+
+                    if (!string.IsNullOrEmpty(attrib.Owner))
+                        xwriter.WriteAttributeString("Owner", attrib.Owner);
 
                     xwriter.WriteEndElement();
                 }
@@ -136,6 +146,8 @@ namespace WebAnnotationModel
                 {
                     a.Value = attribElem.Attribute("Value").Value;
                 }
+
+                a.Owner = attribElem.Attribute("Owner")?.Value;
 
                 listAttrib.Add(a);
             }

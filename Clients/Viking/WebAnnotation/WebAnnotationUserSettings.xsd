@@ -75,6 +75,11 @@
 					<xs:documentation>If true the name of the last modifier of the object will be updated when the tag is applied</xs:documentation>
 				</xs:annotation>
 			</xs:attribute>
+			<xs:attribute name="Values" type="xs:string" use="optional">
+				<xs:annotation>
+					<xs:documentation>Semicolon delimited values the hotkey cycles through: the first press sets the tag to the first value, each press moves to the next, and the press after the last removes the tag. The user who set the value is recorded in the tag's Owner attribute. When set, Value and SetValueToUsername are not used.</xs:documentation>
+				</xs:annotation>
+			</xs:attribute>
 		</xs:complexType>
 	</xs:element>
 	<xs:element name="ToggleLocationTagCommandAction">
@@ -84,6 +89,11 @@
 			<xs:attribute name="Value" type="xs:string" use="optional">
 				<xs:annotation>
 					<xs:documentation>If @Username is the value the current username is used as the value</xs:documentation>
+				</xs:annotation>
+			</xs:attribute>
+			<xs:attribute name="Values" type="xs:string" use="optional">
+				<xs:annotation>
+					<xs:documentation>Semicolon delimited values the hotkey cycles through: the first press sets the tag to the first value, each press moves to the next, and the press after the last removes the tag. The user who set the value is recorded in the tag's Owner attribute. When set, Value is not used.</xs:documentation>
 				</xs:annotation>
 			</xs:attribute>
 		</xs:complexType>
