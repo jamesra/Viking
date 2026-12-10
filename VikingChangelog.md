@@ -11,7 +11,7 @@ Notes for whoever updates this file. Comments like this one are not shown in Vik
   changes, rename the unreleased heading to the new version; when a version ships, replace "not yet released" with the date
   and channel, for example "2026-10-26 (Viking Test, unsigned)".
 
-Committed application version: 1.2.161.0. Last Viking Test build: 1.2.161 (2026-12-10).
+Committed application version: 1.2.162.0. Last Viking Test build: 1.2.162 (2026-12-10).
 Viking Test builds 1.2.153 to 1.2.157 and the 1.2.158 changes were folded into the 1.2.158 release on 2026-12-07, grouped
 by what an annotator does (### subheadings); none of their fixes was marked as a bug only those test builds had. The two
 Split bullets became one with the final behaviour; the 1.2.156 GrpcTrust bullet was dropped because that change was reverted.
@@ -32,6 +32,10 @@ Some Velopack builds skipped patch numbers in a single bump (for example 1.2.48 
 version recorded in Clients/Viking/Viking/Viking.csproj when that work shipped. Older 1.1.x notes live in
 Documentation/source/Client/versionhistory.rst.
 -->
+
+## 1.2.162 — 2026-12-10 (Viking Test, unsigned)
+
+* **Fix: outline edits next to another cell failed with an error.** Redrawing or reshaping an outline where it overlaps another structure could stop with "Exterior polygon ring must be valid" and lose the edit. The trimmed outline now saves. If it ever cannot be trimmed, the edit is saved as you drew it and the line at the bottom of the viewer says it was not trimmed. <!-- LocationVolumeGeometry.TryMapPolygonToMosaic threw from the Polygon constructor: clipped vertices ~0.001 px apart merged under Vector2's epsilon once mapped. It now cleans each ring (CleanRing) and returns a failure instead of throwing. OutlineOverlapClip.ClipBeforeSave keeps the unclipped edit (TrySetClipped) with a status line instead of refusing. Not a test-build regression: the mapping dates from e03f2f8fd (2026-10-30) and the clip shipped in signed 1.2.158. Becca Pfeiffer, Slack #ai-requests, 2026-12-10. -->
 
 ## 1.2.161 — 2026-12-10 (Viking Test, unsigned)
 

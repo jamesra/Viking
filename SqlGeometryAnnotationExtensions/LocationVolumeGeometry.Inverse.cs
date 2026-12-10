@@ -243,12 +243,45 @@ namespace Viking.VolumeModel
                 holes.Add(mosaicHole);
             }
 
-            Polygon mapped = new(exterior);
-            foreach (Vector2[] hole in holes)
-                mapped.AddInteriorRing(new Polygon(hole));
+            // Mapping moves points that were just apart in volume space (a clipped outline has vertices a thousandth of a pixel
+            // apart) to within Vector2's equality tolerance, which the Polygon constructor refuses. The ring is cleaned, and a
+            // ring that is still not a polygon is a failure, never a throw (Slack, Becca, Test 1.2.161).
+            try
+            {
+                Polygon mapped = new(CleanRing(exterior));
+                foreach (Vector2[] hole in holes)
+                    mapped.AddInteriorRing(new Polygon(CleanRing(hole)));
 
-            mosaicPolygon = mapped;
-            return true;
+                mosaicPolygon = mapped;
+                return true;
+            }
+            catch (ArgumentException e)
+            {
+                failure = $"The edited outline is not a valid polygon in section coordinates: {e.Message}.";
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// A mapped closed ring without points that coincide with the one before them (within <see cref="Tolerance.Epsilon"/>),
+        /// closed on its exact first point.
+        /// </summary>
+        internal static Vector2[] CleanRing(Vector2[] closedRing)
+        {
+            if (closedRing.Length < 2)
+                return closedRing;
+
+            List<Vector2> open = [];
+            for (int i = 0; i < closedRing.Length - 1; i++)
+            {
+                if (open.Count == 0 || open[open.Count - 1] != closedRing[i])
+                    open.Add(closedRing[i]);
+            }
+
+            while (open.Count > 1 && open[open.Count - 1] == open[0])
+                open.RemoveAt(open.Count - 1);
+
+            return [.. open, open[0]];
         }
 
         /// <summary>

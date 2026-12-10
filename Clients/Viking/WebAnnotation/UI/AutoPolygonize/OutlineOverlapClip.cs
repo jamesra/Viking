@@ -157,6 +157,8 @@ namespace WebAnnotation.UI.AutoPolygonize
 
             ClipResult result = ClipVolume(volume, structureId, NearbyLocations(location.Section, volume.BoundingBox),
                 transform, location.Section, [location.ID], StructureParentLookup);
+            if (ClipResultForTests is not null)
+                result = ClipResultForTests(result);
 
             ClipDecision decision = Decide(result, wholeOutlineMove);
             switch (decision)
@@ -179,22 +181,13 @@ namespace WebAnnotation.UI.AutoPolygonize
                     break;
             }
 
-            if (!LocationVolumeGeometry.TryMapPolygonToMosaic(result.Volume!, transform, out Polygon? mosaic, out string? failure) || mosaic is null)
+            // A clipped outline that cannot be saved must not cost the user the edit (Slack, Becca, Test 1.2.161: every such
+            // edit failed). The outline is saved as drawn, overlapping, and the status line says it was not trimmed.
+            if (!TrySetClipped(location, transform, result.Volume!, out string? failure))
             {
-                Restore(location, transform, undoShape, undoType);
-                LocationActions.ShowUnmappedEdit(owner!, failure ?? "The clipped outline could not be mapped to the section.", Caption);
-                return false;
-            }
-
-            try
-            {
-                location.SetShapeFromGeometryInSection(transform, mosaic.ToSqlGeometry());
-            }
-            catch (ArgumentException e)
-            {
-                Restore(location, transform, undoShape, undoType);
-                LocationActions.ShowWarning(owner!, "The clipped outline is not valid, so the edit was not saved. Details: " + e.Message, Caption);
-                return false;
+                System.Diagnostics.Trace.WriteLine($"Location {location.ID}: clipped outline not saved, kept as drawn: {failure}", "WebAnnotation");
+                ShowStatus(owner, $"Outline not trimmed where it overlaps {Names(result.OverlappedStructureIds)}: the trimmed outline was not a valid shape.");
+                return true;
             }
 
             System.Diagnostics.Trace.WriteLine($"Location {location.ID}: outline clipped against {string.Join(", ", result.OverlappedStructureIds)}", "WebAnnotation");
@@ -202,6 +195,40 @@ namespace WebAnnotation.UI.AutoPolygonize
             if (decision == ClipDecision.SaveClipped)
                 ShowStatus(owner, $"Outline cut back where it overlapped {Names(result.OverlappedStructureIds)}.");
             return true;
+        }
+
+        /// <summary>Replaces the clip's result; null except in tests, which use it to hand the save a clipped outline it cannot store.</summary>
+        internal static Func<ClipResult, ClipResult>? ClipResultForTests = null;
+
+        /// <summary>
+        /// Sets <paramref name="location"/>'s shape to the clipped volume outline mapped back to mosaic, or leaves the shape as
+        /// it was and returns false when the clipped outline does not map or is not a valid polygon in the section.
+        /// </summary>
+        private static bool TrySetClipped(LocationObj location, IVolumeToSectionTransform transform, Polygon clippedVolume, out string? failure)
+        {
+            if (!LocationVolumeGeometry.TryMapPolygonToMosaic(clippedVolume, transform, out Polygon? mosaic, out failure) || mosaic is null)
+                return false;
+
+            SqlGeometry mosaicShape = mosaic.ToSqlGeometry();
+            if (!mosaicShape.STIsValid().IsTrue)
+            {
+                failure = "the trimmed outline is not a valid polygon in section coordinates";
+                return false;
+            }
+
+            SqlGeometry asDrawn = location.MosaicShape;
+            try
+            {
+                location.SetShapeFromGeometryInSection(transform, mosaicShape);
+                return true;
+            }
+            catch (ArgumentException e)
+            {
+                failure = e.Message;
+                if (!ReferenceEquals(location.MosaicShape, asDrawn))
+                    location.SetShapeFromGeometryInSection(transform, asDrawn);
+                return false;
+            }
         }
 
         /// <summary>Shows a passing status line on the viewer that owns the edit; tests replace it.</summary>

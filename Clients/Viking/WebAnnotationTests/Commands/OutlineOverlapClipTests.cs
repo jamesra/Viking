@@ -201,6 +201,63 @@ namespace WebAnnotationTests.Commands
             Assert.AreEqual(2500, edited.MosaicShape.STArea().Value, 1, "the location keeps its previous shape");
         }
 
+        /// <summary>
+        /// Mapping a clipped outline to the section brought two of its points, a thousandth of a pixel apart, within the
+        /// tolerance the polygon constructor refuses; the Try mapping threw "Exterior polygon ring must be valid" out of the
+        /// edit (Slack, Becca, Test 1.2.161). The mapping now cleans the ring and never throws.
+        /// </summary>
+        [TestMethod]
+        public void MappingARingWhosePointsMergeInTheSectionDoesNotThrow()
+        {
+            IVolumeToSectionTransform halve = new ScaleTransform(2, Vector2.Zero); // section -> volume doubles, volume -> section halves
+            Polygon volume = new([new Vector2(0, 0), new Vector2(100, 0), new Vector2(100.0015, 0.0001), new Vector2(100, 100), new Vector2(0, 100), new Vector2(0, 0)]);
+
+            Assert.IsTrue(LocationVolumeGeometry.TryMapPolygonToMosaic(volume, halve, out Polygon? mosaic, out string? failure), failure);
+            Assert.AreEqual(2500, mosaic!.Area, 0.01);
+        }
+
+        /// <summary>
+        /// The same through the clip: a neighbour whose edge cuts the outline's bottom edge 0.0015 volume pixels from its
+        /// corner leaves two clipped vertices that merge once mapped to the section. The edit is clipped and saved.
+        /// </summary>
+        [TestMethod]
+        public void AClipWhoseVerticesMergeInTheSectionIsSaved()
+        {
+            IVolumeToSectionTransform doubled = new ScaleTransform(2, Vector2.Zero);
+            nearby = [Outline(11, new Polygon([new Vector2(0.00075, -10), new Vector2(50, -10), new Vector2(50, 10), new Vector2(0.00075, 10), new Vector2(0.00075, -10)]))];
+            LocationObj edited = Outline(10, Square(0, 0, 100));
+
+            Assert.IsTrue(OutlineOverlapClip.ClipBeforeSave(edited, doubled, Square(0, 0, 40).ToSqlGeometry(), LocationType.POLYGON, null));
+
+            Assert.AreEqual(0, warnings.Count, string.Join("; ", warnings));
+            Assert.AreEqual(10000 - 500, edited.MosaicShape.STArea().Value, 1, "the part under the neighbour is cut off");
+        }
+
+        /// <summary>When the clipped outline cannot be saved, the edit is saved as drawn and the status line says why.</summary>
+        [TestMethod]
+        public void AClipThatCannotBeSavedKeepsTheEditUnclipped()
+        {
+            nearby = [Outline(11, Square(50, 0, 100))];
+            LocationObj edited = Outline(10, Square(0, 0, 100));
+            IVolumeToSectionTransform mapsNearTheOrigin = new ClippedTransform(Identity, new Rectangle(-1000, 1000, -1000, 1000));
+            // A trimmed outline the section's transform does not reach stands for any trimmed outline that cannot be stored.
+            OutlineOverlapClip.ClipResultForTests = _ => new OutlineOverlapClip.ClipResult(Square(5000, 5000, 10), true, [11]);
+            try
+            {
+                Assert.IsTrue(OutlineOverlapClip.ClipBeforeSave(edited, mapsNearTheOrigin, Square(0, 0, 40).ToSqlGeometry(), LocationType.POLYGON, null));
+            }
+            finally
+            {
+                OutlineOverlapClip.ClipResultForTests = null;
+            }
+
+            Assert.AreEqual(10000, edited.MosaicShape.STArea().Value, 1, "the edit is kept as drawn");
+            Assert.AreEqual(0, warnings.Count, string.Join("; ", warnings));
+            Assert.AreEqual(1, statuses.Count);
+            StringAssert.Contains(statuses[0], "not trimmed");
+            StringAssert.Contains(statuses[0], "Structure 11");
+        }
+
         /// <summary>Every pen, move and contour save path calls the clip before it saves.</summary>
         [TestMethod]
         public void PenMoveAndContourPathsClipBeforeSaving()
