@@ -228,6 +228,15 @@ public class Program
                 .AddDefaultTokenProviders();
 
             builder.Services.AddTransient<IEmailSender, EmailSender>();
+            // Mail for lab-owner invitations: only the "Email" section of mail.secrets.json (the management site's
+            // secrets file, mounted read-only under that name), so its other settings (SSL, authority) never reach
+            // this service. Without the file, the "Email" section of this service's own configuration.
+            var mailSecrets = new ConfigurationBuilder()
+                .SetBasePath(builder.Environment.ContentRootPath)
+                .AddJsonFile("mail.secrets.json", optional: true)
+                .Build()
+                .GetSection("Email");
+            builder.Services.Configure<EmailOptions>(mailSecrets.Exists() ? mailSecrets : builder.Configuration.GetSection("Email"));
 
             builder.Services.AddScoped<Viking.Identity.Server.Extensions.Services.IPermissionService, Viking.Identity.Server.Extensions.Services.PermissionService>();
             builder.Services.AddScoped<Viking.Identity.Server.Extensions.Services.IAuthenticationService, Viking.Identity.Server.Extensions.Services.AuthenticationService>();

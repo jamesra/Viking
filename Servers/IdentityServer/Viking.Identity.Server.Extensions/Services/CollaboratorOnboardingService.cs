@@ -27,6 +27,11 @@ namespace Viking.Identity.Server.Extensions.Services
         public string AnnotationContextName { get; set; }
         public bool IsValid { get; set; }
         public string ErrorMessage { get; set; }
+
+        /// <summary>What the registration page tells the invitee they are joining.</summary>
+        public string JoiningMessage => string.IsNullOrEmpty(AnnotationContextName)
+            ? $"You are joining organization {OrganizationalUnitName} as its administrator."
+            : $"You are joining organization {OrganizationalUnitName} for volume {AnnotationContextName}.";
     }
 
     /// <summary>
@@ -277,7 +282,68 @@ namespace Viking.Identity.Server.Extensions.Services
             await _context.SaveChangesAsync();
 
             await _provisioning.GrantUserOrgUnitAdminAsync(userId, invite.OrganizationalUnitId);
-            await _provisioning.GrantUserAnnotationContextFullAccessAsync(userId, invite.AnnotationContextId);
+            if (invite.AnnotationContextId.HasValue)
+                await _provisioning.GrantUserAnnotationContextFullAccessAsync(userId, invite.AnnotationContextId.Value);
+            else
+                await GrantUnitVolumesReadAsync(userId, invite.OrganizationalUnitId);
+        }
+
+        /// <summary>
+        /// Access on every volume directly in the unit and Read on its annotation server: what an owner gets when a
+        /// volume is registered (<see cref="VolumeRegistrationService"/>), for volumes registered before they joined.
+        /// </summary>
+        private async Task GrantUnitVolumesReadAsync(string userId, long organizationalUnitId)
+        {
+            var contexts = await _context.AnnotationContexts
+                .Where(c => c.ParentID == organizationalUnitId)
+                .Select(c => new { c.Id, c.AnnotationServerId })
+                .ToListAsync();
+
+            foreach (var context in contexts)
+            {
+                await _provisioning.GrantUserPermissionsAsync(userId, context.Id, new[] { AnnotationContextPermission.Access.Id() });
+                if (context.AnnotationServerId.HasValue)
+                {
+                    await _provisioning.GrantUserPermissionsAsync(userId, context.AnnotationServerId.Value,
+                        new[] { AnnotationServerPermission.Read.Id() });
+                }
+            }
+        }
+
+        /// <summary>
+        /// The unclaimed, unexpired unit-only invite for <paramref name="email"/> to <paramref name="organizationalUnitId"/>,
+        /// or null.
+        /// </summary>
+        public Task<CollaboratorInvite> FindOpenUnitInviteAsync(long organizationalUnitId, string email)
+        {
+            var now = DateTime.UtcNow;
+            var normalized = email.Trim();
+            return _context.CollaboratorInvites
+                .Where(i => i.OrganizationalUnitId == organizationalUnitId && i.AnnotationContextId == null
+                    && i.ClaimedAtUtc == null && i.ExpiresAtUtc > now && i.Email == normalized)
+                .OrderByDescending(i => i.ExpiresAtUtc)
+                .FirstOrDefaultAsync();
+        }
+
+        /// <summary>
+        /// Adds a unit-only invite: when <paramref name="email"/> registers with it they administer the unit and can
+        /// read its volumes. The caller sends the registration link carrying <paramref name="token"/>, and saves.
+        /// </summary>
+        public CollaboratorInvite AddUnitInvite(string token, long organizationalUnitId, string email, string createdBy)
+        {
+            var now = DateTime.UtcNow;
+            var invite = new CollaboratorInvite
+            {
+                Token = token,
+                Email = email.Trim(),
+                OrganizationalUnitId = organizationalUnitId,
+                AnnotationContextId = null,
+                CreatedByUserId = createdBy,
+                CreatedAtUtc = now,
+                ExpiresAtUtc = now.Add(DefaultInviteLifetime)
+            };
+            _context.CollaboratorInvites.Add(invite);
+            return invite;
         }
 
         /// <summary>
@@ -292,7 +358,8 @@ namespace Viking.Identity.Server.Extensions.Services
                 .ToListAsync();
 
             var invites = await _context.CollaboratorInvites
-                .Where(i => i.OrganizationalUnitId == organizationalUnitId || childVolumeIds.Contains(i.AnnotationContextId))
+                .Where(i => i.OrganizationalUnitId == organizationalUnitId
+                    || (i.AnnotationContextId.HasValue && childVolumeIds.Contains(i.AnnotationContextId.Value)))
                 .ToListAsync();
 
             if (invites.Count == 0)

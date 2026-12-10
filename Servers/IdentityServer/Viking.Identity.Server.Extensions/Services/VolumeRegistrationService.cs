@@ -50,9 +50,17 @@ namespace Viking.Identity.Server.Extensions.Services
         /// <summary>The VikingXML could not be fetched or parsed; nothing was created.</summary>
         VikingXmlUnavailable,
 
-        /// <summary>No registered user has the owner's email address; nothing was created.</summary>
-        UnknownOwner
+        /// <summary>The owner's email is not an email address; nothing was created.</summary>
+        InvalidOwnerEmail,
+
+        /// <summary>The owner has no account and the invitation email could not be sent; nothing was created.</summary>
+        InviteEmailFailed
     }
+
+    /// <summary>
+    /// Sends a lab owner's invitation: (email, unit name, invite token). Throws when the email cannot be sent.
+    /// </summary>
+    public delegate Task SendLabOwnerInvite(string email, string unitName, string inviteToken);
 
     public class VolumeRegistrationResult
     {
@@ -65,8 +73,14 @@ namespace Viking.Identity.Server.Extensions.Services
 
         public long? OrganizationalUnitId { get; set; }
 
-        /// <summary>For organizational units: "granted" when the owner holds the unit's Administrator right.</summary>
+        /// <summary>
+        /// For organizational units: "granted" when the owner holds the unit's Administrator right, "invited" when
+        /// the owner has no account and an invitation to register is open.
+        /// </summary>
         public string Owner { get; set; }
+
+        /// <summary>When the owner's open invitation expires; set with <see cref="Owner"/> "invited".</summary>
+        public DateTime? InviteExpiresUtc { get; set; }
 
         public string Error { get; set; }
 
@@ -269,13 +283,17 @@ namespace Viking.Identity.Server.Extensions.Services
         /// <summary>
         /// Creates a top-level lab unit with <paramref name="ownerEmail"/>'s user as its administrator, or, when a
         /// unit with exactly this name exists and is open to the API, answers with it and grants the owner again if
-        /// the grant is missing. The owner must already be registered: an unknown email creates nothing.
+        /// the grant is missing. An owner with no account is invited (James, q001361): <paramref name="sendInvite"/>
+        /// emails them a registration link, and they administer the unit once they register. The email goes out
+        /// before anything is written, so a failed send creates nothing; a repeated request with an open invitation
+        /// sends no second email.
         /// </summary>
         public async Task<VolumeRegistrationResult> CreateOrganizationalUnitAsync(
             string name,
             string ownerEmail,
             string approvedBy,
             string clientId,
+            SendLabOwnerInvite sendInvite,
             CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrWhiteSpace(approvedBy))
@@ -293,6 +311,10 @@ namespace Viking.Identity.Server.Extensions.Services
 
             if (string.IsNullOrWhiteSpace(ownerEmail))
                 return Fail(VolumeRegistrationStatus.Invalid, "ownerEmail is required.");
+
+            ownerEmail = ownerEmail.Trim();
+            if (!IsEmailAddress(ownerEmail))
+                return Fail(VolumeRegistrationStatus.InvalidOwnerEmail, "invalid_owner_email");
 
             await RegistrationLock.WaitAsync(cancellationToken);
             try
@@ -313,7 +335,7 @@ namespace Viking.Identity.Server.Extensions.Services
 
                 var owner = await _onboarding.FindOwnerAsync(ownerEmail);
                 if (owner == null)
-                    return Fail(VolumeRegistrationStatus.UnknownOwner, "unknown_owner");
+                    return await InviteOwnerAsync(existing.SingleOrDefault(), name, ownerEmail, approvedBy, clientId, sendInvite, cancellationToken);
 
                 if (existing.Count == 1)
                 {
@@ -357,6 +379,80 @@ namespace Viking.Identity.Server.Extensions.Services
                 RegistrationLock.Release();
             }
         }
+
+        /// <summary>
+        /// The unknown-owner branch of <see cref="CreateOrganizationalUnitAsync"/>, under the registration lock:
+        /// answers with an open invitation, or emails a new one and then creates the unit (when
+        /// <paramref name="unit"/> is null) and the invitation.
+        /// </summary>
+        private async Task<VolumeRegistrationResult> InviteOwnerAsync(
+            OrganizationalUnit unit,
+            string name,
+            string ownerEmail,
+            string approvedBy,
+            string clientId,
+            SendLabOwnerInvite sendInvite,
+            CancellationToken cancellationToken)
+        {
+            if (unit != null)
+            {
+                var open = await _onboarding.FindOpenUnitInviteAsync(unit.Id, ownerEmail);
+                if (open != null)
+                    return Invited(VolumeRegistrationStatus.Existing, unit.Id, open.ExpiresAtUtc);
+            }
+
+            if (sendInvite == null)
+                return Fail(VolumeRegistrationStatus.InviteEmailFailed, "invite_email_failed");
+
+            // Send first: when the email fails, nothing has been written.
+            var token = Guid.NewGuid().ToString("N");
+            try
+            {
+                await sendInvite(ownerEmail, name, token);
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogError(ex, "Unit registration: client {ClientId} could not email the invitation for unit {Name}.", clientId, name);
+                return Fail(VolumeRegistrationStatus.InviteEmailFailed, "invite_email_failed");
+            }
+
+            await using var transaction = await BeginTransactionAsync(cancellationToken);
+
+            var status = VolumeRegistrationStatus.Existing;
+            if (unit == null)
+            {
+                unit = await _onboarding.CreateLabAsync(name, null, null);
+                var group = await EnsureRegisteredUnitsGroupAsync(cancellationToken);
+                _context.ResourceToGroupAssignments.Add(new ResourceToGroupAssignment { GroupId = group.Id, ResourceId = unit.Id });
+                status = VolumeRegistrationStatus.Created;
+            }
+
+            var invite = _onboarding.AddUnitInvite(token, unit.Id, ownerEmail, clientId ?? VikingOAuthClients.CaptureWatcher);
+            await _context.SaveChangesAsync(cancellationToken);
+
+            if (transaction != null)
+                await transaction.CommitAsync(cancellationToken);
+
+            _logger?.LogInformation(
+                "Unit registration: client {ClientId} {Action} unit {Name} ({UnitId}); its owner has no account and was emailed an invitation, approved by Slack user {ApprovedBy}.",
+                clientId, status == VolumeRegistrationStatus.Created ? "created" : "repeated", unit.Name, unit.Id, approvedBy);
+
+            return Invited(status, unit.Id, invite.ExpiresAtUtc);
+        }
+
+        private static VolumeRegistrationResult Invited(VolumeRegistrationStatus status, long unitId, DateTime expiresUtc) =>
+            new VolumeRegistrationResult
+            {
+                Status = status,
+                OrganizationalUnitId = unitId,
+                Owner = "invited",
+                InviteExpiresUtc = expiresUtc
+            };
+
+        private static bool IsEmailAddress(string value) =>
+            System.Net.Mail.MailAddress.TryCreate(value, out var address)
+            && string.Equals(address.Address, value, StringComparison.OrdinalIgnoreCase)
+            && address.Host.Contains('.');
 
         /// <summary>
         /// Every organizational unit, with the volumes of the allowed ones. Read-only.

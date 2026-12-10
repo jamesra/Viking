@@ -6,6 +6,8 @@ namespace Viking.Identity.Models
 {
     /// <summary>
     /// One-time invite for a collaborator to register and receive org admin + full annotation-context access.
+    /// An invite with no annotation context invites the owner of a new lab unit (capture watcher): they become its
+    /// administrator and get read access to the unit's volumes.
     /// </summary>
     public class CollaboratorInvite
     {
@@ -25,8 +27,8 @@ namespace Viking.Identity.Models
         [ForeignKey(nameof(OrganizationalUnitId))]
         public virtual OrganizationalUnit OrganizationalUnit { get; set; }
 
-        [Required]
-        public long AnnotationContextId { get; set; }
+        /// <summary>The volume the invite grants full access to; null for a unit-only invite.</summary>
+        public long? AnnotationContextId { get; set; }
 
         [ForeignKey(nameof(AnnotationContextId))]
         public virtual AnnotationContext AnnotationContext { get; set; }

@@ -238,8 +238,7 @@ namespace Viking.Identity.Server.WebManagement.Controllers
                 {
                     model.Email = inviteInfo.Email;
                     model.EmailLocked = true;
-                    ViewData["InviteMessage"] =
-                        $"You are joining organization {inviteInfo.OrganizationalUnitName} for volume {inviteInfo.AnnotationContextName}.";
+                    ViewData["InviteMessage"] = inviteInfo.JoiningMessage;
                 }
                 else
                 {
@@ -269,8 +268,7 @@ namespace Viking.Identity.Server.WebManagement.Controllers
                 {
                     model.Email = inviteInfo.Email;
                     model.EmailLocked = true;
-                    ViewData["InviteMessage"] =
-                        $"You are joining organization {inviteInfo.OrganizationalUnitName} for volume {inviteInfo.AnnotationContextName}.";
+                    ViewData["InviteMessage"] = inviteInfo.JoiningMessage;
                 }
             }
 

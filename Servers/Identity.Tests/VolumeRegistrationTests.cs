@@ -36,6 +36,20 @@ namespace TestIdentityModel
             public string OwnerEmail;
             public string SiteAdminId;
 
+            /// <summary>Invitations "emailed" so far: (email, unit name, token).</summary>
+            public System.Collections.Generic.List<(string Email, string Unit, string Token)> SentInvites = new();
+
+            /// <summary>When true, sending an invitation throws, as a failed SMTP send does.</summary>
+            public bool FailInviteEmail;
+
+            public Task SendInvite(string email, string unit, string token)
+            {
+                if (FailInviteEmail)
+                    throw new InvalidOperationException("SMTP is down");
+                SentInvites.Add((email, unit, token));
+                return Task.CompletedTask;
+            }
+
             public VolumeRegistrationService Service()
             {
                 var provisioning = new ResourceProvisioningService(Db);
@@ -363,7 +377,7 @@ namespace TestIdentityModel
         }
 
         private static Task<VolumeRegistrationResult> CreateUnit(Harness h, string name, string ownerEmail = null, string approvedBy = ApprovedBy) =>
-            h.Service().CreateOrganizationalUnitAsync(name, ownerEmail ?? h.OwnerEmail, approvedBy, ClientId);
+            h.Service().CreateOrganizationalUnitAsync(name, ownerEmail ?? h.OwnerEmail, approvedBy, ClientId, h.SendInvite);
 
         [Fact]
         public async Task CreateUnit_MakesOwnerAndSiteAdminsAdministrators_AndAllowsIt()
@@ -422,18 +436,116 @@ namespace TestIdentityModel
             Assert.False(await db.GrantedUserPermissions.AnyAsync(p => p.UserId == h.OwnerId && p.ResourceId == h.OtherLabId));
         }
 
+        private const string NewOwner = "new.owner@example.org";
+
         [Fact]
-        public async Task CreateUnit_UnknownOwner_CreatesNothing()
+        public async Task CreateUnit_UnknownOwner_CreatesTheUnit_AndEmailsAUnitOnlyInvite()
+        {
+            await using var db = CatalogDb.Create();
+            var h = await SeedAsync(db);
+
+            var result = await CreateUnit(h, "Capture Lab", ownerEmail: NewOwner);
+
+            Assert.Equal(VolumeRegistrationStatus.Created, result.Status);
+            Assert.Equal("invited", result.Owner);
+            var sent = Assert.Single(h.SentInvites);
+            Assert.Equal((NewOwner, "Capture Lab"), (sent.Email, sent.Unit));
+            var invite = await db.CollaboratorInvites.SingleAsync(i => i.Token == sent.Token);
+            Assert.Equal(result.OrganizationalUnitId, invite.OrganizationalUnitId);
+            Assert.Null(invite.AnnotationContextId);
+            Assert.Equal(invite.ExpiresAtUtc, result.InviteExpiresUtc);
+            Assert.Contains(result.OrganizationalUnitId.Value, await h.Service().AllowedUnitIdsAsync());
+        }
+
+        [Fact]
+        public async Task CreateUnit_UnknownOwner_Repeated_SendsNoSecondEmail()
+        {
+            await using var db = CatalogDb.Create();
+            var h = await SeedAsync(db);
+            var first = await CreateUnit(h, "Capture Lab", ownerEmail: NewOwner);
+
+            var again = await CreateUnit(h, "Capture Lab", ownerEmail: NewOwner);
+
+            Assert.Equal(VolumeRegistrationStatus.Existing, again.Status);
+            Assert.Equal("invited", again.Owner);
+            Assert.Equal(first.OrganizationalUnitId, again.OrganizationalUnitId);
+            Assert.Single(h.SentInvites);
+            Assert.Equal(1, await db.CollaboratorInvites.CountAsync());
+        }
+
+        [Fact]
+        public async Task CreateUnit_UnknownOwner_ExpiredInvite_IsSentAgain()
+        {
+            await using var db = CatalogDb.Create();
+            var h = await SeedAsync(db);
+            await CreateUnit(h, "Capture Lab", ownerEmail: NewOwner);
+            var old = await db.CollaboratorInvites.SingleAsync();
+            old.ExpiresAtUtc = DateTime.UtcNow.AddMinutes(-1);
+            await db.SaveChangesAsync();
+
+            var again = await CreateUnit(h, "Capture Lab", ownerEmail: NewOwner);
+
+            Assert.Equal(VolumeRegistrationStatus.Existing, again.Status);
+            Assert.Equal(2, h.SentInvites.Count);
+            Assert.True(again.InviteExpiresUtc > DateTime.UtcNow);
+        }
+
+        [Fact]
+        public async Task CreateUnit_UnknownOwner_EmailFails_CreatesNothing()
+        {
+            await using var db = CatalogDb.Create();
+            var h = await SeedAsync(db);
+            var before = await db.OrgUnit.CountAsync();
+            h.FailInviteEmail = true;
+
+            var result = await CreateUnit(h, "Capture Lab", ownerEmail: NewOwner);
+
+            Assert.Equal(VolumeRegistrationStatus.InviteEmailFailed, result.Status);
+            Assert.Equal(before, await db.OrgUnit.CountAsync());
+            Assert.False(await db.CollaboratorInvites.AnyAsync());
+        }
+
+        [Theory]
+        [InlineData("not an email")]
+        [InlineData("someone@localhost")]
+        [InlineData("Name <someone@example.org>")]
+        public async Task CreateUnit_OwnerEmailNotAnAddress_IsRefused(string email)
         {
             await using var db = CatalogDb.Create();
             var h = await SeedAsync(db);
             var before = await db.OrgUnit.CountAsync();
 
-            var result = await CreateUnit(h, "Capture Lab", ownerEmail: "nobody@example.com");
+            var result = await CreateUnit(h, "Capture Lab", ownerEmail: email);
 
-            Assert.Equal(VolumeRegistrationStatus.UnknownOwner, result.Status);
-            Assert.Equal("unknown_owner", result.Error);
+            Assert.Equal(VolumeRegistrationStatus.InvalidOwnerEmail, result.Status);
             Assert.Equal(before, await db.OrgUnit.CountAsync());
+            Assert.Empty(h.SentInvites);
+        }
+
+        [Fact]
+        public async Task UnitInvite_Redeemed_MakesTheOwnerAdministrator_WithReadOnTheUnitsVolumes()
+        {
+            await using var db = CatalogDb.Create();
+            var h = await SeedAsync(db);
+            var unit = await CreateUnit(h, "Capture Lab", ownerEmail: NewOwner);
+            var volume = await Register(h, unit.OrganizationalUnitId.Value);
+            var context = await db.AnnotationContexts.SingleAsync(c => c.Id == volume.AnnotationContextId);
+            var newUserId = db.CreateUser("newowner", "NewOwnerPass1!", NewOwner);
+            await db.SaveChangesAsync();
+
+            var onboarding = new CollaboratorOnboardingService(db, new ResourceProvisioningService(db), CreateUserManager(db));
+            Assert.Equal("You are joining organization Capture Lab as its administrator.",
+                (await onboarding.GetInviteInfoAsync(h.SentInvites[0].Token)).JoiningMessage);
+            await onboarding.RedeemInviteAsync(h.SentInvites[0].Token, newUserId, NewOwner);
+
+            Assert.True(await db.GrantedUserPermissions.AnyAsync(p =>
+                p.UserId == newUserId && p.ResourceId == unit.OrganizationalUnitId && p.PermissionId == OrgUnitPermission.Admin.Id()));
+            Assert.True(await db.GrantedUserPermissions.AnyAsync(p =>
+                p.UserId == newUserId && p.ResourceId == context.Id && p.PermissionId == AnnotationContextPermission.Access.Id()));
+            Assert.True(await db.GrantedUserPermissions.AnyAsync(p =>
+                p.UserId == newUserId && p.ResourceId == context.AnnotationServerId && p.PermissionId == AnnotationServerPermission.Read.Id()));
+            Assert.False(await db.GrantedUserPermissions.AnyAsync(p =>
+                p.UserId == newUserId && p.ResourceId == context.AnnotationServerId && p.PermissionId == AnnotationServerPermission.Annotate.Id()));
         }
 
         [Theory]
@@ -461,7 +573,7 @@ namespace TestIdentityModel
             var h = await SeedAsync(db);
 
             Assert.Equal(VolumeRegistrationStatus.Invalid,
-                (await h.Service().CreateOrganizationalUnitAsync(name, owner == "owner" ? h.OwnerEmail : owner, ApprovedBy, ClientId)).Status);
+                (await h.Service().CreateOrganizationalUnitAsync(name, owner == "owner" ? h.OwnerEmail : owner, ApprovedBy, ClientId, h.SendInvite)).Status);
             Assert.Equal(VolumeRegistrationStatus.Invalid, (await CreateUnit(h, "Lab X", approvedBy: null)).Status);
         }
     }
@@ -485,10 +597,10 @@ namespace TestIdentityModel
             h.Xml[url] = h.Xml[VolumeRegistrationTests.Url];
 
             var unit = await h.Service().CreateOrganizationalUnitAsync(unitName, h.OwnerEmail,
-                VolumeRegistrationTests.ApprovedBy, VolumeRegistrationTests.ClientId);
+                VolumeRegistrationTests.ApprovedBy, VolumeRegistrationTests.ClientId, h.SendInvite);
             Assert.Equal(VolumeRegistrationStatus.Created, unit.Status);
             Assert.Equal(VolumeRegistrationStatus.Existing, (await h.Service().CreateOrganizationalUnitAsync(unitName, h.OwnerEmail,
-                VolumeRegistrationTests.ApprovedBy, VolumeRegistrationTests.ClientId)).Status);
+                VolumeRegistrationTests.ApprovedBy, VolumeRegistrationTests.ClientId, h.SendInvite)).Status);
 
             var volumeName = "Vol " + Guid.NewGuid().ToString("N").Substring(0, 6);
             var created = await h.Service().RegisterAsync(unit.OrganizationalUnitId.Value, volumeName, null, new Uri(url),

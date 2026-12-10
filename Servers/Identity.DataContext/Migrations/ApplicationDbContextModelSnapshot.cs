@@ -17,7 +17,7 @@ namespace Viking.Identity.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.8")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -53,7 +53,7 @@ namespace Viking.Identity.Data.Migrations
 
                     b.ToTable("AspNetRoles", (string)null);
 
-                    b.HasDiscriminator().HasValue("IdentityRole");
+                    b.HasDiscriminator<string>("Discriminator").HasValue("IdentityRole");
 
                     b.UseTphMappingStrategy();
                 });
@@ -269,7 +269,7 @@ namespace Viking.Identity.Data.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("nvarchar(128)");
 
-                    b.Property<long>("AnnotationContextId")
+                    b.Property<long?>("AnnotationContextId")
                         .HasColumnType("bigint");
 
                     b.Property<DateTime?>("ClaimedAtUtc")
@@ -905,8 +905,7 @@ namespace Viking.Identity.Data.Migrations
                     b.HasOne("Viking.Identity.Models.AnnotationContext", "AnnotationContext")
                         .WithMany()
                         .HasForeignKey("AnnotationContextId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Viking.Identity.Models.OrganizationalUnit", "OrganizationalUnit")
                         .WithMany()
