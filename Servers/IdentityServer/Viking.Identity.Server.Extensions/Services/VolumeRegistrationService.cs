@@ -109,6 +109,13 @@ namespace Viking.Identity.Server.Extensions.Services
         /// </summary>
         public const string RegisteredUnitsGroupName = "Capture watcher units";
 
+        /// <summary>
+        /// The group that proof-reads other labs' volumes (James, 2026-12-10). A volume registered, or registered
+        /// again, under any unit other than the group's own gives the group read-only access: Access on the context
+        /// and Read on its annotation server. Nothing is granted when no group has this name.
+        /// </summary>
+        public const string ProofreadersGroupName = "Jones Lab Admins";
+
         /// <summary>Prefix of the watcher's automatic approval marker (e.g. "capture-watcher:auto").</summary>
         public const string AutomaticApprovalPrefix = "capture-watcher:";
 
@@ -168,7 +175,8 @@ namespace Viking.Identity.Server.Extensions.Services
 
         /// <summary>
         /// Creates a volume in an allowed unit, or answers with the one already registered for the URL there. A new
-        /// volume is opened to the unit's owners (users who administer the unit directly).
+        /// volume is opened to the unit's owners (users who administer the unit directly), and every registration, new
+        /// or repeated, to the proof-readers (<see cref="ProofreadersGroupName"/>).
         /// </summary>
         /// <param name="clientId">OAuth client of the caller, for the log.</param>
         /// <param name="approvedBy">Slack user id of the person who approved the request, for the log. Required.</param>
@@ -204,7 +212,16 @@ namespace Viking.Identity.Server.Extensions.Services
                 var matches = await FindContextsAsync(vikingXmlUrl, cancellationToken);
                 var mine = matches.FirstOrDefault(c => c.ParentID == organizationalUnitId);
                 if (mine != null)
+                {
+                    // A repeated registration (e.g. a capture appended to the volume) still opens it to the proof-readers.
+                    if (await GrantProofreadersReadAsync(mine, cancellationToken))
+                    {
+                        _logger?.LogInformation(
+                            "Volume registration: client {ClientId} repeated volume {Name} (context {ContextId}); read granted to group {Group}. Approved by Slack user {ApprovedBy}.",
+                            clientId, mine.Name, mine.Id, ProofreadersGroupName, approvedBy);
+                    }
                     return Existing(mine);
+                }
                 if (matches.Count > 0)
                 {
                     return Fail(VolumeRegistrationStatus.UrlRegisteredElsewhere,
@@ -224,14 +241,16 @@ namespace Viking.Identity.Server.Extensions.Services
                 var created = await _provisioning.CreateAnnotationContextAsync(name, description, organizationalUnitId, vikingXmlUrl);
                 var sync = await _catalogSync.ApplyAsync(created, fetched, cancellationToken);
                 var owners = await GrantOwnersReadAsync(created, cancellationToken);
+                var proofreaders = await GrantProofreadersReadAsync(created, cancellationToken);
 
                 if (transaction != null)
                     await transaction.CommitAsync(cancellationToken);
 
                 _logger?.LogInformation(
                     "Volume registration: client {ClientId} created volume {Name} (context {ContextId}, image set {VolumeId}) " +
-                    "in unit {Unit}, approved by Slack user {ApprovedBy}; read granted to {OwnerCount} owner(s). {Message}",
-                    clientId, created.Name, created.Id, created.VolumeId, organizationalUnitId, approvedBy, owners, sync.Message);
+                    "in unit {Unit}, approved by Slack user {ApprovedBy}; read granted to {OwnerCount} owner(s){Proofreaders}. {Message}",
+                    clientId, created.Name, created.Id, created.VolumeId, organizationalUnitId, approvedBy, owners,
+                    proofreaders ? $" and group {ProofreadersGroupName}" : "", sync.Message);
 
                 return new VolumeRegistrationResult
                 {
@@ -403,6 +422,44 @@ namespace Viking.Identity.Server.Extensions.Services
             }
 
             return ownerIds.Count;
+        }
+
+        /// <summary>
+        /// Gives <see cref="ProofreadersGroupName"/> Access on the context and Read on its annotation server, unless the
+        /// context belongs to the group's own unit. Returns true when a grant was added.
+        /// </summary>
+        private async Task<bool> GrantProofreadersReadAsync(AnnotationContext context, CancellationToken cancellationToken)
+        {
+            var group = await _context.Group.AsNoTracking()
+                .Where(g => g.Name == ProofreadersGroupName)
+                .OrderBy(g => g.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+            if (group == null || context.ParentID == group.ParentID)
+                return false;
+
+            var grants = new List<(long ResourceId, string PermissionId)> { (context.Id, AnnotationContextPermission.Access.Id()) };
+            if (context.AnnotationServerId.HasValue)
+                grants.Add((context.AnnotationServerId.Value, AnnotationServerPermission.Read.Id()));
+
+            var added = false;
+            foreach (var (resourceId, permissionId) in grants)
+            {
+                if (await _context.GrantedGroupPermissions.AnyAsync(
+                        p => p.ResourceId == resourceId && p.GroupId == group.Id && p.PermissionId == permissionId, cancellationToken))
+                    continue;
+
+                _context.GrantedGroupPermissions.Add(new GrantedGroupPermission
+                {
+                    ResourceId = resourceId,
+                    GroupId = group.Id,
+                    PermissionId = permissionId
+                });
+                added = true;
+            }
+
+            if (added)
+                await _context.SaveChangesAsync(cancellationToken);
+            return added;
         }
 
         private Task<Group> FindRegisteredUnitsGroupAsync(CancellationToken cancellationToken) =>

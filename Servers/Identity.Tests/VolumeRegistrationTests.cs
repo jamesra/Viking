@@ -120,6 +120,78 @@ namespace TestIdentityModel
             Assert.False(await db.GrantedUserPermissions.AnyAsync(p => p.UserId == h.SiteAdminId && p.ResourceId == context.Id));
         }
 
+        /// <summary>Adds the proof-readers group under <paramref name="parentUnitId"/>, as "Jones Lab Admins" sits under Jones Lab.</summary>
+        private static async Task<long> AddProofreadersAsync(ApplicationDbContext db, long parentUnitId)
+        {
+            var group = new Group
+            {
+                Name = VolumeRegistrationService.ProofreadersGroupName,
+                ResourceTypeId = nameof(Group),
+                ParentID = parentUnitId
+            };
+            db.Group.Add(group);
+            await db.SaveChangesAsync();
+            return group.Id;
+        }
+
+        private static Task<bool> GroupHas(ApplicationDbContext db, long groupId, long? resourceId, string permissionId) =>
+            db.GrantedGroupPermissions.AnyAsync(p => p.GroupId == groupId && p.ResourceId == resourceId && p.PermissionId == permissionId);
+
+        [Fact]
+        public async Task Register_InAnotherLab_GivesTheProofreadersAccessAndRead()
+        {
+            await using var db = CatalogDb.Create();
+            var h = await SeedAsync(db);
+            var proofreaders = await AddProofreadersAsync(db, h.OtherLabId);
+
+            var result = await Register(h, h.LabId);
+            var context = await db.AnnotationContexts.SingleAsync(c => c.Id == result.AnnotationContextId);
+
+            Assert.True(await GroupHas(db, proofreaders, context.Id, AnnotationContextPermission.Access.Id()));
+            Assert.True(await GroupHas(db, proofreaders, context.AnnotationServerId, AnnotationServerPermission.Read.Id()));
+            Assert.False(await GroupHas(db, proofreaders, context.AnnotationServerId, AnnotationServerPermission.Annotate.Id()));
+        }
+
+        [Fact]
+        public async Task Register_InTheProofreadersOwnLab_GrantsThemNothing()
+        {
+            await using var db = CatalogDb.Create();
+            var h = await SeedAsync(db);
+            var proofreaders = await AddProofreadersAsync(db, h.LabId);
+
+            await Register(h, h.LabId);
+
+            Assert.False(await db.GrantedGroupPermissions.AnyAsync(p => p.GroupId == proofreaders));
+        }
+
+        [Fact]
+        public async Task Register_Repeated_GivesTheProofreadersAccessToAVolumeRegisteredBeforeTheRule()
+        {
+            await using var db = CatalogDb.Create();
+            var h = await SeedAsync(db);
+            var first = await Register(h, h.LabId);
+            var proofreaders = await AddProofreadersAsync(db, h.OtherLabId);
+
+            var again = await Register(h, h.LabId);
+            await Register(h, h.LabId);
+
+            Assert.Equal(VolumeRegistrationStatus.Existing, again.Status);
+            Assert.Equal(1, await db.GrantedGroupPermissions.CountAsync(p =>
+                p.GroupId == proofreaders && p.ResourceId == first.AnnotationContextId && p.PermissionId == AnnotationContextPermission.Access.Id()));
+        }
+
+        [Fact]
+        public async Task Register_WithoutTheProofreadersGroup_StillSucceeds()
+        {
+            await using var db = CatalogDb.Create();
+            var h = await SeedAsync(db);
+
+            var result = await Register(h, h.LabId);
+
+            Assert.Equal(VolumeRegistrationStatus.Created, result.Status);
+            Assert.False(await db.GrantedGroupPermissions.AnyAsync(p => p.ResourceId == result.AnnotationContextId));
+        }
+
         [Fact]
         public async Task Register_SameUrlSameUnit_ReturnsExisting()
         {
