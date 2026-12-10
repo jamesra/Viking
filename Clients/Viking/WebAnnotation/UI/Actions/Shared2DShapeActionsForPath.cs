@@ -100,7 +100,7 @@ namespace WebAnnotation.UI.Actions
             /// </summary>
             PolygonIndex? PolyBeingCut;
 
-            Polygon? PolyToCut = OriginalVolumePolygon.Clone() as Polygon;
+            Polygon? PolyToCut = CopyForCut(OriginalVolumePolygon);
             if (FirstIntersection.IsInner)
             {
                 PolyToCut = OriginalVolumePolygon.InteriorPolygons[FirstIntersection.InnerShapeIndex.Value];
@@ -290,6 +290,37 @@ namespace WebAnnotation.UI.Actions
             }
 
             return output;
+        }
+
+        /// <summary>
+        /// A copy of the drawn outline to cut. Where the smoothed curve folds back on itself (control points that double back,
+        /// Slack, Becca, Test 1.2.160) the drawn ring passes the same point twice; <see cref="Polygon.Clone"/> refuses such a
+        /// ring, so every retrace of that location offered no choice. The copy then drops the repeated points; only the cut
+        /// pieces and their previews come from it, and what is saved is spliced into the stored control points.
+        /// </summary>
+        internal static Polygon CopyForCut(Polygon drawn)
+        {
+            Polygon copy = DrawnRing(drawn.ExteriorRing);
+            foreach (Polygon hole in drawn.InteriorPolygons)
+                copy.AddInteriorRing(DrawnRing(hole.ExteriorRing));
+
+            return copy;
+        }
+
+        /// <summary>A polygon of one drawn ring, without the points it repeats (<see cref="CopyForCut"/>).</summary>
+        internal static Polygon DrawnRing(Vector2[] ring)
+        {
+            try
+            {
+                return new Polygon((Vector2[])ring.Clone());
+            }
+            catch (ArgumentException e)
+            {
+                Trace.WriteLine($"Pen stroke: the drawn outline repeats a point ({e.Message}); the repeats are dropped.");
+            }
+
+            Vector2[] distinct = ring.Take(ring.Length - 1).ToArray().RemoveDuplicates();
+            return new Polygon([.. distinct, distinct[0]]);
         }
 
         /// <summary>
@@ -493,7 +524,7 @@ namespace WebAnnotation.UI.Actions
             if (smooth_volume_shape is Polygon)
             {
                 Polygon? smooth_volume_polygon = smooth_volume_shape as Polygon;
-                Polygon smooth_exterior_polygon = new(smooth_volume_polygon.ExteriorRing);
+                Polygon smooth_exterior_polygon = PolygonCut.DrawnRing(smooth_volume_polygon.ExteriorRing);
                 Polygon closedpath = new(path.SimplifiedFirstLoop);
                 if (smooth_exterior_polygon.Covers(closedpath))
                 {

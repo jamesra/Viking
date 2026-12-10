@@ -11,7 +11,7 @@ Notes for whoever updates this file. Comments like this one are not shown in Vik
   changes, rename the unreleased heading to the new version; when a version ships, replace "not yet released" with the date
   and channel, for example "2026-10-26 (Viking Test, unsigned)".
 
-Committed application version: 1.2.160.0. Last Viking Test build: 1.2.160 (2026-12-09).
+Committed application version: 1.2.161.0. Last Viking Test build: 1.2.161 (2026-12-10).
 Viking Test builds 1.2.153 to 1.2.157 and the 1.2.158 changes were folded into the 1.2.158 release on 2026-12-07, grouped
 by what an annotator does (### subheadings); none of their fixes was marked as a bug only those test builds had. The two
 Split bullets became one with the final behaviour; the 1.2.156 GrpcTrust bullet was dropped because that change was reverted.
@@ -32,6 +32,12 @@ Some Velopack builds skipped patch numbers in a single bump (for example 1.2.48 
 version recorded in Clients/Viking/Viking/Viking.csproj when that work shipped. Older 1.1.x notes live in
 Documentation/source/Client/versionhistory.rst.
 -->
+
+## 1.2.161 — 2026-12-10 (Viking Test, unsigned)
+
+* **Fix: the pen could not redraw the edge of some outlines.** On an outline whose drawn curve folds back on itself somewhere (a sharp spike in its outline), a pen stroke that leaves the outline and comes back offered no Replace boundary choice, only Convert to line and new structures, and drawing a loop inside it to cut a hole failed the same way. Both now work on such outlines. <!-- Not a test-build regression: the clone dates from 2026-10-27 (790c010b7), so signed releases have it too; only this location's shape exposed it. PolygonCut.BuildRetraceActions cloned the drawn (smoothed) ring with Polygon.Clone, whose constructor refuses a ring that repeats a vertex; the smoothed ring of location 1569260 (RC1 section 302) passes two points twice where it folds. PolygonCut.CopyForCut/DrawnRing drop the repeats; IdentifyPossibleInteriorActions uses DrawnRing for the exterior test. Becca Pfeiffer, Slack #ai-requests, 2026-12-10. -->
+
+* **The Structure Type Manager (F7) protects the shared type list.** Apply asks first, because the structure types and link rules are shared by everyone annotating the volume. Closing with unsaved changes and answering No now discards them, so a later Apply cannot send them by surprise. Without the right to change them, the fields are read-only and a line under the type list says which access is needed (annotate for types, review for link rules). Revert now also refreshes the fields it reloads. <!-- StructureTypeManagerClosePrompt.ApplyQuestion/ReadOnlyNote/DiscardFailureMessage; StructureTypeObjViewModel.DiscardAllPending; PermittedStructureLinkStore.DiscardPendingChanges; StructureTypeObj.Update clears DBAction and raises the field changes; VolumeAccessRoles.MayWriteAnnotations (unreadable token: editable, server decides). Review q001272, James, 2026-12-09. -->
 
 ## 1.2.160 — 2026-12-09 (Viking Test, unsigned)
 
@@ -54,8 +60,6 @@ Documentation/source/Client/versionhistory.rst.
 * **A location's links are on its right-click menu.** Links lists every location it is linked to as section: location, sorted by section, with Go to and Delete Link for each. This includes links to far-away sections, which Viking never draws. Location and structure menus are now grouped: Properties first, then parent and links, ends, shape, other tools, and Delete last. <!-- LocationLinksMenu (partners read when the submenu opens); Location_ViewModelBase.ContextMenu shared by the canvas (Location_CanvasContextMenuView) and the structure's location list; Structure.ContextMenu regrouped. Review q001265, James, 2026-12-08. -->
 
 * **Go to boxes take a new number at once.** F11 or F12 on a Go to box that is already open selects the old number, so typing replaces it. Select Segmentation Service says the service is optional and that None leaves you to annotate by hand. <!-- GoToActionForm.ActivateForNewID; SegmentationServiceSelectionControl subtitle. Docs RC, 2026-12-08. -->
-
-* **The Structure Type Manager (F7) protects the shared type list.** Apply asks first, because the structure types and link rules are shared by everyone annotating the volume. Closing with unsaved changes and answering No now discards them, so a later Apply cannot send them by surprise. Without the right to change them, the fields are read-only and a line under the type list says which access is needed (annotate for types, review for link rules). Revert now also refreshes the fields it reloads. <!-- StructureTypeManagerClosePrompt.ApplyQuestion/ReadOnlyNote/DiscardFailureMessage; StructureTypeObjViewModel.DiscardAllPending; PermittedStructureLinkStore.DiscardPendingChanges; StructureTypeObj.Update clears DBAction and raises the field changes; VolumeAccessRoles.MayWriteAnnotations (unreadable token: editable, server decides). Review q001272, James, 2026-12-09. -->
 
 ## 1.2.159 — 2026-12-08 (Viking Test, unsigned)
 

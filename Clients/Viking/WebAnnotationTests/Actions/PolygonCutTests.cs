@@ -1,4 +1,5 @@
 using Geometry;
+using Microsoft.SqlServer.Types;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -6,6 +7,9 @@ using System.Linq;
 using System.Text;
 using WebAnnotation.UI;
 using WebAnnotation.UI.Actions;
+using Viking.AnnotationServiceTypes.Interfaces;
+using WebAnnotationModel;
+using WebAnnotationTests.Tools;
 
 namespace WebAnnotationTests.Actions
 {
@@ -239,6 +243,29 @@ namespace WebAnnotationTests.Actions
             Polygon lobe = useCcw ? cw : ccw;
             Assert.AreEqual(10000 + 400, kept.Area, AreaTolerance);
             Assert.AreEqual(400, lobe.Area, AreaTolerance);
+        }
+
+        /// <summary>
+        /// Where the smoothed curve folds back on itself the drawn ring passes one point twice (here the pinch of a small lobe
+        /// on the top edge). Copying that ring for the cut threw, so a retrace anywhere on such a location offered no choice:
+        /// the stroke below grows the bottom edge, far from the fold (Slack, Becca, Test 1.2.160, location 1569260).
+        /// </summary>
+        [TestMethod]
+        public void ARetraceIsOfferedWhenTheDrawnOutlineRepeatsAPoint()
+        {
+            Vector2[] drawnRing = [new(0, 0), new(100, 0), new(100, 100), new(50, 100), new(55, 110), new(45, 110), new(50, 100), new(0, 100), new(0, 0)];
+            Polygon drawn = new(drawnRing, []);
+            LocationObj location = LocationVolumeGeometryTests.NewLocation(LocationType.POLYGON,
+                SqlGeometry.STGeomFromText(new System.Data.SqlTypes.SqlChars("POLYGON ((0 0, 100 0, 100 100, 0 100, 0 0))"), 0));
+            Vector2[] path = [new(30, 10), new(30, -10), new(70, -10), new(70, 10)];
+            PolygonIndex first = drawn.IntersectingSegmentIndices(path.ToLineSegments()).First().Value;
+
+            List<Change2DContourAction> result = PolygonCut.BuildRetraceActions(location, new ScaleTransform(1, Vector2.Zero), drawn, path, first,
+                enterIsFirstInteraction: false, PenTolerance, ReduceTolerance);
+
+            Assert.AreEqual(1, result.Count, "one grow choice");
+            Assert.AreEqual(RetraceCommandAction.GROW_EXTERIOR_RING, result[0].RetraceType);
+            Assert.IsTrue(result[0].NewMosaicPolygon.Area > 10000, $"the grown outline is larger than the square ({result[0].NewMosaicPolygon.Area})");
         }
 
         [TestMethod]
