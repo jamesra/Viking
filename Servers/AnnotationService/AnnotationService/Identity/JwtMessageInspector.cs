@@ -51,12 +51,58 @@ namespace Annotation.Identity
             // Cache volume name at initialization (read once, use many times)
             _volumeName = ConfigurationManager.AppSettings["VolumeName"] ?? ConfigurationManager.AppSettings["DatabaseName"] ?? "Unknown";
 
+            // RoleAuthorizationManager builds its inspector with this constructor and runs before the endpoint's
+            // inspector, so this is the check that counts: an expired token must be refused (and reported as an expired
+            // sign-in), not accepted.
+            _validateLifetime = true;
+            _validateIssuerSigningKey = true;
+
             // Set up automatic retrieval of signing keys from Identity Server's discovery endpoint
             _discoveryAddress = $"{_authority.TrimEnd('/')}/.well-known/openid-configuration";
             _configurationManager = new ConfigurationManager<OpenIdConnectConfiguration>(
                 _discoveryAddress,
                 new OpenIdConnectConfigurationRetriever(),
                 new HttpDocumentRetriever());
+        }
+
+        /// <summary>
+        /// Incoming message property set when the request carried a token that had expired. RoleAuthorizationManager
+        /// then refuses the call with <see cref="SignInExpiredFault"/> instead of letting it run without a user.
+        /// </summary>
+        public const string SignInExpiredProperty = "Viking.SignInExpired";
+
+        /// <summary>Fault code of <see cref="SignInExpiredFault"/>, for clients that want to prompt for sign-in.</summary>
+        public const string SignInExpiredCode = "SignInExpired";
+
+        /// <summary>True when this inspector refuses expired tokens. Public for tests.</summary>
+        public bool ValidatesLifetime => _validateLifetime;
+
+        /// <summary>
+        /// The fault returned when a request's token has expired (or could not be refreshed because Identity revoked the
+        /// sign-in): it tells the user to sign in again rather than reporting access denied.
+        /// </summary>
+        public static FaultException SignInExpiredFault() =>
+            new(new FaultReason("Your Viking sign-in has expired. Sign in again."), new FaultCode(SignInExpiredCode));
+
+        /// <summary>Outcome of checking one token.</summary>
+        public enum TokenCheck { Valid, Expired }
+
+        /// <summary>
+        /// Validates <paramref name="token"/>: <see cref="TokenCheck.Expired"/> when its lifetime has passed. Any other
+        /// failure throws, for the caller to log. Public for tests.
+        /// </summary>
+        public static TokenCheck Check(string token, TokenValidationParameters parameters, out ClaimsPrincipal principal)
+        {
+            try
+            {
+                principal = new JwtSecurityTokenHandler().ValidateToken(token, parameters, out _);
+                return TokenCheck.Valid;
+            }
+            catch (MicrosoftSecurityTokenExpiredException)
+            {
+                principal = null;
+                return TokenCheck.Expired;
+            }
         }
 
         public JwtMessageInspector(string Authority,
@@ -342,35 +388,12 @@ namespace Annotation.Identity
                     ClockSkew = TimeSpan.FromMinutes(5)
                 };
 
-                JwtSecurityTokenHandler tokenHandler = new();
-
-                // Validate the token
-                var principal = tokenHandler.ValidateToken(token, tokenValidationParameters, out MicrosoftSecurityToken validatedToken);
-
-                if (validatedToken != null)
-                {
-                    // Additional validation if needed
-                    if (validatedToken is JwtSecurityToken jwtToken)
-                    {
-                        // You can add additional validation here
-                        // For example, check specific claims, roles, etc.
-
-                        // Example: Check if token has required role
-                        var roleClaim = principal.FindFirst("role") ?? principal.FindFirst("http://schemas.microsoft.com/ws/2008/06/identity/claims/role");
-                        if (roleClaim is null)
-                        {
-                            // Log warning or handle as needed
-                            System.Diagnostics.Debug.WriteLine("Token does not contain role claim");
-                        }
-                    }
-
+                if (Check(token, tokenValidationParameters, out ClaimsPrincipal principal) == TokenCheck.Valid)
                     return principal;
-                }
-            }
-            catch (MicrosoftSecurityTokenExpiredException)
-            {
-                // Routine: clients refresh their token. Not worth an event log entry.
-                System.Diagnostics.Debug.WriteLine("JWT token has expired");
+
+                // Routine: clients refresh their token. Not worth an event log entry; the caller is told to sign in again.
+                if (OperationContext.Current != null)
+                    OperationContext.Current.IncomingMessageProperties[SignInExpiredProperty] = true;
             }
             catch (MicrosoftSecurityTokenInvalidAudienceException ex)
             {

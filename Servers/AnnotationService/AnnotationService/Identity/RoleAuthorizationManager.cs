@@ -38,6 +38,12 @@ namespace Annotation.Identity
                     principal = operationContext.IncomingMessageProperties["Principal"] as IPrincipal;
                     System.Diagnostics.Debug.WriteLine($"RoleAuthorizationManager: JWT extraction successful, principal retrieved.");
                 }
+                else if (operationContext.IncomingMessageProperties.ContainsKey(JwtMessageInspector.SignInExpiredProperty))
+                {
+                    // An expired sign-in is refused outright (q001375), so the client can ask the user to sign in again
+                    // instead of reading anonymously and failing every save with "access denied".
+                    throw JwtMessageInspector.SignInExpiredFault();
+                }
                 else
                 {
                     // Fallback: Create a temporary principal if JWT extraction failed
