@@ -58,6 +58,13 @@ namespace TestIdentityModel
             Stores(options).Clients.FindClientByIdAsync(clientId);
 
         [Fact]
+        public async Task RolesScope_IsAnIdentityResourceCarryingTheRoleClaim()
+        {
+            var roles = Assert.Single(await Stores(Options()).Resources.FindIdentityResourcesByScopeNameAsync(new[] { "roles" }));
+            Assert.Equal(new[] { IdentityModel.JwtClaimTypes.Role }, roles.UserClaims);
+        }
+
+        [Fact]
         public async Task Gallery_IsServedOnlyWithItsSecret()
         {
             Assert.NotNull(await Find(VikingOAuthClients.GalleryTem, Options()));
@@ -97,7 +104,7 @@ namespace TestIdentityModel
         }
 
         [Fact]
-        public async Task ReviewKit_IsCodeFlowWithPkceAndSecret_OpenIdProfileAndPermissionsApi()
+        public async Task ReviewKit_IsCodeFlowWithPkceAndSecret_OpenIdProfileRolesAndPermissionsApi()
         {
             var client = await Find(VikingOAuthClients.ReviewKit, Options());
             Assert.Equal(new[] { GrantType.AuthorizationCode }, client.AllowedGrantTypes);
@@ -105,8 +112,9 @@ namespace TestIdentityModel
             Assert.True(client.RequireClientSecret);
             Assert.Single(client.ClientSecrets);
             Assert.False(client.AllowOfflineAccess);
-            // Viking.Annotation lets the site call GET /webapi/Permissions with the signed-in user's token.
-            Assert.Equal(new[] { IdentityApiResources.PermissionsApiResourceName, "openid", "profile" },
+            // Viking.Annotation lets the site call GET /webapi/Permissions with the signed-in user's token; "roles"
+            // carries the Review role the site requires.
+            Assert.Equal(new[] { IdentityApiResources.PermissionsApiResourceName, "openid", "profile", "roles" },
                 client.AllowedScopes.OrderBy(s => s, StringComparer.Ordinal));
         }
 

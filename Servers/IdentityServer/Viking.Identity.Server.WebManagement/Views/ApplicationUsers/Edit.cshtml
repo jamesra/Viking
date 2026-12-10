@@ -111,6 +111,15 @@
                 <input asp-for="AccessFailedCount" class="form-control" />
                 <span asp-validation-for="AccessFailedCount" class="text-danger"></span>
             </div>
+            <div class="form-group">
+                <div class="checkbox">
+                    <label>
+                        <input type="checkbox" name="isReviewer" value="true" @(ViewBag.IsReviewer as bool? == true ? "checked" : "") />
+                        <input type="hidden" name="isReviewer" value="false" />
+                        Review role (may sign in to the review site)
+                    </label>
+                </div>
+            </div>
             }
             <div class="form-group">
                 <input type="submit" value="Save" class="btn btn-default" />

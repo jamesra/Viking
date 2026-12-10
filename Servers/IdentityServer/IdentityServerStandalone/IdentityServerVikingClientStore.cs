@@ -200,11 +200,12 @@ namespace Viking.Identity
                     PostLogoutRedirectUris = _options.ReviewKitPostLogoutRedirectUris ?? Array.Empty<string>(),
                     // Sign-in plus the Permissions API (Viking.Annotation), so the site can read the user's own
                     // volume rights (GET /webapi/Permissions) with the user's token, as the galleries do. Not
-                    // review.api: the agents hold that.
+                    // review.api: the agents hold that. "roles" carries the Reviewer role the site requires.
                     AllowedScopes = new List<string>
                     {
                         IdentityServerConstants.StandardScopes.OpenId,
-                        IdentityServerConstants.StandardScopes.Profile
+                        IdentityServerConstants.StandardScopes.Profile,
+                        IdentityServerCustomResourceStore.RolesScope
                     }.Concat(IdentityServerCustomResourceStore.StandardScopes.Select(s => s.Name)).ToList(),
                     AccessTokenType = AccessTokenType.Reference
                 };

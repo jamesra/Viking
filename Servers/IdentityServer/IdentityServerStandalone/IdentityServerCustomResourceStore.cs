@@ -66,8 +66,13 @@ namespace Viking.Identity
             new IdentityResources.Address(),
             new IdentityResources.Email(),
             new IdentityResources.Phone(),
-            new IdentityResources.Profile()
+            new IdentityResources.Profile(),
+            // The user's ASP.NET roles as "role" claims; requested only by the review site, which admits Reviewers.
+            new IdentityResource(RolesScope, "Your roles", new[] { JwtClaimTypes.Role })
         };
+
+        /// <summary>Identity scope carrying the user's roles (<see cref="Special.Roles"/>).</summary>
+        public const string RolesScope = "roles";
 
 
         public IdentityServerCustomResourceStore(

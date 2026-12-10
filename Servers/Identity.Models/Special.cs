@@ -21,6 +21,13 @@ namespace Viking.Identity.Models
         {
             public const string Admin = "Administrator";
             public const string AdminId = "cdf2b676-7edc-4d96-9ebb-8d1968734482";
+
+            /// <summary>
+            /// May sign in to the review site (James, review q001382). The role was made on the management site's
+            /// Roles page, so it is found by name. Sent to the review-kit client as a <c>role</c> claim through the
+            /// <c>roles</c> identity scope; Administrators do not get it implicitly.
+            /// </summary>
+            public const string Reviewer = "Review";
             // Note: AdminPasswordHash, SecurityStamp, and ConcurrencyStamp removed - 
             // admin user is created dynamically on first login, not seeded statically
         }
