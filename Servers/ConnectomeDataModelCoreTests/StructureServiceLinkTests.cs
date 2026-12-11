@@ -888,7 +888,7 @@ namespace ConnectomeDataModelCoreTests
                     table.Columns.Add("ID", typeof(long));
                     table.Columns.Add("Name", typeof(string));
                     foreach (var id in command.Parameters.Cast<DbParameter>().Select(p => Convert.ToInt64(p.Value)).Distinct())
-                        table.Rows.Add(id, $"Type{id}".PadRight(128)); // nchar(128), padded as SQL Server returns it
+                        table.Rows.Add(id, $"Type{id}".PadRight(128)); // padded, as databases before DBVersion 111 (nchar(128)) return it
                     return ValueTask.FromResult(InterceptionResult<DbDataReader>.SuppressWithResult(table.CreateDataReader()));
                 }
 

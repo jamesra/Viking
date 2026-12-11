@@ -11145,5 +11145,89 @@ END
 		      N'SplitStructure: the new structure''s Notes record the split' ,getDate(),User_ID())
 	 COMMIT TRANSACTION onehundredten
 	end
+
+	if(not(exists(select (1) from DBVersion where DBVersionID = 111)))
+	begin
+     print N'StructureType Name, MarkupType and Code are nvarchar, without padding'
+	 BEGIN TRANSACTION onehundredeleven
+
+		--nchar pads every value with spaces to the full width, and every reader (OData, Export, gRPC, the WCF client)
+		--got the padding. The lengths stay the same. Converting keeps the spaces, so the update trims them; the
+		--LastModified trigger then marks each type changed, so clients that sync types fetch the trimmed names.
+		--A column with a default cannot change type, so the defaults are saved, dropped, and put back afterwards with
+		--their own names and definitions (the script gives Code and MarkupType one; a hand fix may have named them
+		--differently).
+		CREATE TABLE #StructureTypeDefaults111 (ColumnName sysname NOT NULL, DefaultName sysname NOT NULL, Definition nvarchar(max) NOT NULL)
+		INSERT INTO #StructureTypeDefaults111 (ColumnName, DefaultName, Definition)
+			SELECT c.name, dc.name, dc.definition
+			FROM sys.default_constraints dc
+			JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+			WHERE dc.parent_object_id = OBJECT_ID(N'dbo.StructureType') AND c.name IN (N'Name', N'MarkupType', N'Code')
+
+		EXEC('DECLARE @Sql nvarchar(max) = N''''
+			SELECT @Sql = @Sql + N''ALTER TABLE [dbo].[StructureType] DROP CONSTRAINT '' + QUOTENAME(DefaultName) + N'';''
+				FROM #StructureTypeDefaults111
+			EXEC sp_executesql @Sql')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+		EXEC('ALTER TABLE [dbo].[StructureType] ALTER COLUMN [Name] nvarchar(128) NOT NULL')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+		EXEC('ALTER TABLE [dbo].[StructureType] ALTER COLUMN [MarkupType] nvarchar(16) NOT NULL')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+		EXEC('ALTER TABLE [dbo].[StructureType] ALTER COLUMN [Code] nvarchar(16) NOT NULL')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+		EXEC('DECLARE @Sql nvarchar(max) = N''''
+			SELECT @Sql = @Sql + N''ALTER TABLE [dbo].[StructureType] ADD CONSTRAINT '' + QUOTENAME(DefaultName)
+				+ N'' DEFAULT '' + Definition + N'' FOR '' + QUOTENAME(ColumnName) + N'';''
+				FROM #StructureTypeDefaults111
+			EXEC sp_executesql @Sql')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+		DROP TABLE #StructureTypeDefaults111
+
+		--DATALENGTH counts trailing spaces where = does not, so only padded rows are updated.
+		EXEC('UPDATE [dbo].[StructureType] SET Name = RTRIM(Name), MarkupType = RTRIM(MarkupType), Code = RTRIM(Code)
+			WHERE DATALENGTH(Name) <> DATALENGTH(RTRIM(Name))
+			   OR DATALENGTH(MarkupType) <> DATALENGTH(RTRIM(MarkupType))
+			   OR DATALENGTH(Code) <> DATALENGTH(RTRIM(Code))')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	INSERT INTO DBVersion values (111,
+		      N'StructureType Name, MarkupType and Code are nvarchar, without padding' ,getDate(),User_ID())
+	 COMMIT TRANSACTION onehundredeleven
+	end
 		   
 COMMIT TRANSACTION main

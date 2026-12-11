@@ -296,7 +296,6 @@ namespace Viking.DataModel.Annotation
 
                 entity.Property(e => e.Code)
                     .HasDefaultValueSql("(N'No Code')")
-                    .IsFixedLength(true)
                     .HasComment("Code used to identify these items in the UI");
 
                 entity.Property(e => e.Color).HasDefaultValueSql("(0xFFFFFF)");
@@ -313,10 +312,7 @@ namespace Viking.DataModel.Annotation
 
                 entity.Property(e => e.MarkupType)
                     .HasDefaultValueSql("(N'Point')")
-                    .IsFixedLength(true)
                     .HasComment("Point,Line,Poly");
-
-                entity.Property(e => e.Name).IsFixedLength(true);
 
                 entity.Property(e => e.Tags).HasComment("Strings seperated by semicolins");
 
