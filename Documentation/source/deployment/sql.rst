@@ -39,11 +39,23 @@ from ``CreateUpdateDatabase.sql`` with seed rows before each run (``Reset-Annota
 New volume databases
 ====================
 
-``CreateUpdateDatabase.sql`` needs the volume's scale when it creates a database: sqlcmd variables ``XY_SCALE_NM``
-(nm per mosaic pixel) and ``Z_SCALE_NM`` (section thickness in nm), for RC1 ``-v XY_SCALE_NM=2.176 Z_SCALE_NM=70``
-(in SSMS: Query > SQLCMD Mode and ``:setvar``). They become ``dbo.XYScale()`` and ``dbo.ZScale()``, which every area,
-volume and 3D distance uses, so there is no default; without them the script stops before running anything. Upgrading
-a database that already has the functions needs neither.
+``CreateUpdateDatabase.sql`` is run unedited; it takes everything as sqlcmd variables (in SSMS: Query > SQLCMD Mode and
+``:setvar``). For a new volume, for example:
+
+.. code-block:: none
+
+   sqlcmd -S <server> -i CreateUpdateDatabase.sql -v DATABASE_NAME=RC3 DATABASE_DIRECTORY=C:\Databases\ XY_SCALE_NM=2.176 Z_SCALE_NM=70
+
+- ``DATABASE_NAME`` is needed on every run, upgrades included.
+- ``DATABASE_DIRECTORY`` (trailing slash; the files go in a subfolder named after the database) is needed only for a
+  new database.
+- ``XY_SCALE_NM`` (nm per mosaic pixel) and ``Z_SCALE_NM`` (section thickness in nm) become ``dbo.XYScale()`` and
+  ``dbo.ZScale()``, which every area, volume and 3D distance uses, so there is no default. A database that already has
+  the functions needs neither.
+- A server without the ``security`` and ``Matlab`` logins also needs ``SECURITY_LOGIN_PASSWORD`` and
+  ``MATLAB_LOGIN_PASSWORD``.
+
+A missing variable stops the script before it runs anything.
 
 Backups
 =======

@@ -12,12 +12,15 @@ tracks the history of each change; that needs Enterprise or Developer edition, o
 Create the database
 -------------------
 
-Run `CreateUpdateDatabase.sql`_. Its header lists what to set first:
+Run `CreateUpdateDatabase.sql`_ unedited with sqlcmd variables (its header lists them):
 
-- the database name (the template name ``John``) and the data directory;
-- the volume's scale, as sqlcmd variables ``XY_SCALE_NM`` (nm per mosaic pixel) and ``Z_SCALE_NM`` (section
-  thickness in nm), for RC1 ``-v XY_SCALE_NM=2.176 Z_SCALE_NM=70``. Without them the script stops before creating
-  anything. See :doc:`../../deployment/sql` (New volume databases).
+- ``DATABASE_NAME``, the database to create or upgrade, and for a new database ``DATABASE_DIRECTORY``, the data
+  folder with a trailing slash;
+- the volume's scale, ``XY_SCALE_NM`` (nm per mosaic pixel) and ``Z_SCALE_NM`` (section thickness in nm), for RC1
+  ``XY_SCALE_NM=2.176 Z_SCALE_NM=70``.
+
+A missing variable stops the script before it changes anything. See :doc:`../../deployment/sql` (New volume
+databases).
 
 The same script upgrades an existing database; rerun it after pulling a new version.
 

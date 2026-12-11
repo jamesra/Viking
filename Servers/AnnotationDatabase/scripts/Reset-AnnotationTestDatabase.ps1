@@ -67,10 +67,12 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Write-Host "Building AnnotationTest from $createUpdate ..."
-$script = (Get-Content -Raw $createUpdate).Replace("John", "AnnotationTest").Replace('C:\Databases\', "/var/opt/mssql/data/")
-# The script's sqlcmd variables have no defaults. A new database needs its scale; the test database uses RC1's (2.176 nm
-# per pixel, 70 nm sections). The two login passwords are fresh random ones each run (nothing logs in with them).
-$scriptVars = @("-v", "XY_SCALE_NM=2.176", "Z_SCALE_NM=70",
+$script = Get-Content -Raw $createUpdate
+# The script's sqlcmd variables have no defaults. A new database needs its name, folder and scale; the test database uses
+# RC1's scale (2.176 nm per pixel, 70 nm sections). The two login passwords are fresh random ones each run (nothing logs
+# in with them).
+$scriptVars = @("-v", "DATABASE_NAME=AnnotationTest", "DATABASE_DIRECTORY=/var/opt/mssql/data/",
+                "XY_SCALE_NM=2.176", "Z_SCALE_NM=70",
                 "SECURITY_LOGIN_PASSWORD=$([guid]::NewGuid().ToString('N'))Aa1!",
                 "MATLAB_LOGIN_PASSWORD=$([guid]::NewGuid().ToString('N'))Aa1!")
 # No -b: the script runs on past the CREATE LOGIN failures; the DBVersion check below decides whether it worked.

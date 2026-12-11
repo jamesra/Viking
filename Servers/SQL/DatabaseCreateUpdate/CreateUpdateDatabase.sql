@@ -1,21 +1,31 @@
-/**** You need to replace the following templates to use this script ****/
-/**** John = Name of the database  */
-/**** {DATABASE_DIRECTORY} = Directory Datbase lives in if it needs to be created, with the trailing slash i.e. C:\Databases\
-*/
-/**** A NEW database also needs the volume's scale, which every area, volume and 3D distance uses. Set both before running:
-****   $(XY_SCALE_NM) = nm per mosaic pixel            (RC1: 2.176)
-****   $(Z_SCALE_NM)  = section thickness in nm         (RC1: 70)
-**** In SSMS: Query > SQLCMD Mode, then put these two lines at the very top of this script:
-****   :setvar XY_SCALE_NM 2.176
-****   :setvar Z_SCALE_NM 70
-**** From the command line: sqlcmd ... -v XY_SCALE_NM=2.176 Z_SCALE_NM=70
-**** Without them the script stops before doing anything. Upgrading an existing database needs neither.
+/**** The script is run unedited; everything it needs is a sqlcmd variable (sqlcmd -v NAME=value, or in SSMS
+**** Query > SQLCMD Mode with :setvar NAME value at the very top). Every run needs:
+****   $(DATABASE_NAME)      = name of the database to create or upgrade (e.g. RC3)
+**** A NEW database also needs:
+****   $(DATABASE_DIRECTORY) = folder for its files, with the trailing slash (e.g. C:\Databases\); the files go in
+****                           a subfolder named after the database
+****   $(XY_SCALE_NM)        = nm per mosaic pixel            (RC1: 2.176)
+****   $(Z_SCALE_NM)         = section thickness in nm         (RC1: 70)
+**** The scale is used by every area, volume and 3D distance. A server without the security and Matlab logins also
+**** needs SECURITY_LOGIN_PASSWORD and MATLAB_LOGIN_PASSWORD (see below).
+**** Example: sqlcmd -S <server> -i CreateUpdateDatabase.sql -v DATABASE_NAME=RC3 DATABASE_DIRECTORY=C:\Databases\
+****          XY_SCALE_NM=2.176 Z_SCALE_NM=70
+**** A missing variable stops the script before it does anything.
 */
 DECLARE @DATABASE_NAME VARCHAR(100)
-SET @DATABASE_NAME = 'John'
+SET @DATABASE_NAME = '$(DATABASE_NAME)'
 DECLARE @DATABASE_DIRECTORY VARCHAR(100)
-SET @DATABASE_DIRECTORY = 'C:\Databases\'
+SET @DATABASE_DIRECTORY = N'$(DATABASE_DIRECTORY)'
 DECLARE @QUERY VARCHAR(8000)
+
+/* An unset sqlcmd variable stays as its reference text, so it shows up as a name starting with a dollar sign and a bracket. SET NOEXEC ON then
+   skips every later batch. The folder is needed only when the database doesn't exist yet. */
+IF LEFT(@DATABASE_NAME, 2) = N'$' + N'('
+	OR (DB_ID(@DATABASE_NAME) IS NULL AND LEFT(@DATABASE_DIRECTORY, 2) = N'$' + N'(')
+BEGIN
+	RAISERROR(N'Set the sqlcmd variable DATABASE_NAME, and DATABASE_DIRECTORY for a new database (sqlcmd -v, or :setvar in SQLCMD mode). Nothing was run.', 16, 1)
+	SET NOEXEC ON
+END
 
 /* A new database needs the volume's scale: sqlcmd variables XY_SCALE_NM (nm per mosaic pixel, e.g. 2.176 for RC1) and
    Z_SCALE_NM (section thickness in nm, e.g. 70 for RC1), given with sqlcmd -v or :setvar in SSMS SQLCMD mode. DBVersion
@@ -25,7 +35,7 @@ DECLARE @QUERY VARCHAR(8000)
    every later batch. */
 DECLARE @NeedsScale bit = 1
 IF OBJECT_ID(QUOTENAME(@DATABASE_NAME) + N'.dbo.DBVersion', N'U') IS NOT NULL
-	EXEC sp_executesql N'IF EXISTS (SELECT 1 FROM [John].dbo.DBVersion WHERE DBVersionID = 39) SET @n = 0',
+	EXEC sp_executesql N'IF EXISTS (SELECT 1 FROM [$(DATABASE_NAME)].dbo.DBVersion WHERE DBVersionID = 39) SET @n = 0',
 		N'@n bit OUTPUT', @n = @NeedsScale OUTPUT
 IF @NeedsScale = 1 AND NOT (ISNULL(TRY_CONVERT(float, N'$(XY_SCALE_NM)'), 0) > 0 AND ISNULL(TRY_CONVERT(float, N'$(Z_SCALE_NM)'), 0) > 0)
 BEGIN
@@ -92,47 +102,47 @@ BEGIN
 
 	EXEC master.dbo.xp_create_subdir @Path
 	
-	/****** Object:  Database [John]    Script Date: 06/14/2011 13:13:50 ******/
-	CREATE DATABASE [John] ON  PRIMARY 
-		( NAME = N'John', FILENAME = N'C:\Databases\John\John.mdf' , SIZE = 4096KB , MAXSIZE = UNLIMITED, FILEGROWTH = 1024KB )
+	/****** Object:  Database [$(DATABASE_NAME)]    Script Date: 06/14/2011 13:13:50 ******/
+	CREATE DATABASE [$(DATABASE_NAME)] ON  PRIMARY 
+		( NAME = N'$(DATABASE_NAME)', FILENAME = N'$(DATABASE_DIRECTORY)$(DATABASE_NAME)\$(DATABASE_NAME).mdf' , SIZE = 4096KB , MAXSIZE = UNLIMITED, FILEGROWTH = 1024KB )
 		 LOG ON 
-		( NAME = N'John_log', FILENAME = N'C:\Databases\John\John_log.ldf' , SIZE = 4096KB , MAXSIZE = 2048GB , FILEGROWTH = 10%)
+		( NAME = N'$(DATABASE_NAME)_log', FILENAME = N'$(DATABASE_DIRECTORY)$(DATABASE_NAME)\$(DATABASE_NAME)_log.ldf' , SIZE = 4096KB , MAXSIZE = 2048GB , FILEGROWTH = 10%)
 		
-	ALTER DATABASE [John] SET COMPATIBILITY_LEVEL = 100
+	ALTER DATABASE [$(DATABASE_NAME)] SET COMPATIBILITY_LEVEL = 100
 	
 	IF (1 = FULLTEXTSERVICEPROPERTY('IsFullTextInstalled'))
 	begin
-		EXEC [John].[dbo].[sp_fulltext_database] @action = 'enable'
+		EXEC [$(DATABASE_NAME)].[dbo].[sp_fulltext_database] @action = 'enable'
 	end
 	
-	ALTER DATABASE [John] SET ANSI_NULL_DEFAULT OFF
-	ALTER DATABASE [John] SET ANSI_NULLS OFF
-	ALTER DATABASE [John] SET ANSI_PADDING ON
-	ALTER DATABASE [John] SET ANSI_WARNINGS OFF
-	ALTER DATABASE [John] SET ARITHABORT OFF
-	ALTER DATABASE [John] SET AUTO_CLOSE OFF
-	ALTER DATABASE [John] SET AUTO_CREATE_STATISTICS ON
-	ALTER DATABASE [John] SET AUTO_SHRINK OFF
-	ALTER DATABASE [John] SET AUTO_UPDATE_STATISTICS ON
-	ALTER DATABASE [John] SET CURSOR_CLOSE_ON_COMMIT OFF
-	ALTER DATABASE [John] SET CURSOR_DEFAULT  GLOBAL
-	ALTER DATABASE [John] SET CONCAT_NULL_YIELDS_NULL OFF
-	ALTER DATABASE [John] SET NUMERIC_ROUNDABORT OFF
-	ALTER DATABASE [John] SET QUOTED_IDENTIFIER OFF
-	ALTER DATABASE [John] SET RECURSIVE_TRIGGERS OFF
-	ALTER DATABASE [John] SET  DISABLE_BROKER
-	ALTER DATABASE [John] SET AUTO_UPDATE_STATISTICS_ASYNC OFF
-	ALTER DATABASE [John] SET DATE_CORRELATION_OPTIMIZATION OFF
-	ALTER DATABASE [John] SET TRUSTWORTHY OFF
-	ALTER DATABASE [John] SET ALLOW_SNAPSHOT_ISOLATION OFF
-	ALTER DATABASE [John] SET PARAMETERIZATION SIMPLE
-	ALTER DATABASE [John] SET READ_COMMITTED_SNAPSHOT OFF
-	ALTER DATABASE [John] SET HONOR_BROKER_PRIORITY OFF
-	ALTER DATABASE [John] SET  READ_WRITE
-	ALTER DATABASE [John] SET RECOVERY SIMPLE
-	ALTER DATABASE [John] SET  MULTI_USER
-	ALTER DATABASE [John] SET PAGE_VERIFY CHECKSUM
-	ALTER DATABASE [John] SET DB_CHAINING OFF
+	ALTER DATABASE [$(DATABASE_NAME)] SET ANSI_NULL_DEFAULT OFF
+	ALTER DATABASE [$(DATABASE_NAME)] SET ANSI_NULLS OFF
+	ALTER DATABASE [$(DATABASE_NAME)] SET ANSI_PADDING ON
+	ALTER DATABASE [$(DATABASE_NAME)] SET ANSI_WARNINGS OFF
+	ALTER DATABASE [$(DATABASE_NAME)] SET ARITHABORT OFF
+	ALTER DATABASE [$(DATABASE_NAME)] SET AUTO_CLOSE OFF
+	ALTER DATABASE [$(DATABASE_NAME)] SET AUTO_CREATE_STATISTICS ON
+	ALTER DATABASE [$(DATABASE_NAME)] SET AUTO_SHRINK OFF
+	ALTER DATABASE [$(DATABASE_NAME)] SET AUTO_UPDATE_STATISTICS ON
+	ALTER DATABASE [$(DATABASE_NAME)] SET CURSOR_CLOSE_ON_COMMIT OFF
+	ALTER DATABASE [$(DATABASE_NAME)] SET CURSOR_DEFAULT  GLOBAL
+	ALTER DATABASE [$(DATABASE_NAME)] SET CONCAT_NULL_YIELDS_NULL OFF
+	ALTER DATABASE [$(DATABASE_NAME)] SET NUMERIC_ROUNDABORT OFF
+	ALTER DATABASE [$(DATABASE_NAME)] SET QUOTED_IDENTIFIER OFF
+	ALTER DATABASE [$(DATABASE_NAME)] SET RECURSIVE_TRIGGERS OFF
+	ALTER DATABASE [$(DATABASE_NAME)] SET  DISABLE_BROKER
+	ALTER DATABASE [$(DATABASE_NAME)] SET AUTO_UPDATE_STATISTICS_ASYNC OFF
+	ALTER DATABASE [$(DATABASE_NAME)] SET DATE_CORRELATION_OPTIMIZATION OFF
+	ALTER DATABASE [$(DATABASE_NAME)] SET TRUSTWORTHY OFF
+	ALTER DATABASE [$(DATABASE_NAME)] SET ALLOW_SNAPSHOT_ISOLATION OFF
+	ALTER DATABASE [$(DATABASE_NAME)] SET PARAMETERIZATION SIMPLE
+	ALTER DATABASE [$(DATABASE_NAME)] SET READ_COMMITTED_SNAPSHOT OFF
+	ALTER DATABASE [$(DATABASE_NAME)] SET HONOR_BROKER_PRIORITY OFF
+	ALTER DATABASE [$(DATABASE_NAME)] SET  READ_WRITE
+	ALTER DATABASE [$(DATABASE_NAME)] SET RECOVERY SIMPLE
+	ALTER DATABASE [$(DATABASE_NAME)] SET  MULTI_USER
+	ALTER DATABASE [$(DATABASE_NAME)] SET PAGE_VERIFY CHECKSUM
+	ALTER DATABASE [$(DATABASE_NAME)] SET DB_CHAINING OFF
 	
 	print N'Created Database...' 
 	INSERT INTO #UpdateVars Values (DB_ID(N'CreateTables'));
@@ -140,10 +150,10 @@ END
 
 GO 
 
-USE [John]
+USE [$(DATABASE_NAME)]
 GO
 
-ALTER DATABASE [John] SET COMPATIBILITY_LEVEL = 150; --Ensure we are using a recent DB version, needs to be at least 130 for STRING_SPLIT to be available
+ALTER DATABASE [$(DATABASE_NAME)] SET COMPATIBILITY_LEVEL = 150; --Ensure we are using a recent DB version, needs to be at least 130 for STRING_SPLIT to be available
 GO
 --------------------------------------------
 --- CREATE MEM OPTIMIZED FILEGROUP AND FILES
@@ -165,7 +175,7 @@ DECLARE @DB_MEM_FILEGROUP varchar(255)
 DECLARE @DATABASE_NAME varchar(255)
 SELECT @DATABASE_NAME = UV.Value from #UpdateVariables UV where UV.Name = 'DatabaseName' 
 DECLARE @DB_DIRECTORY varchar(255)
-SELECT @DB_DIRECTORY = 'C:\Databases\' --UV.Value from #UpdateVariables UV where UV.Name = 'DatabasePath'
+SELECT @DB_DIRECTORY = N'$(DATABASE_DIRECTORY)' --UV.Value from #UpdateVariables UV where UV.Name = 'DatabasePath'
 SET @DB_MEM_FILEGROUP = @DATABASE_NAME + '_MemOptimizedData'
 if not exists (select * from sys.database_files where type = 2 and data_space_id = (select data_space_id from sys.filegroups where name='MemOptimizedData'))
 BEGIN
@@ -1192,15 +1202,15 @@ END
 */  
 GO
 
-Use [John]
+Use [$(DATABASE_NAME)]
 GO
   
 DECLARE @compat_level int
-SET @compat_level = (SELECT compatibility_level FROM sys.databases WHERE name = 'John')
+SET @compat_level = (SELECT compatibility_level FROM sys.databases WHERE name = '$(DATABASE_NAME)')
 IF(@compat_level < 120)
 BEGIN
 	print N'Setting the database compatability level to SQL 2014'
-	ALTER DATABASE [John] SET COMPATIBILITY_LEVEL = 120  
+	ALTER DATABASE [$(DATABASE_NAME)] SET COMPATIBILITY_LEVEL = 120  
 END
 GO
 
@@ -2615,7 +2625,7 @@ end
  					Select * from LocationLink
 						 WHERE (A in 
 						(SELECT L.ID
-						  FROM [John].[dbo].[Location] L
+						  FROM [$(DATABASE_NAME)].[dbo].[Location] L
 						  INNER JOIN 
 						   (SELECT ID, TYPEID
 							FROM Structure
@@ -2624,7 +2634,7 @@ end
 						  OR
 						  (B in 
 						(SELECT L.ID
-						  FROM [John].[dbo].[Location] L
+						  FROM [$(DATABASE_NAME)].[dbo].[Location] L
 						  INNER JOIN 
 						   (SELECT ID, TYPEID
 							FROM Structure
@@ -8174,8 +8184,8 @@ BEGIN TRANSACTION main
 
 	EXEC('
 	-- Enable Query Store on your database
-	ALTER DATABASE John SET QUERY_STORE = ON;
-	ALTER DATABASE John SET QUERY_STORE (
+	ALTER DATABASE [$(DATABASE_NAME)] SET QUERY_STORE = ON;
+	ALTER DATABASE [$(DATABASE_NAME)] SET QUERY_STORE (
 		OPERATION_MODE = READ_WRITE,
 		CLEANUP_POLICY = (STALE_QUERY_THRESHOLD_DAYS = 30),
 		DATA_FLUSH_INTERVAL_SECONDS = 3000,
