@@ -157,43 +157,33 @@ namespace WebAnnotation.UI.AutoPolygonize.OverlapResolution
 
             bool[] coreA = cores.CoreA;
             bool[] coreB = cores.CoreB;
-            sbyte[] labels;
-            float[] d;
-            bool thin = rasters.IsThin;
-            if (thin)
-            {
-                // About two thirds of real overlaps are thinner than 8 px (prototype, 2026-12-10): I is split by the nearer
-                // core without a server call, and nothing outside I changes hands.
-                labels = OverlapLogitAssignment.SplitByNearerCore(lattice, rasters.InA, rasters.InB, coreA, coreB);
-                d = new float[lattice.Count];
-            }
-            else
-            {
-                IReadOnlyList<Polygon> polygonsA = OverlapPromptErosion.Trace(lattice, coreA);
-                IReadOnlyList<Polygon> polygonsB = OverlapPromptErosion.Trace(lattice, coreB);
-                if (polygonsA.Count == 0 || polygonsB.Count == 0)
-                    return PartResult.Failed("a prompt could not be traced");
+            // Every overlap, however thin, goes to the server; without an answer the trim stands (James, 2026-12-10: "The
+            // plan was always to use the segmentation server. If the segmentation server was not available we should use
+            // the existing behavior that is in production.").
+            IReadOnlyList<Polygon> polygonsA = OverlapPromptErosion.Trace(lattice, coreA);
+            IReadOnlyList<Polygon> polygonsB = OverlapPromptErosion.Trace(lattice, coreB);
+            if (polygonsA.Count == 0 || polygonsB.Count == 0)
+                return PartResult.Failed("a prompt could not be traced");
 
-                IReadOnlyList<TileCell> TilesFor(int ds) => OverlapCrop.Tiles(crop, ds);
-                long[] structures = [input.StructureId, neighbour.StructureId];
-                OverlapRun runA = new(polygonsA, Interiors(lattice, coreA, polygonsA), polygonsB, TilesFor, structures, NextRequestId());
-                OverlapRun runB = new(polygonsB, Interiors(lattice, coreB, polygonsB), polygonsA, TilesFor, structures, NextRequestId());
-                OverlapRunResult[] results = await Task.WhenAll(segmenter.SegmentAsync(runA, cancellationToken), segmenter.SegmentAsync(runB, cancellationToken))
-                    .ConfigureAwait(false);
-                cancellationToken.ThrowIfCancellationRequested();
-                if (results.FirstOrDefault(r => r.Failure is not null) is OverlapRunResult failed)
-                    return PartResult.Failed(failed.Failure!);
-                if (results.Any(r => r.Downsample != downsample))
-                    return PartResult.Failed("the zoom changed while the server worked");
+            IReadOnlyList<TileCell> TilesFor(int ds) => OverlapCrop.Tiles(crop, ds);
+            long[] structures = [input.StructureId, neighbour.StructureId];
+            OverlapRun runA = new(polygonsA, Interiors(lattice, coreA, polygonsA), polygonsB, TilesFor, structures, NextRequestId());
+            OverlapRun runB = new(polygonsB, Interiors(lattice, coreB, polygonsB), polygonsA, TilesFor, structures, NextRequestId());
+            OverlapRunResult[] results = await Task.WhenAll(segmenter.SegmentAsync(runA, cancellationToken), segmenter.SegmentAsync(runB, cancellationToken))
+                .ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (results.FirstOrDefault(r => r.Failure is not null) is OverlapRunResult failed)
+                return PartResult.Failed(failed.Failure!);
+            if (results.Any(r => r.Downsample != downsample))
+                return PartResult.Failed("the zoom changed while the server worked");
 
-                float[] logitsA = OverlapLogitAssignment.Sample(lattice, results[0].Islands, downsample);
-                float[] logitsB = OverlapLogitAssignment.Sample(lattice, results[1].Islands, downsample);
-                d = OverlapLogitAssignment.Difference(lattice, logitsA, logitsB, input.Sigma);
-                labels = OverlapLogitAssignment.Label(lattice, rasters.InA, rasters.InB, d, coreA, coreB);
-            }
+            float[] logitsA = OverlapLogitAssignment.Sample(lattice, results[0].Islands, downsample);
+            float[] logitsB = OverlapLogitAssignment.Sample(lattice, results[1].Islands, downsample);
+            float[] d = OverlapLogitAssignment.Difference(lattice, logitsA, logitsB, input.Sigma);
+            sbyte[] labels = OverlapLogitAssignment.Label(lattice, rasters.InA, rasters.InB, d, coreA, coreB);
 
             OverlapLogitAssignment.ReassignStrays(lattice, labels, coreA, coreB, rasters.InA, rasters.InB);
-            OverlapShares? shares = OverlapLogitAssignment.Shares(lattice, labels, d, aVolume, bVolume, crop, onlyInsideOverlap: thin);
+            OverlapShares? shares = OverlapLogitAssignment.Shares(lattice, labels, d, aVolume, bVolume, crop);
             if (shares is null)
                 return PartResult.Failed("the segmentation gave one cell all of the overlap's surroundings");
 

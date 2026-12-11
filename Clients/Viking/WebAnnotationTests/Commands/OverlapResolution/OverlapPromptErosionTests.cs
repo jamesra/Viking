@@ -109,8 +109,6 @@ namespace WebAnnotationTests.Commands.OverlapResolution
             Assert.AreEqual(middle.NoOverlapRadius, middle.ContestMargin, 1e-9);
             Assert.AreEqual(6, middle.ContestMargin, 0.5);
             Assert.AreEqual(8, wide.ContestMargin, 1e-9);
-            Assert.IsTrue(thin.IsThin, "an overlap under 8 px wide is split without the server");
-            Assert.IsFalse(middle.IsThin);
         }
 
         [TestMethod]

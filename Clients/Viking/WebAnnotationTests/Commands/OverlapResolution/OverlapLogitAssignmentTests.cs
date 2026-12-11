@@ -156,28 +156,6 @@ namespace WebAnnotationTests.Commands.OverlapResolution
         }
 
         [TestMethod]
-        public void TheThinSplitChangesOnlyTheOverlap()
-        {
-            // A 6 px overlap (x 97..103) between two boxes; the split goes by nearer core, and only I changes hands.
-            Polygon a = Box(0, 0, 103, 100);
-            Polygon b = Box(97, 0, 200, 100);
-            OverlapLattice lattice = Lattice;
-            bool[] inA = lattice.Rasterize(a);
-            bool[] inB = lattice.Rasterize(b);
-            bool[] coreA = Where(lattice, c => c.X > 10 && c.X < 60 && c.Y > 0 && c.Y < 100);
-            bool[] coreB = Where(lattice, c => c.X > 140 && c.X < 190 && c.Y > 0 && c.Y < 100);
-
-            sbyte[] labels = OverlapLogitAssignment.SplitByNearerCore(lattice, inA, inB, coreA, coreB);
-            OverlapShares? shares = OverlapLogitAssignment.Shares(lattice, labels, new float[lattice.Count], a, b, Crop, onlyInsideOverlap: true);
-
-            Assert.IsNotNull(shares);
-            Assert.AreEqual(0, OverlapLogitAssignment.ChangedOutsideOverlap(shares, a, b), 1e-6, "outside I nothing moves");
-            Assert.AreEqual(0, shares.ShareA.STIntersection(shares.ShareB).STArea().Value, 1e-6);
-            double aInOverlap = shares.ShareA.STIntersection(Box(97, 0, 103, 100).ToSqlGeometry()).STArea().Value;
-            Assert.IsTrue(aInOverlap > 0 && aInOverlap < 600, $"I is divided ({aInOverlap} of 600 to A)");
-        }
-
-        [TestMethod]
         public void NothingOutsideTheCropChanges()
         {
             Polygon a = Box(-100, 0, 120, 100);

@@ -76,9 +76,6 @@ namespace WebAnnotation.UI.AutoPolygonize.OverlapResolution
         public double ContestMargin => Math.Max(OverlapPromptErosion.MinContestMarginPixels * Pixel,
             Math.Min(OverlapPromptErosion.MaxContestMarginPixels * Pixel, NoOverlapRadius));
 
-        /// <summary>True when I is thinner than <see cref="OverlapPromptErosion.ThinOverlapPixels"/> (2 r0 below it): split without the server.</summary>
-        public bool IsThin => 2 * NoOverlapRadius < OverlapPromptErosion.ThinOverlapPixels * Pixel;
-
         /// <summary>Rasterises <paramref name="aDrawn"/> and <paramref name="b"/> on <paramref name="lattice"/>.</summary>
         /// <param name="pixel">World units per grid pixel.</param>
         public static OverlapRasters Build(OverlapLattice lattice, Polygon aDrawn, Polygon b, double pixel)
@@ -132,9 +129,6 @@ namespace WebAnnotation.UI.AutoPolygonize.OverlapResolution
 
         /// <summary>The largest contest margin, grid pixels.</summary>
         public const double MaxContestMarginPixels = 8;
-
-        /// <summary>An overlap thinner than this many grid pixels is split by nearer core without asking the server.</summary>
-        public const double ThinOverlapPixels = 8;
 
         /// <summary>Extra erosion after the gate passes, as a fraction of the radius.</summary>
         public const double ExtraShrink = 0.10;

@@ -97,26 +97,6 @@ namespace WebAnnotation.UI.AutoPolygonize.OverlapResolution
         }
 
         /// <summary>
-        /// The split of a thin overlap, without the server: each sample of I goes to the nearer core (B when equally near); a
-        /// sample of one cell only stays with it.
-        /// </summary>
-        public static sbyte[] SplitByNearerCore(OverlapLattice lattice, bool[] inA, bool[] inB, bool[] coreA, bool[] coreB)
-        {
-            double[] toA = lattice.DistanceTo(coreA);
-            double[] toB = lattice.DistanceTo(coreB);
-            sbyte[] labels = new sbyte[lattice.Count];
-            for (int i = 0; i < labels.Length; i++)
-            {
-                if (inA[i] && inB[i])
-                    labels[i] = toA[i] < toB[i] ? (sbyte)1 : (sbyte)-1;
-                else if (inA[i] || inB[i])
-                    labels[i] = inA[i] ? (sbyte)1 : (sbyte)-1;
-            }
-
-            return labels;
-        }
-
-        /// <summary>
         /// World area that changes owner outside the overlap: what A's share takes from B's own area plus what B's share takes
         /// from A's. The settle gives up when this exceeds the area of I (prototype guard, 2026-12-10).
         /// </summary>
@@ -216,12 +196,10 @@ namespace WebAnnotation.UI.AutoPolygonize.OverlapResolution
 
         /// <summary>
         /// P_A, A's share of (A_drawn ∪ B) ∩ crop: the traced A side of the boundary, clipped to that union; P_B is the rest of
-        /// the union, by polygon difference, so both share one line exactly. With <paramref name="onlyInsideOverlap"/> (the thin
-        /// split) only I changes hands, exactly: P_A is A's own area plus the traced A side within I. Specks below
+        /// the union, by polygon difference, so both share one line exactly. Specks below
         /// <see cref="CellOverlapGeometry.MinRegionArea"/> are dropped from each. Null when the geometry fails or a share is empty.
         /// </summary>
-        public static OverlapShares? Shares(OverlapLattice lattice, sbyte[] labels, float[] d, Polygon aDrawn, Polygon b, Rectangle crop,
-            bool onlyInsideOverlap = false)
+        public static OverlapShares? Shares(OverlapLattice lattice, sbyte[] labels, float[] d, Polygon aDrawn, Polygon b, Rectangle crop)
         {
             try
             {
@@ -236,14 +214,6 @@ namespace WebAnnotation.UI.AutoPolygonize.OverlapResolution
 
                 if (traced is null)
                     return null;
-
-                if (onlyInsideOverlap)
-                {
-                    SqlGeometry validA = OverlapGeometry.Valid(aDrawn);
-                    SqlGeometry validB = OverlapGeometry.Valid(b);
-                    SqlGeometry overlap = validA.STIntersection(validB);
-                    traced = OverlapGeometry.Valid(validA.STDifference(validB).STUnion(traced.STIntersection(overlap)));
-                }
 
                 SqlGeometry shareA = OverlapGeometry.DropSpecks(OverlapGeometry.Valid(traced.STIntersection(inCrop)));
                 SqlGeometry shareB = OverlapGeometry.DropSpecks(OverlapGeometry.Valid(inCrop.STDifference(shareA)));
