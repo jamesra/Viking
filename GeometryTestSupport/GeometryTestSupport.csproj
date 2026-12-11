@@ -6,7 +6,7 @@
     Documentation/source/decisions/0007-production-projects-never-reference-test-projects.md.
   -->
   <PropertyGroup>
-    <TargetFrameworks>net48;net9.0</TargetFrameworks>
+    <TargetFrameworks>net48;net10.0</TargetFrameworks>
     <LangVersion>latest</LangVersion>
   </PropertyGroup>
   <ItemGroup>

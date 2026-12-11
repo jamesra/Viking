@@ -303,7 +303,8 @@ namespace GeometryTests
 
             Vector2[] counterClockwisePoints = new Vector2[clockwisePoints.Length];
             Array.Copy(clockwisePoints, counterClockwisePoints, clockwisePoints.Length);
-            counterClockwisePoints.Reverse();
+            // Array.Reverse reverses in place; on .NET 10 array.Reverse() binds to Enumerable.Reverse and returns a copy.
+            Array.Reverse(counterClockwisePoints);
 
             Assert.IsTrue(clockwisePoints[1] == counterClockwisePoints[counterClockwisePoints.Length - 2]);
 

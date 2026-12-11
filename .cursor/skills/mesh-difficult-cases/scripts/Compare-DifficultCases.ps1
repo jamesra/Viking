@@ -56,8 +56,8 @@ if (-not $BaselineRoot) { $BaselineRoot = Join-Path $repoRoot 'MorphologyMeshTes
 if (-not $OutputRoot) { $OutputRoot = Join-Path 'C:\Temp\DifficultCases' (Get-Date -Format 'yyyyMMdd-HHmmss') }
 # dotnet build -p:Platform=x64 (the configuration BajajTest is normally built with) outputs under bin\x64; prefer it so
 # the comparison does not silently run a stale AnyCPU build.
-$testbedDir = Join-Path $repoRoot "Clients\MonogameTestbed\bin\x64\$Configuration\net9.0-windows"
-if (-not (Test-Path (Join-Path $testbedDir 'MonogameTestbed.dll'))) { $testbedDir = Join-Path $repoRoot "Clients\MonogameTestbed\bin\$Configuration\net9.0-windows" }
+$testbedDir = Join-Path $repoRoot "Clients\MonogameTestbed\bin\x64\$Configuration\net10.0-windows"
+if (-not (Test-Path (Join-Path $testbedDir 'MonogameTestbed.dll'))) { $testbedDir = Join-Path $repoRoot "Clients\MonogameTestbed\bin\$Configuration\net10.0-windows" }
 $testbedDll = Join-Path $testbedDir 'MonogameTestbed.dll'
 # Cameras used when a case lists none; a case's own list replaces these.
 $defaultCameras = @(@{ preset = 'oblique' }, @{ preset = 'side' })

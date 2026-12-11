@@ -29,7 +29,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "build-monogame-testbed",
-      "program": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Debug/net9.0-windows/MonogameTestbed.dll",
+      "program": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Debug/net10.0-windows/MonogameTestbed.dll",
       "args": [
         "--mode",
         "BajajMultiTest",
@@ -42,7 +42,7 @@
         "-l",
         "--invert-z"
       ],
-      "cwd": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Debug/net9.0-windows",
+      "cwd": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Debug/net10.0-windows",
       "console": "integratedTerminal",
       "stopAtEntry": false
     },
@@ -51,7 +51,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "build-monogame-testbed-release",
-      "program": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Release/net9.0-windows/MonogameTestbed.dll",
+      "program": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Release/net10.0-windows/MonogameTestbed.dll",
       "args": [
         "--mode",
         "BajajMultiTest",
@@ -64,7 +64,7 @@
         "-l",
         "--invert-z"
       ],
-      "cwd": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Release/net9.0-windows",
+      "cwd": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Release/net10.0-windows",
       "console": "integratedTerminal",
       "stopAtEntry": false
     },
@@ -105,7 +105,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "build-monogame-testbed",
-      "program": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Debug/net9.0-windows/MonogameTestbed.dll",
+      "program": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Debug/net10.0-windows/MonogameTestbed.dll",
       "args": [
         "--mode",
         "BajajTest",
@@ -118,7 +118,7 @@
         "C:\\Temp\\BajajTestScreenshots",
         "-l"
       ],
-      "cwd": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Debug/net9.0-windows",
+      "cwd": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Debug/net10.0-windows",
       "console": "integratedTerminal",
       "stopAtEntry": false
     },
@@ -127,7 +127,7 @@
     "type": "coreclr",
     "request": "launch",
     "preLaunchTask": "build-monogame-testbed",
-    "program": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Debug/net9.0-windows/MonogameTestbed.dll",
+    "program": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Debug/net10.0-windows/MonogameTestbed.dll",
     "args": [
       "--mode",
       "BajajTest",
@@ -137,7 +137,7 @@
       "RC1", 
       "-l"
     ],
-    "cwd": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Debug/net9.0-windows",
+    "cwd": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Debug/net10.0-windows",
     "console": "integratedTerminal",
     "stopAtEntry": false
   },
@@ -146,7 +146,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "build-monogame-testbed-release",
-      "program": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Release/net9.0-windows/MonogameTestbed.dll",
+      "program": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Release/net10.0-windows/MonogameTestbed.dll",
       "args": [
         "--mode",
         "BajajTest",
@@ -156,7 +156,7 @@
         "RC1",  
         "-l"
       ],
-      "cwd": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Release/net9.0-windows",
+      "cwd": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Release/net10.0-windows",
       "console": "integratedTerminal",
       "stopAtEntry": false
     },
@@ -165,7 +165,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "build-monogame-testbed",
-      "program": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Debug/net9.0-windows/MonogameTestbed.dll",
+      "program": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Debug/net10.0-windows/MonogameTestbed.dll",
       "args": [
         "--mode",
         "BajajMultiTest",
@@ -178,7 +178,7 @@
         "-l",
         "--invert-z"
       ],
-      "cwd": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Debug/net9.0-windows",
+      "cwd": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Debug/net10.0-windows",
       "console": "integratedTerminal",
       "stopAtEntry": false
     },
@@ -187,7 +187,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "build-monogame-testbed-release",
-      "program": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Release/net9.0-windows/MonogameTestbed.dll",
+      "program": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Release/net10.0-windows/MonogameTestbed.dll",
       "args": [
         "--mode",
         "BajajMultiTest",
@@ -200,7 +200,7 @@
         "-l",
         "--invert-z",
       ],
-      "cwd": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Release/net9.0-windows",
+      "cwd": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Release/net10.0-windows",
       "console": "integratedTerminal",
       "stopAtEntry": false
     }, 
@@ -209,7 +209,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "build-monogame-testbed-release",
-      "program": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Release/net9.0-windows/MonogameTestbed.dll",
+      "program": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Release/net10.0-windows/MonogameTestbed.dll",
       "args": [
         "--mode",
         "BajajMultiTest",
@@ -224,7 +224,7 @@
         "--contour-simplify-spacing-nm", "20",
         "--contour-simplify-tol-nm", "10"
       ],
-      "cwd": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Release/net9.0-windows",
+      "cwd": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Release/net10.0-windows",
       "console": "integratedTerminal",
       "stopAtEntry": false
     },
@@ -233,7 +233,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "build-monogame-testbed-release",
-      "program": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Release/net9.0-windows/MonogameTestbed.dll",
+      "program": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Release/net10.0-windows/MonogameTestbed.dll",
       "args": [
         "--mode",
         "BajajMultiTest",
@@ -248,7 +248,7 @@
         "--invert-z",
         "--timings"
       ],
-      "cwd": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Release/net9.0-windows",
+      "cwd": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Release/net10.0-windows",
       "console": "integratedTerminal",
       "stopAtEntry": false
     },
@@ -257,7 +257,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "build-monogame-testbed",
-      "program": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Debug/net9.0-windows/MonogameTestbed.dll",
+      "program": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Debug/net10.0-windows/MonogameTestbed.dll",
       "args": [
         "--mode",
         "BajajMultiTest",
@@ -274,7 +274,7 @@
         "--correction-radius",
         "2000"
       ],
-      "cwd": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Debug/net9.0-windows",
+      "cwd": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Debug/net10.0-windows",
       "console": "integratedTerminal",
       "stopAtEntry": false
     },
@@ -283,7 +283,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "build-monogame-testbed-release",
-      "program": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Release/net9.0-windows/MonogameTestbed.dll",
+      "program": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Release/net10.0-windows/MonogameTestbed.dll",
       "args": [
         "--mode",
         "BajajMultiTest",
@@ -300,7 +300,7 @@
         "--correction-radius",
         "2000"
       ],
-      "cwd": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Release/net9.0-windows",
+      "cwd": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Release/net10.0-windows",
       "console": "integratedTerminal",
       "stopAtEntry": false
     },
@@ -309,7 +309,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "build-monogame-testbed",
-      "program": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Debug/net9.0-windows/MonogameTestbed.dll",
+      "program": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Debug/net10.0-windows/MonogameTestbed.dll",
       "args": [
         "--mode",
         "BajajMultiTest",
@@ -326,7 +326,7 @@
         "--correction-radius",
         "2000"
       ],
-      "cwd": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Debug/net9.0-windows",
+      "cwd": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Debug/net10.0-windows",
       "console": "integratedTerminal",
       "stopAtEntry": false
     },
@@ -335,7 +335,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "build-monogame-testbed-release",
-      "program": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Release/net9.0-windows/MonogameTestbed.dll",
+      "program": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Release/net10.0-windows/MonogameTestbed.dll",
       "args": [
         "--mode",
         "BajajMultiTest",
@@ -352,7 +352,7 @@
         "--correction-radius",
         "2000"
       ],
-      "cwd": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Release/net9.0-windows",
+      "cwd": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Release/net10.0-windows",
       "console": "integratedTerminal",
       "stopAtEntry": false
     },
@@ -361,7 +361,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "build-monogame-testbed",
-      "program": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Debug/net9.0-windows/MonogameTestbed.dll",
+      "program": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Debug/net10.0-windows/MonogameTestbed.dll",
       "args": [
         "--mode",
         "BajajMultiTest",
@@ -378,7 +378,7 @@
         "--correction-radius",
         "2000"
       ],
-      "cwd": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Debug/net9.0-windows",
+      "cwd": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Debug/net10.0-windows",
       "console": "integratedTerminal",
       "stopAtEntry": false
     },
@@ -387,7 +387,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "build-monogame-testbed-release",
-      "program": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Release/net9.0-windows/MonogameTestbed.dll",
+      "program": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Release/net10.0-windows/MonogameTestbed.dll",
       "args": [
         "--mode",
         "BajajMultiTest",
@@ -404,7 +404,7 @@
         "--correction-radius",
         "2000"
       ],
-      "cwd": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Release/net9.0-windows",
+      "cwd": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Release/net10.0-windows",
       "console": "integratedTerminal",
       "stopAtEntry": false
     },
@@ -414,7 +414,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "build-monogame-testbed-release",
-      "program": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Release/net9.0-windows/MonogameTestbed.dll",
+      "program": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Release/net10.0-windows/MonogameTestbed.dll",
       "args": [
         "--mode",
         "BajajMultiTest",
@@ -433,7 +433,7 @@
         "--correction-radius",
         "2000"
       ],
-      "cwd": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Release/net9.0-windows",
+      "cwd": "${workspaceFolder}/Clients/MonogameTestbed/bin/x64/Release/net10.0-windows",
       "console": "integratedTerminal",
       "stopAtEntry": false
     },

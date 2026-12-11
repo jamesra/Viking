@@ -2,7 +2,7 @@
   <PropertyGroup>
   <LangVersion>latest</LangVersion>
     <OutputType>Library</OutputType>
-    <TargetFramework>net9.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <RootNamespace>VikingTests</RootNamespace>
     <AssemblyName>VikingTests</AssemblyName>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>

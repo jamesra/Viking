@@ -13,7 +13,7 @@ For algorithm/paper context see [contours-to-mesh](../contours-to-mesh/SKILL.md)
 
 ### Whole-cell performance benchmark (BAJAJMULTITEST)
 
-Prefer a **Release** x64 build for timing (`bin/x64/Release/net9.0-windows`). Structure **410** on RC1 (GAC Aii, ~3000 locations with polygons) is the standard benchmark; 476 is mostly circles and is a poor mesh-load stand-in. The `MonogameTestbed` project uses **Server GC** (`ServerGarbageCollection=true`); that setting is part of the measured configuration, not an optional extra. `--timings` **aborts** if `GCSettings.IsServerGC` is false so Workstation GC runs cannot be mistaken for parallelism bugs (on RC1 410, Workstation GC roughly doubles wall clock and collapses avg `coresUsed`).
+Prefer a **Release** x64 build for timing (`bin/x64/Release/net10.0-windows`). Structure **410** on RC1 (GAC Aii, ~3000 locations with polygons) is the standard benchmark; 476 is mostly circles and is a poor mesh-load stand-in. The `MonogameTestbed` project uses **Server GC** (`ServerGarbageCollection=true`); that setting is part of the measured configuration, not an optional extra. `--timings` **aborts** if `GCSettings.IsServerGC` is false so Workstation GC runs cannot be mistaken for parallelism bugs (on RC1 410, Workstation GC roughly doubles wall clock and collapses avg `coresUsed`).
 
 **Comparable runs only when:** same GC mode (Server), similar free RAM at start (see report `system RAM` line), and Release without `-v`. Do not compare a memory-starved or Workstation-GC run to a clean Server GC baseline.
 
@@ -21,7 +21,7 @@ Neighbor discover (`--correction neighbor|all`) fail-fasts after repeated sectio
 
 ```text
 dotnet build Clients\MonogameTestbed\MonogameTestbed.csproj -c Release -p:Platform=x64
-cd Clients\MonogameTestbed\bin\x64\Release\net9.0-windows
+cd Clients\MonogameTestbed\bin\x64\Release\net10.0-windows
 dotnet exec .\MonogameTestbed.dll --mode BajajMultiTest -s 410 -e http://websvc.codepharm.net/RC1/OData -o C:\Temp\Perf\RC1_410 -q -l --invert-z --timings
 ```
 
@@ -48,7 +48,7 @@ Do not use Debug + `-v` for wall-clock comparisons: Debug asserts and console Tr
 
 ## CLI
 
-Binary: `Clients/MonogameTestbed/bin/x64/Debug/net9.0-windows/MonogameTestbed.dll`  
+Binary: `Clients/MonogameTestbed/bin/x64/Debug/net10.0-windows/MonogameTestbed.dll`  
 cwd: that same folder.
 
 | Flag | Purpose |

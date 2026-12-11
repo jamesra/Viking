@@ -2,7 +2,7 @@
 	<PropertyGroup>
 	<LangVersion>latest</LangVersion>
 		<OutputType>WinExe</OutputType>
-		<TargetFramework>net9.0-windows</TargetFramework>
+		<TargetFramework>net10.0-windows</TargetFramework>
 		<!-- Force Visual Studio to use CoreCLR debugger (required for .NET Core / .NET 5+) -->
 		<UseCoreDebugger>true</UseCoreDebugger>
 		<RollForward>Major</RollForward>
