@@ -158,6 +158,7 @@
     <Compile Include="Commands\OverlapResolution\OverlapPromptErosionTests.cs" />
     <Compile Include="Commands\OverlapResolution\OverlapLogitAssignmentTests.cs" />
     <Compile Include="Commands\OverlapResolution\OverlapOutlineSpliceTests.cs" />
+    <Compile Include="Commands\OverlapResolution\OverlapResolutionQueueTests.cs" />
     <Compile Include="Commands\AutoCirclePolygonizeTests.cs" />
     <Compile Include="Commands\AutoPolygonizeMergeCandidateTests.cs" />
     <Compile Include="Commands\AutoPolygonizeSelectionRulesTests.cs" />

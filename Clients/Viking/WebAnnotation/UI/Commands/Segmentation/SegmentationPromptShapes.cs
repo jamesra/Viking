@@ -197,6 +197,13 @@ namespace WebAnnotation.UI.Commands.Segmentation
         /// <summary>True when there are none.</summary>
         public bool IsEmpty => entries.Count == 0;
 
+        /// <summary>Adds every shape of <paramref name="other"/> after this one's, in their order.</summary>
+        public void Append(SegmentationBackgroundShapes other)
+        {
+            if (other is not null)
+                entries.AddRange(other.entries);
+        }
+
         /// <summary>Adds a circle, its true radius in the tiles' space.</summary>
         public void AddCircle(Circle circle)
         {

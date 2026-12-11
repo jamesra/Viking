@@ -583,6 +583,9 @@ namespace WebAnnotation.UI.Commands.Segmentation
         /// </param>
         /// <param name="backgroundShapes">The neighbouring annotations, sent as background shapes as the object reaches them.</param>
         /// <param name="backgroundBitmap">A painted bitmap of what the object is not, sent as BACKGROUND mask tiles.</param>
+        /// <param name="cellsForDownsample">
+        /// The cells to name for the resolved tile downsample, in place of the cells under the prompts; null names those.
+        /// </param>
         private static long _lastRequestId;
 
         /// <summary>
@@ -599,7 +602,8 @@ namespace WebAnnotation.UI.Commands.Segmentation
             IReadOnlyList<SegmentationSeed>? foregroundBoxes = null,
             ulong requestId = 0,
             SegmentationBackgroundShapes? backgroundShapes = null,
-            SegmentationMaskUnion? backgroundBitmap = null)
+            SegmentationMaskUnion? backgroundBitmap = null,
+            Func<int, IReadOnlyList<TileCell>>? cellsForDownsample = null)
         {
             requestId = RequestIdOrNext(requestId);
             if (grpcClient is null)
@@ -627,7 +631,10 @@ namespace WebAnnotation.UI.Commands.Segmentation
                 List<Geometry.Vector2> tilePoints = [.. foregroundPoints ?? []];
                 foreach (SegmentationSeed seed in foregroundBoxes ?? [])
                     tilePoints.Add(seed.Center);
-                List<TileCell> needed = SegmentationTileGrid.CellsContainingPoints(tilePoints, downsample);
+                // A caller that chose its window (overlap settling) names the cells under it instead.
+                List<TileCell> needed = cellsForDownsample is not null
+                    ? [.. cellsForDownsample(downsample)]
+                    : SegmentationTileGrid.CellsContainingPoints(tilePoints, downsample);
                 SegmentationDiag.Log(
                     $"SegmentAsync req={requestId} ds={downsample} visible={visible.Count} promptTiles={needed.Count} " +
                     $"vol={signature.Volume} sec={signature.Section}");
