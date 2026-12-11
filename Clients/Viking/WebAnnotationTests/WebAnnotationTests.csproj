@@ -153,6 +153,11 @@
     <Compile Include="Commands\AutoPolygonizeDissolveTests.cs" />
     <Compile Include="Commands\CellOverlapGeometryTests.cs" />
     <Compile Include="Commands\CellOverlapIndexTests.cs" />
+    <Compile Include="Commands\OverlapResolution\OverlapShapes.cs" />
+    <Compile Include="Commands\OverlapResolution\OverlapCropTests.cs" />
+    <Compile Include="Commands\OverlapResolution\OverlapPromptErosionTests.cs" />
+    <Compile Include="Commands\OverlapResolution\OverlapLogitAssignmentTests.cs" />
+    <Compile Include="Commands\OverlapResolution\OverlapOutlineSpliceTests.cs" />
     <Compile Include="Commands\AutoCirclePolygonizeTests.cs" />
     <Compile Include="Commands\AutoPolygonizeMergeCandidateTests.cs" />
     <Compile Include="Commands\AutoPolygonizeSelectionRulesTests.cs" />

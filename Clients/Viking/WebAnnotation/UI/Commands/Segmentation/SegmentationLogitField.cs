@@ -46,6 +46,34 @@ namespace WebAnnotation.UI.Commands.Segmentation
     }
 
     /// <summary>
+    /// One island's raw logits on its own grid, placed as <see cref="SegmentField"/> is.
+    /// </summary>
+    /// <param name="Values">Row-major logits, row 0 at the top.</param>
+    /// <param name="Width">Samples across.</param>
+    /// <param name="Height">Samples down.</param>
+    /// <param name="Scale">Grid pixels per sample.</param>
+    /// <param name="X">Grid pixel column of the top-left pixel of sample (0, 0).</param>
+    /// <param name="Y">Grid pixel row (Y up) of that pixel.</param>
+    internal sealed record SegmentLogits(float[] Values, int Width, int Height, int Scale, int X, int Y)
+    {
+        /// <summary>
+        /// The logit of the sample whose footprint holds world point (<paramref name="worldX"/>, <paramref name="worldY"/>) at
+        /// <paramref name="downsample"/>, or null outside the grid.
+        /// </summary>
+        public float? At(double worldX, double worldY, int downsample)
+        {
+            double gridX = worldX / downsample;
+            double gridY = worldY / downsample;
+            int column = (int)Math.Floor((gridX - X) / Scale);
+            int row = (int)Math.Floor((Y + 1 - gridY) / Scale);
+            if (column < 0 || row < 0 || column >= Width || row >= Height)
+                return null;
+
+            return Values[(row * Width) + column];
+        }
+    }
+
+    /// <summary>
     /// Turns the raw SAM2 logits of a <see cref="SegmentationServiceTypes.SegmentResult"/> into the soft byte field the rest of the
     /// segmentation code traces, without upscaling.
     /// </summary>
@@ -134,6 +162,25 @@ namespace WebAnnotation.UI.Commands.Segmentation
             }
 
             return new SegmentField(soft, width, height, PixelScale(segment), segment.LogitsOrigin.X, segment.LogitsOrigin.Y, server, iso);
+        }
+
+        /// <summary>
+        /// The segment's logits as sent, as floats on their own grid (no smoothing, no threshold), for a caller that compares
+        /// the logits of two runs (overlap settling, <c>OverlapLogitAssignment</c>). Null when the segment has none.
+        /// </summary>
+        public static SegmentLogits? DecodeLogits(SegmentationServiceTypes.SegmentResult segment)
+        {
+            if (!HasLogits(segment))
+                return null;
+
+            int width = segment.LogitsSize.Width;
+            int height = segment.LogitsSize.Height;
+            byte[] half = segment.Logits.ToByteArray();
+            float[] logits = new float[width * height];
+            for (int i = 0; i < logits.Length; i++)
+                logits[i] = HalfToSingle((ushort)(half[2 * i] | (half[(2 * i) + 1] << 8)));
+
+            return new SegmentLogits(logits, width, height, PixelScale(segment), segment.LogitsOrigin.X, segment.LogitsOrigin.Y);
         }
 
         /// <summary>
