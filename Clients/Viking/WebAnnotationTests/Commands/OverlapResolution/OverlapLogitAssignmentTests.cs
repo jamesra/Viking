@@ -24,9 +24,6 @@ namespace WebAnnotationTests.Commands.OverlapResolution
 
         private static OverlapLattice Lattice => OverlapCrop.Lattice(Crop, 1);
 
-        private static bool[] Union(OverlapLattice lattice) =>
-            [.. lattice.Rasterize(A).Zip(lattice.Rasterize(B), (a, b) => a || b)];
-
         private static bool[] Where(OverlapLattice lattice, System.Func<Vector2, bool> test) =>
             [.. Enumerable.Range(0, lattice.Count).Select(i => test(lattice.Center(i)))];
 
@@ -43,7 +40,7 @@ namespace WebAnnotationTests.Commands.OverlapResolution
             bool[] coreB = Where(lattice, c => c.X > 150 && c.X < 200 && c.Y > 0 && c.Y < 100);
 
             float[] d = OverlapLogitAssignment.Difference(lattice, la, lb, SegmentationLogitField.DefaultSmoothingSigma);
-            sbyte[] labels = OverlapLogitAssignment.Label(lattice, Union(lattice), d, coreA, coreB);
+            sbyte[] labels = OverlapLogitAssignment.Label(lattice, lattice.Rasterize(A), lattice.Rasterize(B), d, coreA, coreB);
             OverlapShares? shares = OverlapLogitAssignment.Shares(lattice, labels, d, A, B, Crop);
 
             Assert.IsNotNull(shares);
@@ -51,20 +48,21 @@ namespace WebAnnotationTests.Commands.OverlapResolution
             Assert.AreEqual(90 * 100, shares.ShareB.STArea().Value, 100);
             Assert.AreEqual(0, shares.ShareA.STIntersection(shares.ShareB).STArea().Value, 1e-6, "the shares meet along one line");
             Assert.AreEqual(200 * 100, shares.ShareA.STUnion(shares.ShareB).STArea().Value, 1e-3, "together they are the whole union in the crop");
+            Assert.AreEqual(0, OverlapLogitAssignment.ChangedOutsideOverlap(shares, A, B), 1, "nothing outside the overlap changed hands");
         }
 
         [TestMethod]
-        public void TiesGoToTheNearerCoreAndEqualDistanceToB()
+        public void TiesInsideTheOverlapGoToTheNearerCoreAndEqualDistanceToB()
         {
             OverlapLattice lattice = new(0, 8, 4, 5, 2);
-            bool[] union = Enumerable.Repeat(true, lattice.Count).ToArray();
+            bool[] union = Enumerable.Repeat(true, lattice.Count).ToArray(); // every sample in both cells: all of it is I
             bool[] coreA = new bool[lattice.Count];
             bool[] coreB = new bool[lattice.Count];
             coreA[0] = coreA[5] = true;    // column 0
             coreB[4] = coreB[9] = true;    // column 4
             float[] d = new float[lattice.Count]; // every sample a tie
 
-            sbyte[] labels = OverlapLogitAssignment.Label(lattice, union, d, coreA, coreB);
+            sbyte[] labels = OverlapLogitAssignment.Label(lattice, union, union, d, coreA, coreB);
 
             Assert.AreEqual(1, labels[1], "column 1 is nearer A's core");
             Assert.AreEqual(-1, labels[3], "column 3 is nearer B's core");
@@ -82,9 +80,28 @@ namespace WebAnnotationTests.Commands.OverlapResolution
             coreB[4] = true;
             float[] d = Enumerable.Repeat(-3f, lattice.Count).ToArray();
 
-            sbyte[] labels = OverlapLogitAssignment.Label(lattice, union, d, coreA, coreB);
+            sbyte[] labels = OverlapLogitAssignment.Label(lattice, union, union, d, coreA, coreB);
 
             Assert.AreEqual(-1, labels[1]);
+        }
+
+        [TestMethod]
+        public void TiesOutsideTheOverlapKeepTheirOwner()
+        {
+            OverlapLattice lattice = new(0, 4, 4, 5, 1);
+            bool[] inA = [true, true, true, false, false];
+            bool[] inB = [false, false, true, true, true];
+            bool[] coreA = [true, false, false, false, false];
+            bool[] coreB = [false, false, false, false, true];
+            float[] d = new float[lattice.Count];
+            d[1] = -0.4f; // a tie in A's own area, nearer B's core than... still A's
+            d[3] = 0.4f;
+
+            sbyte[] labels = OverlapLogitAssignment.Label(lattice, inA, inB, d, coreA, coreB);
+
+            Assert.AreEqual(1, labels[1], "A's own sample stays A's on a tie");
+            Assert.AreEqual(-1, labels[3], "B's own sample stays B's on a tie");
+            Assert.AreEqual(-1, labels[2], "the contested sample is equally near both cores: B keeps it");
         }
 
         [TestMethod]
@@ -139,12 +156,25 @@ namespace WebAnnotationTests.Commands.OverlapResolution
         }
 
         [TestMethod]
-        public void ThinOverlapsAreRecognised()
+        public void TheThinSplitChangesOnlyTheOverlap()
         {
-            OverlapLattice lattice = OverlapCrop.Lattice(new Rectangle(0, 100, 0, 100), 1);
+            // A 6 px overlap (x 97..103) between two boxes; the split goes by nearer core, and only I changes hands.
+            Polygon a = Box(0, 0, 103, 100);
+            Polygon b = Box(97, 0, 200, 100);
+            OverlapLattice lattice = Lattice;
+            bool[] inA = lattice.Rasterize(a);
+            bool[] inB = lattice.Rasterize(b);
+            bool[] coreA = Where(lattice, c => c.X > 10 && c.X < 60 && c.Y > 0 && c.Y < 100);
+            bool[] coreB = Where(lattice, c => c.X > 140 && c.X < 190 && c.Y > 0 && c.Y < 100);
 
-            Assert.IsTrue(OverlapLogitAssignment.IsThin(lattice, Box(40, 0, 46, 100), 1));
-            Assert.IsFalse(OverlapLogitAssignment.IsThin(lattice, Box(40, 0, 60, 100), 1));
+            sbyte[] labels = OverlapLogitAssignment.SplitByNearerCore(lattice, inA, inB, coreA, coreB);
+            OverlapShares? shares = OverlapLogitAssignment.Shares(lattice, labels, new float[lattice.Count], a, b, Crop, onlyInsideOverlap: true);
+
+            Assert.IsNotNull(shares);
+            Assert.AreEqual(0, OverlapLogitAssignment.ChangedOutsideOverlap(shares, a, b), 1e-6, "outside I nothing moves");
+            Assert.AreEqual(0, shares.ShareA.STIntersection(shares.ShareB).STArea().Value, 1e-6);
+            double aInOverlap = shares.ShareA.STIntersection(Box(97, 0, 103, 100).ToSqlGeometry()).STArea().Value;
+            Assert.IsTrue(aInOverlap > 0 && aInOverlap < 600, $"I is divided ({aInOverlap} of 600 to A)");
         }
 
         [TestMethod]

@@ -49,6 +49,36 @@ namespace WebAnnotation.UI.AutoPolygonize.OverlapResolution
         /// <summary>World distance from each sample to the nearest sample of I.</summary>
         public double[] DistanceToI { get; }
 
+        /// <summary>
+        /// The no-overlap radius r0 = max over I of min(DA, DB), world units: about half the width of I, 0 when I has no sample.
+        /// </summary>
+        public double NoOverlapRadius => noOverlapRadius ??= ComputeNoOverlapRadius();
+
+        private double? noOverlapRadius;
+
+        private double ComputeNoOverlapRadius()
+        {
+            double r0 = 0;
+            for (int i = 0; i < InI.Length; i++)
+            {
+                if (InI[i])
+                    r0 = Math.Max(r0, Math.Min(DistanceA[i], DistanceB[i]));
+            }
+
+            return r0;
+        }
+
+        /// <summary>
+        /// How far, world units, every core keeps from I: r0 clamped to [<see cref="OverlapPromptErosion.MinContestMarginPixels"/>,
+        /// <see cref="OverlapPromptErosion.MaxContestMarginPixels"/>] grid pixels. A fixed 8 px failed a small RPC1 cell by 48 px²
+        /// in the prototype (2026-12-10).
+        /// </summary>
+        public double ContestMargin => Math.Max(OverlapPromptErosion.MinContestMarginPixels * Pixel,
+            Math.Min(OverlapPromptErosion.MaxContestMarginPixels * Pixel, NoOverlapRadius));
+
+        /// <summary>True when I is thinner than <see cref="OverlapPromptErosion.ThinOverlapPixels"/> (2 r0 below it): split without the server.</summary>
+        public bool IsThin => 2 * NoOverlapRadius < OverlapPromptErosion.ThinOverlapPixels * Pixel;
+
         /// <summary>Rasterises <paramref name="aDrawn"/> and <paramref name="b"/> on <paramref name="lattice"/>.</summary>
         /// <param name="pixel">World units per grid pixel.</param>
         public static OverlapRasters Build(OverlapLattice lattice, Polygon aDrawn, Polygon b, double pixel)
@@ -80,7 +110,7 @@ namespace WebAnnotation.UI.AutoPolygonize.OverlapResolution
     /// </summary>
     /// <remarks>
     /// A core of radius r is the samples of the cell farther than r from its whole outline, minus I and the samples within
-    /// <see cref="ClearancePixels"/> of it, minus components smaller than the server's minimum island. The I clearance is
+    /// the contest margin (r0 clamped to 4..8 px) of it, minus components smaller than the server's minimum island. The I clearance is
     /// applied in every gate evaluation (the plan lists it as step 3), so the gate always judges the cores that are sent.
     /// </remarks>
     internal static class OverlapPromptErosion
@@ -97,8 +127,14 @@ namespace WebAnnotation.UI.AutoPolygonize.OverlapResolution
         /// <summary>The server's smallest island, grid pixels squared: smaller core components are dropped.</summary>
         public const double MinIslandPixels = 16;
 
-        /// <summary>No core sample lies within this many grid pixels of I.</summary>
-        public const double ClearancePixels = 8;
+        /// <summary>The smallest contest margin, grid pixels: no core sample lies nearer I (<see cref="OverlapRasters.ContestMargin"/>).</summary>
+        public const double MinContestMarginPixels = 4;
+
+        /// <summary>The largest contest margin, grid pixels.</summary>
+        public const double MaxContestMarginPixels = 8;
+
+        /// <summary>An overlap thinner than this many grid pixels is split by nearer core without asking the server.</summary>
+        public const double ThinOverlapPixels = 8;
 
         /// <summary>Extra erosion after the gate passes, as a fraction of the radius.</summary>
         public const double ExtraShrink = 0.10;
@@ -110,28 +146,18 @@ namespace WebAnnotation.UI.AutoPolygonize.OverlapResolution
         /// The no-overlap radius r0 = max over I of min(DA, DB): the smallest equal erosion at which the eroded cells no longer
         /// share a sample. 0 when I has no sample.
         /// </summary>
-        public static double NoOverlapRadius(OverlapRasters rasters)
-        {
-            double r0 = 0;
-            for (int i = 0; i < rasters.InI.Length; i++)
-            {
-                if (rasters.InI[i])
-                    r0 = Math.Max(r0, Math.Min(rasters.DistanceA[i], rasters.DistanceB[i]));
-            }
-
-            return r0;
-        }
+        public static double NoOverlapRadius(OverlapRasters rasters) => rasters.NoOverlapRadius;
 
         /// <summary>
         /// A's core at radius <paramref name="radius"/> (<paramref name="forA"/>) or B's: the cell's samples farther than the
-        /// radius from its outline and at least <see cref="ClearancePixels"/> from I, without components below
+        /// radius from its outline and at least the contest margin (<see cref="OverlapRasters.ContestMargin"/>) from I, without components below
         /// <see cref="MinIslandPixels"/>.
         /// </summary>
         public static bool[] Core(OverlapRasters rasters, bool forA, double radius)
         {
             bool[] inCell = forA ? rasters.InA : rasters.InB;
             double[] distance = forA ? rasters.DistanceA : rasters.DistanceB;
-            double clearance = ClearancePixels * rasters.Pixel;
+            double clearance = rasters.ContestMargin;
             bool[] core = new bool[inCell.Length];
             for (int i = 0; i < core.Length; i++)
                 core[i] = inCell[i] && !rasters.InI[i] && distance[i] > radius && rasters.DistanceToI[i] >= clearance;

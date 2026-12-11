@@ -151,28 +151,24 @@ namespace WebAnnotation.UI.AutoPolygonize.OverlapResolution
             Rectangle crop = OverlapCrop.Crop(part, downsample);
             OverlapLattice lattice = OverlapCrop.Lattice(crop, downsample);
             OverlapRasters rasters = OverlapRasters.Build(lattice, aVolume, bVolume, downsample);
-            bool[] union = [.. rasters.InA.Zip(rasters.InB, (a, b) => a || b)];
+            OverlapCores? cores = OverlapPromptErosion.TryBuild(rasters, out string failure);
+            if (cores is null)
+                return PartResult.Failed(failure);
 
-            bool[] coreA;
-            bool[] coreB;
+            bool[] coreA = cores.CoreA;
+            bool[] coreB = cores.CoreB;
             sbyte[] labels;
             float[] d;
-            if (OverlapLogitAssignment.IsThin(lattice, part, downsample))
+            bool thin = rasters.IsThin;
+            if (thin)
             {
-                // Too thin to be worth a server call: each sample goes to the nearer cell's own, uncontested area.
-                coreA = [.. rasters.InA.Select((inA, i) => inA && !rasters.InI[i])];
-                coreB = [.. rasters.InB.Select((inB, i) => inB && !rasters.InI[i])];
-                labels = OverlapLogitAssignment.SplitByNearerCore(lattice, union, coreA, coreB);
+                // About two thirds of real overlaps are thinner than 8 px (prototype, 2026-12-10): I is split by the nearer
+                // core without a server call, and nothing outside I changes hands.
+                labels = OverlapLogitAssignment.SplitByNearerCore(lattice, rasters.InA, rasters.InB, coreA, coreB);
                 d = new float[lattice.Count];
             }
             else
             {
-                OverlapCores? cores = OverlapPromptErosion.TryBuild(rasters, out string failure);
-                if (cores is null)
-                    return PartResult.Failed(failure);
-
-                coreA = cores.CoreA;
-                coreB = cores.CoreB;
                 IReadOnlyList<Polygon> polygonsA = OverlapPromptErosion.Trace(lattice, coreA);
                 IReadOnlyList<Polygon> polygonsB = OverlapPromptErosion.Trace(lattice, coreB);
                 if (polygonsA.Count == 0 || polygonsB.Count == 0)
@@ -193,13 +189,17 @@ namespace WebAnnotation.UI.AutoPolygonize.OverlapResolution
                 float[] logitsA = OverlapLogitAssignment.Sample(lattice, results[0].Islands, downsample);
                 float[] logitsB = OverlapLogitAssignment.Sample(lattice, results[1].Islands, downsample);
                 d = OverlapLogitAssignment.Difference(lattice, logitsA, logitsB, input.Sigma);
-                labels = OverlapLogitAssignment.Label(lattice, union, d, coreA, coreB);
+                labels = OverlapLogitAssignment.Label(lattice, rasters.InA, rasters.InB, d, coreA, coreB);
             }
 
             OverlapLogitAssignment.ReassignStrays(lattice, labels, coreA, coreB, rasters.InA, rasters.InB);
-            OverlapShares? shares = OverlapLogitAssignment.Shares(lattice, labels, d, aVolume, bVolume, crop);
+            OverlapShares? shares = OverlapLogitAssignment.Shares(lattice, labels, d, aVolume, bVolume, crop, onlyInsideOverlap: thin);
             if (shares is null)
                 return PartResult.Failed("the segmentation gave one cell all of the overlap's surroundings");
+
+            // Guard (prototype, 2026-12-10): the settle may move the border near the overlap, not redraw the cells.
+            if (OverlapLogitAssignment.ChangedOutsideOverlap(shares, aVolume, bVolume) > part.Area)
+                return PartResult.Failed("the segmentation would move more of the border than the overlap itself");
 
             return new PartResult(shares, crop, FirstCentre(lattice, coreA), FirstCentre(lattice, coreB), null);
         }

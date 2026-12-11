@@ -44,7 +44,7 @@ namespace WebAnnotationTests.Commands.OverlapResolution
                 if (cores.CoreA[i] || cores.CoreB[i])
                 {
                     Assert.IsFalse(rasters.InI[i], "a core seeds inside the overlap");
-                    Assert.IsTrue(rasters.DistanceToI[i] >= OverlapPromptErosion.ClearancePixels, "a core lies within 8 px of the overlap");
+                    Assert.IsTrue(rasters.DistanceToI[i] >= rasters.ContestMargin, "a core lies within the contest margin of the overlap");
                 }
 
                 if (cores.CoreA[i])
@@ -96,6 +96,21 @@ namespace WebAnnotationTests.Commands.OverlapResolution
             for (int i = 0; i < rasters.Lattice.Count; i++)
                 Assert.IsFalse(rasters.InI[i] && rasters.DistanceA[i] > rA && rasters.DistanceB[i] > rB, "the eroded cells still share a sample of I");
             Assert.IsNotNull(OverlapPromptErosion.TryBuild(rasters, out _));
+        }
+
+        [TestMethod]
+        public void ContestMarginIsTheNoOverlapRadiusBetweenFourAndEightPixels()
+        {
+            OverlapRasters thin = Rasters(Disc(0, 0, 100, 360), Disc(196, 0, 100, 360));    // lens 4 px wide, r0 2
+            OverlapRasters middle = Rasters(Disc(0, 0, 100, 360), Disc(188, 0, 100, 360));  // 12 px, r0 6
+            OverlapRasters wide = Rasters(Disc(0, 0, 100, 360), Disc(170, 0, 100, 360));    // 30 px, r0 15
+
+            Assert.AreEqual(4, thin.ContestMargin, 1e-9);
+            Assert.AreEqual(middle.NoOverlapRadius, middle.ContestMargin, 1e-9);
+            Assert.AreEqual(6, middle.ContestMargin, 0.5);
+            Assert.AreEqual(8, wide.ContestMargin, 1e-9);
+            Assert.IsTrue(thin.IsThin, "an overlap under 8 px wide is split without the server");
+            Assert.IsFalse(middle.IsThin);
         }
 
         [TestMethod]

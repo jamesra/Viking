@@ -9,16 +9,12 @@ using static WebAnnotationTests.Commands.OverlapResolution.OverlapShapes;
 namespace WebAnnotationTests.Commands.OverlapResolution
 {
     /// <summary>
-    /// The crop an overlap is settled in and the tiles the server is asked for (plan overlap-segmentation-resolution,
-    /// "Crop and tile"): a small overlap gets the 1024-pixel window, at whole or half steps, centred nearest it; a large one
-    /// the tiles under its crop.
+    /// The crop an overlap is settled in, its logit lattice, and the tiles the server is asked for (plan
+    /// overlap-segmentation-resolution, "Crop and tile" as changed by the prototype: the cells under the crop).
     /// </summary>
     [TestClass]
     public class OverlapCropTests
     {
-        private static bool Contains(Rectangle outer, Rectangle inner) =>
-            outer.Left <= inner.Left && outer.Right >= inner.Right && outer.Bottom <= inner.Bottom && outer.Top >= inner.Top;
-
         [TestMethod]
         public void CropIsTheOverlapPaddedBy64Pixels()
         {
@@ -31,55 +27,16 @@ namespace WebAnnotationTests.Commands.OverlapResolution
         }
 
         [TestMethod]
-        public void TileChoiceCentresASmallOverlapAndContainsIt()
+        public void TheRequestNamesTheCellsUnderTheCrop()
         {
-            Rectangle crop = new(250, 350, 250, 350);
-
-            Rectangle? window = OverlapCrop.ChooseWindow(crop, 1);
-
-            Assert.IsNotNull(window);
-            Assert.IsTrue(Contains(window.Value, crop));
-            Assert.AreEqual(0, window.Value.Left, 1e-9, "of the windows that hold it, (0..1024) is centred nearest");
-            Assert.AreEqual(0, window.Value.Bottom, 1e-9);
-            List<TileCell> tiles = OverlapCrop.Tiles(crop, 1);
-            Assert.AreEqual(1, tiles.Count);
-            Assert.AreEqual(new TileCell(0, 0), tiles[0]);
-        }
-
-        [TestMethod]
-        public void HalfStepWindowIsChosenWhenItCentresTheOverlapBetter()
-        {
-            Rectangle crop = new(924, 1124, 924, 1124);
-
-            Rectangle? window = OverlapCrop.ChooseWindow(crop, 1);
-
-            Assert.IsNotNull(window);
-            Assert.AreEqual(512, window.Value.Left, 1e-9);
-            Assert.AreEqual(512, window.Value.Bottom, 1e-9);
+            // The server walks its own 1024 windows at a 512 stride from these cells (prototype, 2026-12-10).
+            CollectionAssert.AreEquivalent(new[] { new TileCell(0, 0) }, OverlapCrop.Tiles(new Rectangle(250, 350, 250, 350), 1));
             CollectionAssert.AreEquivalent(
                 new[] { new TileCell(0, 0), new TileCell(0, 1), new TileCell(1, 0), new TileCell(1, 1) },
-                OverlapCrop.Tiles(crop, 1), "a half-step window is asked for as the normal cells under it");
-        }
-
-        [TestMethod]
-        public void ALargeOverlapUsesTheTilesUnderTheCrop()
-        {
-            Rectangle crop = new(100, 1600, 100, 300);
-
-            Assert.IsNull(OverlapCrop.ChooseWindow(crop, 1));
-            CollectionAssert.AreEquivalent(new[] { new TileCell(0, 0), new TileCell(0, 1) }, OverlapCrop.Tiles(crop, 1));
-        }
-
-        [TestMethod]
-        public void WindowsScaleWithTheDownsample()
-        {
-            Rectangle crop = new(1848, 2248, 1848, 2248);
-
-            Rectangle? window = OverlapCrop.ChooseWindow(crop, 2);
-
-            Assert.IsNotNull(window);
-            Assert.AreEqual(2048, window.Value.Width, 1e-9);
-            Assert.AreEqual(1024, window.Value.Left, 1e-9);
+                OverlapCrop.Tiles(new Rectangle(924, 1124, 924, 1124), 1), "a crop across a corner names the four cells");
+            CollectionAssert.AreEquivalent(new[] { new TileCell(0, 0), new TileCell(0, 1) }, OverlapCrop.Tiles(new Rectangle(100, 1600, 100, 300), 1));
+            CollectionAssert.AreEquivalent(new[] { new TileCell(0, 0) }, OverlapCrop.Tiles(new Rectangle(100, 1600, 100, 300), 2),
+                "cells are 1024 grid pixels at the downsample");
         }
 
         [TestMethod]

@@ -311,7 +311,8 @@ namespace WebAnnotation.UI.AutoPolygonize.OverlapResolution
 
     /// <summary>
     /// The first step of settling an overlap: the parts of the overlap I = A_drawn ∩ B, the crop each is settled in, and the
-    /// tiles the segmentation server is asked for (plan <c>overlap-segmentation-resolution.md</c>, "Crop and tile"). Pure.
+    /// tiles the segmentation server is asked for (plan <c>overlap-segmentation-resolution.md</c>, "Crop and tile" as changed by
+    /// "Changes from the prototype"). Pure.
     /// </summary>
     internal static class OverlapCrop
     {
@@ -344,50 +345,11 @@ namespace WebAnnotation.UI.AutoPolygonize.OverlapResolution
         }
 
         /// <summary>
-        /// The 1024-pixel window, at whole or half (512-pixel) steps of the segmentation grid, whose centre is nearest
-        /// <paramref name="crop"/>'s centre among those that contain the whole crop; null when none does (the crop is larger
-        /// than one tile).
+        /// The grid cells under <paramref name="crop"/>, named in the request as normal cells so the client's and the server's tile
+        /// caches apply. No window is chosen here: the server already walks 1024-pixel windows at a 512-pixel stride from every
+        /// cell the prompt touches (prototype, 40 real pairs, 2026-12-10).
         /// </summary>
-        public static Rectangle? ChooseWindow(Rectangle crop, int downsample)
-        {
-            double size = SegmentationTileGrid.TileSize * (double)downsample;
-            double half = size / 2;
-            Vector2 centre = crop.Center;
-            int firstColumn = (int)Math.Floor((centre.X - size) / half) - 1;
-            int lastColumn = (int)Math.Ceiling(centre.X / half) + 1;
-            int firstRow = (int)Math.Floor((centre.Y - size) / half) - 1;
-            int lastRow = (int)Math.Ceiling(centre.Y / half) + 1;
-            Rectangle? best = null;
-            double bestDistance = double.PositiveInfinity;
-            for (int column = firstColumn; column <= lastColumn; column++)
-            {
-                for (int row = firstRow; row <= lastRow; row++)
-                {
-                    Rectangle window = new(column * half, (column * half) + size, row * half, (row * half) + size);
-                    if (window.Left > crop.Left || window.Right < crop.Right || window.Bottom > crop.Bottom || window.Top < crop.Top)
-                        continue;
-
-                    double distance = Vector2.Distance(window.Center, centre);
-                    if (distance < bestDistance)
-                    {
-                        best = window;
-                        bestDistance = distance;
-                    }
-                }
-            }
-
-            return best;
-        }
-
-        /// <summary>
-        /// The grid cells to name in the request: those under the chosen window (a half-step window lies across two or four
-        /// cells), or, for an overlap larger than one tile, those under the crop. Normal cells, so the client's and the server's
-        /// tile caches apply.
-        /// </summary>
-        public static List<TileCell> Tiles(Rectangle crop, int downsample)
-        {
-            Rectangle area = ChooseWindow(crop, downsample) ?? crop;
-            return SegmentationTileGrid.CellsCovering(area.Left, area.Bottom, area.Right, area.Top, downsample);
-        }
+        public static List<TileCell> Tiles(Rectangle crop, int downsample) =>
+            SegmentationTileGrid.CellsCovering(crop.Left, crop.Bottom, crop.Right, crop.Top, downsample);
     }
 }
