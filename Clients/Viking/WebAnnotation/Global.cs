@@ -1025,6 +1025,20 @@ namespace WebAnnotation
                 }
             }
 
+            /// <summary>
+            /// Whether a saved outline that was trimmed against a same-type neighbour starts a segmentation settle of the
+            /// overlap (<c>OverlapResolutionQueue</c>). Read when the edit is saved.
+            /// </summary>
+            public static bool SettleOverlapsWithSegmentation
+            {
+                get => Properties.Settings.Default.SettleOverlapsWithSegmentation;
+                set
+                {
+                    Properties.Settings.Default.SettleOverlapsWithSegmentation = value;
+                    Properties.Settings.Default.Save();
+                }
+            }
+
             /// <summary>Peak alpha of the shimmer lines, clamped to the MIN/MAX_AUTOPOLYGONIZE_SHIMMER_BRIGHTNESS range.</summary>
             public static double AutoPolygonizeShimmerBrightness
             {

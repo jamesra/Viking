@@ -10,6 +10,7 @@ using System.Windows.Forms;
 using Viking.AnnotationServiceTypes.Interfaces;
 using Viking.VolumeModel;
 using WebAnnotation.UI.AutoPolygonize;
+using WebAnnotation.UI.AutoPolygonize.OverlapResolution;
 using WebAnnotationModel;
 using WebAnnotationTests.Tools;
 
@@ -41,6 +42,17 @@ namespace WebAnnotationTests.Commands
         private readonly List<string> questions = [];
         private bool answer;
         private List<LocationObj> nearby = [];
+        private bool settle;
+        private readonly List<Action> posted = [];
+        private Func<bool> savedSettleEnabled;
+        private Func<long, long?> savedTypeOf;
+        private Action<Action> savedPost;
+        private IOverlapSettlingExclusions savedExclusions;
+
+        private sealed class NoExclusions : IOverlapSettlingExclusions
+        {
+            public bool IsExcluded(long locationId, long structureId) => false;
+        }
 
         [TestInitialize]
         public void SetUp()
@@ -51,6 +63,15 @@ namespace WebAnnotationTests.Commands
             savedAsk = OutlineOverlapClip.AskYesNo;
             savedWarning = WebAnnotation.LocationActions.ShowWarning;
             savedStatus = OutlineOverlapClip.ShowStatus;
+            savedSettleEnabled = OverlapResolutionQueue.Enabled;
+            savedTypeOf = OverlapResolutionQueue.StructureTypeOf;
+            savedPost = OverlapResolutionQueue.Post;
+            savedExclusions = OverlapResolutionQueue.Exclusions;
+            OverlapResolutionQueue.ResetForTests();
+            OverlapResolutionQueue.Enabled = () => settle;
+            OverlapResolutionQueue.StructureTypeOf = id => id == 20 ? 2 : 1;
+            OverlapResolutionQueue.Post = posted.Add;
+            OverlapResolutionQueue.Exclusions = new NoExclusions();
 
             OutlineOverlapClip.ShowStatus = (_, text) => statuses.Add(text);
             OutlineOverlapClip.StructureParentLookup = ParentOf;
@@ -69,6 +90,11 @@ namespace WebAnnotationTests.Commands
             OutlineOverlapClip.AskYesNo = savedAsk;
             WebAnnotation.LocationActions.ShowWarning = savedWarning;
             OutlineOverlapClip.ShowStatus = savedStatus;
+            OverlapResolutionQueue.ResetForTests();
+            OverlapResolutionQueue.Enabled = savedSettleEnabled;
+            OverlapResolutionQueue.StructureTypeOf = savedTypeOf;
+            OverlapResolutionQueue.Post = savedPost;
+            OverlapResolutionQueue.Exclusions = savedExclusions;
         }
 
         private static Polygon Square(double left, double bottom, double size) =>
@@ -158,6 +184,33 @@ namespace WebAnnotationTests.Commands
             Assert.AreEqual(5000, edited.MosaicShape.STArea().Value, 1);
             Assert.AreEqual(1, statuses.Count, "a silent clip says why the edge stops short");
             StringAssert.Contains(statuses[0], "Structure 11");
+        }
+
+        [TestMethod]
+        public void AClipAgainstASameTypeNeighbourQueuesASettleWhenSettlingIsOn()
+        {
+            settle = true;
+            nearby = [Outline(11, Square(50, 0, 100)), Outline(20, Square(-50, 0, 60))];
+            LocationObj edited = Outline(10, Square(0, 0, 100));
+
+            Assert.IsTrue(OutlineOverlapClip.ClipBeforeSave(edited, Identity, Square(0, 0, 40).ToSqlGeometry(), LocationType.POLYGON, null));
+
+            Assert.AreEqual(1, posted.Count, "one settle, queued to start after the save");
+        }
+
+        [TestMethod]
+        public void NoSettleIsQueuedForADeclinedMoveOrAnotherType()
+        {
+            settle = true;
+            nearby = [Outline(11, Square(50, 0, 100))];
+            answer = false;
+            Assert.IsFalse(OutlineOverlapClip.ClipBeforeSave(Outline(10, Square(0, 0, 100)), Identity, Square(-200, 0, 100).ToSqlGeometry(),
+                LocationType.POLYGON, null, wholeOutlineMove: true));
+
+            nearby = [Outline(20, Square(50, 0, 100))];
+            Assert.IsTrue(OutlineOverlapClip.ClipBeforeSave(Outline(10, Square(0, 0, 100)), Identity, Square(0, 0, 40).ToSqlGeometry(), LocationType.POLYGON, null));
+
+            Assert.AreEqual(0, posted.Count);
         }
 
         [TestMethod]

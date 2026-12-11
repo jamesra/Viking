@@ -740,6 +740,23 @@ namespace WebAnnotation.WPF.Forms
             }
         }
 
+        private bool _settleOverlapsWithSegmentation = true;
+        private bool _originalSettleOverlapsWithSegmentation = true;
+
+        /// <summary>After an outline is trimmed against a same-type neighbour, settles the overlap by segmentation.</summary>
+        public bool SettleOverlapsWithSegmentation
+        {
+            get => _settleOverlapsWithSegmentation;
+            set
+            {
+                if (_settleOverlapsWithSegmentation != value)
+                {
+                    _settleOverlapsWithSegmentation = value;
+                    OnPropertyChanged();
+                }
+            }
+        }
+
         private bool _autoPolygonizeShimmerEnabled = true;
 
         /// <summary>Plays a one-shot shimmer over each newly shown auto-polygonize result.</summary>
@@ -1354,9 +1371,11 @@ namespace WebAnnotation.WPF.Forms
             double autoPolygonizeButtonConfirmTimeoutSeconds = DefaultAutoPolygonizeButtonConfirmTimeoutSeconds,
             bool penHideButtonsEnabled = true,
             int hideFadeOutMs = DefaultHideFadeOutMs,
-            bool colorBlindCellColors = false)
+            bool colorBlindCellColors = false,
+            bool settleOverlapsWithSegmentation = true)
         {
             _colorBlindCellColors = _originalColorBlindCellColors = colorBlindCellColors;
+            _settleOverlapsWithSegmentation = _originalSettleOverlapsWithSegmentation = settleOverlapsWithSegmentation;
             _barrelButton = _originalBarrelButton = string.IsNullOrEmpty(barrelButton) ? DefaultBarrelButton : barrelButton;
             _polygonPointOpacity = _originalPolygonPointOpacity = polygonPointOpacity;
             _hidePolygonPointsInPenMode = _originalHidePolygonPointsInPenMode = hidePolygonPointsInPenMode;
@@ -1526,6 +1545,7 @@ namespace WebAnnotation.WPF.Forms
             _originalLocationLinkVisibilityPercent = _locationLinkVisibilityPercent;
             _originalLocationLinkLabels = _locationLinkLabels;
             _originalColorBlindCellColors = _colorBlindCellColors;
+            _originalSettleOverlapsWithSegmentation = _settleOverlapsWithSegmentation;
             _originalHideAnnotationSeconds = _hideAnnotationSeconds;
             _originalLabelOutlineEnabled = _labelOutlineEnabled;
             _originalLabelOutlineWhiteText = _labelOutlineWhiteText;
@@ -1589,6 +1609,7 @@ namespace WebAnnotation.WPF.Forms
             _locationLinkVisibilityPercent = _originalLocationLinkVisibilityPercent;
             _locationLinkLabels = _originalLocationLinkLabels;
             _colorBlindCellColors = _originalColorBlindCellColors;
+            _settleOverlapsWithSegmentation = _originalSettleOverlapsWithSegmentation;
             _hideAnnotationSeconds = _originalHideAnnotationSeconds;
             _labelOutlineEnabled = _originalLabelOutlineEnabled;
             _labelOutlineWhiteText = _originalLabelOutlineWhiteText;
@@ -1654,6 +1675,7 @@ namespace WebAnnotation.WPF.Forms
             _locationLinkVisibilityPercent = DefaultLocationLinkVisibilityPercent;
             _locationLinkLabels = true;
             _colorBlindCellColors = false;
+            _settleOverlapsWithSegmentation = true;
             _hideAnnotationSeconds = DefaultHideAnnotationSeconds;
             _labelOutlineEnabled = true;
             _labelOutlineWhiteText = false;

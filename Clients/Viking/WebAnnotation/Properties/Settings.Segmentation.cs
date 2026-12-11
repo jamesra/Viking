@@ -190,6 +190,19 @@ namespace WebAnnotation.Properties
         }
 
         /// <summary>
+        /// True settles a saved outline's overlap with a same-type neighbour by segmentation after the trim: the contested
+        /// area is split along the boundary SAM2 sees. False keeps the trim (the neighbour keeps the overlap).
+        /// </summary>
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool SettleOverlapsWithSegmentation
+        {
+            get => (bool)this[nameof(SettleOverlapsWithSegmentation)];
+            set => this[nameof(SettleOverlapsWithSegmentation)] = value;
+        }
+
+        /// <summary>
         /// Peak alpha of the shimmer lines, 0.1 to 1. Keep the default in step with
         /// <see cref="WebAnnotation.Global.AnnotationSettings.DEFAULT_AUTOPOLYGONIZE_SHIMMER_BRIGHTNESS"/>.
         /// </summary>

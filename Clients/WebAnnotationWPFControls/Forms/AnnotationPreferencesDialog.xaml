@@ -988,6 +988,16 @@
                                    Text="After you drag a linked annotation onto the next section, SAM2 refines its outline. Pen buttons let you accept it, cancel the new annotation, or skip the refinement and place the dragged polygon as it is. When off, the dragged polygon is placed as soon as you release it."/>
 
                         <CheckBox Margin="10,0,0,0"
+                                  IsChecked="{Binding SettleOverlapsWithSegmentation, Mode=TwoWay}"
+                                  Content="Settle overlaps with segmentation"
+                                  VerticalContentAlignment="Center"/>
+                        <TextBlock Margin="20,0,10,10"
+                                   FontSize="10"
+                                   Foreground="Gray"
+                                   TextWrapping="Wrap"
+                                   Text="When an outline you draw overlaps a neighbouring cell of the same type, it is trimmed first; then SAM2 decides where the border between the two cells runs, and both outlines change in one undo step. Locked cells are never changed. When off, the trim stands and the neighbour keeps the overlap. On by default."/>
+
+                        <CheckBox Margin="10,0,0,0"
                                   IsChecked="{Binding SegmentationEdgeSnapEnabled, Mode=TwoWay}"
                                   Content="Snap contours to image edges"
                                   VerticalContentAlignment="Center"/>

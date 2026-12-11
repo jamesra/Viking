@@ -12,6 +12,7 @@ using Viking.VolumeModel;
 using WebAnnotation.View;
 using WebAnnotation.ViewModel;
 using WebAnnotationModel;
+using WebAnnotation.UI.AutoPolygonize.OverlapResolution;
 
 namespace WebAnnotation.UI.AutoPolygonize
 {
@@ -143,9 +144,11 @@ namespace WebAnnotation.UI.AutoPolygonize
                 return true;
 
             Polygon? volume;
+            Polygon drawnMosaic;
             try
             {
-                volume = LocationVolumeGeometry.TryMapPolygon(location.MosaicShape.ToPolygon(), transform);
+                drawnMosaic = location.MosaicShape.ToPolygon();
+                volume = LocationVolumeGeometry.TryMapPolygon(drawnMosaic, transform);
             }
             catch (ArgumentException)
             {
@@ -155,8 +158,8 @@ namespace WebAnnotation.UI.AutoPolygonize
             if (volume is null)
                 return true;
 
-            ClipResult result = ClipVolume(volume, structureId, NearbyLocations(location.Section, volume.BoundingBox),
-                transform, location.Section, [location.ID], StructureParentLookup);
+            List<LocationObj> nearby = [.. NearbyLocations(location.Section, volume.BoundingBox)];
+            ClipResult result = ClipVolume(volume, structureId, nearby, transform, location.Section, [location.ID], StructureParentLookup);
             if (ClipResultForTests is not null)
                 result = ClipResultForTests(result);
 
@@ -164,6 +167,8 @@ namespace WebAnnotation.UI.AutoPolygonize
             switch (decision)
             {
                 case ClipDecision.SaveAsDrawn:
+                    // Nothing overlaps, so nothing is settled; the call still cancels a settle this edit made stale.
+                    OverlapResolutionQueue.Enqueue(location, structureId, transform, volume, drawnMosaic, nearby, owner);
                     return true;
                 case ClipDecision.Refuse:
                     Restore(location, transform, undoShape, undoType);
@@ -187,6 +192,7 @@ namespace WebAnnotation.UI.AutoPolygonize
             {
                 System.Diagnostics.Trace.WriteLine($"Location {location.ID}: clipped outline not saved, kept as drawn: {failure}", "WebAnnotation");
                 ShowStatus(owner, $"Outline not trimmed where it overlaps {Names(result.OverlappedStructureIds)}: the trimmed outline was not a valid shape.");
+                OverlapResolutionQueue.Enqueue(location, structureId, transform, volume, drawnMosaic, nearby, owner);
                 return true;
             }
 
@@ -194,6 +200,10 @@ namespace WebAnnotation.UI.AutoPolygonize
             // A clip saved without asking (a vertex edit, a pen stroke) says why the edge stops short; the asked move already said so.
             if (decision == ClipDecision.SaveClipped)
                 ShowStatus(owner, $"Outline cut back where it overlapped {Names(result.OverlappedStructureIds)}.");
+
+            // Same-type neighbours may give way: once the trimmed edit is saved, the overlap is settled by segmentation
+            // (plan overlap-segmentation-resolution). Until then, and whenever that fails, the trim stands.
+            OverlapResolutionQueue.Enqueue(location, structureId, transform, volume, drawnMosaic, nearby, owner);
             return true;
         }
 

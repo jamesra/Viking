@@ -18,10 +18,20 @@ polygon moves. A move of the whole outline that would be clipped asks first (Yes
 move); a clip that leaves nothing refuses the edit and says which structures cover it. Proposals clip in
 `CarveAgainstExistingPolygons`, as below; keep the two filters the same.
 
+## Overlap settling (James, 2026-12-10; plan `overlap-segmentation-resolution.md`)
+After the trim is saved, a **same-type** neighbour may give way: `OverlapResolutionQueue` (started from `ClipBeforeSave`)
+asks the segmentation server where the border between the two cells runs and saves both outlines as one undo step.
+- Only polygon neighbours of the same structure type, unrelated to the edited cell, not locked (a `Lock` tag on the
+  structure or an ancestor, `StructureLockPolicy`) and not gold standard (`IOverlapSettlingExclusions`).
+- The trim is always saved first, and every failure (no server, gate, guard, check, stale result) keeps it. The
+  database never holds an overlap at any step.
+- The preference "Settle overlaps with segmentation" (on by default) turns it off; then the trim stands.
+
 ## What follows
-- **Existing annotations win.** A new or edited outline is clipped against every other cell's polygon and circle disk on
-  that section (`AutoPolygonizeSelection.SubtractOverlappingPolygons`, `CollectOverlappingCircleDisks`). The other cell is
-  never the one that gives way, however strong the new outline's evidence is.
+- **Existing annotations win, apart from settling.** A new or edited outline is clipped against every other cell's
+  polygon and circle disk on that section (`AutoPolygonizeSelection.SubtractOverlappingPolygons`,
+  `CollectOverlappingCircleDisks`). Only overlap settling above may move a neighbour's border, and only within the
+  overlap's crop; nothing else makes the other cell give way.
 - **Same cell is exempt.** Locations of one structure on one section may overlap; they are merged into one outline
   (`SameStructureMerge`), not clipped against each other. Child structures and their parent are not "other cells"
   (`IsRelatedStructure`).

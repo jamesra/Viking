@@ -237,7 +237,8 @@ namespace WebAnnotation
                 Global.AnnotationSettings.AutoPolygonizeButtonConfirmTimeoutSeconds,
                 Global.AnnotationSettings.PenHideButtonsEnabled,
                 Global.AnnotationSettings.HideFadeOutMs,
-                colorBlindCellColors: Global.AnnotationSettings.ColorBlindCellColors
+                colorBlindCellColors: Global.AnnotationSettings.ColorBlindCellColors,
+                settleOverlapsWithSegmentation: Global.AnnotationSettings.SettleOverlapsWithSegmentation
             );
 
             VikingXNA.Scene? scene = AnnotationOverlay.CurrentOverlay?.Parent?.Scene;
@@ -798,6 +799,7 @@ namespace WebAnnotation
             Global.AnnotationSettings.AutoPolygonizeHideSegmentationRings = viewModel.AutoPolygonizeHideSegmentationRings;
             Global.AnnotationSettings.AutoPolygonizeShimmerEnabled = viewModel.AutoPolygonizeShimmerEnabled;
             Global.AnnotationSettings.SegmentLinkedAnnotations = viewModel.SegmentLinkedAnnotations;
+            Global.AnnotationSettings.SettleOverlapsWithSegmentation = viewModel.SettleOverlapsWithSegmentation;
             Global.AnnotationSettings.AutoPolygonizeShimmerBrightness = viewModel.AutoPolygonizeShimmerBrightness;
             Global.AnnotationSettings.AutoPolygonizeShimmerDurationMs = viewModel.AutoPolygonizeShimmerDurationMs;
             Global.AnnotationSettings.AutoPolygonizeShimmerStyle = viewModel.AutoPolygonizeShimmerStyle;

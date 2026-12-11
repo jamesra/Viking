@@ -83,7 +83,7 @@ namespace WebAnnotation.UI.AutoPolygonize.OverlapResolution
         internal const int StartRetryMilliseconds = 500;
 
         /// <summary>True when settling is on (the "Settle overlaps with segmentation" preference).</summary>
-        internal static Func<bool> Enabled = () => true;
+        internal static Func<bool> Enabled = () => Global.AnnotationSettings.SettleOverlapsWithSegmentation;
 
         /// <summary>Runs an action later on the UI thread.</summary>
         internal static Action<Action> Post = action => Viking.UI.State.MainThreadDispatcher?.BeginInvoke(action);

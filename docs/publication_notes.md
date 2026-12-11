@@ -385,6 +385,27 @@ for future papers: citations, formulas, algorithmic decisions and the reasoning 
   Where: `SegmentationFieldResampler`, `LocationVolumeGeometry.TryMapEachPointToMosaic`; the polygon a reviewer approved in
   the gallery (`SegmentationResponse.reviewed`, mosaic) is mapped with `TryMapPolygon`.
 
+- **2026-12-10 Overlap settling between same-type cells.** An outline the user saves over a same-type neighbour is
+  trimmed first (the store never holds an overlap); then the overlap $I = A \cap B$ is settled by segmentation, per
+  connected part, in a crop of $I$'s box padded 64 px, on a 4 px logit lattice. Prompt cores: each cell eroded by its
+  exact distance to its outline; the no-overlap radius $r_0 = \max_{I} \min(d_A, d_B)$ (about half $I$'s width) with
+  unequal $(r_A, r_B)$ searched on the no-overlap boundary when a core fails the gate (area $\ge$ max(1024 px², 5% of
+  the cell in the crop), inscribed radius $\ge$ 8 px); 10% further erosion backed off at the gate; the larger core
+  eroded until the area ratio $\le 1.5$; every core sample kept at least the contest margin
+  $m = \mathrm{clamp}(r_0, 4, 8)$ px from $I$. Two server runs (each core as softened foreground, the other core and
+  third-party cells as background), $D = L_A - L_B$ smoothed; $D > 0.5$ to A, $D < -0.5$ to B; ties keep their owner
+  outside $I$, inside $I$ go to the nearer core, then B. Overlaps thinner than 8 px ($2 r_0 < 8$) split only $I$ by
+  nearer core, without the server. Guards: the area changing owner outside $I$ must not exceed area($I$); no cell may
+  lose more than 50% of its crop area; leftover overlap $\le$ `MinRegionArea`. Overlaps are measured in the space being
+  edited (volume). Why: a Python prototype on 40 real same-type pairs (RC1, RC2, RPC1, RPC2) found about two thirds of
+  overlaps under 8 px; nearer-core ties outside $I$ moved borders up to 1600 px² away from the overlap; a fixed 8 px
+  margin failed a small RPC1 cell by 48 px²; volume and mosaic overlap areas differed widely. Rejected: choosing a
+  1024 window at whole or half steps (the server already walks windows at 512 stride from every touched cell); letting
+  existing annotations always win (an outline drawn later can be the better one). Where:
+  `Clients/Viking/WebAnnotation/UI/AutoPolygonize/OverlapResolution/` (`OverlapPromptErosion`, `OverlapLogitAssignment`,
+  `OverlapSettler`, `OverlapResolutionQueue`); prototype
+  `D:\src\git\VikingSlackUsersAI\Automatic Improvement Reports\Client\overlap-settling-prototype\`.
+
 ## Discussion points
 
 - **Pen precision measurements (2026-10-27, synthetic membrane).** Radius-400 volume px outline with 5%, 3% and 1% harmonic

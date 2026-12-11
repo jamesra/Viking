@@ -3901,6 +3901,7 @@ break;
                 listLocationsToDraw.Select(view => Store.Locations.GetObjectByID(view.ID, false)).Where(location => location is not null),
                 _Parent.Section.ActiveSectionToVolumeTransform);
             cellOverlap.Draw(graphicsDevice, scene);
+            UI.AutoPolygonize.OverlapResolution.OverlapResolutionQueue.DrawPending(graphicsDevice, scene, CurrentSectionNumber);
 
             DrawPenHideButtons(graphicsDevice, scene, listLocationsToDraw);
             DrawRevealHiddenButton(graphicsDevice, scene);
