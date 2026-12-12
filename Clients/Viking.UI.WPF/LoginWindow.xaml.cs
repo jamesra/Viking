@@ -343,6 +343,9 @@ namespace Viking.UI.WPF
             CorrectionDatabaseName = e.AnnotationDatabaseName;
             VolumeName = !string.IsNullOrWhiteSpace(InitialVolumeName) ? InitialVolumeName : e.Name;
 
+            // Download the VikingXML while HEAD validation and the segmentation picker run; splash CreateAsync reuses it.
+            Viking.VolumeModel.Volume.PrefetchHttpXml(VolumeURL, Credentials);
+
             // Validate the volume endpoint before proceeding
             bool isValid = await ValidateVolumeEndpointAsync(VolumeURL);
 

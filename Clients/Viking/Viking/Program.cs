@@ -20,7 +20,6 @@ using VikingCoreResources = Viking.Properties.Resources;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Xml.Linq;
 using Viking.UI.WPF;
 using Viking.Services;
 using Velopack;
@@ -245,11 +244,6 @@ namespace Viking
             UI.State.VolumeUrl = appSettings.VolumeURL;
             Trace.WriteLine($"Loading: {appSettings.VolumeURL}", "Viking");
 
-            // Populate annotation URL asynchronously (fire-and-forget, errors are logged)
-            var populateTask = Task.Run(async () =>
-                await PopulateAnnotationUrlFromVolumeAsync(appSettings).ConfigureAwait(false));
-            populateTask.GetAwaiter().GetResult();
-
             // --------------------------------------------------------------------------------------
 
             VikingApplicationContext context = new(appSettings);
@@ -287,6 +281,18 @@ namespace Viking
             else
             {
                 VikingSingleInstance.StopListening();
+            }
+
+            // Initialize calls ExitThread when splash cancel/load failure leaves no MainForm. That is a no-op
+            // before Application.Run, so running the message loop with no form left a windowless idle process.
+            if (context.MainForm is null)
+            {
+                VikingSingleInstance.StopListening();
+                VikingApplicationContext.ShutdownAfterMessageLoop();
+                LogFlushTimer?.Dispose();
+                SynchronizedDebugWriter?.Close();
+                DebugLogFile?.Close();
+                ProcessTermination.Terminate(0);
             }
 
 #if DEBUG
@@ -727,49 +733,6 @@ namespace Viking
             };
 
             return appSettings;
-        }
-
-        private static async Task PopulateAnnotationUrlFromVolumeAsync(ApplicationSettings appSettings)
-        {
-            if (appSettings is null ||
-                !string.IsNullOrWhiteSpace(appSettings.AnnotationURL) ||
-                string.IsNullOrWhiteSpace(appSettings.VolumeURL))
-            {
-                return;
-            }
-
-            try
-            {
-                var volumeDocument = await Viking.VolumeModel.Volume.LoadXDocumentAsync(appSettings.VolumeURL, CancellationToken.None, UI.State.UserCredentials).ConfigureAwait(false);
-
-                var volumeElement = Viking.VolumeModel.Volume.GetVolumeElement(volumeDocument);
-                if (volumeElement is null)
-                {
-                    return;
-                }
-
-                var mappingElement = volumeElement
-                    .Elements()
-                    .FirstOrDefault(e => string.Equals(e.Name.LocalName, "VolumeToEndpoint", StringComparison.OrdinalIgnoreCase));
-
-                var endpoint = GetAttributeValueCaseInsensitive(mappingElement, "Endpoint");
-                if (!string.IsNullOrWhiteSpace(endpoint))
-                {
-                    appSettings.AnnotationURL = endpoint;
-                }
-            }
-            catch (Exception ex)
-            {
-                Trace.WriteLine($"[Viking] Failed to derive annotation endpoint from volume '{appSettings?.VolumeURL}': {ex.Message}");
-            }
-        }
-
-        private static string? GetAttributeValueCaseInsensitive(XElement? element, string attributeName)
-        {
-            return element?
-                .Attributes()
-                .FirstOrDefault(a => string.Equals(a.Name.LocalName, attributeName, StringComparison.OrdinalIgnoreCase))
-                ?.Value;
         }
 
         [Conditional("DEBUG")]

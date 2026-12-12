@@ -444,6 +444,17 @@ namespace Viking.VolumeModel
         */
 
         /// <summary>
+        /// Last successful HTTP VikingXML body, keyed by the URL string the caller passed.
+        /// The login window loads the file for Identity; the splash <see cref="CreateAsync"/> reuses it
+        /// instead of downloading several megabytes again. One entry only — a new URL replaces it.
+        /// </summary>
+        private static readonly object HttpXmlCacheGate = new();
+        private static string HttpXmlCacheUrl;
+        private static string HttpXmlCacheText;
+        private static string HttpXmlInflightUrl;
+        private static Task<string> HttpXmlInflight;
+
+        /// <summary>
         /// Loads a path, determines whether path refers to XML file or a local directory
         /// </summary>
         /// <param name="path"></param>
@@ -461,11 +472,69 @@ namespace Viking.VolumeModel
                 return LoadLocalAsync(uri.LocalPath, token);
         }
 
+        /// <summary>
+        /// Starts downloading an HTTP(S) VikingXML in the background so a later
+        /// <see cref="LoadXDocumentAsync"/> (login parse or splash <see cref="CreateAsync"/>) can reuse the body.
+        /// No-op for non-HTTP paths. Safe to call more than once for the same URL.
+        /// </summary>
+        /// <param name="path">Volume description URL.</param>
+        /// <param name="userCredentials">Optional credentials for HTTPS; same as <see cref="LoadXDocumentAsync"/>.</param>
+        public static void PrefetchHttpXml(string path, System.Net.NetworkCredential userCredentials = null)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+                return;
+
+            Uri uri;
+            try
+            {
+                uri = new Uri(path);
+            }
+            catch (UriFormatException)
+            {
+                return;
+            }
+
+            if (uri.Scheme != "http" && uri.Scheme != "https")
+                return;
+
+            // Fire and forget: GetHttpXmlTextAsync dedupes in-flight and fills the cache.
+            _ = GetHttpXmlTextAsync(path, userCredentials, CancellationToken.None);
+        }
+
         /// <summary>True when <paramref name="path"/> names a VikingXML or XML file rather than a folder.</summary>
         internal static bool IsVolumeDescriptionFile(string path)
         {
             string trimmed = path.Split('?', '#')[0];
             return trimmed.EndsWith(".VikingXML", StringComparison.OrdinalIgnoreCase) || trimmed.EndsWith(".xml", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>Test helper: clears the HTTP VikingXML reuse cache.</summary>
+        internal static void ClearHttpXmlCacheForTests()
+        {
+            lock (HttpXmlCacheGate)
+            {
+                HttpXmlCacheUrl = null;
+                HttpXmlCacheText = null;
+                HttpXmlInflightUrl = null;
+                HttpXmlInflight = null;
+            }
+        }
+
+        /// <summary>Test helper: seeds the HTTP VikingXML reuse cache without a network call.</summary>
+        internal static void SeedHttpXmlCacheForTests(string path, string xmlText)
+        {
+            if (path is null)
+                throw new ArgumentNullException(nameof(path));
+            if (xmlText is null)
+                throw new ArgumentNullException(nameof(xmlText));
+
+            lock (HttpXmlCacheGate)
+            {
+                HttpXmlCacheUrl = path;
+                HttpXmlCacheText = xmlText;
+                HttpXmlInflightUrl = null;
+                HttpXmlInflight = null;
+            }
         }
 
         static string RemoveXMLExtension(string path)
@@ -483,37 +552,125 @@ namespace Viking.VolumeModel
 
         protected static async Task<XDocument> LoadHTTPAsync(string path, System.Net.NetworkCredential UserCredentials, CancellationToken token)
         {
-            Uri pathURI = new(path);
+            string content = await GetHttpXmlTextAsync(path, UserCredentials, token).ConfigureAwait(false);
+            return XDocument.Parse(content);
+        }
 
-            HttpClientHandler handler = pathURI.Scheme.ToLower() == "https" && UserCredentials != null
-                ? new HttpClientHandler
+        /// <summary>
+        /// Returns the VikingXML body for <paramref name="path"/>, sharing one download across callers
+        /// (login Identity parse and splash volume create) and remembering the last successful body.
+        /// </summary>
+        private static async Task<string> GetHttpXmlTextAsync(string path, System.Net.NetworkCredential userCredentials, CancellationToken token)
+        {
+            Task<string> download;
+            lock (HttpXmlCacheGate)
+            {
+                if (HttpXmlCacheText != null
+                    && string.Equals(HttpXmlCacheUrl, path, StringComparison.OrdinalIgnoreCase))
                 {
-                    Credentials = UserCredentials
+                    return HttpXmlCacheText;
                 }
-                : new HttpClientHandler
+
+                if (HttpXmlInflight != null
+                    && string.Equals(HttpXmlInflightUrl, path, StringComparison.OrdinalIgnoreCase))
                 {
-                    UseDefaultCredentials = true
-                };
-            using HttpClient httpClient = new(handler);
-            httpClient.Timeout = TimeSpan.FromSeconds(15); // Set a timeout for the request 
+                    download = HttpXmlInflight;
+                }
+                else
+                {
+                    download = DownloadHttpXmlTextAsync(path, userCredentials, token);
+                    HttpXmlInflightUrl = path;
+                    HttpXmlInflight = download;
+                }
+            }
+
             try
             {
-                var response = await httpClient.GetAsync(pathURI, token).ConfigureAwait(false);
-                response.EnsureSuccessStatusCode();
+                string content = await download.ConfigureAwait(false);
+                lock (HttpXmlCacheGate)
+                {
+                    HttpXmlCacheUrl = path;
+                    HttpXmlCacheText = content;
+                    if (ReferenceEquals(HttpXmlInflight, download))
+                    {
+                        HttpXmlInflightUrl = null;
+                        HttpXmlInflight = null;
+                    }
+                }
 
-                if (token.IsCancellationRequested)
-                    throw new TaskCanceledException("LoadHttpAsync cancelled by token");
-
-                var content = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-                if (token.IsCancellationRequested)
-                    throw new TaskCanceledException("LoadHttpAsync cancelled by token");
-
-                return XDocument.Parse(content);
+                return content;
             }
-            catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+            catch
             {
-                throw new WebException($"Error connecting to volume server: \n{path}\n{e.Message}", e);
+                lock (HttpXmlCacheGate)
+                {
+                    if (ReferenceEquals(HttpXmlInflight, download))
+                    {
+                        HttpXmlInflightUrl = null;
+                        HttpXmlInflight = null;
+                    }
+                }
+
+                throw;
             }
+        }
+
+        private const int VolumeXmlRequestTimeoutSeconds = 60;
+        private const int VolumeXmlMaxRetries = 3;
+
+        private static async Task<string> DownloadHttpXmlTextAsync(string path, System.Net.NetworkCredential userCredentials, CancellationToken token)
+        {
+            Uri pathURI = new(path);
+
+            Exception lastException = null;
+            for (int attempt = 0; attempt <= VolumeXmlMaxRetries; attempt++)
+            {
+                if (token.IsCancellationRequested)
+                    throw new TaskCanceledException("LoadHttpAsync cancelled by token");
+
+                if (attempt > 0)
+                {
+                    Trace.WriteLine($"Volume XML load retry {attempt}/{VolumeXmlMaxRetries} for {path}");
+                    await Task.Delay(1000 * attempt, token).ConfigureAwait(false);
+                }
+
+                // New handler per attempt: disposing HttpClient also disposes its handler by default.
+                using HttpClientHandler handler = pathURI.Scheme.ToLower() == "https" && userCredentials != null
+                    ? new HttpClientHandler
+                    {
+                        Credentials = userCredentials
+                    }
+                    : new HttpClientHandler
+                    {
+                        UseDefaultCredentials = true
+                    };
+                using HttpClient httpClient = new(handler);
+                httpClient.Timeout = TimeSpan.FromSeconds(VolumeXmlRequestTimeoutSeconds);
+                try
+                {
+                    var response = await httpClient.GetAsync(pathURI, token).ConfigureAwait(false);
+                    response.EnsureSuccessStatusCode();
+
+                    if (token.IsCancellationRequested)
+                        throw new TaskCanceledException("LoadHttpAsync cancelled by token");
+
+                    var content = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    if (token.IsCancellationRequested)
+                        throw new TaskCanceledException("LoadHttpAsync cancelled by token");
+
+                    return content;
+                }
+                catch (Exception e) when (e is HttpRequestException or TaskCanceledException or ObjectDisposedException)
+                {
+                    lastException = e;
+                    if (attempt == VolumeXmlMaxRetries)
+                        throw new WebException($"Error connecting to volume server after {VolumeXmlMaxRetries + 1} attempts: \n{path}\n{e.Message}", e);
+                }
+            }
+
+            if (lastException != null)
+                throw new WebException($"Error connecting to volume server: \n{path}\n{lastException.Message}", lastException);
+            throw new WebException($"Error connecting to volume server: \n{path}", null);
         }
 
         protected static XDocument LoadLocal(string path)
