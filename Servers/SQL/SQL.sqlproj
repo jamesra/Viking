@@ -87,6 +87,7 @@
     <Build Include="Constants\XYScaleUnits.sql" />
     <Build Include="Constants\ZScale.sql" />
     <Build Include="Constants\ZScaleUnits.sql" />
+    <Build Include="DatabaseCreateUpdate\CopyDatabaseUsersAndRoles.sql" />
     <Build Include="DatabaseCreateUpdate\CopyStructureTypes.sql" />
     <Build Include="DatabaseCreateUpdate\CreateNewDatabasePermissionsForUtahServers.sql" />
     <Build Include="DatabaseCreateUpdate\CreateUpdateDatabase.sql" />

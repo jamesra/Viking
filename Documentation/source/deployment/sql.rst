@@ -57,6 +57,18 @@ New volume databases
 
 A missing variable stops the script before it runs anything.
 
+Then give the new database the users, roles, role memberships and permissions of an existing volume's database on the
+same server with ``CopyDatabaseUsersAndRoles.sql`` (same folder). It only reads the source:
+
+.. code-block:: none
+
+   sqlcmd -S <server> -E -I -b -i CopyDatabaseUsersAndRoles.sql -v SOURCE_DATABASE_NAME=RC1 DATABASE_NAME=RC3
+
+It prints each statement it runs and lists what it could not copy (users whose login is not on this server, column
+permissions, securables the new database lacks). It runs in one transaction, and refuses, changing nothing, when the
+target already has users other than the ones ``CreateUpdateDatabase.sql`` makes, so swapped names cannot touch an
+existing volume. Its test, ``tests/Test-CopyDatabaseUsersAndRoles.ps1``, runs it in a throwaway SQL Server container.
+
 Backups
 =======
 
