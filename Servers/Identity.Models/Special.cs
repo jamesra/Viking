@@ -23,19 +23,20 @@ namespace Viking.Identity.Models
             public const string AdminId = "cdf2b676-7edc-4d96-9ebb-8d1968734482";
 
             /// <summary>
-            /// An individual the AI can turn to for expert guidance in their organization. The review site admits
-            /// only users with this role (review q001382). Administrators assign it on the management site's User Role
-            /// Assignments page, like any role;
-            /// it is sent to the review-kit client as a <c>role</c> claim with this exact value through the
-            /// <c>roles</c> identity scope. Administrators do not get it implicitly. Migration
-            /// RenameReviewRoleToAIAuthorityFigure renamed the earlier "Review" role to this, keeping its Id and
-            /// assignments, or creates it.
+            /// An individual the AI can turn to for expert guidance in their organization; Domain Experts may respond
+            /// to the AI's questions on the review site, which admits only users with this role (review q001382).
+            /// Administrators assign it on the management site's User Role Assignments page, like any role. It is
+            /// sent to the review-kit client as a <c>role</c> claim with this exact value through the <c>roles</c>
+            /// identity scope. Administrators do not get it implicitly. The role row keeps its Id through the renames
+            /// "Review" → "AI Authority Figure" → "Domain Expert" (migrations RenameReviewRoleToAIAuthorityFigure and
+            /// RenameAIAuthorityFigureToDomainExpert), so assignments stay.
             /// </summary>
-            public const string AIAuthorityFigure = "AI Authority Figure";
+            public const string DomainExpert = "Domain Expert";
 
-            /// <summary>What <see cref="AIAuthorityFigure"/> means, shown under its column on User Role Assignments.</summary>
-            public const string AIAuthorityFigureDescription =
-                "An individual the AI can turn to for expert guidance in their organization.";
+            /// <summary>What <see cref="DomainExpert"/> means, shown under its column on User Role Assignments.</summary>
+            public const string DomainExpertDescription =
+                "An individual the AI can turn to for expert guidance in their organization. Domain Experts have the " +
+                "right to respond to the AI's questions on the review site.";
             // Note: AdminPasswordHash, SecurityStamp, and ConcurrencyStamp removed - 
             // admin user is created dynamically on first login, not seeded statically
         }
