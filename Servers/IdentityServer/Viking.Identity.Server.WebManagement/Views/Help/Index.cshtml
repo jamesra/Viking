@@ -99,7 +99,8 @@
             <title id="relTitle">Relationships between Identity resources</title>
             <desc id="relDesc">
                 Organizational units own annotation contexts, annotation servers and services. An annotation context shows one
-                volume, reads and writes one or more annotation servers, and may be corrected by a correction service. An
+                volume, reads and writes one or more annotation servers, and may be corrected by a correction service, which
+                refines the volume's image registration using annotations as additional control points. An
                 annotation server names one default annotation context. Users belong to groups; users and groups are granted permissions on annotation
                 servers and services.
             </desc>
@@ -162,6 +163,9 @@
             <text class="dg-sub" x="880" y="235" text-anchor="middle">section corrections</text>
             <path class="dg-line" d="M650 220 H798" marker-end="url(#arr)"/>
             <text class="dg-sub" x="724" y="212" text-anchor="middle">corrected by</text>
+            <!-- The correction service fine-tunes the volume's image registration, using annotations as extra control points. -->
+            <path class="dg-line" d="M840 190 V160 H360 V188" marker-end="url(#arr)"/>
+            <text class="dg-sub" x="680" y="153" text-anchor="middle">refines registration (annotations as control points)</text>
 
             <rect class="dg-box dg-service" x="800" y="392" width="160" height="56" rx="8"/>
             <text class="dg-title" x="880" y="417" text-anchor="middle">Segmentation Service</text>
