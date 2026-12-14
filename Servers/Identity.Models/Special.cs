@@ -24,7 +24,8 @@ namespace Viking.Identity.Models
 
             /// <summary>
             /// An individual the AI can turn to for expert guidance in their organization. The review site admits
-            /// only users with this role (review q001382). Administrators set it per user on the management site;
+            /// only users with this role (review q001382). Administrators assign it on the management site's User Role
+            /// Assignments page, like any role;
             /// it is sent to the review-kit client as a <c>role</c> claim with this exact value through the
             /// <c>roles</c> identity scope. Administrators do not get it implicitly. Migration
             /// RenameReviewRoleToAIAuthorityFigure renamed the earlier "Review" role to this, keeping its Id and
@@ -32,7 +33,7 @@ namespace Viking.Identity.Models
             /// </summary>
             public const string AIAuthorityFigure = "AI Authority Figure";
 
-            /// <summary>What <see cref="AIAuthorityFigure"/> means, as the management site shows it.</summary>
+            /// <summary>What <see cref="AIAuthorityFigure"/> means, shown under its column on User Role Assignments.</summary>
             public const string AIAuthorityFigureDescription =
                 "An individual the AI can turn to for expert guidance in their organization.";
             // Note: AdminPasswordHash, SecurityStamp, and ConcurrencyStamp removed - 

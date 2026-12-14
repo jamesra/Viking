@@ -139,7 +139,6 @@ namespace Viking.Identity.Server.WebManagement.Controllers
             }
 
             ViewBag.IsAdmin = User.IsInRole(Special.Roles.Admin);
-            ViewBag.IsAIAuthorityFigure = await _userManager.IsInRoleAsync(applicationUser, Special.Roles.AIAuthorityFigure);
             return View(applicationUser);
         }
 
@@ -167,7 +166,7 @@ namespace Viking.Identity.Server.WebManagement.Controllers
         // more details see http://go.microsoft.com/fwlink/?LinkId=317598.
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(string id, [Bind("Id,FamilyName,GivenName,UserName,NormalizedUserName,Email,NormalizedEmail,EmailConfirmed,PasswordHash,SecurityStamp,ConcurrencyStamp,PhoneNumber,PhoneNumberConfirmed,TwoFactorEnabled,LockoutEnd,LockoutEnabled,AccessFailedCount")] ApplicationUser applicationUser, bool isAIAuthorityFigure = false)
+        public async Task<IActionResult> Edit(string id, [Bind("Id,FamilyName,GivenName,UserName,NormalizedUserName,Email,NormalizedEmail,EmailConfirmed,PasswordHash,SecurityStamp,ConcurrencyStamp,PhoneNumber,PhoneNumberConfirmed,TwoFactorEnabled,LockoutEnd,LockoutEnabled,AccessFailedCount")] ApplicationUser applicationUser)
         {
             //Ensure the user is in the Access manager role or the owner of the account
             if(!this.User.Identity.IsAuthenticated)
@@ -227,26 +226,9 @@ namespace Viking.Identity.Server.WebManagement.Controllers
                     // If we still get a concurrency exception, show error to user
                     ModelState.AddModelError("", "The record you attempted to edit was modified by another user after you got the original value. Please refresh and try again.");
                     ViewBag.IsAdmin = User.IsInRole(Special.Roles.Admin);
-                    ViewBag.IsAIAuthorityFigure = await _userManager.IsInRoleAsync(currentUser, Special.Roles.AIAuthorityFigure);
                     return View(currentUser);
                 }
 
-                // The review site admits AI Authority Figures only; only an Administrator may change who they are.
-                if (User.IsInRole(Special.Roles.Admin) &&
-                    isAIAuthorityFigure != await _userManager.IsInRoleAsync(currentUser, Special.Roles.AIAuthorityFigure))
-                {
-                    var roleResult = isAIAuthorityFigure
-                        ? await _userManager.AddToRoleAsync(currentUser, Special.Roles.AIAuthorityFigure)
-                        : await _userManager.RemoveFromRoleAsync(currentUser, Special.Roles.AIAuthorityFigure);
-                    if (!roleResult.Succeeded)
-                    {
-                        foreach (var error in roleResult.Errors)
-                            ModelState.AddModelError("", error.Description);
-                        ViewBag.IsAdmin = true;
-                        ViewBag.IsAIAuthorityFigure = !isAIAuthorityFigure;
-                        return View(currentUser);
-                    }
-                }
                 return RedirectToAction(nameof(Index));
             }
             return View(applicationUser);

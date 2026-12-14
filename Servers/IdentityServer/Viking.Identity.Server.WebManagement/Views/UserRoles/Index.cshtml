@@ -29,6 +29,10 @@
                 {
                     <th>
                         @role.Name
+                        @if (role.Name == Special.Roles.AIAuthorityFigure)
+                        {
+                            <div class="small text-muted fw-normal">@Special.Roles.AIAuthorityFigureDescription May sign in to the review site.</div>
+                        }
                     </th>
                 }
             }

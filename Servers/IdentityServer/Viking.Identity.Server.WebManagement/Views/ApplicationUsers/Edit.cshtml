@@ -111,17 +111,6 @@
                 <input asp-for="AccessFailedCount" class="form-control" />
                 <span asp-validation-for="AccessFailedCount" class="text-danger"></span>
             </div>
-            <div class="form-group">
-                <div class="checkbox">
-                    <label>
-                        <input type="checkbox" name="isAIAuthorityFigure" value="true" @(ViewBag.IsAIAuthorityFigure as bool? == true ? "checked" : "") />
-                        <input type="hidden" name="isAIAuthorityFigure" value="false" />
-                        @Viking.Identity.Models.Special.Roles.AIAuthorityFigure
-                        <small class="help-block">@Viking.Identity.Models.Special.Roles.AIAuthorityFigureDescription
-                            May sign in to the review site.</small>
-                    </label>
-                </div>
-            </div>
             }
             <div class="form-group">
                 <input type="submit" value="Save" class="btn btn-default" />
