@@ -31,7 +31,7 @@ namespace Annotation.Identity
         {
             // Add JWT token validation to the dispatch runtime
             endpointDispatcher.DispatchRuntime.MessageInspectors.Add(
-                new JwtMessageInspector(Authority, Audience, ValidateIssuer, ValidateAudience, ValidateLifetime));
+                new JwtMessageInspector(Authority, Audience, ValidateIssuer: ValidateIssuer, ValidateAudience: ValidateAudience, ValidateLifetime: ValidateLifetime));
         }
 
         public void Validate(ServiceEndpoint endpoint)

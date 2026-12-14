@@ -47,6 +47,10 @@ namespace Annotation.Identity
         {
             _authority = ConfigurationManager.AppSettings["IdentityServer:authority"] ?? "https://identity.codepharm.net:5001/";
             _audience = ConfigurationManager.AppSettings["IdentityServer:audience"] ?? "Viking.Annotation.API";
+            _validateLifetime = SettingOrTrue("IdentityServer:validateLifetime");
+            _validateIssuer = SettingOrTrue("IdentityServer:validateIssuer");
+            _validateAudience = SettingOrTrue("IdentityServer:validateAudience");
+            _validateIssuerSigningKey = SettingOrTrue("IdentityServer:validateIssuerSigningKey");
 
             // Cache volume name at initialization (read once, use many times)
             _volumeName = ConfigurationManager.AppSettings["VolumeName"] ?? ConfigurationManager.AppSettings["DatabaseName"] ?? "Unknown";
@@ -83,6 +87,23 @@ namespace Annotation.Identity
                 new OpenIdConnectConfigurationRetriever(),
                 new HttpDocumentRetriever());
         }
+
+        /// <summary>An appSettings switch that is on unless it is set to "false".</summary>
+        private static bool SettingOrTrue(string key) =>
+            !bool.TryParse(ConfigurationManager.AppSettings[key], out bool value) || value;
+
+        /// <summary>
+        /// The audience Identity puts in the Viking clients' tokens: the scope resource every Viking sign-in and launch
+        /// exchange requests. Accepted besides the configured <c>IdentityServer:audience</c>.
+        /// </summary>
+        public const string VikingAnnotationAudience = "Viking.Annotation";
+
+        /// <summary>The audiences a token may carry: the configured one and <see cref="VikingAnnotationAudience"/>.</summary>
+        internal static string[] ValidAudiencesFor(string configuredAudience) =>
+            new[] { configuredAudience, VikingAnnotationAudience }
+                .Where(a => !string.IsNullOrWhiteSpace(a))
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
 
         public object AfterReceiveRequest(ref Message request, IClientChannel channel, InstanceContext instanceContext)
         {
@@ -337,7 +358,7 @@ namespace Annotation.Identity
                     ValidateIssuer = this._validateIssuer,
                     ValidIssuer = discoveryDocument.Issuer, // Use issuer from discovery document (includes correct trailing slash)
                     ValidateAudience = this._validateAudience,
-                    ValidAudience = _audience,
+                    ValidAudiences = ValidAudiencesFor(_audience),
                     ValidateLifetime = this._validateLifetime,
                     ClockSkew = TimeSpan.FromMinutes(5)
                 };
