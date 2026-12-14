@@ -23,11 +23,18 @@ namespace Viking.Identity.Models
             public const string AdminId = "cdf2b676-7edc-4d96-9ebb-8d1968734482";
 
             /// <summary>
-            /// May sign in to the review site (James, review q001382). The role was made on the management site's
-            /// Roles page, so it is found by name. Sent to the review-kit client as a <c>role</c> claim through the
-            /// <c>roles</c> identity scope; Administrators do not get it implicitly.
+            /// An individual the AI can turn to for expert guidance in their organization. The review site admits
+            /// only users with this role (review q001382). Administrators set it per user on the management site;
+            /// it is sent to the review-kit client as a <c>role</c> claim with this exact value through the
+            /// <c>roles</c> identity scope. Administrators do not get it implicitly. Migration
+            /// RenameReviewRoleToAIAuthorityFigure renamed the earlier "Review" role to this, keeping its Id and
+            /// assignments, or creates it.
             /// </summary>
-            public const string Reviewer = "Review";
+            public const string AIAuthorityFigure = "AI Authority Figure";
+
+            /// <summary>What <see cref="AIAuthorityFigure"/> means, as the management site shows it.</summary>
+            public const string AIAuthorityFigureDescription =
+                "An individual the AI can turn to for expert guidance in their organization.";
             // Note: AdminPasswordHash, SecurityStamp, and ConcurrencyStamp removed - 
             // admin user is created dynamically on first login, not seeded statically
         }

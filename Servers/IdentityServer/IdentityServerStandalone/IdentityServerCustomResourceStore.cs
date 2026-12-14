@@ -67,7 +67,7 @@ namespace Viking.Identity
             new IdentityResources.Email(),
             new IdentityResources.Phone(),
             new IdentityResources.Profile(),
-            // The user's ASP.NET roles as "role" claims; requested only by the review site, which admits Reviewers.
+            // The user's ASP.NET roles as "role" claims; requested only by the review site, which admits AI Authority Figures.
             new IdentityResource(RolesScope, "Your roles", new[] { JwtClaimTypes.Role })
         };
 

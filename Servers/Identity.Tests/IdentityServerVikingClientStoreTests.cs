@@ -113,7 +113,7 @@ namespace TestIdentityModel
             Assert.Single(client.ClientSecrets);
             Assert.False(client.AllowOfflineAccess);
             // Viking.Annotation lets the site call GET /webapi/Permissions with the signed-in user's token; "roles"
-            // carries the Review role the site requires.
+            // carries the AI Authority Figure role the site requires.
             Assert.Equal(new[] { IdentityApiResources.PermissionsApiResourceName, "openid", "profile", "roles" },
                 client.AllowedScopes.OrderBy(s => s, StringComparer.Ordinal));
         }

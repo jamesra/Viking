@@ -114,9 +114,11 @@
             <div class="form-group">
                 <div class="checkbox">
                     <label>
-                        <input type="checkbox" name="isReviewer" value="true" @(ViewBag.IsReviewer as bool? == true ? "checked" : "") />
-                        <input type="hidden" name="isReviewer" value="false" />
-                        Review role (may sign in to the review site)
+                        <input type="checkbox" name="isAIAuthorityFigure" value="true" @(ViewBag.IsAIAuthorityFigure as bool? == true ? "checked" : "") />
+                        <input type="hidden" name="isAIAuthorityFigure" value="false" />
+                        @Viking.Identity.Models.Special.Roles.AIAuthorityFigure
+                        <small class="help-block">@Viking.Identity.Models.Special.Roles.AIAuthorityFigureDescription
+                            May sign in to the review site.</small>
                     </label>
                 </div>
             </div>
