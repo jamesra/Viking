@@ -231,16 +231,21 @@ namespace WebAnnotation.UI.Actions
                 return;
             }
 
+            double? originalWidth = Location.Width;
             Location.TypeCode = LocationType.POLYLINE;
+            // A polygon has no width, and the database refuses a polyline without one: the new line gets the default line
+            // width, as a freshly drawn line does (James, 2026-12-14, review q001496).
+            Location.Width ??= Global.DefaultClosedLineWidth;
             Location.SetShapeFromGeometryInSection(Transform, mosaic_polygon.ToSqlGeometry());
 
             if (AnnotationOverlay.SaveLocationsWithMessageBoxOnError())
             {
-                UndoManager.PushLocationShape("Change Type", Location, Transform, originalShape, originalType);
+                UndoManager.PushLocationShape("Change Type", Location, Transform, originalShape, originalType, originalWidth);
             }
             else
             {
                 Location.TypeCode = originalType;
+                Location.Width = originalWidth;
                 Location.SetShapeFromGeometryInSection(Transform, originalShape);
             }
         }

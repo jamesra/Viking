@@ -33,7 +33,7 @@
       <Value Profile="(Default)">2.5</Value>
     </Setting>
     <Setting Name="DefaultClosedLineWidth" Type="System.Double" Scope="User">
-      <Value Profile="(Default)">24</Value>
+      <Value Profile="(Default)">8</Value>
     </Setting>
     <Setting Name="DefaultLocationJumpDownsample" Type="System.Double" Scope="User">
       <Value Profile="(Default)">4</Value>

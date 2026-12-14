@@ -1667,7 +1667,7 @@ namespace WebAnnotation.WPF.Forms
             _numSectionsLoading = 5;
             _locationTextScaleFactor = 5;
             _referenceLocationTextScaleFactor = 2.5f;
-            _defaultClosedLineWidth = 24.0;
+            _defaultClosedLineWidth = 8.0;   // matches WebAnnotation's DefaultClosedLineWidth setting default
             _defaultLocationJumpDownsample = 4.0;
             _adjacentLocationRadiusScalar = 0.5;
             _locationLinkWaistPixels = DefaultLocationLinkWaistPixels;
