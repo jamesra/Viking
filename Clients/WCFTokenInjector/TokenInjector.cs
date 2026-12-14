@@ -38,6 +38,9 @@ namespace Viking.Tokens
 
         public object BeforeSendRequest(ref Message request, IClientChannel channel)
         {
+            // An expired token that renews itself is renewed before the call goes out (after a sleep, for example).
+            TokenRenewal.BeforeSend();
+
             if (!TryGetBearerAuthorizationValue(out string authorization))
             {
                 Trace.WriteLine(

@@ -114,7 +114,17 @@ namespace Viking.UI.WPF.Services
                 throw new Exception($"Identity returned no token for volume {volumeName}.");
 
             ApplyAccessibleVolumeSession(accessibleVolume);
-            TokenInjector.BearerToken = volumeToken;
+            // A long recording outlives the token, so it renews itself with the same account.
+            string annotationServerName = AccessibleVolumeSession.AnnotationServerName;
+            TokenRenewal.Install(volumeToken, _ => VolumeAuthHelper.RequestVolumeBearerTokenAsync(
+                credentials.UserName,
+                credentials.Password,
+                volumeName,
+                identityApiUrl,
+                identityServerUrl,
+                requireReviewRights: false,
+                clientSecret: IdentityAppSettings.ClientSecret,
+                annotationServerName: annotationServerName));
             TokenInjector.BearerTokenAuthority = identityServerUrl.ToString();
             return (volumeName, volumeToken);
         }

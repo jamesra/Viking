@@ -312,6 +312,66 @@ namespace Viking
             ProcessTermination.Terminate(0);
         }
 
+        /// <summary>
+        /// Keeps <see cref="UI.State.UserBearerToken"/> (OData, review feed, access checks) in step with renewed tokens and,
+        /// when <paramref name="signInAgain"/> is set, lets <see cref="Viking.Tokens.TokenRenewal"/> ask the user to sign in
+        /// again (a session without a password to renew with).
+        /// </summary>
+        internal static void WireTokenRenewal(Func<string, string, CancellationToken, Task<Duende.IdentityModel.Client.TokenResponse>>? signInAgain)
+        {
+            Viking.Tokens.TokenRenewal.Renewed -= OnTokenRenewed;
+            Viking.Tokens.TokenRenewal.Renewed += OnTokenRenewed;
+            Viking.Tokens.TokenRenewal.InteractiveRenewer = signInAgain is null
+                ? null
+                : (expiresAtUtc, _) => AskToSignInAgainAsync(signInAgain, expiresAtUtc);
+        }
+
+        private static void OnTokenRenewed(Duende.IdentityModel.Client.TokenResponse token)
+        {
+            UI.State.UserBearerToken = token;
+            Trace.WriteLine("[Viking] Sign-in token renewed.", "Viking");
+        }
+
+        /// <summary>
+        /// Shows <see cref="Viking.UI.WPF.Forms.SignInAgainWindow"/> on the UI thread; returns the new token and a renewer
+        /// that uses the password just entered, or (null, null) when the user chose Later or no window is open.
+        /// </summary>
+        private static Task<(Duende.IdentityModel.Client.TokenResponse token, Viking.Tokens.TokenRenewal.Renewer renewer)> AskToSignInAgainAsync(
+            Func<string, string, CancellationToken, Task<Duende.IdentityModel.Client.TokenResponse>> signInAgain, DateTime expiresAtUtc)
+        {
+            TaskCompletionSource<(Duende.IdentityModel.Client.TokenResponse, Viking.Tokens.TokenRenewal.Renewer)> answer = new();
+            Form? owner = Application.OpenForms.Cast<Form>().FirstOrDefault(f => !f.IsDisposed && f.IsHandleCreated);
+            if (owner is null)
+            {
+                answer.SetResult((null!, null!));
+                return answer.Task;
+            }
+
+            owner.BeginInvoke((Action)(() =>
+            {
+                try
+                {
+                    string? user = Viking.Tokens.TokenLifetime.UserName(Viking.Tokens.TokenInjector.BearerToken?.AccessToken);
+                    Viking.UI.WPF.Forms.SignInAgainWindow window = new(signInAgain, user, expiresAtUtc);
+                    new System.Windows.Interop.WindowInteropHelper(window).Owner = owner.Handle;
+                    if (window.ShowDialog() == true)
+                    {
+                        (string name, string password) = window.SignedInAs;
+                        answer.SetResult((window.Token, cancel => signInAgain(name, password, cancel)));
+                    }
+                    else
+                    {
+                        answer.SetResult((null!, null!));
+                    }
+                }
+                catch (Exception ex)
+                {
+                    answer.SetException(ex);
+                }
+            }));
+            return answer.Task;
+        }
+
         private static string? FirstNonEmpty(params string?[] values)
         {
             foreach (string? value in values)
@@ -600,7 +660,9 @@ namespace Viking
 
             if (wpfLoginWindow.BearerToken != null)
             {
-                Viking.Tokens.TokenInjector.BearerToken = wpfLoginWindow.BearerToken;
+                // Renewed before it expires: by itself after a password sign-in, else by asking the user (launch links).
+                Viking.Tokens.TokenRenewal.Install(wpfLoginWindow.BearerToken, wpfLoginWindow.TokenRenewer);
+                WireTokenRenewal(wpfLoginWindow.SignInAgain);
                 // Prefer the URL from this login (launch-exchange) over a blank user setting.
                 // Empty IdentityServerURL in settings must not block Authority (?? only skips null).
                 var identityServerUrl = FirstNonEmpty(

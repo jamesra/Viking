@@ -118,6 +118,7 @@ namespace Viking
                     Viking.UI.WPF.Services.VolumeSignIn.SignInAnonymouslyAsync(Clip.VolumeUrl, new Uri(identity))).GetAwaiter().GetResult();
                 UI.State.UserCredentials = new System.Net.NetworkCredential("anonymous", Viking.UI.WPF.Services.VolumeSignIn.AnonymousPassword);
                 UI.State.UserBearerToken = token;
+                Program.WireTokenRenewal(signInAgain: null);
                 UI.State.IdentityVolumeName = volumeName;
                 Trace.WriteLine($"[RecordMode] Signed in anonymously to {volumeName} at {identity}");
             }

@@ -541,6 +541,7 @@ namespace Viking.UI.WPF
 
             TokenInjector.BearerToken = volumeToken;
             TokenInjector.BearerTokenAuthority = identityServerUrl?.ToString() ?? _loginViewModel?.IdentityServerUrl;
+            SetUpTokenRenewal(volumeName, identityApiUrl, identityServerUrl);
 
             if (!string.IsNullOrWhiteSpace(volumeName))
             {
@@ -973,6 +974,41 @@ namespace Viking.UI.WPF
             }
         }
 
+
+        /// <summary>
+        /// Requests a new volume token for a user name and password, for the volume, Identity servers and annotation server
+        /// this window signed in to. Set once the volume sign-in succeeds; the host uses it to renew the token and for
+        /// the sign-in-again window (<see cref="TokenRenewal"/>).
+        /// </summary>
+        public Func<string, string, CancellationToken, Task<TokenResponse>> SignInAgain { get; private set; }
+
+        /// <summary>
+        /// Renews the volume token with the password given at sign-in; null when there is none (a launch link), in which
+        /// case the user is asked to sign in again (<see cref="TokenRenewal.InteractiveRenewer"/>).
+        /// </summary>
+        public TokenRenewal.Renewer TokenRenewer { get; private set; }
+
+        private void SetUpTokenRenewal(string volumeName, Uri identityApiUrl, Uri identityServerUrl)
+        {
+            string annotationServerName = AccessibleVolumeSession.AnnotationServerName;
+            string[] alternateVolumeNames = [InitialVolumeName];
+            SignInAgain = (username, password, cancel) => VolumeAuthHelper.RequestVolumeBearerTokenAsync(
+                username,
+                password,
+                volumeName,
+                identityApiUrl,
+                identityServerUrl,
+                requireReviewRights: false,
+                clientSecret: IdentityAppSettings.ClientSecret,
+                annotationServerName: annotationServerName,
+                alternateVolumeNames: alternateVolumeNames.Where(n => !string.IsNullOrWhiteSpace(n)).ToArray());
+
+            string username = _savedUsername;
+            string password = _savedPassword;
+            TokenRenewer = string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(password)
+                ? null
+                : cancel => SignInAgain(username, password, cancel);
+        }
 
         /// <summary>
         /// Returns both the API token (for querying Identity API) and the volume-specific bearer token.

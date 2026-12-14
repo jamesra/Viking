@@ -202,6 +202,7 @@
     <Compile Include="VikingDeepLinkParserTests.cs" />
     <Compile Include="VikingLaunchExchangeParserTests.cs" />
     <Compile Include="TokenResponseFactoryTests.cs" />
+    <Compile Include="TokenLifetimeTests.cs" />
     <Compile Include="GpuDeviceRemovedDiagnosticsTests.cs" />
     <Compile Include="PidControllerTests.cs" />
     <Compile Include="LocationParentFetchTests.cs" />
