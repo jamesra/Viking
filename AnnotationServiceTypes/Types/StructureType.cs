@@ -99,6 +99,14 @@ namespace AnnotationService.Types
             set => _Links = value;
         }
 
+        /// <summary>
+        /// Who created the type. The server sets it on insert and ignores what a client sends; reviewers and this user may
+        /// change the type (review q001403/q001984). Null from servers older than this field.
+        /// </summary>
+        [DataMember]
+        [ProtoMember(20)]
+        public string Username { get; set; }
+
         public StructureType()
         {
             //       DBAction = DBACTION.INSERT; 

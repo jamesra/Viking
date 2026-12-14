@@ -461,6 +461,7 @@ namespace Annotation
                             case DBACTION.INSERT:
                                 ConnectomeDataModel.StructureType newType = new();
                                 t.Sync(newType);
+                                newType.Username = ServiceModelUtil.GetUserForCall();
                                 db.StructureTypes.Add(newType);
                                 mapNewTypeToIndex.Add(newType, iObj);
                                 break;
@@ -469,6 +470,20 @@ namespace Annotation
                                 {
                                     Debug.WriteLine("Could not find structuretype to update: " + t.ID.ToString());
                                     break;
+                                }
+
+                                // Reviewers, and the user who created the type, may change it (review q001403/q001984).
+                                if (!updateType.IsCreatedBy(ServiceModelUtil.GetUserForCall()))
+                                {
+                                    try
+                                    {
+                                        DemandAdminPermissions();
+                                    }
+                                    catch (SecurityException)
+                                    {
+                                        throw new FaultException(
+                                            $"Structure type {updateType.Name?.Trim()} (#{updateType.ID}) can be changed only by a reviewer or by {updateType.Username?.Trim()}, who created it.");
+                                    }
                                 }
 
                                 t.Sync(updateType);

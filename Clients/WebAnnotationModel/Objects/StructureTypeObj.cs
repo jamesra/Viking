@@ -89,6 +89,12 @@ namespace WebAnnotationModel
             }
         }
 
+        /// <summary>
+        /// Who created the type, as the server reports it; null from a server that does not send it. Reviewers and this
+        /// user may change the type (review q001403/q001984).
+        /// </summary>
+        public string Username => Data.Username;
+
         public StructureTypeObj()
         {
             this.Data ??= new StructureType();

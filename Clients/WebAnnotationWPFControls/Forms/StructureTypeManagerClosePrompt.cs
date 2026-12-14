@@ -63,6 +63,26 @@ namespace WebAnnotation.WPF.Forms
                 _ => "",
             };
 
+        /// <summary>
+        /// <see cref="ReadOnlyNote(bool, bool)"/>, followed by why the selected type is read-only when
+        /// <paramref name="selectedTypeCreator"/> is given: only reviewers and its creator may change it (review q001984).
+        /// </summary>
+        public static string ReadOnlyNote(bool canEditTypes, bool canEditLinkRules, string selectedTypeCreator)
+        {
+            string note = ReadOnlyNote(canEditTypes, canEditLinkRules);
+            if (string.IsNullOrWhiteSpace(selectedTypeCreator))
+                return note;
+
+            string typeNote = $"This type can be changed only by a reviewer or by {selectedTypeCreator.Trim()}, who created it.";
+            return note.Length == 0 ? typeNote : note + "\n" + typeNote;
+        }
+
+        /// <summary>
+        /// Whether the selected type's fields are editable: the user may change types at all and may change this one
+        /// (reviewers and its creator, review q001984).
+        /// </summary>
+        public static bool MayEditType(bool canEditTypes, bool mayEditThisType) => canEditTypes && mayEditThisType;
+
         private static string Pending(int pendingTypes, int pendingLinkRules)
         {
             string types = pendingTypes > 0 ? Count(pendingTypes, "structure type") : null;

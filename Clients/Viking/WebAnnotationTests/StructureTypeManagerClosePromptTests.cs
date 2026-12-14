@@ -75,6 +75,23 @@ namespace WebAnnotationTests
                 StringAssert.Contains(note, expected);
         }
 
+        /// <summary>
+        /// A type someone else created is read-only and the note names its creator; one the user may change adds nothing
+        /// (review q001984).
+        /// </summary>
+        [TestMethod]
+        public void ReadOnlyNote_NamesTheCreatorOfAReadOnlyType()
+        {
+            Assert.AreEqual("", StructureTypeManagerClosePrompt.ReadOnlyNote(true, true, null));
+            Assert.AreEqual("This type can be changed only by a reviewer or by becca, who created it.",
+                StructureTypeManagerClosePrompt.ReadOnlyNote(true, true, " becca "));
+            StringAssert.EndsWith(StructureTypeManagerClosePrompt.ReadOnlyNote(true, false, "becca"), "\nThis type can be changed only by a reviewer or by becca, who created it.");
+
+            Assert.IsTrue(StructureTypeManagerClosePrompt.MayEditType(true, true));
+            Assert.IsFalse(StructureTypeManagerClosePrompt.MayEditType(true, false));
+            Assert.IsFalse(StructureTypeManagerClosePrompt.MayEditType(false, true));
+        }
+
         /// <summary>The roles that may write structure types make F7 editable; read-only roles do not (q001272).</summary>
         [DataTestMethod]
         [DataRow("annotate", true)]

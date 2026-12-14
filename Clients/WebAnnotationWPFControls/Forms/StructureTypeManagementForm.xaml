@@ -157,33 +157,33 @@
                             <RowDefinition></RowDefinition>
                         </Grid.RowDefinitions>
                         <Label Grid.Row="0"  Grid.Column="0" DockPanel.Dock="Left" Margin="0,0,8,0" HorizontalAlignment="Left" FontWeight="Bold">Code:</Label>
-                        <TextBox Grid.Row="1"  Grid.Column="0" DockPanel.Dock="Left" Margin="0,0,8,0" Text="{Binding Path=Code}" IsReadOnly="{Binding TypesReadOnly, ElementName=_this}" MinWidth="32" HorizontalAlignment="Left" VerticalAlignment="Center"></TextBox>
+                        <TextBox Grid.Row="1"  Grid.Column="0" DockPanel.Dock="Left" Margin="0,0,8,0" Text="{Binding Path=Code}" IsReadOnly="{Binding SelectedTypeReadOnly, ElementName=_this}" MinWidth="32" HorizontalAlignment="Left" VerticalAlignment="Center"></TextBox>
 
                         <Label Grid.Row="0"  Grid.Column="1" DockPanel.Dock="Left" FontWeight="Bold">Color</Label>
                         <xctk:ColorPicker Grid.Row="1" Grid.Column="1" Name="ClrPcker_Background" SelectedColor="{Binding Path=Color, Converter={StaticResource IntToBrushConverter}}"
                                           DisplayColorAndName="True" MinWidth="64"
-                                          IsEnabled="{Binding CanEditTypes, ElementName=_this}"
+                                          IsEnabled="{Binding CanEditSelectedType, ElementName=_this}"
                                           Margin="0,0,10,0"></xctk:ColorPicker>
                         <!--<Button DockPanel.Dock="Left"  Background="{Binding Path=Color, Converter={StaticResource IntToBrushConverter}}" MinWidth="50" HorizontalAlignment="Right" ToolTip="Choose Color" Click="OnChooseColor">
                              
                         </Button>-->
                         <Label Grid.Row="0"  Grid.Column="2" DockPanel.Dock="Left" FontWeight="Bold">Name</Label>
-                        <TextBox Grid.Row="1"  Grid.Column="2" Text="{Binding Path=Name}" VerticalAlignment="Center" IsReadOnly="{Binding TypesReadOnly, ElementName=_this}"/>
+                        <TextBox Grid.Row="1"  Grid.Column="2" Text="{Binding Path=Name}" VerticalAlignment="Center" IsReadOnly="{Binding SelectedTypeReadOnly, ElementName=_this}"/>
                     </Grid>
                     <DockPanel DockPanel.Dock="Top" Margin="0,5,0,5" ToolTip="{StaticResource StructureTypeDropTargetTooltip}">
 
                         <Label DockPanel.Dock="Left" FontWeight="Bold">Parent Type</Label>
-                        <Border BorderThickness="0.5" BorderBrush="Black" CornerRadius="5"  AllowDrop="{Binding CanEditTypes, ElementName=_this}" DragDrop.Drop="On_Drop_ParentStructure" >
+                        <Border BorderThickness="0.5" BorderBrush="Black" CornerRadius="5"  AllowDrop="{Binding CanEditSelectedType, ElementName=_this}" DragDrop.Drop="On_Drop_ParentStructure" >
                             <ContentControl Template="{StaticResource StructureTypeLabel}"  Margin="5,2,5,2" Background="Gainsboro" FontWeight="Normal" HorizontalAlignment="Left"
                                          ToolTip="{StaticResource StructureTypeDropTargetTooltip}"
-                                         Name="ParentStructureType" AllowDrop="{Binding CanEditTypes, ElementName=_this}">
+                                         Name="ParentStructureType" AllowDrop="{Binding CanEditSelectedType, ElementName=_this}">
                                 <Button Command="{Binding ElementName=StructureTypeDetailsTabControl, Path=DataContext.AssignParentCommand}"
-                                        IsEnabled="{Binding CanEditTypes, ElementName=_this}">Clear</Button>
+                                        IsEnabled="{Binding CanEditSelectedType, ElementName=_this}">Clear</Button>
                             </ContentControl>
                         </Border>
                     </DockPanel>
                     <Label DockPanel.Dock="top" FontWeight="Bold">Notes:</Label>
-                    <TextBox Text="{Binding Path=Notes}" TextWrapping="Wrap" IsReadOnly="{Binding TypesReadOnly, ElementName=_this}"></TextBox>
+                    <TextBox Text="{Binding Path=Notes}" TextWrapping="Wrap" IsReadOnly="{Binding SelectedTypeReadOnly, ElementName=_this}"></TextBox>
                 </DockPanel>
             </TabItem>
             <TabItem Header="Link Rules" Name="PermittedLinks"

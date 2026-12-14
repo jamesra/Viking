@@ -2252,7 +2252,11 @@ break;
             WPF.Forms.StructureTypeManagementForm StructureTypeManagementForm = new(() => ViewModel.StructureType.CreateWithPropertiesDialog(null, null),
                 canEditTypes: VolumeAccessRoles.MayWriteAnnotations(),
                 canEditLinkRules: VolumeAccessRoles.HasReviewAccess(),
-                volumeName: Viking.UI.State.volume?.Name)
+                volumeName: Viking.UI.State.volume?.Name,
+                // Reviewers and a type's creator may change it (review q001984), the rule a structure delete uses; a type
+                // without a creator (a new one, or a server that does not send it) is left to the server.
+                mayEditType: type => string.IsNullOrWhiteSpace(type.Username) ||
+                                     StructureDeletePrompt.MayDelete(type.Username, Viking.UI.State.UserCredentials?.UserName, VolumeAccessRoles.HasReviewAccess()))
             {
                 DataContext = Store.StructureTypes
             };

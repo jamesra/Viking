@@ -29,6 +29,32 @@ namespace WebAnnotation.WPF.Forms
         /// <summary>The negation of <see cref="CanEditTypes"/>, for the text boxes' IsReadOnly.</summary>
         public bool TypesReadOnly => !CanEditTypes;
 
+        /// <summary>
+        /// Whether the user may change a given type: reviewers and the type's creator (review q001403/q001984). Supplied by
+        /// the host, which knows the user and their rights.
+        /// </summary>
+        private readonly Func<StructureTypeObj, bool> mayEditType;
+
+        public static readonly DependencyProperty CanEditSelectedTypeProperty = DependencyProperty.Register(
+            nameof(CanEditSelectedType), typeof(bool), typeof(StructureTypeManagementForm), new PropertyMetadata(false));
+
+        /// <summary>True when the type selected in the tree may be changed; the detail fields bind to it.</summary>
+        public bool CanEditSelectedType
+        {
+            get => (bool)GetValue(CanEditSelectedTypeProperty);
+            private set
+            {
+                SetValue(CanEditSelectedTypeProperty, value);
+                SetValue(SelectedTypeReadOnlyProperty, !value);
+            }
+        }
+
+        public static readonly DependencyProperty SelectedTypeReadOnlyProperty = DependencyProperty.Register(
+            nameof(SelectedTypeReadOnly), typeof(bool), typeof(StructureTypeManagementForm), new PropertyMetadata(true));
+
+        /// <summary>The negation of <see cref="CanEditSelectedType"/>, for the text boxes' IsReadOnly.</summary>
+        public bool SelectedTypeReadOnly => (bool)GetValue(SelectedTypeReadOnlyProperty);
+
         /// <summary>Apply is enabled when anything here may be changed.</summary>
         public bool CanEditAny => CanEditTypes || CanEditLinkRules;
 
@@ -41,9 +67,15 @@ namespace WebAnnotation.WPF.Forms
         /// <param name="canEditTypes">Whether the user may change structure types (review q001272).</param>
         /// <param name="canEditLinkRules">Whether the user may change link rules (review q001272).</param>
         /// <param name="volumeName">The open volume, named in the question Apply asks.</param>
-        public StructureTypeManagementForm(Func<StructureTypeObj> createNewType, bool canEditTypes, bool canEditLinkRules, string volumeName)
+        /// <param name="mayEditType">
+        /// Whether the user may change a given existing type (reviewers and its creator, review q001984); null allows every
+        /// type when <paramref name="canEditTypes"/> is set.
+        /// </param>
+        public StructureTypeManagementForm(Func<StructureTypeObj> createNewType, bool canEditTypes, bool canEditLinkRules, string volumeName,
+            Func<StructureTypeObj, bool> mayEditType = null)
         {
             this.createNewType = createNewType ?? throw new ArgumentNullException(nameof(createNewType));
+            this.mayEditType = mayEditType;
             CanEditTypes = canEditTypes;
             CanEditLinkRules = canEditLinkRules;
             this.volumeName = volumeName;
@@ -140,7 +172,16 @@ namespace WebAnnotation.WPF.Forms
             e.Cancel = true;
         }
 
-        private void StructureTypesTree_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e) => Trace.WriteLine(string.Format("Selected TreeViewItem {1} -> {0}", e.NewValue, e.OldValue));
+        private void StructureTypesTree_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
+        {
+            Trace.WriteLine(string.Format("Selected TreeViewItem {1} -> {0}", e.NewValue, e.OldValue));
+
+            StructureTypeObj selected = e.NewValue as StructureTypeObj;
+            CanEditSelectedType = StructureTypeManagerClosePrompt.MayEditType(CanEditTypes, selected is null || mayEditType is null || mayEditType(selected));
+            ReadOnlyNote.Text = StructureTypeManagerClosePrompt.ReadOnlyNote(CanEditTypes, CanEditLinkRules,
+                CanEditTypes && !CanEditSelectedType ? selected?.Username : null);
+            ReadOnlyNote.Visibility = ReadOnlyNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
 
         private void StructureTypeTreeItem_MouseMove(object sender, MouseEventArgs e)
         {
@@ -214,7 +255,7 @@ namespace WebAnnotation.WPF.Forms
 
         private void On_Drop_ParentStructure(object sender, DragEventArgs e)
         {
-            if (CanEditTypes && e.Data.GetData(typeof(StructureTypeObj)) is StructureTypeObj newParent)
+            if (CanEditSelectedType && e.Data.GetData(typeof(StructureTypeObj)) is StructureTypeObj newParent)
             {
                 if (this.StructureTypeDetailsTabControl.DataContext is StructureTypeObjViewModel model)
                 {

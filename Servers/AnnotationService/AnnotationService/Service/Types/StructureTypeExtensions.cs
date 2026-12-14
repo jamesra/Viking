@@ -51,6 +51,7 @@ namespace AnnotationService.Types
             st.Code = type.Code;
             st.HotKey = type.HotKey.Length > 0 ? type.HotKey[0] : '\0';
             st.PermittedLinks = PopulateLinks(type);
+            st.Username = type.Username?.Trim();
 
             return st;
         }
@@ -63,26 +64,29 @@ namespace AnnotationService.Types
             type.Notes = st.Notes;
             type.MarkupType = st.MarkupType;
 
-            string tags = "";
-            foreach (string s in st.Tags)
-            {
-                tags = s + ';';
-            }
-
-            type.Tags = tags;
-
-            string structuretags = "";
-            foreach (string s in st.StructureTags)
-            {
-                tags = structuretags + ';';
-            }
-
-            type.StructureTags = structuretags;
+            // Every tag is kept: the old loops assigned instead of appending, so a save kept only the last tag and emptied
+            // the structure tags.
+            type.Tags = JoinTags(st.Tags);
+            type.StructureTags = JoinTags(st.StructureTags);
             type.Abstract = st.Abstract;
             type.Color = st.Color;
             type.Code = st.Code;
             type.HotKey = st.HotKey.ToString();
-            type.Username = Annotation.ServiceModelUtil.GetUserForCall();
         }
+
+        /// <summary>
+        /// The stored form of a tag list, read back by <see cref="Create"/> with <c>Split(';')</c>; empty entries are dropped.
+        /// </summary>
+        internal static string JoinTags(string[] tags) =>
+            tags is null ? "" : string.Join(";", tags.Where(t => !string.IsNullOrWhiteSpace(t)).Select(t => t.Trim()));
+
+        /// <summary>
+        /// True when <paramref name="caller"/> created the type: <c>Username</c> is set when a type is inserted and never
+        /// changed afterwards (review q001403/q001984: reviewers and the creator may change a type). On types saved before
+        /// this rule it holds the last editor, who counts as the creator.
+        /// </summary>
+        internal static bool IsCreatedBy(this ConnectomeDataModel.StructureType type, string caller) =>
+            !string.IsNullOrWhiteSpace(caller) && type.Username is not null &&
+            string.Equals(type.Username.Trim(), caller.Trim(), StringComparison.OrdinalIgnoreCase);
     }
 }
