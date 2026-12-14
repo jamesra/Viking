@@ -133,7 +133,7 @@ Mirrors of one image set must be exact clones; clients may load-balance across e
 |-----|---------|
 | `VikingXmlCatalog:AllowedInternalHosts` | Host names or IPs on private networks the catalog sync may fetch VikingXML from (e.g. a VPN-only image host). Set with `VikingXmlCatalog__AllowedInternalHosts__0=10.226.68.238`. Other private and loopback hosts are refused. |
 | `VikingXmlCatalog:CatalogMaxResponseBytes` | Size limit for whole-volume VikingXML fetches (default 64 MiB). |
-| `VolumeRegistration:AllowedOrganizationalUnitIds` | WebApi: Ids of existing organizational units the capture-watcher client may add volumes to (`VolumeRegistration__AllowedOrganizationalUnitIds__0=12`, `__1=...`). Units that client creates are allowed without being listed: they are members of the group "Capture watcher units", which grants no rights. |
+| `VolumeRegistration:AllowedOrganizationalUnitIds` | WebApi: Ids of existing organizational units the capture-watcher client may add volumes to (`VolumeRegistration__AllowedOrganizationalUnitIds__0=12`, `__1=...`). Units that client creates are allowed without being listed: they are members of the group "Units created by volume registration" (listed under Software on the Groups page, site administrators only), which grants no rights. |
 | `VikingIdentityServerOptions:CaptureWatcherClientSecret` | Secret of the `capture-watcher` client (client credentials, scopes `identity.volumes.create` and `identity.organizations.create`). Empty: the client is not served. |
 
 ### Registration API (capture-watcher)

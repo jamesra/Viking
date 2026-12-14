@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Microsoft.Extensions.Logging;
 using Viking.Identity.Models;
@@ -273,13 +274,28 @@ namespace Viking.Identity.Data
             /// Create standard groups
             var EveryoneGroup = new Group { Id = Special.Groups.Everyone, Name = Special.Groups.Everyone };
             var AnonymousGroup = new Group { Id = Special.Groups.Anonymous, Name = Special.Groups.Anonymous };
+            var DomainExpertsGroup = new Group
+            {
+                Id = Special.Groups.DomainExperts,
+                Name = Special.Groups.DomainExperts,
+                Description = "Site-wide domain experts: members are Domain Experts on every organizational unit and may respond to the AI's questions on the review site. Site administrators edit the members."
+            };
+            var AdministratorsGroup = new Group
+            {
+                Id = Special.Groups.Administrators,
+                Name = Special.Groups.Administrators,
+                Description = "Everyone in the site Administrator role. Read-only: members come from the role (User Role Assignments)."
+            };
             builder.Entity<Group>().HasData(new Group[] {
                EveryoneGroup,
-               AnonymousGroup
+               AnonymousGroup,
+               DomainExpertsGroup,
+               AdministratorsGroup
             });
 
             // Note: UserToGroupAssignment for Everyone group will be created when first user registers
             // Anonymous group has virtual membership (no UserToGroupAssignment rows)
+            // Domain Experts has stored members; Administrators has none stored (derived from the Administrator role)
         }
 
 
@@ -321,13 +337,35 @@ namespace Viking.Identity.Data
         public override int SaveChanges(bool acceptAllChangesOnSuccess)
         {
             RemoveLinksOfDeletedResources();
+            RefuseStoredAdministratorsLinks();
             return base.SaveChanges(acceptAllChangesOnSuccess);
         }
 
         public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
         {
             RemoveLinksOfDeletedResources();
+            RefuseStoredAdministratorsLinks();
             return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+
+        /// <summary>
+        /// The Administrators group is derived from the Administrator role: it never holds a stored member, is never a
+        /// member of another group, and is never granted a permission. Several pages build these rows, so the rule is
+        /// kept here rather than in each of them.
+        /// </summary>
+        private void RefuseStoredAdministratorsLinks()
+        {
+            long administrators = Special.Groups.Administrators.Id;
+            bool Added(EntityEntry e) => e.State == EntityState.Added || e.State == EntityState.Modified;
+
+            if (ChangeTracker.Entries<UserToGroupAssignment>().Any(e => Added(e) && e.Entity.GroupId == administrators) ||
+                ChangeTracker.Entries<GroupToGroupAssignment>().Any(e => Added(e) && (e.Entity.ContainerGroupId == administrators || e.Entity.MemberGroupId == administrators)) ||
+                ChangeTracker.Entries<ResourceToGroupAssignment>().Any(e => Added(e) && e.Entity.GroupId == administrators) ||
+                ChangeTracker.Entries<GrantedGroupPermission>().Any(e => Added(e) && e.Entity.GroupId == administrators))
+            {
+                throw new InvalidOperationException(
+                    "The Administrators group is derived from the Administrator role; it cannot hold members, join groups or be granted permissions.");
+            }
         }
 
         /// <summary>

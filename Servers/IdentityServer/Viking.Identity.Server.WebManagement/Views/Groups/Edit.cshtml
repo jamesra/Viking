@@ -27,19 +27,32 @@
             <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
             <input type="hidden" asp-for="Group" />
             <input type="hidden" asp-for="Group.Id" />
-            
+
+            @if (Special.Groups.IsSiteDefined(Model.Group.Id))
+            {
+                @* Site-defined (Domain Experts): name, description and owner are fixed; only people are edited. *@
+                <input type="hidden" asp-for="Group.Name" />
+                <input type="hidden" asp-for="Group.ParentID" />
+                <p class="text-muted">@Model.Group.Description</p>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Members:</label>
+                    <partial name="~/Views/Shared/_UserChecklistPartialView.cshtml" for="@Model.Members.UserList" />
+                </div>
+            }
+            else
+            {
             <div class="mb-3">
                 <label asp-for="Group.Name" class="form-label"></label>
                 <input asp-for="Group.Name" class="form-control" />
                 <span asp-validation-for="Group.Name" class="text-danger"></span>
             </div>
-            
+
             <div class="mb-3">
                 <label asp-for="Group.Description" class="form-label"></label>
                 <input asp-for="Group.Description" class="form-control" />
                 <span asp-validation-for="Group.Description" class="text-danger"></span>
             </div>
-            
+
             <div class="mb-3">
                 <label asp-for="Group.Parent" class="form-label"></label>
                 <select asp-for="Group.ParentID" asp-items="@ViewBag.AvailableParents" class="form-select">
@@ -47,7 +60,7 @@
                 </select>
                 <span asp-validation-for="Group.ParentID" class="text-danger"></span>
             </div>
-            
+
             @if (Model.AlreadyMemberOf != null && Model.AlreadyMemberOf.Any())
             {
                 <div class="mb-3">
@@ -68,7 +81,8 @@
                 <label class="form-label fw-bold">Members:</label>
                 <partial name="~/Views/Shared/_MembershipEditTablePartialView.cshtml" for="@Model.Members" />
             </div>
-            
+            }
+
             <div class="form-group mt-4">
                 <button type="submit" class="btn btn-primary btn-lg">
                     <i class="bi bi-save"></i> Save Changes

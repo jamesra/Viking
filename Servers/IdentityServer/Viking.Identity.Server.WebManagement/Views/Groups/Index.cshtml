@@ -4,7 +4,25 @@
 @{
     ViewData["Title"] = "Groups";
     Layout = "~/Views/Shared/_Layout.cshtml";
-    var groupsByParent = Model.GroupedByOrganization();
+    // Unowned groups split three ways: groups the site defines, groups software keeps (site administrators only; the
+    // controller filters them for everyone else), and any other unowned group.
+    const string SiteDefinedHeading = "Site Defined";
+    const string SoftwareHeading = "Software";
+    string SectionOf(Viking.Identity.Models.Group g) =>
+        g.Parent != null ? g.Parent.Name
+        : Special.Groups.IsSiteDefined(g.Id) ? SiteDefinedHeading
+        : Special.Groups.IsSoftware(g.Name) ? SoftwareHeading
+        : ListOrder.NoOrganization;
+    var groupsByParent = Model.GroupedByOrganization()
+        .SelectMany(section => section)
+        .GroupBy(SectionOf)
+        .OrderBy(section => section.Key == SiteDefinedHeading ? 1 : section.Key == ListOrder.NoOrganization ? 2 : section.Key == SoftwareHeading ? 3 : 0)
+        .ToList();
+    int? administratorCount = ViewBag.AdministratorCount;
+    int UserCount(Viking.Identity.Models.Group g) =>
+        g.Id == Special.Groups.Administrators.Id ? administratorCount ?? 0 : g.NumMemberUsers;
+    bool IsFixed(Viking.Identity.Models.Group g) =>
+        Special.Groups.IsSiteDefined(g.Id) && g.Id != Special.Groups.DomainExperts.Id;
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -39,13 +57,22 @@
         <div class="card card-modern mb-4">
             <div class="card-header bg-group text-white">
                 <h5 class="mb-0">
-                    @if (parentGroup.Key != ListOrder.NoOrganization)
+                    @if (parentGroup.Key == SiteDefinedHeading)
                     {
-                        <i class="bi bi-building"></i> @parentGroup.Key
+                        <i class="bi bi-shield-lock"></i> @parentGroup.Key
+                    }
+                    else if (parentGroup.Key == SoftwareHeading)
+                    {
+                        <i class="bi bi-cpu"></i> @parentGroup.Key
+                        <span class="small fw-normal ms-2">kept by software; members grant nothing; site administrators only</span>
+                    }
+                    else if (parentGroup.Key == ListOrder.NoOrganization)
+                    {
+                        <i class="bi bi-folder"></i> @parentGroup.Key
                     }
                     else
                     {
-                        <i class="bi bi-folder"></i> <text>Root Groups</text>
+                        <i class="bi bi-building"></i> @parentGroup.Key
                     }
                     <span class="badge bg-light text-dark ms-2">@parentGroup.Count() group(s)</span>
                 </h5>
@@ -65,7 +92,7 @@
                                     </p>
                                     <div class="mb-2">
                                         <span class="badge bg-primary me-1">
-                                            <i class="bi bi-person"></i> @group.NumMemberUsers user(s)
+                                            <i class="bi bi-person"></i> @UserCount(group) user(s)
                                         </span>
                                         @if (group.NumMemberGroups > 0)
                                         {
@@ -83,7 +110,7 @@
                                             <a asp-action="Edit" asp-controller="GrantedPermissions" asp-route-id="@group.Id" class="btn btn-outline-primary">
                                                 <i class="bi bi-shield-check"></i> Permissions
                                             </a>
-                                            @if (group.Id != Special.Groups.Everyone.Id)
+                                            @if (!IsFixed(group))
                                             {
                                                 <a asp-action="Edit" asp-route-id="@group.Id" class="btn btn-outline-secondary">
                                                     <i class="bi bi-pencil"></i> Edit
@@ -136,7 +163,7 @@
                     </td>
                     <td>
                         <span class="badge bg-primary me-1">
-                            <i class="bi bi-person"></i> @item.NumMemberUsers
+                            <i class="bi bi-person"></i> @UserCount(item)
                         </span>
                         @if (item.NumMemberGroups > 0)
                         {
@@ -165,20 +192,23 @@
                                 <a asp-action="Edit" asp-controller="GrantedPermissions" asp-route-id="@item.Id" class="btn btn-outline-primary" title="Manage Permissions">
                                     <i class="bi bi-shield-check"></i>
                                 </a>
-                                @if (item.Id != Special.Groups.Everyone.Id)
+                                @if (!IsFixed(item))
                                 {
                                     <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-outline-secondary" title="Edit">
                                         <i class="bi bi-pencil"></i>
                                     </a>
-                                    <a asp-action="Delete" asp-route-id="@item.Id" class="btn btn-outline-danger" title="Delete">
-                                        <i class="bi bi-trash"></i>
-                                    </a>
+                                    @if (!Special.Groups.IsSiteDefined(item.Id))
+                                    {
+                                        <a asp-action="Delete" asp-route-id="@item.Id" class="btn btn-outline-danger" title="Delete">
+                                            <i class="bi bi-trash"></i>
+                                        </a>
+                                    }
                                 }
                             }
-                            @if (item.Id == Special.Groups.Everyone.Id)
+                            @if (Special.Groups.IsSiteDefined(item.Id))
                             {
-                                <span class="badge bg-warning text-dark ms-1" title="Special system group - cannot be edited">
-                                    <i class="bi bi-shield-lock"></i> System
+                                <span class="badge bg-warning text-dark ms-1" title="Site-defined group: cannot be renamed or deleted">
+                                    <i class="bi bi-shield-lock"></i> Site Defined
                                 </span>
                             }
                         </div>

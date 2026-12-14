@@ -249,7 +249,7 @@ namespace Viking.Identity.Server.WebManagement.Controllers
             }
              
              
-            var groups = await _context.Group.Include("GroupAssignments").ToListAsync();
+            var groups = await _context.Group.Include("GroupAssignments").Where(g => g.Id != Special.Groups.Administrators.Id).ToListAsync();
 
             var groupEditDetails = groups.ByName().Select(org => new GroupSelectedViewModel
             {

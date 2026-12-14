@@ -84,7 +84,7 @@ namespace Viking.Identity.Server.WebManagement
         {
             //var groups = resource.GroupsWithPermissions.GroupBy(gwp => gwp.GroupId);
 
-            var groupNames = _context.Group.ToDictionary(g => g.Id, g => g.Name);
+            var groupNames = _context.Group.Where(g => g.Id != Special.Groups.Administrators.Id).ToDictionary(g => g.Id, g => g.Name);
 
             var models = groupNames.OrderBy(g => g.Value, ListOrder.Names).Select(g => new GroupResourcePermissionsViewModel()
             {
@@ -136,7 +136,7 @@ namespace Viking.Identity.Server.WebManagement
 
         public List<GroupResourcePermissionsViewModel> UnpopulatedGroupPermissions(ResourceType rt)
         {
-            var groupNames = _context.Group.ToDictionary(g => g.Id, g => g.Name);
+            var groupNames = _context.Group.Where(g => g.Id != Special.Groups.Administrators.Id).ToDictionary(g => g.Id, g => g.Name);
 
             var models = groupNames.OrderBy(g => g.Value, ListOrder.Names).Select(g => new GroupResourcePermissionsViewModel()
             {

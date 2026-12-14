@@ -168,6 +168,15 @@ namespace Viking.Identity.Data
         {
             var permissions = await (await context.UserResourcePermissions(userId, new List<long> { resource.Id })).Distinct().ToListAsync();
 
+            if (resource.ResourceTypeId == nameof(OrganizationalUnit))
+            {
+                // Domain Expert reaches down the tree and from the site-defined group, not only from a grant here.
+                var domainExpert = OrgUnitPermission.DomainExpert.Id();
+                permissions.Remove(domainExpert);
+                if ((await context.DomainExpertOrgUnitIdsAsync(userId)).Contains(resource.Id))
+                    permissions.Add(domainExpert);
+            }
+
             return resource.ResourceTypeId == nameof(AnnotationServer)
                 ? WithImpliedRead(permissions)
                 : permissions.ToArray();
@@ -182,7 +191,9 @@ namespace Viking.Identity.Data
             if (string.IsNullOrEmpty(userId))
                 return false;
 
-            if (await context.GetUsersInAdminRole().AnyAsync(u => u.Id == userId))
+            // The Administrator role does not make anyone a Domain Expert.
+            if (permissionId != OrgUnitPermission.DomainExpert.Id() &&
+                await context.GetUsersInAdminRole().AnyAsync(u => u.Id == userId))
                 return true;
 
             var permissions = await context.UserEffectiveResourcePermissionsAsync(userId, resource);
@@ -246,13 +257,97 @@ namespace Viking.Identity.Data
                 return new Dictionary<long, string[]>();
             }
 
+            var granted = await GrantedResourcePermissionsByTypeAsync(context, userId, resourceTypeIds);
+            if (resourceTypeIds.Contains(nameof(OrganizationalUnit)))
+                await ApplyDomainExpertAsync(context, userId, granted);
+            return granted;
+        }
+
+        /// <summary>
+        /// Replaces every Domain Expert entry in <paramref name="permissions"/> (resource Id -> permission ids) with the
+        /// units <see cref="DomainExpertOrgUnitIdsAsync"/> returns: it covers sub-units and is never implied by the
+        /// Administrator role, so the plain grant lookup (which gives administrators every permission) can't be used.
+        /// </summary>
+        private static async Task ApplyDomainExpertAsync(ApplicationDbContext context, string userId, Dictionary<long, string[]> permissions)
+        {
+            var domainExpert = OrgUnitPermission.DomainExpert.Id();
+            foreach (var id in permissions.Keys.ToList())
+            {
+                if (permissions[id].Contains(domainExpert))
+                    permissions[id] = permissions[id].Where(p => p != domainExpert).ToArray();
+            }
+
+            foreach (var unitId in await context.DomainExpertOrgUnitIdsAsync(userId))
+            {
+                permissions[unitId] = permissions.TryGetValue(unitId, out var held)
+                    ? held.Append(domainExpert).ToArray()
+                    : new[] { domainExpert };
+            }
+
+            foreach (var id in permissions.Where(kvp => kvp.Value.Length == 0).Select(kvp => kvp.Key).ToList())
+                permissions.Remove(id);
+        }
+
+        /// <summary>
+        /// The organizational units on which the user is a Domain Expert: every unit for a member of the site-defined
+        /// Domain Experts group (directly or through a nested group); otherwise each unit the user, or a group they
+        /// belong to, was granted Domain Expert on, with every unit below it. The Administrator role alone confers
+        /// nothing here.
+        /// </summary>
+        public static async Task<HashSet<long>> DomainExpertOrgUnitIdsAsync(this ApplicationDbContext context, string userId)
+        {
+            var result = new HashSet<long>();
+            if (string.IsNullOrEmpty(userId))
+                return result;
+
+            var units = await context.Resource.AsNoTracking()
+                .Where(r => r.ResourceTypeId == nameof(OrganizationalUnit))
+                .Select(r => new { r.Id, r.ParentID })
+                .ToListAsync();
+
+            var groupIds = (await context.RecursiveMemberOfGroups(userId)).Select(g => g.Id).ToHashSet();
+            if (groupIds.Contains(Special.Groups.DomainExperts.Id))
+                return units.Select(u => u.Id).ToHashSet();
+
+            var permissionId = OrgUnitPermission.DomainExpert.Id();
+            var grantedUnits = await context.GrantedUserPermissions
+                .Where(p => p.UserId == userId && p.PermissionId == permissionId)
+                .Select(p => p.ResourceId)
+                .ToListAsync();
+            grantedUnits.AddRange(await context.GrantedGroupPermissions
+                .Where(p => groupIds.Contains(p.GroupId) && p.PermissionId == permissionId)
+                .Select(p => p.ResourceId)
+                .ToListAsync());
+
+            var unitIds = units.Select(u => u.Id).ToHashSet();
+            var children = units.Where(u => u.ParentID.HasValue).ToLookup(u => u.ParentID.Value, u => u.Id);
+            var pending = new Stack<long>(grantedUnits.Where(unitIds.Contains));
+            while (pending.Count > 0)
+            {
+                var id = pending.Pop();
+                if (result.Add(id))
+                {
+                    foreach (var child in children[id])
+                        pending.Push(child);
+                }
+            }
+
+            return result;
+        }
+
+        /// <summary>Resource Id -> permission ids from grants (administrators: every permission of each type).</summary>
+        private static async Task<Dictionary<long, string[]>> GrantedResourcePermissionsByTypeAsync(ApplicationDbContext context, string userId, string[] resourceTypeIds)
+        {
             // Site administrators have full access to all resources of the requested types.
             if (await context.GetUsersInAdminRole().AnyAsync(u => u.Id == userId))
             {
-                var permissionsByType = await context.Permissions
+                // Grouped after loading: a GroupBy that ends the query has no translation.
+                var permissionsByType = (await context.Permissions
                     .Where(p => resourceTypeIds.Contains(p.ResourceTypeId))
+                    .Select(p => new { p.ResourceTypeId, p.PermissionId })
+                    .ToListAsync())
                     .GroupBy(p => p.ResourceTypeId)
-                    .ToDictionaryAsync(g => g.Key, g => g.Select(p => p.PermissionId).ToArray());
+                    .ToDictionary(g => g.Key, g => g.Select(p => p.PermissionId).ToArray());
 
                 var resources = await context.Resource
                     .Where(r => resourceTypeIds.Contains(r.ResourceTypeId))

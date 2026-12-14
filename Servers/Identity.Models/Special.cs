@@ -46,8 +46,34 @@ namespace Viking.Identity.Models
             public static GroupInfo Everyone = new GroupInfo(-1, "Everyone");
             public static GroupInfo Anonymous = new GroupInfo(-2, "Anonymous");
 
-            //public const long AdminId = -2;
-            //public const string Admin = "Administrators";
+            /// <summary>
+            /// Site-wide domain experts (James, 2026-12-14): its members hold the Domain Expert permission on every
+            /// organizational unit. Stored membership, edited only by site Administrators; the group can't be renamed,
+            /// moved under an organizational unit or deleted, so no unit administrator can make themselves a member.
+            /// </summary>
+            public static GroupInfo DomainExperts = new GroupInfo(-3, "Domain Experts");
+
+            /// <summary>
+            /// Everyone in the site Administrator role, shown as a group (James, 2026-12-14). Membership is derived from
+            /// the role, never stored, and the group can't be edited, granted permissions or nested: the role alone
+            /// confers administration.
+            /// </summary>
+            public static GroupInfo Administrators = new GroupInfo(-4, "Administrators");
+
+            /// <summary>
+            /// Groups the site defines (negative Ids): listed under "Site Defined", never renamed, re-parented or deleted.
+            /// </summary>
+            public static bool IsSiteDefined(long groupId) => groupId < 0;
+
+            /// <summary>
+            /// The group in which volume registration (the capture-watcher client) records the organizational units it
+            /// created. Its members are units, not people, and grant nothing; it only lets registration add volumes to
+            /// them. Listed under "Software", shown to site Administrators only. Found by name.
+            /// </summary>
+            public const string RegisteredUnitsName = "Units created by volume registration";
+
+            /// <summary>True for groups that software keeps (<see cref="RegisteredUnitsName"/>).</summary>
+            public static bool IsSoftware(string groupName) => groupName == RegisteredUnitsName;
         }
 
         public static class ResourceTypes

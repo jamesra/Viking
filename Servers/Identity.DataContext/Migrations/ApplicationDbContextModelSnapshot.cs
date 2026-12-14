@@ -547,6 +547,12 @@ namespace Viking.Identity.Data.Migrations
                         },
                         new
                         {
+                            ResourceTypeId = "OrganizationalUnit",
+                            PermissionId = "Domain Expert",
+                            Description = "An individual the AI can turn to for expert guidance on this unit and the units below it; may respond to the AI's questions about them on the review site"
+                        },
+                        new
+                        {
                             ResourceTypeId = "SegmentationService",
                             PermissionId = "Access Manager"
                         },
@@ -806,6 +812,18 @@ namespace Viking.Identity.Data.Migrations
                         {
                             Id = -2L,
                             Name = "Anonymous"
+                        },
+                        new
+                        {
+                            Id = -3L,
+                            Description = "Site-wide domain experts: members are Domain Experts on every organizational unit and may respond to the AI's questions on the review site. Site administrators edit the members.",
+                            Name = "Domain Experts"
+                        },
+                        new
+                        {
+                            Id = -4L,
+                            Description = "Everyone in the site Administrator role. Read-only: members come from the role (User Role Assignments).",
+                            Name = "Administrators"
                         });
                 });
 

@@ -11,16 +11,21 @@
     };
     var canEdit = (await AuthorizationService.AuthorizeAsync(User, Model, Operations.GroupAccessManager)).Succeeded;
     var isEveryoneGroup = Model.Id == Special.Groups.Everyone.Id;
+    var isSiteDefined = Special.Groups.IsSiteDefined(Model.Id);
+    // Fixed: site-defined groups other than Domain Experts, whose people a site administrator edits.
+    var isFixed = isSiteDefined && Model.Id != Special.Groups.DomainExperts.Id;
+    // Administrators has no stored members; the controller lists the users in the Administrator role.
+    var memberUsers = ViewBag.DerivedMembers as List<Viking.Identity.Models.ApplicationUser> ?? Model.Users.ByName(u => u.UserName).ToList();
     var accessManagers = ViewBag.AccessManagers as List<string> ?? new List<string>();
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h2>
         <i class="bi bi-people-fill entity-icon-group"></i> @Model.Name
-        @if (isEveryoneGroup)
+        @if (isSiteDefined)
         {
-            <span class="badge bg-warning text-dark ms-2" title="Special system group - all users are automatically members">
-                <i class="bi bi-shield-lock"></i> System Group
+            <span class="badge bg-warning text-dark ms-2" title="Site-defined group: cannot be renamed or deleted">
+                <i class="bi bi-shield-lock"></i> Site Defined
             </span>
         }
     </h2>
@@ -30,7 +35,7 @@
             <a asp-action="Edit" asp-controller="GrantedPermissions" asp-route-id="@Model.Id" class="btn btn-primary">
                 <i class="bi bi-shield-check"></i> Permissions
             </a>
-            @if (!isEveryoneGroup)
+            @if (!isFixed)
             {
                 <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-primary">
                     <i class="bi bi-pencil"></i> Edit
@@ -53,9 +58,9 @@
     <li class="nav-item" role="presentation">
         <button class="nav-link" id="members-tab" data-bs-toggle="tab" data-bs-target="#members" type="button" role="tab" aria-controls="members" aria-selected="false">
             <i class="bi bi-people"></i> Members
-            @if (Model.NumMemberUsers > 0)
+            @if (memberUsers.Count > 0)
             {
-                <span class="badge bg-success ms-1">@Model.NumMemberUsers</span>
+                <span class="badge bg-success ms-1">@memberUsers.Count</span>
             }
         </button>
     </li>
@@ -92,10 +97,10 @@
                     <dt class="col-sm-3">Name</dt>
                     <dd class="col-sm-9">
                         @Model.Name
-                        @if (isEveryoneGroup)
+                        @if (isSiteDefined)
                         {
                             <span class="badge bg-warning text-dark ms-2">
-                                <i class="bi bi-shield-lock"></i> System Group
+                                <i class="bi bi-shield-lock"></i> Site Defined
                             </span>
                         }
                     </dd>
@@ -116,6 +121,13 @@
                                 <i class="bi bi-info-circle"></i> <strong>Special Group:</strong> All users are automatically members of the Everyone group. This group cannot be edited or deleted.
                             </div>
                         }
+                        @if (Model.Id == Special.Groups.Administrators.Id)
+                        {
+                            <div class="alert alert-info mt-2 mb-0">
+                                <i class="bi bi-info-circle"></i> Read-only: the members are the users in the Administrator role. Change them on
+                                <a asp-controller="UserRoles" asp-action="Index">User Role Assignments</a>.
+                            </div>
+                        }
                     </dd>
                     
                     @if (Model.Parent != null)
@@ -130,7 +142,7 @@
                     <dt class="col-sm-3">Member Users</dt>
                     <dd class="col-sm-9">
                         <span class="badge bg-success">
-                            <i class="bi bi-person"></i> @Model.NumMemberUsers user(s)
+                            <i class="bi bi-person"></i> @memberUsers.Count user(s)
                         </span>
                     </dd>
                     
@@ -163,14 +175,14 @@
                     <div class="card-header bg-success text-white">
                         <h5 class="mb-0">
                             <i class="bi bi-person"></i> Member Users
-                            <span class="badge bg-light text-dark ms-2">@Model.Users.Count</span>
+                            <span class="badge bg-light text-dark ms-2">@memberUsers.Count</span>
                         </h5>
                     </div>
                     <div class="card-body">
-                        @if (Model.Users.Any())
+                        @if (memberUsers.Any())
                         {
                             <div class="list-group">
-                                @foreach (var user in Model.Users.ByName(u => u.UserName))
+                                @foreach (var user in memberUsers)
                                 {
                                     <a asp-controller="ApplicationUsers" asp-action="Details" asp-route-id="@user.Id" class="list-group-item list-group-item-action">
                                         <div class="d-flex w-100 justify-content-between">

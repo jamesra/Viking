@@ -36,13 +36,18 @@ namespace Viking.Identity.Server.WebManagement.Controllers
                 .Include(g => g.Parent)
                 .ToListAsync();
 
+            var isSiteAdmin = User.IsInRole(Special.Roles.Admin);
             var visible = new List<Group>();
             foreach (var group in allGroups)
             {
+                // Software groups are bookkeeping for site administrators only.
+                if (Special.Groups.IsSoftware(group.Name) && group.ParentID == null && !isSiteAdmin)
+                    continue;
                 if (await CanAdministerGroup(group))
                     visible.Add(group);
             }
 
+            ViewBag.AdministratorCount = await _context.GetUsersInAdminRole().CountAsync();
             return View(visible);
         }
 
@@ -74,12 +79,17 @@ namespace Viking.Identity.Server.WebManagement.Controllers
                 return NotFound();
             }
 
-            if (false == await CanAdministerGroup(organization))
+            if (false == await CanAdministerGroup(organization) ||
+                (Special.Groups.IsSoftware(organization.Name) && organization.ParentID == null && !User.IsInRole(Special.Roles.Admin)))
             {
                 return Forbid();
             }
 
             ViewBag.AccessManagers = (await _context.GetGroupAccessManagers(id.Value).ToListAsync()).ByPerson().Select(u => u.UserName).ToList();
+
+            // Administrators has no stored members: they come from the Administrator role.
+            if (organization.Id == Special.Groups.Administrators.Id)
+                ViewBag.DerivedMembers = (await _context.GetUsersInAdminRole().ToListAsync()).ByPerson().ToList();
 
             return View(organization);
         }
@@ -106,7 +116,7 @@ namespace Viking.Identity.Server.WebManagement.Controllers
                         Name = u.UserName,
                         Selected = false
                     }).ToList(),
-                    GroupList = _context.Group.OrderBy(mg => mg.Name).Select(mg => new GroupSelectedViewModel
+                    GroupList = _context.Group.Where(mg => mg.Id != Special.Groups.Administrators.Id).OrderBy(mg => mg.Name).Select(mg => new GroupSelectedViewModel
                     {
                         Id = mg.Id,
                         Name = mg.Name,
@@ -144,7 +154,7 @@ namespace Viking.Identity.Server.WebManagement.Controllers
                         Name = u.UserName,
                         Selected = false
                     }).ToList(),
-                    GroupList = _context.Group.OrderBy(mg => mg.Name).Select(mg => new GroupSelectedViewModel
+                    GroupList = _context.Group.Where(mg => mg.Id != Special.Groups.Administrators.Id).OrderBy(mg => mg.Name).Select(mg => new GroupSelectedViewModel
                     {
                         Id = mg.Id,
                         Name = mg.Name,
@@ -207,12 +217,9 @@ namespace Viking.Identity.Server.WebManagement.Controllers
                 return NotFound();
             }
 
-            // Prevent editing the Everyone group (special system group)
-            if (id.Value == Special.Groups.Everyone.Id)
-            {
-                TempData["ErrorMessage"] = "The Everyone group is a special system group that cannot be edited. All users are automatically members of this group.";
-                return RedirectToAction(nameof(Details), new { id = id.Value });
-            }
+            var refusal = SiteDefinedEditRefusal(id.Value);
+            if (refusal != null)
+                return refusal;
 
             //Determine which groups we are already a member of, this prevents cycles
             List<Group> AlreadyMemberOf = await _context.RecursiveMemberOfGroups(id.Value,false);
@@ -248,7 +255,7 @@ namespace Viking.Identity.Server.WebManagement.Controllers
                         UserList = (await _context.Users.AsNoTracking().OrderBy(u => u.UserName)
                             .Select(u => new { u.Id, u.UserName }).ToListAsync())
                             .Select(u => new UserSelectedViewModel { Id = u.Id, Name = u.UserName, Selected = memberUserIds.Contains(u.Id) }).ToList(),
-                        GroupList = (await _context.Group.AsNoTracking().OrderBy(mg => mg.Name)
+                        GroupList = (await _context.Group.AsNoTracking().Where(mg => mg.Id != Special.Groups.Administrators.Id).OrderBy(mg => mg.Name)
                             .Select(mg => new { mg.Id, mg.Name }).ToListAsync())
                             .Where(mg => mg.Id != group.Id && alreadyMemberOfIds.Contains(mg.Id) == false)
                             .Select(mg => new GroupSelectedViewModel { Id = mg.Id, Name = mg.Name, Selected = memberGroupIds.Contains(mg.Id) }).ToList(),
@@ -288,13 +295,10 @@ namespace Viking.Identity.Server.WebManagement.Controllers
                 return NotFound();
             }
 
-            // Prevent editing the Everyone group (special system group)
-            if (id == Special.Groups.Everyone.Id)
-            {
-                TempData["ErrorMessage"] = "The Everyone group is a special system group that cannot be edited. All users are automatically members of this group.";
-                return RedirectToAction(nameof(Details), new { id = id });
-            }
-              
+            var refusal = SiteDefinedEditRefusal(id);
+            if (refusal != null)
+                return refusal;
+
             var group = await _context.Group
                 .Include(g => g.GroupsWithPermissions)
                 .Include(g => g.UsersWithPermissions)
@@ -334,13 +338,23 @@ namespace Viking.Identity.Server.WebManagement.Controllers
             {
                 try
                 {
-                    group.Name = groupDetails.Group.Name;
-                    group.Description = groupDetails.Group.Description;
-                    group.ParentID = groupDetails.Group.ParentID;
+                    if (Special.Groups.IsSiteDefined(group.Id))
+                    {
+                        // Domain Experts (the only editable site-defined group, site administrators only): people only.
+                        // Name, description and owner stay, so it can't be moved under a unit whose administrators
+                        // would then manage it; nesting a group would hand membership to that group's managers.
+                        group.UpdateUserMembership(groupDetails.Members.UserList);
+                    }
+                    else
+                    {
+                        group.Name = groupDetails.Group.Name;
+                        group.Description = groupDetails.Group.Description;
+                        group.ParentID = groupDetails.Group.ParentID;
 
-                    group.UpdateUserMembership(groupDetails.Members.UserList);
-                    group.UpdateGroupMembership(groupDetails.Members.GroupList);
-                    group.UpdateResourceMembership(groupDetails.Members.ResourceList);
+                        group.UpdateUserMembership(groupDetails.Members.UserList);
+                        group.UpdateGroupMembership(groupDetails.Members.GroupList);
+                        group.UpdateResourceMembership(groupDetails.Members.ResourceList);
+                    }
                     /*
                     foreach(UserSelectedViewModel user in usersSelected)
                     {
@@ -395,10 +409,9 @@ namespace Viking.Identity.Server.WebManagement.Controllers
                 return NotFound();
             }
 
-            // Prevent deleting the Everyone group (special system group)
-            if (id.Value == Special.Groups.Everyone.Id)
+            if (Special.Groups.IsSiteDefined(id.Value))
             {
-                TempData["ErrorMessage"] = "The Everyone group is a special system group that cannot be deleted. All users are automatically members of this group.";
+                TempData["ErrorMessage"] = "Site-defined groups cannot be deleted.";
                 return RedirectToAction(nameof(Details), new { id = id.Value });
             }
 
@@ -429,10 +442,9 @@ namespace Viking.Identity.Server.WebManagement.Controllers
         [Authorize(Roles = Special.Roles.Admin)]
         public async Task<IActionResult> DeleteConfirmed(long id)
         {
-            // Prevent deleting the Everyone group (special system group)
-            if (id == Special.Groups.Everyone.Id)
+            if (Special.Groups.IsSiteDefined(id))
             {
-                TempData["ErrorMessage"] = "The Everyone group is a special system group that cannot be deleted. All users are automatically members of this group.";
+                TempData["ErrorMessage"] = "Site-defined groups cannot be deleted.";
                 return RedirectToAction(nameof(Details), new { id = id });
             }
 
@@ -463,6 +475,26 @@ namespace Viking.Identity.Server.WebManagement.Controllers
         private bool OrganizationExists(long id)
         {
             return _context.Group.Any(e => e.Id == id);
+        }
+
+        /// <summary>
+        /// Null when the group may be edited. Site-defined groups are fixed, except Domain Experts, whose people only a
+        /// site Administrator edits; the others redirect to Details with the reason.
+        /// </summary>
+        private IActionResult SiteDefinedEditRefusal(long id)
+        {
+            if (!Special.Groups.IsSiteDefined(id))
+                return null;
+
+            if (id == Special.Groups.DomainExperts.Id)
+                return User.IsInRole(Special.Roles.Admin) ? null : Forbid();
+
+            TempData["ErrorMessage"] = id == Special.Groups.Everyone.Id
+                ? "The Everyone group is a site-defined group that cannot be edited. All users are automatically members of this group."
+                : id == Special.Groups.Administrators.Id
+                    ? "The Administrators group is read-only: its members are the users in the Administrator role (User Role Assignments)."
+                    : "Site-defined groups cannot be edited.";
+            return RedirectToAction(nameof(Details), new { id });
         }
 
         private async Task<bool> CanAdministerGroup(Group group)

@@ -50,7 +50,14 @@ namespace Viking.Identity.Models
     public enum OrgUnitPermission
     {
         [PermissionId("Administrator"), Description("Edit all aspects of an organizational unit and CRUD operations on all child resources")]
-        Admin
+        Admin,
+
+        /// <summary>
+        /// Covers the unit and every unit below it. Never implied by the site Administrator role; members of the
+        /// site-defined Domain Experts group hold it on every unit (ApplicationDBContextExtensions.DomainExpertOrgUnitIdsAsync).
+        /// </summary>
+        [PermissionId("Domain Expert"), Description("An individual the AI can turn to for expert guidance on this unit and the units below it; may respond to the AI's questions about them on the review site")]
+        DomainExpert
     }
 
     public enum SegmentationServicePermission

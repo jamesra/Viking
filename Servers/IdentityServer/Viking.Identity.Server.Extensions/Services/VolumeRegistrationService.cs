@@ -119,9 +119,10 @@ namespace Viking.Identity.Server.Extensions.Services
         /// <summary>
         /// The group whose member resources are the units this API created. Membership grants nothing
         /// (<see cref="ResourceToGroupAssignment"/>); it only records that the API may add volumes to them. An
-        /// administrator may add or remove units by hand in the management site.
+        /// administrator may add or remove units by hand in the management site. Migration
+        /// SiteDefinedDomainExpertsAndAdministratorsGroups renamed it from "Capture watcher units".
         /// </summary>
-        public const string RegisteredUnitsGroupName = "Capture watcher units";
+        public const string RegisteredUnitsGroupName = Special.Groups.RegisteredUnitsName;
 
         /// <summary>
         /// The group that proof-reads other labs' volumes (James, 2026-12-10). A volume registered, or registered
