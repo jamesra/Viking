@@ -67,5 +67,13 @@ namespace WebAnnotationTests
             Assert.AreEqual("42", TokenLifetime.UserName(Jwt("{\"sub\":\"42\"}")));
             Assert.IsNull(TokenLifetime.UserName("garbage"));
         }
+
+        [TestMethod]
+        public void TheAudienceIsReadAsOneValueOrAList()
+        {
+            Assert.AreEqual("Viking.Annotation", TokenLifetime.Audiences(Jwt("{\"aud\":\"Viking.Annotation\"}")));
+            Assert.AreEqual("Viking.Annotation, RC1", TokenLifetime.Audiences(Jwt("{\"aud\":[\"Viking.Annotation\",\"RC1\"]}")));
+            Assert.AreEqual("(none)", TokenLifetime.Audiences("garbage"));
+        }
     }
 }

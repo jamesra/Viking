@@ -69,7 +69,7 @@ namespace Viking.Tokens
                 timer ??= new Timer(_ => Tick(), null, CheckInterval, CheckInterval);
             }
 
-            Trace.WriteLine($"[TokenRenewal] Token installed; expires {expiresAtUtc:u}, renews {renewAtUtc:u}, " +
+            Trace.WriteLine($"[TokenRenewal] Token installed; audience {TokenLifetime.Audiences(token?.AccessToken)}, expires {expiresAtUtc:u}, renews {renewAtUtc:u}, " +
                             (renewer is null ? "by asking the user." : "automatically."));
         }
 
@@ -275,6 +275,22 @@ namespace Viking.Tokens
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// The JWT's <c>aud</c> claim (one value or a list), comma-separated, for the sign-in trace that shows which audience
+        /// the annotation service must accept; "(none)" when unreadable.
+        /// </summary>
+        public static string Audiences(string jwt)
+        {
+            if (!TryReadPayload(jwt, out JsonElement payload) || !payload.TryGetProperty("aud", out JsonElement aud))
+                return "(none)";
+            return aud.ValueKind switch
+            {
+                JsonValueKind.String => aud.GetString(),
+                JsonValueKind.Array => string.Join(", ", System.Linq.Enumerable.Select(aud.EnumerateArray(), a => a.ToString())),
+                _ => "(none)",
+            };
         }
 
         private static bool TryReadPayload(string jwt, out JsonElement payload)
