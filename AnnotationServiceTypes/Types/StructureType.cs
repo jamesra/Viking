@@ -107,6 +107,15 @@ namespace AnnotationService.Types
         [ProtoMember(20)]
         public string Username { get; set; }
 
+        /// <summary>
+        /// True for a type that is no longer used for new structures (review q002050: types are never deleted, a delete
+        /// marks them obsolete). Existing structures keep it. Read-only for clients: the server ignores what a client sends.
+        /// False from servers older than this field.
+        /// </summary>
+        [DataMember]
+        [ProtoMember(21)]
+        public bool Obsolete { get; set; }
+
         public StructureType()
         {
             //       DBAction = DBACTION.INSERT; 

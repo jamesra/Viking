@@ -95,6 +95,16 @@ namespace WebAnnotationModel
         /// </summary>
         public string Username => Data.Username;
 
+        /// <summary>
+        /// True for a type no longer offered for new structures (review q002050); existing structures keep showing it.
+        /// False from a server that does not send it.
+        /// </summary>
+        public bool Obsolete => Data.Obsolete;
+
+        /// <summary>The types to offer when choosing a type for a new structure: <paramref name="types"/> without obsolete ones.</summary>
+        public static IEnumerable<StructureTypeObj> OfferedForNewStructures(IEnumerable<StructureTypeObj> types) =>
+            types.Where(t => t is not null && !t.Obsolete);
+
         public StructureTypeObj()
         {
             this.Data ??= new StructureType();

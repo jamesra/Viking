@@ -52,6 +52,7 @@ namespace AnnotationService.Types
             st.HotKey = type.HotKey.Length > 0 ? type.HotKey[0] : '\0';
             st.PermittedLinks = PopulateLinks(type);
             st.Username = type.Username?.Trim();
+            st.Obsolete = type.Obsolete;
 
             return st;
         }

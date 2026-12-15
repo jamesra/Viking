@@ -2647,6 +2647,16 @@ break;
         protected void OnCreateStructure(long TypeID, IEnumerable<string> attributes, LocationType AnnotationType, bool startedByHotkey = false)
         {
             StructureTypeObj typeObj = Store.StructureTypes.GetObjectByID(TypeID);
+            if (typeObj is { Obsolete: true })
+            {
+                // Obsolete types stay on existing structures but are not used for new ones (review q002050).
+                string message = $"The structure type {typeObj.Name} is obsolete, so new structures cannot use it. Choose another type; " +
+                                 "a hotkey can be pointed at another type in Annotation > Edit Hotkeys.";
+                Trace.WriteLine(message);
+                System.Windows.Forms.MessageBox.Show(Parent, message, "Obsolete structure type", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
             if (typeObj != null)
             {
                 StructureType type = new(typeObj);

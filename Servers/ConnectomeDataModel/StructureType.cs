@@ -35,6 +35,7 @@ namespace ConnectomeDataModel
         public string Code { get; set; }
         public string HotKey { get; set; }
         public string Username { get; set; }
+        public bool Obsolete { get; set; }
         public System.DateTime LastModified { get; set; }
         public System.DateTime Created { get; set; }
     

@@ -204,6 +204,7 @@
     <Compile Include="TokenResponseFactoryTests.cs" />
     <Compile Include="TokenLifetimeTests.cs" />
     <Compile Include="HotkeyOverridesTests.cs" />
+    <Compile Include="ObsoleteStructureTypeTests.cs" />
     <Compile Include="GpuDeviceRemovedDiagnosticsTests.cs" />
     <Compile Include="PidControllerTests.cs" />
     <Compile Include="LocationParentFetchTests.cs" />

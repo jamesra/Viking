@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Specialized;
+using System.Linq;
 using System.Windows.Forms;
 using Viking.Common;
 using Viking.Common.UI;
@@ -45,20 +46,10 @@ namespace WebAnnotation.ViewModel
             }
         }
 
+        /// <summary>The child types shown in the Structure Types tree, which places new structures: obsolete types are left out (review q002050).</summary>
         [Viking.Common.UI.ThisToManyRelationAttribute()]
-        public StructureType[] Children
-        {
-            get
-            {
-                StructureType[] children = new StructureType[modelObj.Children.Length];
-                for (int i = 0; i < modelObj.Children.Length; i++)
-                {
-                    children[i] = new StructureType(modelObj.Children[i]);
-                }
-
-                return children;
-            }
-        }
+        public StructureType[] Children =>
+            [.. StructureTypeObj.OfferedForNewStructures(modelObj.Children).Select(child => new StructureType(child))];
 
         public override event NotifyCollectionChangedEventHandler ChildChanged
         {

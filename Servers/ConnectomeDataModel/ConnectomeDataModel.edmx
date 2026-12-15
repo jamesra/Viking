@@ -123,6 +123,7 @@ warning 6002: The table/view 'Test.dbo.StructureLink' does not have a primary ke
           <Property Name="Code" Type="nchar" MaxLength="16" Nullable="false" />
           <Property Name="HotKey" Type="char" MaxLength="1" Nullable="false" />
           <Property Name="Username" Type="nvarchar" MaxLength="254" />
+          <Property Name="Obsolete" Type="bit" Nullable="false" />
           <Property Name="LastModified" Type="datetime" Nullable="false" StoreGeneratedPattern="Computed" />
           <Property Name="Created" Type="datetime" Nullable="false" StoreGeneratedPattern="Computed" />
         </EntityType>
@@ -703,6 +704,7 @@ warning 6002: The table/view 'Test.dbo.StructureLink' does not have a primary ke
           <Property Name="Code" Type="String" MaxLength="16" FixedLength="true" Unicode="true" Nullable="false" />
           <Property Name="HotKey" Type="String" MaxLength="1" FixedLength="true" Unicode="false" Nullable="false" />
           <Property Name="Username" Type="String" MaxLength="254" FixedLength="false" Unicode="true" />
+          <Property Name="Obsolete" Type="Boolean" Nullable="false" />
           <Property Name="LastModified" Type="DateTime" Nullable="false" Precision="3" annotation:StoreGeneratedPattern="Computed" />
           <Property Name="Created" Type="DateTime" Nullable="false" Precision="3" annotation:StoreGeneratedPattern="Computed" />
           <NavigationProperty Name="Structures" Relationship="Self.FK_StructureBase_StructureType" FromRole="StructureType" ToRole="Structure" />
@@ -1570,6 +1572,7 @@ warning 6002: The table/view 'Test.dbo.StructureLink' does not have a primary ke
                 <ScalarProperty Name="Code" ColumnName="Code" />
                 <ScalarProperty Name="HotKey" ColumnName="HotKey" />
                 <ScalarProperty Name="Username" ColumnName="Username" />
+                <ScalarProperty Name="Obsolete" ColumnName="Obsolete" />
                 <ScalarProperty Name="LastModified" ColumnName="LastModified" />
                 <ScalarProperty Name="Created" ColumnName="Created" />
               </MappingFragment>
