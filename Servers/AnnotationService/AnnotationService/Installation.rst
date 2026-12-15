@@ -167,8 +167,9 @@ says that client is in use, every deploy of this service sets ``IdentityServer:v
 traces it at sign-in: ``[TokenRenewal] Token installed; audience ...``).
 
 **Shared structure types (review q002045):** the service creates, changes and deletes structure types only through
-``dbo.SharedStructureType_Create``, ``_Update`` and ``_Delete`` (``StructureTypeProcedures``). They exist only after the
-VikingShared catalog script and DBVersion step 93 are applied to the volume's database. Deploy this service after those
+``dbo.SharedStructureType_Create``, ``_Update`` and ``_SetObsolete`` (``StructureTypeProcedures``; types are never
+deleted, a delete marks the type obsolete). They exist only after the VikingShared catalog script and DBVersion step 112
+are applied to the volume's database. Deploy this service after those
 database steps, never before: without them every structure type edit fails.
 
 4. Service Certificate Configuration

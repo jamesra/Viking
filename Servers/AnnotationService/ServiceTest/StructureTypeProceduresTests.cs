@@ -40,7 +40,7 @@ namespace ServiceTest
             Assert.AreEqual("", Value(p, "@StructureTags"));
             Assert.AreEqual(SqlDbType.Xml, p.Single(x => x.ParameterName == "@Tags").SqlDbType);
             Assert.AreEqual(true, Value(p, "@Abstract"));
-            Assert.AreEqual(" ", Value(p, "@HotKey"), "no hotkey is a blank char(1)");
+            Assert.AreEqual("\0", Value(p, "@HotKey"), "no hotkey is CHAR(0), as stored since DBVersion 91");
             Assert.AreEqual("becca", Value(p, "@Username"));
         }
 
@@ -50,7 +50,7 @@ namespace ServiceTest
             StructureType type = new() { ID = 35, Name = "Post-Synaptic Density", ParentID = 7 };
             StringAssert.Contains(StructureTypeProcedures.FaultFor(StructureTypeProcedures.NameUsed, type).Message, "already named \"Post-Synaptic Density\"");
             StringAssert.Contains(StructureTypeProcedures.FaultFor(StructureTypeProcedures.ParentMissing, type).Message, "parent type #7");
-            StringAssert.Contains(StructureTypeProcedures.FaultFor(StructureTypeProcedures.InUse, type).Message, "(#35) was not deleted");
+            StringAssert.Contains(StructureTypeProcedures.FaultFor(StructureTypeProcedures.NotShared, type).Message, "(#35) was not saved");
             Assert.IsNotNull(StructureTypeProcedures.FaultFor(StructureTypeProcedures.ParentCycle, type));
             Assert.IsNotNull(StructureTypeProcedures.FaultFor(StructureTypeProcedures.NotShared, type));
             Assert.IsNull(StructureTypeProcedures.FaultFor(StructureTypeProcedures.TypeMissing, type));

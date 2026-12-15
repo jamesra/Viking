@@ -29,9 +29,6 @@ namespace Annotation
         /// <summary>The update would make the type its own ancestor.</summary>
         public const int ParentCycle = 50004;
 
-        /// <summary>The type is still used in a member database (structures, templates, link rules or child types).</summary>
-        public const int InUse = 50005;
-
         /// <summary>This database is not a member of the shared catalog (e.g. a test copy), so it refuses type writes.</summary>
         public const int NotShared = 50006;
 
@@ -59,15 +56,23 @@ namespace Annotation
                 parameters);
         }
 
-        /// <summary>Deletes type <paramref name="id"/>. Returns false when there is no such type.</summary>
-        /// <exception cref="FaultException">The type is still in use (see <see cref="FaultFor"/>).</exception>
-        public static bool Delete(DbContext db, long id, string name) =>
-            Run(db, new StructureType { ID = id, Name = name }, "EXEC dbo.SharedStructureType_Delete @ID",
-                [new SqlParameter("@ID", SqlDbType.BigInt) { Value = id }]);
+        /// <summary>
+        /// Marks type <paramref name="id"/> obsolete (<paramref name="obsolete"/> true) or current again. Types are never
+        /// deleted (review q002050): structures of an obsolete type keep it. <paramref name="username"/> is who changed it.
+        /// Returns false when there is no such type.
+        /// </summary>
+        /// <exception cref="FaultException">The procedure refused (see <see cref="FaultFor"/>).</exception>
+        public static bool SetObsolete(DbContext db, long id, string name, bool obsolete, string username) =>
+            Run(db, new StructureType { ID = id, Name = name }, "EXEC dbo.SharedStructureType_SetObsolete @ID, @Obsolete, @Username",
+            [
+                new SqlParameter("@ID", SqlDbType.BigInt) { Value = id },
+                new SqlParameter("@Obsolete", SqlDbType.Bit) { Value = obsolete },
+                new SqlParameter("@Username", SqlDbType.NVarChar, 16) { Value = (object)username?.Trim() ?? DBNull.Value },
+            ]);
 
         /// <summary>
         /// The procedures' field parameters, as <see cref="StructureTypeExtensions.Sync"/> stores the fields: tags
-        /// joined with ';', the hotkey as one character (blank when none).
+        /// joined with ';', the hotkey as one character (CHAR(0) when none, the stored "no hotkey" value since DBVersion 91).
         /// </summary>
         public static SqlParameter[] FieldParameters(StructureType type, string username) =>
         [
@@ -80,7 +85,7 @@ namespace Annotation
             new("@Abstract", SqlDbType.Bit) { Value = type.Abstract },
             new("@Color", SqlDbType.Int) { Value = type.Color },
             new("@Code", SqlDbType.NVarChar) { Value = (object)type.Code ?? DBNull.Value },
-            new("@HotKey", SqlDbType.Char, 1) { Value = type.HotKey == '\0' ? " " : type.HotKey.ToString() },
+            new("@HotKey", SqlDbType.Char, 1) { Value = type.HotKey.ToString() },
             new("@Username", SqlDbType.NVarChar, 16) { Value = (object)username?.Trim() ?? DBNull.Value },
         ];
 
@@ -97,7 +102,6 @@ namespace Annotation
                 ParentMissing => $"{what} was not saved: its parent type #{type.ParentID} does not exist.",
                 NameUsed => $"{what} was not saved: another structure type is already named \"{type.Name?.Trim()}\".",
                 ParentCycle => $"{what} was not saved: its parent would be one of its own child types.",
-                InUse => $"{what} was not deleted: it is still used by structures, templates, link rules or child types in a volume.",
                 NotShared => $"{what} was not saved: this volume's database does not take part in the shared structure types, so its types cannot be changed here.",
                 _ => null,
             };

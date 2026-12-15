@@ -492,7 +492,8 @@ namespace Annotation
                                     break;
                                 }
 
-                                if (StructureTypeProcedures.Delete(db, deleteType.ID, deleteType.Name))
+                                // Types are never deleted (review q002050): a delete marks the type obsolete.
+                                if (StructureTypeProcedures.SetObsolete(db, deleteType.ID, deleteType.Name, obsolete: true, ServiceModelUtil.GetUserForCall()))
                                     listID[iObj] = deleteType.ID;
                                 else
                                     Debug.WriteLine("Could not find structuretype to delete: " + t.ID.ToString());
