@@ -126,5 +126,62 @@ namespace Annotation
                 throw fault;
             }
         }
+
+        /// <summary>A link rule between the two types already exists.</summary>
+        public const int RuleExists = 50008;
+
+        /// <summary>There is no link rule between the two types.</summary>
+        public const int RuleMissing = 50009;
+
+        /// <summary>
+        /// Adds, changes or removes the link rule <paramref name="link"/> (by <see cref="PermittedStructureLink.DBAction"/>)
+        /// through <c>dbo.SharedPermittedStructureLink_Insert</c>, <c>_Update</c> or <c>_Delete</c>: link rules are shared
+        /// with the structure types. Returns false when an update or delete finds no rule (as before: nothing to do).
+        /// </summary>
+        /// <exception cref="FaultException">The procedure refused (see <see cref="LinkFaultFor"/>).</exception>
+        public static bool ApplyLink(DbContext db, PermittedStructureLink link)
+        {
+            SqlParameter source = new("@SourceTypeID", SqlDbType.BigInt) { Value = link.SourceTypeID };
+            SqlParameter target = new("@TargetTypeID", SqlDbType.BigInt) { Value = link.TargetTypeID };
+            SqlParameter bidirectional = new("@Bidirectional", SqlDbType.Bit) { Value = link.Bidirectional };
+            (string sql, SqlParameter[] parameters) = link.DBAction switch
+            {
+                DBACTION.INSERT => ("EXEC dbo.SharedPermittedStructureLink_Insert @SourceTypeID, @TargetTypeID, @Bidirectional", new[] { source, target, bidirectional }),
+                DBACTION.UPDATE => ("EXEC dbo.SharedPermittedStructureLink_Update @SourceTypeID, @TargetTypeID, @Bidirectional", new[] { source, target, bidirectional }),
+                DBACTION.DELETE => ("EXEC dbo.SharedPermittedStructureLink_Delete @SourceTypeID, @TargetTypeID", new[] { source, target }),
+                _ => (null, null),
+            };
+            if (sql is null)
+                return false;
+
+            try
+            {
+                db.Database.ExecuteSqlCommand(TransactionalBehavior.DoNotEnsureTransaction, sql, parameters);
+                return true;
+            }
+            catch (SqlException e) when (e.Number == RuleMissing && link.DBAction != DBACTION.INSERT)
+            {
+                return false;
+            }
+            catch (SqlException e) when (LinkFaultFor(e.Number, link) is { } fault)
+            {
+                throw fault;
+            }
+        }
+
+        /// <summary>The fault the client sees when a link rule procedure refuses with <paramref name="number"/>, else null.</summary>
+        public static FaultException LinkFaultFor(int number, PermittedStructureLink link)
+        {
+            string what = $"The link rule from type #{link.SourceTypeID} to type #{link.TargetTypeID}";
+            string message = number switch
+            {
+                TypeMissing => $"{what} was not saved: one of the two structure types does not exist.",
+                RuleExists => $"{what} was not added: it already exists.",
+                RuleMissing => $"{what} was not saved: there is no such rule.",
+                NotShared => $"{what} was not saved: this volume's database does not take part in the shared structure types, so its link rules cannot be changed here.",
+                _ => null,
+            };
+            return message is null ? null : new FaultException(message);
+        }
     }
 }

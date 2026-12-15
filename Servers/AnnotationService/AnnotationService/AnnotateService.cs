@@ -830,81 +830,29 @@ namespace Annotation
         [PrincipalPermission(SecurityAction.Demand, Role = nameof(Roles.Review))]
         public AnnotationService.Types.PermittedStructureLink CreatePermittedStructureLink(AnnotationService.Types.PermittedStructureLink link)
         {
-            ConnectomeDataModel.PermittedStructureLink newRow = new();
-            link.Sync(newRow);
-            using (ConnectomeEntities db = GetOrCreateDatabaseContext())
-            {
-                db.PermittedStructureLink.Add(newRow);
-                db.SaveChanges();
-            }
-
-            AnnotationService.Types.PermittedStructureLink newLink = newRow.Create();
-            return newLink;
+            // Link rules are shared across databases with the structure types (StructureTypeProcedures.ApplyLink).
+            link.DBAction = DBACTION.INSERT;
+            using ConnectomeEntities db = GetOrCreateDatabaseContext();
+            StructureTypeProcedures.ApplyLink(db, link);
+            return db.PermittedStructureLink.AsNoTracking()
+                .Single(l => l.SourceTypeID == link.SourceTypeID && l.TargetTypeID == link.TargetTypeID).Create();
         }
 
-        private static void ApplyOnePermittedStructureLink(ConnectomeEntities db, AnnotationService.Types.PermittedStructureLink obj)
-        {
-            switch (obj.DBAction)
-            {
-                case DBACTION.INSERT:
-                    var newRow = new ConnectomeDataModel.PermittedStructureLink();
-                    obj.Sync(newRow);
-                    db.PermittedStructureLink.Add(newRow);
-                    break;
-                case DBACTION.UPDATE:
-                    ConnectomeDataModel.PermittedStructureLink updateRow;
-                    try
-                    {
-                        updateRow = (from u in db.PermittedStructureLink
-                                    where u.SourceTypeID == obj.SourceTypeID &&
-                                          u.TargetTypeID == obj.TargetTypeID
-                                    select u).Single();
-                    }
-                    catch (System.ArgumentNullException)
-                    {
-                        Debug.WriteLine("Could not find structuretype to update: " + obj.ToString());
-                        return;
-                    }
-                    catch (System.InvalidOperationException)
-                    {
-                        Debug.WriteLine("Could not find structuretype to update: " + obj.ToString());
-                        return;
-                    }
-                    obj.Sync(updateRow);
-                    break;
-                case DBACTION.DELETE:
-                    ConnectomeDataModel.PermittedStructureLink deleteRow;
-                    try
-                    {
-                        deleteRow = (from u in db.PermittedStructureLink
-                                    where u.SourceTypeID == obj.SourceTypeID &&
-                                          u.TargetTypeID == obj.TargetTypeID
-                                    select u).Single();
-                    }
-                    catch (System.ArgumentNullException)
-                    {
-                        Debug.WriteLine("Could not find structuretype to delete: " + obj.ToString());
-                        return;
-                    }
-                    catch (System.InvalidOperationException)
-                    {
-                        Debug.WriteLine("Could not find structuretype to update: " + obj.ToString());
-                        return;
-                    }
-                    db.PermittedStructureLink.Remove(deleteRow);
-                    break;
-            }
-        }
-
+        /// <summary>
+        /// Applies each link rule change through the shared procedures; each commits on its own, so a refused rule (a
+        /// fault) leaves the ones before it saved. An update or delete of a rule that does not exist does nothing.
+        /// </summary>
         [PrincipalPermission(SecurityAction.Demand, Role = nameof(Roles.Review))]
         public void UpdatePermittedStructureLinks(AnnotationService.Types.PermittedStructureLink[] links)
         {
             using ConnectomeEntities db = GetOrCreateDatabaseContext();
             try
             {
-                for (int i = 0; i < links.Length; i++)
-                    ApplyOnePermittedStructureLink(db, links[i]);
-                db.SaveChanges();
+                foreach (AnnotationService.Types.PermittedStructureLink link in links)
+                {
+                    if (!StructureTypeProcedures.ApplyLink(db, link))
+                        Debug.WriteLine("Could not find the link rule to change: " + link.ToString());
+                }
             }
             catch (Exception e)
             {
