@@ -214,17 +214,9 @@ namespace Annotation
         {
             DemandWritePermissions();
             using ConnectomeEntities db = GetOrCreateDatabaseContext();
-            ConnectomeDataModel.StructureType db_obj = new();
-            //Create the object to get the ID
-            new_structureType.Sync(db_obj);
-            db.StructureTypes.Add(db_obj);
-
-            //db.Log = Console.Out;
-            db.SaveChanges();
-            Console.Out.Flush();
-
-            AnnotationService.Types.StructureType output_obj = db_obj.Create();
-            return output_obj;
+            // Shared across databases: the catalog procedure allocates the ID and writes every member (StructureTypeProcedures).
+            long id = StructureTypeProcedures.Create(db, new_structureType, ServiceModelUtil.GetUserForCall());
+            return db.StructureTypes.AsNoTracking().Single(t => t.ID == id).Create();
         }
 
         [PrincipalPermission(SecurityAction.Demand, Role = nameof(Roles.Read))]
@@ -415,14 +407,16 @@ namespace Annotation
         }
 
         /// <summary>
-        /// Submits passed structure types to the database
+        /// Submits passed structure types to the database, one stored procedure call per type
+        /// (<see cref="StructureTypeProcedures"/>: types are shared across databases). Each call commits on its own, so a
+        /// refused row (a fault) leaves the rows before it saved.
         /// </summary>
         /// <param name="structTypes"></param>
-        /// <returns>Returns ID's of each object in the order they were passed. Used to recover ID's of inserted rows</returns>
+        /// <returns>Returns ID's of each object in the order they were passed. Used to recover ID's of inserted rows; 0 for
+        /// an update or delete of a type that does not exist.</returns>
         public long[] Update(AnnotationService.Types.StructureType[] structTypes)
         {
             DemandWritePermissions();
-            Dictionary<ConnectomeDataModel.StructureType, int> mapNewTypeToIndex = new(structTypes.Length);
             //Stores the ID of each object manipulated for the return value
             long[] listID = new long[structTypes.Length];
 
@@ -459,11 +453,7 @@ namespace Annotation
                         switch (t.DBAction)
                         {
                             case DBACTION.INSERT:
-                                ConnectomeDataModel.StructureType newType = new();
-                                t.Sync(newType);
-                                newType.Username = ServiceModelUtil.GetUserForCall();
-                                db.StructureTypes.Add(newType);
-                                mapNewTypeToIndex.Add(newType, iObj);
+                                listID[iObj] = StructureTypeProcedures.Create(db, t, ServiceModelUtil.GetUserForCall());
                                 break;
                             case DBACTION.UPDATE:
                                 if (!dictStructureTypes.TryGetValue(t.ID, out ConnectomeDataModel.StructureType updateType))
@@ -486,8 +476,11 @@ namespace Annotation
                                     }
                                 }
 
-                                t.Sync(updateType);
-                                listID[iObj] = updateType.ID;
+                                // The creator stays as stored.
+                                if (StructureTypeProcedures.Update(db, updateType.ID, t, updateType.Username))
+                                    listID[iObj] = updateType.ID;
+                                else
+                                    Debug.WriteLine("Could not find structuretype to update: " + t.ID.ToString());
                                 break;
                             case DBACTION.DELETE:
 
@@ -499,9 +492,10 @@ namespace Annotation
                                     break;
                                 }
 
-                                deleteType.ID = t.ID;
-                                listID[iObj] = deleteType.ID;
-                                db.StructureTypes.Remove(deleteType);
+                                if (StructureTypeProcedures.Delete(db, deleteType.ID, deleteType.Name))
+                                    listID[iObj] = deleteType.ID;
+                                else
+                                    Debug.WriteLine("Could not find structuretype to delete: " + t.ID.ToString());
 
                                 break;
                         }
@@ -514,14 +508,6 @@ namespace Annotation
 
                 }
 
-                db.SaveChanges();
-
-                //Recover the ID's for new objects
-                foreach (ConnectomeDataModel.StructureType newType in mapNewTypeToIndex.Keys)
-                {
-                    int iIndex = mapNewTypeToIndex[newType];
-                    listID[iIndex] = newType.ID;
-                }
             }
 
             return listID;

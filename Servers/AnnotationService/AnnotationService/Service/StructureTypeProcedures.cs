@@ -1,0 +1,126 @@
+using System;
+using System.Data;
+using System.Data.Entity;
+using System.Data.SqlClient;
+using System.ServiceModel;
+using AnnotationService.Types;
+
+namespace Annotation
+{
+    /// <summary>
+    /// Structure types are shared by every annotation database on the SQL instance (review q002045, plan
+    /// <c>structure-types-shared-across-databases.md</c> in Viking dev). The VikingShared catalog allocates the IDs, and
+    /// each create, update or delete goes through a stored procedure that writes the catalog and every member database
+    /// in one transaction. A trigger refuses any other write to <c>dbo.StructureType</c>, so the service never adds,
+    /// changes or removes a type through EF. The procedures are reached through synonyms in the volume's own database.
+    /// Each call commits on its own.
+    /// </summary>
+    public static class StructureTypeProcedures
+    {
+        /// <summary>The parent type does not exist.</summary>
+        public const int ParentMissing = 50001;
+
+        /// <summary>Another type already has the name (case-insensitive).</summary>
+        public const int NameUsed = 50002;
+
+        /// <summary>The type does not exist.</summary>
+        public const int TypeMissing = 50003;
+
+        /// <summary>The update would make the type its own ancestor.</summary>
+        public const int ParentCycle = 50004;
+
+        /// <summary>The type is still used in a member database (structures, templates, link rules or child types).</summary>
+        public const int InUse = 50005;
+
+        /// <summary>This database is not a member of the shared catalog (e.g. a test copy), so it refuses type writes.</summary>
+        public const int NotShared = 50006;
+
+        /// <summary>
+        /// Creates a type and returns its new ID. The caller becomes its creator (<paramref name="username"/>).
+        /// </summary>
+        /// <exception cref="FaultException">The procedure refused (see <see cref="FaultFor"/>).</exception>
+        public static long Create(DbContext db, StructureType type, string username)
+        {
+            SqlParameter id = new("@ID", SqlDbType.BigInt) { Direction = ParameterDirection.Output };
+            Run(db, type, "EXEC dbo.SharedStructureType_Create @ParentID, @Name, @Notes, @MarkupType, @Tags, @StructureTags, @Abstract, @Color, @Code, @HotKey, @Username, @ID OUTPUT",
+                [.. FieldParameters(type, username), id]);
+            return (long)id.Value;
+        }
+
+        /// <summary>
+        /// Writes <paramref name="type"/>'s fields to type <paramref name="id"/>, keeping <paramref name="username"/> (the
+        /// creator) as it was. Returns false when there is no such type.
+        /// </summary>
+        /// <exception cref="FaultException">The procedure refused for another reason (see <see cref="FaultFor"/>).</exception>
+        public static bool Update(DbContext db, long id, StructureType type, string username)
+        {
+            SqlParameter[] parameters = [new SqlParameter("@ID", SqlDbType.BigInt) { Value = id }, .. FieldParameters(type, username)];
+            return Run(db, type, "EXEC dbo.SharedStructureType_Update @ID, @ParentID, @Name, @Notes, @MarkupType, @Tags, @StructureTags, @Abstract, @Color, @Code, @HotKey, @Username",
+                parameters);
+        }
+
+        /// <summary>Deletes type <paramref name="id"/>. Returns false when there is no such type.</summary>
+        /// <exception cref="FaultException">The type is still in use (see <see cref="FaultFor"/>).</exception>
+        public static bool Delete(DbContext db, long id, string name) =>
+            Run(db, new StructureType { ID = id, Name = name }, "EXEC dbo.SharedStructureType_Delete @ID",
+                [new SqlParameter("@ID", SqlDbType.BigInt) { Value = id }]);
+
+        /// <summary>
+        /// The procedures' field parameters, as <see cref="StructureTypeExtensions.Sync"/> stores the fields: tags
+        /// joined with ';', the hotkey as one character (blank when none).
+        /// </summary>
+        public static SqlParameter[] FieldParameters(StructureType type, string username) =>
+        [
+            new("@ParentID", SqlDbType.BigInt) { Value = (object)type.ParentID ?? DBNull.Value },
+            new("@Name", SqlDbType.NVarChar) { Value = type.Name?.Trim() ?? "" },
+            new("@Notes", SqlDbType.NVarChar) { Value = (object)type.Notes ?? DBNull.Value },
+            new("@MarkupType", SqlDbType.NVarChar) { Value = (object)type.MarkupType ?? DBNull.Value },
+            new("@Tags", SqlDbType.Xml) { Value = StructureTypeExtensions.JoinTags(type.Tags) },
+            new("@StructureTags", SqlDbType.Xml) { Value = StructureTypeExtensions.JoinTags(type.StructureTags) },
+            new("@Abstract", SqlDbType.Bit) { Value = type.Abstract },
+            new("@Color", SqlDbType.Int) { Value = type.Color },
+            new("@Code", SqlDbType.NVarChar) { Value = (object)type.Code ?? DBNull.Value },
+            new("@HotKey", SqlDbType.Char, 1) { Value = type.HotKey == '\0' ? " " : type.HotKey.ToString() },
+            new("@Username", SqlDbType.NVarChar, 16) { Value = (object)username?.Trim() ?? DBNull.Value },
+        ];
+
+        /// <summary>
+        /// The fault the client sees for a procedure's refusal <paramref name="number"/>, naming the type; null for
+        /// <see cref="TypeMissing"/> (the caller treats a missing type as before: nothing to do) and for numbers that
+        /// are not the procedures' own.
+        /// </summary>
+        public static FaultException FaultFor(int number, StructureType type)
+        {
+            string what = string.IsNullOrWhiteSpace(type.Name) ? $"Structure type #{type.ID}" : $"Structure type {type.Name.Trim()}" + (type.ID > 0 ? $" (#{type.ID})" : "");
+            string message = number switch
+            {
+                ParentMissing => $"{what} was not saved: its parent type #{type.ParentID} does not exist.",
+                NameUsed => $"{what} was not saved: another structure type is already named \"{type.Name?.Trim()}\".",
+                ParentCycle => $"{what} was not saved: its parent would be one of its own child types.",
+                InUse => $"{what} was not deleted: it is still used by structures, templates, link rules or child types in a volume.",
+                NotShared => $"{what} was not saved: this volume's database does not take part in the shared structure types, so its types cannot be changed here.",
+                _ => null,
+            };
+            return message is null ? null : new FaultException(message);
+        }
+
+        /// <summary>Runs one procedure call; false for <see cref="TypeMissing"/>, a fault for the other refusals.</summary>
+        private static bool Run(DbContext db, StructureType type, string sql, SqlParameter[] parameters)
+        {
+            try
+            {
+                // The procedure owns its transaction (catalog plus every member database).
+                db.Database.ExecuteSqlCommand(TransactionalBehavior.DoNotEnsureTransaction, sql, parameters);
+                return true;
+            }
+            catch (SqlException e) when (e.Number == TypeMissing)
+            {
+                return false;
+            }
+            catch (SqlException e) when (FaultFor(e.Number, type) is { } fault)
+            {
+                throw fault;
+            }
+        }
+    }
+}
