@@ -67,7 +67,7 @@ namespace Annotation
             [
                 new SqlParameter("@ID", SqlDbType.BigInt) { Value = id },
                 new SqlParameter("@Obsolete", SqlDbType.Bit) { Value = obsolete },
-                new SqlParameter("@Username", SqlDbType.NVarChar, 16) { Value = (object)username?.Trim() ?? DBNull.Value },
+                new SqlParameter("@Username", SqlDbType.NVarChar, 254) { Value = (object)username?.Trim() ?? DBNull.Value },
             ]);
 
         /// <summary>
@@ -86,7 +86,7 @@ namespace Annotation
             new("@Color", SqlDbType.Int) { Value = type.Color },
             new("@Code", SqlDbType.NVarChar) { Value = (object)type.Code ?? DBNull.Value },
             new("@HotKey", SqlDbType.Char, 1) { Value = type.HotKey.ToString() },
-            new("@Username", SqlDbType.NVarChar, 16) { Value = (object)username?.Trim() ?? DBNull.Value },
+            new("@Username", SqlDbType.NVarChar, 254) { Value = (object)username?.Trim() ?? DBNull.Value },
         ];
 
         /// <summary>
