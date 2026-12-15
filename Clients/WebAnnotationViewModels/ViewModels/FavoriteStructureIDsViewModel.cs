@@ -53,7 +53,7 @@ namespace Annotation.ViewModels
             if (root_types is null)
             {
                 Store.StructureTypes.TryGetObjectsByIDs(Store.StructureTypes.RootObjects, out var found, out _);
-                _RootStructureTypes = new ObservableCollection<IStructureTypeReadOnly>(found.Cast<IStructureTypeReadOnly>());
+                _RootStructureTypes = new ObservableCollection<IStructureTypeReadOnly>(WebAnnotationModel.Objects.StructureTypeObj.OfferedForNewStructures(found).Cast<IStructureTypeReadOnly>());
             }
 
             FavoriteStructureTypeIDs = Favorites;

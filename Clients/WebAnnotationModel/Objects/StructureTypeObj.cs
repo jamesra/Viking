@@ -193,6 +193,30 @@ namespace WebAnnotationModel.Objects
             return _Attributes.SetAttributes(attribs);
         }
 
+        private bool _Obsolete;
+
+        /// <summary>
+        /// True for a type no longer offered for new structures (review q002050: types are never deleted, they are marked
+        /// obsolete); existing structures keep showing it. Comes from the server only (<see cref="SetObsoleteFromServer"/>);
+        /// the user cannot change it here, so it is never saved back.
+        /// </summary>
+        public bool Obsolete => _Obsolete;
+
+        /// <summary>Sets <see cref="Obsolete"/> from the server's copy of the type, without marking the type edited.</summary>
+        public void SetObsoleteFromServer(bool obsolete)
+        {
+            if (_Obsolete == obsolete)
+                return;
+
+            OnPropertyChanging(nameof(Obsolete));
+            _Obsolete = obsolete;
+            OnPropertyChanged(nameof(Obsolete));
+        }
+
+        /// <summary>The types to offer when choosing a type for a new structure: <paramref name="types"/> without obsolete ones.</summary>
+        public static IEnumerable<StructureTypeObj> OfferedForNewStructures(IEnumerable<StructureTypeObj> types) =>
+            types.Where(t => t is not null && !t.Obsolete);
+
         public StructureTypeObj(long id)
         {
             //this.MarkupType = "Point";

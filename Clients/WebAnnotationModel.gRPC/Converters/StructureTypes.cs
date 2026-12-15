@@ -38,6 +38,7 @@ namespace WebAnnotationModel.gRPC.Converters
                     DBAction = DBACTION.NONE,
                 };
 
+            obj.SetObsoleteFromServer(src.Obsolete);
             ServerAttributes.Apply(obj.SetAttributes, src.Attributes, "structure type", src.Id);
 
             return obj;
@@ -136,6 +137,8 @@ namespace WebAnnotationModel.gRPC.Converters
                         obj.Notes = update.Notes;
                     if (!obj.IsLocallyEdited(nameof(StructureTypeObj.ParentID)))
                         obj.ParentID = update.HasParentId ? (long?)update.ParentId : (long?)null;
+                    // Server-only: a delete marks the type obsolete (review q002050).
+                    obj.SetObsoleteFromServer(update.Obsolete);
                 });
                 await obj.SetAttributes(ServerAttributes.Parse(update.Attributes, "structure type", update.Id));
             }

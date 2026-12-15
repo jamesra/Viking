@@ -2291,6 +2291,15 @@ break;
                 return;
             }
 
+            if (typeObj.Obsolete)
+            {
+                // Obsolete types stay on existing structures but are not used for new ones (review q002050).
+                string message = $"The structure type {typeObj.Name} is obsolete, so new structures cannot use it. Choose another type.";
+                Trace.WriteLine(message);
+                System.Windows.Forms.MessageBox.Show(Parent, message, "Obsolete structure type", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
             {
                 StructureType type = new(typeObj);
                 bool StructureNeedsParent = type.ParentID.HasValue;

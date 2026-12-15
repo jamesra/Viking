@@ -33,7 +33,8 @@ namespace WebAnnotation.UI
         {
             Store.StructureTypes.TryGetObjectsByIDs(Store.StructureTypes.RootObjects, out var listTypes, out _);
             List<StructureType> listRootTypes = new(listTypes.Count);
-            foreach (StructureTypeObj type in listTypes)
+            // The tree places new structures, so obsolete types are not offered (review q002050).
+            foreach (StructureTypeObj type in StructureTypeObj.OfferedForNewStructures(listTypes))
             {
                 StructureType rootType = new(type);
                 listRootTypes.Add(rootType);
@@ -57,7 +58,7 @@ namespace WebAnnotation.UI
             List<StructureType> listRoots = new(added.Count);
             Dictionary<long, StructureType> listParents = new(added.Count);
 
-            foreach (StructureTypeObj newTypeObj in added)
+            foreach (StructureTypeObj newTypeObj in StructureTypeObj.OfferedForNewStructures(added))
             {
                 StructureType newType = new(newTypeObj);
                 if (!newTypeObj.ParentID.HasValue)
