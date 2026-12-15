@@ -51,9 +51,9 @@ Work in the **Viking-Net4.8** checkout on branch `Net4.8` (`Clients/Viking/Vikin
    - **Abort the merge/rebase** and restore a buildable tree (e.g. `git merge --abort` / `git rebase --abort`, or return to the last known-good local commit that includes the Viking Test pathway).
    - **Still release** the best Viking Test build you can from that local tree — do not block the test feed on an unresolved upstream merge.
    - **Notify James** (developer on this computer: Windows user `jande`, git identity James Anderson; Slack user id `UCSNFCCAV`):
-     - Tell him in the **Cursor chat** on this host, and
+     - Tell him in your session's chat on this host, and
      - Post a short Slack note (prefer `#betatest` or the requesting `#ai-requests` thread) that tags `<@UCSNFCCAV>`, states that Viking Test was released **without** the latest remote commits, and lists the conflict / incompatibility in one or two sentences (branch, conflicting paths, or build error).
-5. Never force-push, never rewrite published history, and never discard uncommitted Viking Test work just to finish a pull. Stash or commit local test-channel work first if needed to attempt the pull cleanly.
+5. Never force-push, never rewrite published history, and never discard uncommitted Viking Test work just to finish a pull. Never stash (the checkout is shared); commit your own test-channel work by path first if the pull needs a clean tree.
 
 ## Client publish (unsigned)
 
@@ -163,4 +163,4 @@ One announce per successful deploy. If deploy failed, do not post a release note
 6. `.\DeployVelopack.ps1 -TestChannel -ServerPath …\Software\VikingTest`.
 7. Verify `https://websvc.codepharm.net/Software/VikingTest/Viking-win-Setup.exe` downloads.
 8. Post to `#betatest` (`C0C50RBA6DB`): version, install link, user-facing changes since last test version (hotkeys / UX called out explicitly).
-9. If upstream was skipped as incompatible: notify James in Cursor + Slack (`<@UCSNFCCAV>`).
+9. If upstream was skipped as incompatible: notify James in chat + Slack (`<@UCSNFCCAV>`).
