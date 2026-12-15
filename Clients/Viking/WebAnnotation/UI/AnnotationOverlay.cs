@@ -2036,7 +2036,7 @@ break;
         }
 
         /// <summary>What owns <paramref name="chord"/> before the hotkeys see it: the overlay's or the viewer's binding, else null.</summary>
-        private static string? UnavailableBecause(Keys chord, IReadOnlyList<KeyBinding>? viewerTable)
+        internal static string? UnavailableBecause(Keys chord, IReadOnlyList<KeyBinding>? viewerTable)
         {
             if (OverlayHotkeys.ClaimedBy(OverlayHotkeys.Table, chord) is { } overlayKey)
                 return $"the annotation overlay ({overlayKey.Help.Description})";

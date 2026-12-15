@@ -108,6 +108,13 @@ namespace WebAnnotation
             menuRandomizeColors.Click += OnRandomizeAllColors;
             menuRoot.DropDownItems.Add(menuRandomizeColors);
 
+            ToolStripMenuItem menuEditHotkeys = new("Edit Hotkeys…")
+            {
+                ToolTipText = "Rebind, turn off or add annotation hotkeys for this volume. Your changes stay on this computer."
+            };
+            menuEditHotkeys.Click += (_, _) => UI.Forms.HotkeyEditorWindow.Open();
+            menuRoot.DropDownItems.Add(menuEditHotkeys);
+
             ToolStripMenuItem menuSelectSegmentation = new("Select Segmentation Service…");
             menuSelectSegmentation.Click += OnSelectSegmentationService;
             menuRoot.DropDownItems.Add(menuSelectSegmentation);

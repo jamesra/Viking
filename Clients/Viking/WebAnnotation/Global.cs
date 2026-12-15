@@ -1924,8 +1924,48 @@ namespace WebAnnotation
             if (!System.IO.File.Exists(UserSettingsFilePath))
                 return false;
 
-            _userSettingsDoc = XRoot.Load(UserSettingsFilePath);
+            _userSettingsDoc = LoadMergedUserSettings(UserSettingsFilePath, UserHotkeysFilePath);
             return _userSettingsDoc != null;
+        }
+
+        /// <summary>The user's own hotkey changes for this volume (<see cref="UserHotkeys"/>), beside the downloaded settings.</summary>
+        internal static readonly string UserHotkeysFilePath = WebAnnotationPath + System.IO.Path.DirectorySeparatorChar + "UserHotkeys.xml";
+
+        /// <summary>
+        /// The volume settings file at <paramref name="volumePath"/> with the user's hotkey changes at
+        /// <paramref name="userPath"/> laid over it (<see cref="UserHotkeys.Merge"/>). When the merged settings do not
+        /// load, the volume's own are used and the reason is traced, so a bad change never turns all hotkeys off.
+        /// </summary>
+        internal static XRoot LoadMergedUserSettings(string volumePath, string userPath)
+        {
+            UserHotkeys user = UserHotkeys.Load(userPath);
+            if (user.IsEmpty)
+                return XRoot.Load(volumePath);
+
+            try
+            {
+                XDocument merged = UserHotkeys.Merge(XDocument.Load(volumePath), user);
+                return XRoot.Parse(merged.ToString());
+            }
+            catch (Exception ex) when (ex is Xml.Schema.Linq.LinqToXsdException or System.Xml.XmlException)
+            {
+                Trace.WriteLine($"Your hotkey changes ({userPath}) could not be applied, so the volume's hotkeys are used: {ex.Message}", "Hotkeys");
+                return XRoot.Load(volumePath);
+            }
+        }
+
+        /// <summary>The volume's own settings file, without the user's changes; null before it is downloaded.</summary>
+        internal static XDocument? LoadVolumeUserSettingsDocument() =>
+            System.IO.File.Exists(UserSettingsFilePath) ? XDocument.Load(UserSettingsFilePath) : null;
+
+        /// <summary>
+        /// Saves the user's hotkey changes and loads the merged settings at once, so the next key press and the help
+        /// bar use them. Called by the hotkey editor on the UI thread.
+        /// </summary>
+        internal static void SaveUserHotkeys(UserHotkeys changes)
+        {
+            changes.Save(UserHotkeysFilePath);
+            TryLoadLocalUserSettings();
         }
 
         private static Task LoadUserPreferencesAsync()
