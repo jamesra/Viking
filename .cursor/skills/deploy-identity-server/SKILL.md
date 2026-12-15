@@ -35,6 +35,11 @@ Every `${VIKING_*}` name in `IdentityServerStandalone/appsettings*.json` must be
 secret was added (e.g. `VIKING_REVIEW_CLIENT_SECRET`, `VIKING_REVIEW_AGENT_WORKSTATION_CLIENT_SECRET`,
 `VIKING_REVIEW_AGENT_BUILD2_CLIENT_SECRET`), check the file has the line.
 
+A new EF migration in `Identity.DataContext` applies at startup. Test its data SQL first, up, down and up again,
+against a throwaway SQL Server container on a free loopback port (`dotnet ef database update`), never the live DB.
+Seed test rows in separate `sqlcmd` batches: `-b` aborts the whole batch on the first error, so a failed insert hides
+the rest. AspNetUsers rows need `RegistrationDate`, `GivenName` and `FamilyName`.
+
 ## Check
 
 - For the first ~30 s HTTPS fails ("SSL connection could not be established") and health shows `starting`; that is
