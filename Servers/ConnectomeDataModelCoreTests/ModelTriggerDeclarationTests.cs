@@ -55,8 +55,10 @@ namespace ConnectomeDataModelCoreTests
                 new[]
                 {
                     "Location.Location_delete", "Location.Location_update", "Location.UpdateStructureSpatialCache",
+                    "PermittedStructureLink.PermittedStructureLink_SharedOnly",
                     "Structure.Structure_LastModified", "Structure.Structure_delete",
-                    "StructureLink.StructureLink_ReciprocalCheck", "StructureType.StructureType_LastModified",
+                    "StructureLink.StructureLink_ReciprocalCheck", "StructureTemplates.StructureTemplates_SharedOnly",
+                    "StructureType.StructureType_SharedOnly",
                 },
                 ReplayTriggers(ReadUpgradeScript()).ToArray());
         }

@@ -1,5 +1,5 @@
 ﻿CREATE TABLE [dbo].[StructureType] (
-    [ID]            BIGINT         IDENTITY (1, 1) NOT NULL,
+    [ID]            BIGINT         NOT NULL,
     [ParentID]      BIGINT         NULL,
     [Name]          NVARCHAR (128) NOT NULL,
     [Notes]         NVARCHAR (MAX) NULL,
@@ -14,6 +14,7 @@
     [Username]      NVARCHAR (254) CONSTRAINT [DF_StructureType_Username] DEFAULT (N'') NOT NULL,
     [LastModified]  DATETIME       CONSTRAINT [DF_StructureType_LastModified] DEFAULT (getutcdate()) NOT NULL,
     [Created]       DATETIME       CONSTRAINT [DF_StructureType_Created] DEFAULT (getutcdate()) NOT NULL,
+    [Obsolete]      BIT            CONSTRAINT [DF_StructureType_Obsolete] DEFAULT ((0)) NOT NULL,
     CONSTRAINT [PK_StructureType] PRIMARY KEY CLUSTERED ([ID] ASC) WITH (FILLFACTOR = 90),
     CONSTRAINT [FK_StructureType_StructureType] FOREIGN KEY ([ParentID]) REFERENCES [dbo].[StructureType] ([ID])
 );
@@ -25,16 +26,20 @@ CREATE NONCLUSTERED INDEX [ParentID]
 
 
 GO
-CREATE TRIGGER [dbo].[StructureType_LastModified] 
-			   ON  [dbo].[StructureType]
-			   FOR UPDATE
-			AS 
-				Update dbo.[StructureType]
-				Set LastModified = (SYSUTCDATETIME())
-				WHERE ID in (SELECT ID FROM inserted)
-				-- SET NOCOUNT ON added to prevent extra result sets from
-				-- interfering with SELECT statements.
-				SET NOCOUNT ON;
+-- StructureType_SharedOnly: refuses every change of StructureType that does not come from the VikingShared catalog procedures, which set the
+-- session flag Viking.StructureTypeSync while they copy a change into each member (DBVersion 112).
+-- Use dbo.SharedStructureType_Create, _Update or _SetObsolete instead.
+CREATE TRIGGER [dbo].[StructureType_SharedOnly]
+   ON [dbo].[StructureType]
+   AFTER INSERT, UPDATE, DELETE
+AS
+BEGIN
+	SET NOCOUNT ON;
+	IF NOT EXISTS (SELECT 1 FROM inserted) AND NOT EXISTS (SELECT 1 FROM deleted)
+		RETURN;
+	IF ISNULL(CAST(SESSION_CONTEXT(N'Viking.StructureTypeSync') AS int), 0) <> 1
+		THROW 50007, N'StructureType is shared by every annotation database: change it with dbo.SharedStructureType_Create, _Update or _SetObsolete', 1;
+END
 GO
 EXECUTE sp_addextendedproperty @name = N'MS_Description', @value = N'Point,Line,Poly', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'StructureType', @level2type = N'COLUMN', @level2name = N'MarkupType';
 

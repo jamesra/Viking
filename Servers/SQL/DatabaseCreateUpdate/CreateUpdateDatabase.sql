@@ -11229,5 +11229,452 @@ END
 		      N'StructureType Name, MarkupType and Code are nvarchar, without padding' ,getDate(),User_ID())
 	 COMMIT TRANSACTION onehundredeleven
 	end
+
+	if(not(exists(select (1) from DBVersion where DBVersionID = 112)))
+	begin
+     print N'StructureType, PermittedStructureLink and StructureTemplates are copies of the shared VikingShared catalog'
+
+	 /*James, 2026-12-15 (review q002045, q002048): one structure type ID means one type in every annotation database,
+	   and the permitted structure links and structure templates are shared too. The VikingShared catalog
+	   (Servers/SQL/SharedCatalog/CreateUpdateSharedCatalog.sql, run first) allocates the IDs; this step makes the local
+	   tables copies of it:
+	   - The table is rebuilt without IDENTITY, with the new column Obsolete (types are never deleted, review
+	     q002050). Its foreign keys, defaults and permissions are saved and put back under their own names.
+	   - In a member database (listed in VikingShared.dbo.MemberDatabase; review q002049 makes every database one) the
+	     rows of all three tables become the catalog's rows. A local type whose ID the catalog lacks stops the step,
+	     and so does a type whose ID names a different type in the catalog while something here uses it. Such a type
+	     that nothing uses is replaced (review q002047). No ID that a structure uses changes meaning. Templates keep
+	     their IDENTITY column: nothing writes them but this step, which copies the catalog's IDs.
+	   - A database that is not a member keeps its rows; the catalog refuses its writes.
+	   - The triggers StructureType_SharedOnly, PermittedStructureLink_SharedOnly and StructureTemplates_SharedOnly
+	     refuse any write that does not come from the catalog's procedures, and StructureType_LastModified is not
+	     recreated (the catalog sets LastModified).
+	   - Writes go through dbo.SharedStructureType_Create, _Update and _SetObsolete and
+	     dbo.SharedPermittedStructureLink_Insert, _Update and _Delete, which call the catalog through synonyms
+	     (dbo.SharedCatalog_*), so a renamed catalog is one synonym change.
+	   Without the catalog on this server the step waits, recording nothing, and runs when the script runs again.*/
+	 IF DB_ID(N'VikingShared') IS NULL
+		print N'DBVersion 112 waits: the VikingShared catalog does not exist on this server. Run Servers/SQL/SharedCatalog/CreateUpdateSharedCatalog.sql, then this script again.'
+	 ELSE
+	 BEGIN
+	 BEGIN TRANSACTION onehundredtwelve
+
+	 DECLARE @Member112 int = 0
+	 EXEC sp_executesql N'SELECT @m = COUNT(*) FROM [VikingShared].dbo.MemberDatabase WHERE Name = DB_NAME()',
+		N'@m int OUTPUT', @m = @Member112 OUTPUT
+
+	 CREATE TABLE #Catalog112 (ID bigint NOT NULL PRIMARY KEY, ParentID bigint NULL,
+		Name nvarchar(128) COLLATE DATABASE_DEFAULT NOT NULL, Notes nvarchar(max) NULL,
+		MarkupType nvarchar(16) COLLATE DATABASE_DEFAULT NOT NULL, Tags xml NULL, StructureTags xml NULL, Abstract bit NOT NULL,
+		Color int NOT NULL, Code nvarchar(16) COLLATE DATABASE_DEFAULT NOT NULL, HotKey char(1) COLLATE DATABASE_DEFAULT NOT NULL,
+		Username nvarchar(254) COLLATE DATABASE_DEFAULT NOT NULL, LastModified datetime NOT NULL, Created datetime NOT NULL,
+		Obsolete bit NOT NULL)
+	 IF @Member112 = 1
+		INSERT INTO #Catalog112 EXEC(N'SELECT ID, ParentID, Name, Notes, MarkupType, Tags, StructureTags, Abstract, Color,
+			Code, HotKey, Username, LastModified, Created, Obsolete FROM [VikingShared].dbo.StructureType')
+
+	 DECLARE @Stop112 nvarchar(2000) = NULL
+	 IF @Member112 = 1
+	 BEGIN
+		SELECT @Stop112 = ISNULL(@Stop112 + N', ', N'') + CAST(t.ID AS nvarchar(20)) + N' ' + RTRIM(t.Name)
+			FROM dbo.StructureType t WHERE NOT EXISTS (SELECT 1 FROM #Catalog112 c WHERE c.ID = t.ID)
+		IF @Stop112 IS NOT NULL
+		 begin
+		   RAISERROR(N'DBVersion 112 stopped: these structure types exist only in this database, not in VikingShared: %s. Add them to the catalog (or remove them here) and run the script again.', 16, 1, @Stop112)
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+		SELECT @Stop112 = ISNULL(@Stop112 + N', ', N'') + CAST(t.ID AS nvarchar(20)) + N' ' + RTRIM(t.Name) + N' (catalog: ' + c.Name + N')'
+			FROM dbo.StructureType t JOIN #Catalog112 c ON c.ID = t.ID
+			WHERE RTRIM(t.Name) <> c.Name
+			  AND (EXISTS (SELECT 1 FROM dbo.Structure s WHERE s.TypeID = t.ID)
+				OR EXISTS (SELECT 1 FROM dbo.StructureTemplates st WHERE st.StructureTypeID = t.ID)
+				OR EXISTS (SELECT 1 FROM dbo.PermittedStructureLink p WHERE p.SourceTypeID = t.ID OR p.TargetTypeID = t.ID)
+				OR EXISTS (SELECT 1 FROM dbo.StructureType child WHERE child.ParentID = t.ID))
+		IF @Stop112 IS NOT NULL
+		 begin
+		   RAISERROR(N'DBVersion 112 stopped: these structure types are in use here, but their IDs name other types in VikingShared: %s.', 16, 1, @Stop112)
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+	 END
+
+	 --What the rebuild must put back: foreign keys into StructureType, its defaults, and its object permissions.
+	 SELECT fk.name AS FkName, OBJECT_SCHEMA_NAME(fk.parent_object_id) AS SchemaName, OBJECT_NAME(fk.parent_object_id) AS TableName,
+			pc.name AS ColumnName, REPLACE(fk.delete_referential_action_desc, N'_', N' ') AS OnDelete,
+			REPLACE(fk.update_referential_action_desc, N'_', N' ') AS OnUpdate
+		INTO #Fk112
+		FROM sys.foreign_keys fk
+		JOIN sys.foreign_key_columns fkc ON fkc.constraint_object_id = fk.object_id
+		JOIN sys.columns pc ON pc.object_id = fkc.parent_object_id AND pc.column_id = fkc.parent_column_id
+		WHERE fk.referenced_object_id = OBJECT_ID(N'dbo.StructureType')
+	 SELECT c.name AS ColumnName, dc.name AS DefaultName, dc.definition AS Definition
+		INTO #Default112
+		FROM sys.default_constraints dc
+		JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+		WHERE dc.parent_object_id = OBJECT_ID(N'dbo.StructureType')
+	 SELECT p.state_desc AS StateDesc, p.permission_name AS PermissionName, USER_NAME(p.grantee_principal_id) AS Grantee
+		INTO #Permission112
+		FROM sys.database_permissions p
+		WHERE p.class = 1 AND p.major_id = OBJECT_ID(N'dbo.StructureType') AND p.minor_id = 0
+
+	 --Off for the rebuild: the foreign keys into StructureType, its LastModified trigger (not recreated: the catalog
+	 --sets LastModified), its ParentID index and its defaults. The old table is renamed aside so the new one can take
+	 --the name, the primary key name and the default names, then dropped once its rows are copied.
+	 DECLARE @Sql112 nvarchar(max) = N''
+	 SELECT @Sql112 = @Sql112 + N'ALTER TABLE ' + QUOTENAME(SchemaName) + N'.' + QUOTENAME(TableName) + N' DROP CONSTRAINT ' + QUOTENAME(FkName) + N';'
+		FROM #Fk112
+	 SELECT @Sql112 = @Sql112 + N'ALTER TABLE [dbo].[StructureType] DROP CONSTRAINT ' + QUOTENAME(DefaultName) + N';'
+		FROM #Default112
+	 EXEC sp_executesql @Sql112
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 IF EXISTS(select * from sys.triggers where name = 'StructureType_LastModified')
+		EXEC('DROP TRIGGER [dbo].[StructureType_LastModified]')
+	 IF EXISTS(select * from sys.indexes where name = 'ParentID' AND object_id = OBJECT_ID(N'dbo.StructureType'))
+		EXEC('DROP INDEX [ParentID] ON [dbo].[StructureType]')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 DECLARE @OldKey112 sysname = (SELECT name FROM sys.key_constraints WHERE parent_object_id = OBJECT_ID(N'dbo.StructureType') AND type = 'PK')
+	 SET @OldKey112 = N'dbo.' + QUOTENAME(@OldKey112)
+	 EXEC sp_rename @OldKey112, N'PK_StructureType_Old112', N'OBJECT'
+	 EXEC sp_rename N'dbo.StructureType', N'StructureType_Old112', N'OBJECT'
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 EXEC('CREATE TABLE [dbo].[StructureType](
+		[ID] [bigint] NOT NULL CONSTRAINT [PK_StructureType] PRIMARY KEY CLUSTERED,
+		[ParentID] [bigint] NULL,
+		[Name] [nvarchar](128) NOT NULL,
+		[Notes] [nvarchar](max) NULL,
+		[MarkupType] [nvarchar](16) NOT NULL,
+		[Tags] [xml] NULL,
+		[StructureTags] [xml] NULL,
+		[Abstract] [bit] NOT NULL,
+		[Color] [int] NOT NULL,
+		[Version] [timestamp] NOT NULL,
+		[Code] [nvarchar](16) NOT NULL,
+		[HotKey] [char](1) NOT NULL,
+		[Username] [nvarchar](254) NOT NULL,
+		[LastModified] [datetime] NOT NULL,
+		[Created] [datetime] NOT NULL,
+		[Obsolete] [bit] NOT NULL CONSTRAINT [DF_StructureType_Obsolete] DEFAULT ((0))) ON [PRIMARY] TEXTIMAGE_ON [PRIMARY]')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 IF @Member112 = 1
+		EXEC('INSERT INTO [dbo].[StructureType] (ID, ParentID, Name, Notes, MarkupType, Tags, StructureTags, Abstract, Color,
+				Code, HotKey, Username, LastModified, Created, Obsolete)
+			SELECT ID, ParentID, Name, Notes, MarkupType, Tags, StructureTags, Abstract, Color, Code, HotKey, Username,
+				LastModified, Created, Obsolete FROM #Catalog112')
+	 ELSE
+		EXEC('INSERT INTO [dbo].[StructureType] (ID, ParentID, Name, Notes, MarkupType, Tags, StructureTags, Abstract, Color,
+				Code, HotKey, Username, LastModified, Created, Obsolete)
+			SELECT ID, ParentID, RTRIM(Name), Notes, RTRIM(MarkupType), Tags, StructureTags, Abstract, Color, RTRIM(Code), HotKey,
+				Username, LastModified, Created, 0 FROM [dbo].[StructureType_Old112]')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 EXEC('DROP TABLE [dbo].[StructureType_Old112]')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 --The foreign keys into StructureType are still off, so the rules and templates can be replaced in any order.
+	 IF @Member112 = 1
+		EXEC('DELETE FROM [dbo].[PermittedStructureLink];
+			INSERT INTO [dbo].[PermittedStructureLink] (SourceTypeID, TargetTypeID, Bidirectional)
+				SELECT SourceTypeID, TargetTypeID, Bidirectional FROM [VikingShared].[dbo].[PermittedStructureLink];
+			DELETE FROM [dbo].[StructureTemplates];
+			SET IDENTITY_INSERT [dbo].[StructureTemplates] ON;
+			INSERT INTO [dbo].[StructureTemplates] (ID, Name, StructureTypeID, StructureTags)
+				SELECT ID, Name, StructureTypeID, StructureTags FROM [VikingShared].[dbo].[StructureTemplates];
+			SET IDENTITY_INSERT [dbo].[StructureTemplates] OFF;')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 SET @Sql112 = N''
+	 SELECT @Sql112 = @Sql112 + N'ALTER TABLE [dbo].[StructureType] ADD CONSTRAINT ' + QUOTENAME(DefaultName)
+			+ N' DEFAULT ' + Definition + N' FOR ' + QUOTENAME(ColumnName) + N';'
+		FROM #Default112
+	 SELECT @Sql112 = @Sql112 + N'ALTER TABLE ' + QUOTENAME(SchemaName) + N'.' + QUOTENAME(TableName) + N' WITH CHECK ADD CONSTRAINT '
+			+ QUOTENAME(FkName) + N' FOREIGN KEY(' + QUOTENAME(ColumnName) + N') REFERENCES [dbo].[StructureType] ([ID])'
+			+ N' ON DELETE ' + OnDelete + N' ON UPDATE ' + OnUpdate + N';'
+		FROM #Fk112
+	 SELECT @Sql112 = @Sql112 + CASE StateDesc WHEN N'GRANT_WITH_GRANT_OPTION' THEN N'GRANT' ELSE StateDesc END + N' '
+			+ PermissionName + N' ON [dbo].[StructureType] TO ' + QUOTENAME(Grantee)
+			+ CASE StateDesc WHEN N'GRANT_WITH_GRANT_OPTION' THEN N' WITH GRANT OPTION' ELSE N'' END + N';'
+		FROM #Permission112
+	 EXEC sp_executesql @Sql112
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 EXEC('CREATE NONCLUSTERED INDEX [ParentID] ON [dbo].[StructureType] ([ParentID] ASC)')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 EXEC('-- StructureType_SharedOnly: refuses every insert, update and delete of StructureType that does not come from
+-- the VikingShared catalog procedures, which set the session flag Viking.StructureTypeSync while they copy a change
+-- into each member (DBVersion 112). Use dbo.SharedStructureType_Create, _Update or _SetObsolete instead.
+		CREATE TRIGGER [dbo].[StructureType_SharedOnly]
+		   ON [dbo].[StructureType]
+		   AFTER INSERT, UPDATE, DELETE
+		AS
+		BEGIN
+			SET NOCOUNT ON;
+			IF NOT EXISTS (SELECT 1 FROM inserted) AND NOT EXISTS (SELECT 1 FROM deleted)
+				RETURN;
+			IF ISNULL(CAST(SESSION_CONTEXT(N''Viking.StructureTypeSync'') AS int), 0) <> 1
+				THROW 50007, N''StructureType is shared by every annotation database: change it with dbo.SharedStructureType_Create, _Update or _SetObsolete'', 1;
+		END')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 EXEC('-- PermittedStructureLink_SharedOnly: refuses every change of PermittedStructureLink that does not come from the
+-- VikingShared catalog procedures (DBVersion 112). Use dbo.SharedPermittedStructureLink_Insert, _Update or _Delete.
+		CREATE TRIGGER [dbo].[PermittedStructureLink_SharedOnly]
+		   ON [dbo].[PermittedStructureLink]
+		   AFTER INSERT, UPDATE, DELETE
+		AS
+		BEGIN
+			SET NOCOUNT ON;
+			IF NOT EXISTS (SELECT 1 FROM inserted) AND NOT EXISTS (SELECT 1 FROM deleted)
+				RETURN;
+			IF ISNULL(CAST(SESSION_CONTEXT(N''Viking.StructureTypeSync'') AS int), 0) <> 1
+				THROW 50007, N''PermittedStructureLink is shared by every annotation database: change it with dbo.SharedPermittedStructureLink_Insert, _Update or _Delete'', 1;
+		END')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 EXEC('-- StructureTemplates_SharedOnly: refuses every change of StructureTemplates that does not come from the
+-- VikingShared catalog (DBVersion 112). The templates are shared, and the catalog has no procedure that edits them yet.
+		CREATE TRIGGER [dbo].[StructureTemplates_SharedOnly]
+		   ON [dbo].[StructureTemplates]
+		   AFTER INSERT, UPDATE, DELETE
+		AS
+		BEGIN
+			SET NOCOUNT ON;
+			IF NOT EXISTS (SELECT 1 FROM inserted) AND NOT EXISTS (SELECT 1 FROM deleted)
+				RETURN;
+			IF ISNULL(CAST(SESSION_CONTEXT(N''Viking.StructureTypeSync'') AS int), 0) <> 1
+				THROW 50007, N''StructureTemplates is shared by every annotation database through the VikingShared catalog'', 1;
+		END')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 EXEC('IF OBJECT_ID(N''dbo.SharedCatalog_Create'', N''SN'') IS NOT NULL DROP SYNONYM [dbo].[SharedCatalog_Create];
+		IF OBJECT_ID(N''dbo.SharedCatalog_Update'', N''SN'') IS NOT NULL DROP SYNONYM [dbo].[SharedCatalog_Update];
+		IF OBJECT_ID(N''dbo.SharedCatalog_SetObsolete'', N''SN'') IS NOT NULL DROP SYNONYM [dbo].[SharedCatalog_SetObsolete];
+		CREATE SYNONYM [dbo].[SharedCatalog_Create] FOR [VikingShared].[dbo].[StructureType_Create];
+		CREATE SYNONYM [dbo].[SharedCatalog_Update] FOR [VikingShared].[dbo].[StructureType_Update];
+		CREATE SYNONYM [dbo].[SharedCatalog_SetObsolete] FOR [VikingShared].[dbo].[StructureType_SetObsolete];
+		IF OBJECT_ID(N''dbo.SharedCatalog_LinkInsert'', N''SN'') IS NOT NULL DROP SYNONYM [dbo].[SharedCatalog_LinkInsert];
+		IF OBJECT_ID(N''dbo.SharedCatalog_LinkUpdate'', N''SN'') IS NOT NULL DROP SYNONYM [dbo].[SharedCatalog_LinkUpdate];
+		IF OBJECT_ID(N''dbo.SharedCatalog_LinkDelete'', N''SN'') IS NOT NULL DROP SYNONYM [dbo].[SharedCatalog_LinkDelete];
+		CREATE SYNONYM [dbo].[SharedCatalog_LinkInsert] FOR [VikingShared].[dbo].[PermittedStructureLink_Insert];
+		CREATE SYNONYM [dbo].[SharedCatalog_LinkUpdate] FOR [VikingShared].[dbo].[PermittedStructureLink_Update];
+		CREATE SYNONYM [dbo].[SharedCatalog_LinkDelete] FOR [VikingShared].[dbo].[PermittedStructureLink_Delete];')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 EXEC('-- SharedStructureType_Create: adds a structure type to every annotation database that shares types; @ID returns
+-- its new ID. Calls VikingShared.dbo.StructureType_Create (DBVersion 112). Errors (THROW): 50001 parent type does not
+-- exist, 50002 name already used, 50006 this database does not share types.
+-- Callers: gRPC StructureTypeService.CreateStructureType and Update; WCF AnnotateService.CreateStructureType and Update.
+		CREATE PROCEDURE [dbo].[SharedStructureType_Create]
+			@ParentID bigint, @Name nvarchar(128), @Notes nvarchar(max), @MarkupType nvarchar(16), @Tags xml,
+			@StructureTags xml, @Abstract bit, @Color int, @Code nvarchar(16), @HotKey char(1), @Username nvarchar(254),
+			@ID bigint OUTPUT
+		AS
+		BEGIN
+			SET NOCOUNT ON;
+			DECLARE @Caller sysname = DB_NAME();
+			EXEC [dbo].[SharedCatalog_Create] @CallerDatabase = @Caller, @ParentID = @ParentID, @Name = @Name,
+				@Notes = @Notes, @MarkupType = @MarkupType, @Tags = @Tags, @StructureTags = @StructureTags,
+				@Abstract = @Abstract, @Color = @Color, @Code = @Code, @HotKey = @HotKey, @Username = @Username,
+				@ID = @ID OUTPUT;
+		END')
+
+	 EXEC('-- SharedStructureType_Update: replaces the editable fields of structure type @ID in every annotation database
+-- that shares types. Calls VikingShared.dbo.StructureType_Update (DBVersion 112). Errors (THROW): 50001 parent type
+-- does not exist, 50002 name already used, 50003 type does not exist, 50004 the parent is the type or one of its
+-- descendants, 50006 this database does not share types.
+-- Callers: gRPC StructureTypeService.Update; WCF AnnotateService.Update.
+		CREATE PROCEDURE [dbo].[SharedStructureType_Update]
+			@ID bigint, @ParentID bigint, @Name nvarchar(128), @Notes nvarchar(max), @MarkupType nvarchar(16), @Tags xml,
+			@StructureTags xml, @Abstract bit, @Color int, @Code nvarchar(16), @HotKey char(1), @Username nvarchar(254)
+		AS
+		BEGIN
+			SET NOCOUNT ON;
+			DECLARE @Caller sysname = DB_NAME();
+			EXEC [dbo].[SharedCatalog_Update] @CallerDatabase = @Caller, @ID = @ID, @ParentID = @ParentID, @Name = @Name,
+				@Notes = @Notes, @MarkupType = @MarkupType, @Tags = @Tags, @StructureTags = @StructureTags,
+				@Abstract = @Abstract, @Color = @Color, @Code = @Code, @HotKey = @HotKey, @Username = @Username;
+		END')
+
+	 EXEC('-- SharedStructureType_SetObsolete: marks structure type @ID obsolete (@Obsolete = 1) or current (0) in every
+-- annotation database that shares types; types are never deleted. Calls VikingShared.dbo.StructureType_SetObsolete
+-- (DBVersion 112). Errors (THROW): 50003 type does not exist, 50006 this database does not share types.
+-- Callers: gRPC StructureTypeService.Update (delete rows); WCF AnnotateService.Update (delete rows).
+		CREATE PROCEDURE [dbo].[SharedStructureType_SetObsolete]
+			@ID bigint, @Obsolete bit, @Username nvarchar(254)
+		AS
+		BEGIN
+			SET NOCOUNT ON;
+			DECLARE @Caller sysname = DB_NAME();
+			EXEC [dbo].[SharedCatalog_SetObsolete] @CallerDatabase = @Caller, @ID = @ID, @Obsolete = @Obsolete,
+				@Username = @Username;
+		END')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 EXEC('-- SharedPermittedStructureLink_Insert: permits links from type @SourceTypeID to type @TargetTypeID in every
+-- annotation database that shares types. Calls VikingShared.dbo.PermittedStructureLink_Insert (DBVersion 112). Errors
+-- (THROW): 50003 a type does not exist, 50006 this database does not share types, 50008 the rule exists.
+-- Callers: gRPC PermittedStructureLinksService.CreatePermittedStructureLink and UpdatePermittedStructureLinks.
+		CREATE PROCEDURE [dbo].[SharedPermittedStructureLink_Insert]
+			@SourceTypeID bigint, @TargetTypeID bigint, @Bidirectional bit
+		AS
+		BEGIN
+			SET NOCOUNT ON;
+			DECLARE @Caller sysname = DB_NAME();
+			EXEC [dbo].[SharedCatalog_LinkInsert] @CallerDatabase = @Caller, @SourceTypeID = @SourceTypeID,
+				@TargetTypeID = @TargetTypeID, @Bidirectional = @Bidirectional;
+		END')
+
+	 EXEC('-- SharedPermittedStructureLink_Update: sets Bidirectional on a permitted link in every annotation database that
+-- shares types. Calls VikingShared.dbo.PermittedStructureLink_Update (DBVersion 112). Errors (THROW): 50006 this
+-- database does not share types, 50009 the rule does not exist.
+-- Callers: gRPC PermittedStructureLinksService.UpdatePermittedStructureLinks.
+		CREATE PROCEDURE [dbo].[SharedPermittedStructureLink_Update]
+			@SourceTypeID bigint, @TargetTypeID bigint, @Bidirectional bit
+		AS
+		BEGIN
+			SET NOCOUNT ON;
+			DECLARE @Caller sysname = DB_NAME();
+			EXEC [dbo].[SharedCatalog_LinkUpdate] @CallerDatabase = @Caller, @SourceTypeID = @SourceTypeID,
+				@TargetTypeID = @TargetTypeID, @Bidirectional = @Bidirectional;
+		END')
+
+	 EXEC('-- SharedPermittedStructureLink_Delete: removes a permitted link from every annotation database that shares
+-- types. Calls VikingShared.dbo.PermittedStructureLink_Delete (DBVersion 112). Errors (THROW): 50006 this database does
+-- not share types, 50009 the rule does not exist.
+-- Callers: gRPC PermittedStructureLinksService.UpdatePermittedStructureLinks.
+		CREATE PROCEDURE [dbo].[SharedPermittedStructureLink_Delete]
+			@SourceTypeID bigint, @TargetTypeID bigint
+		AS
+		BEGIN
+			SET NOCOUNT ON;
+			DECLARE @Caller sysname = DB_NAME();
+			EXEC [dbo].[SharedCatalog_LinkDelete] @CallerDatabase = @Caller, @SourceTypeID = @SourceTypeID,
+				@TargetTypeID = @TargetTypeID;
+		END')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 --Whoever could write StructureType directly may call the procedures instead.
+	 CREATE TABLE #Procedure112 (Name sysname NOT NULL)
+	 INSERT INTO #Procedure112 VALUES (N'SharedStructureType_Create'), (N'SharedStructureType_Update'), (N'SharedStructureType_SetObsolete'),
+		(N'SharedPermittedStructureLink_Insert'), (N'SharedPermittedStructureLink_Update'), (N'SharedPermittedStructureLink_Delete')
+	 SET @Sql112 = N''
+	 SELECT @Sql112 = @Sql112 + N'GRANT EXECUTE ON [dbo].' + QUOTENAME(p.Name) + N' TO ' + QUOTENAME(g.Grantee) + N';'
+		FROM #Procedure112 p
+		CROSS JOIN (SELECT N'AnnotationPowerUser' AS Grantee
+			UNION SELECT Grantee FROM #Permission112
+				WHERE StateDesc LIKE N'GRANT%' AND PermissionName IN (N'INSERT', N'UPDATE', N'DELETE')
+			UNION SELECT m.name FROM sys.database_role_members rm
+				JOIN sys.database_principals r ON r.principal_id = rm.role_principal_id AND r.name = N'db_datawriter'
+				JOIN sys.database_principals m ON m.principal_id = rm.member_principal_id) g
+		WHERE USER_ID(g.Grantee) IS NOT NULL
+	 EXEC sp_executesql @Sql112
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 IF @Member112 = 1
+		EXEC sp_executesql N'UPDATE [VikingShared].dbo.MemberDatabase SET Ready = 1, Joined = getdate() WHERE Name = DB_NAME()'
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 DROP TABLE #Catalog112
+	 DROP TABLE #Fk112
+	 DROP TABLE #Default112
+	 DROP TABLE #Permission112
+	 DROP TABLE #Procedure112
+
+	INSERT INTO DBVersion values (112,
+		      N'StructureType, PermittedStructureLink and StructureTemplates are copies of the shared VikingShared catalog: IDs allocated there, writes through the SharedStructureType and SharedPermittedStructureLink procedures; StructureType.Obsolete' ,getDate(),User_ID())
+	 COMMIT TRANSACTION onehundredtwelve
+	 END
+	end
 		   
 COMMIT TRANSACTION main

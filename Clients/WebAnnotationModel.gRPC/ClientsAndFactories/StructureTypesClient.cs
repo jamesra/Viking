@@ -117,15 +117,17 @@ namespace WebAnnotationModel.gRPC
             if (!response.Results.Any())
                 return default;
 
+            // Types are shared by every annotation database and never deleted (DBVersion 112): the server marks the
+            // type obsolete and replies with it in Updated.
             var first_response = response.Results.First();
             var success = first_response.Success &&
-                          first_response.ActionCase == StructureTypeChangeResponse.ActionOneofCase.DeletedId &&
-                          first_response.DeletedId == key;
+                          first_response.ActionCase == StructureTypeChangeResponse.ActionOneofCase.Updated &&
+                          first_response.Updated.Id == key && first_response.Updated.Obsolete;
 
             if (!success)
                 return default;
 
-            return first_response.DeletedId;
+            return key;
         }
           
         public async Task<IStructureType> GetAsync(long key, CancellationToken token)

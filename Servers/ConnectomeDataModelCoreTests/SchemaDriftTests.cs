@@ -1193,7 +1193,9 @@ namespace ConnectomeDataModelCoreTests
         {
             ["Location_update"] = "Smoke schema omits the trigger that stamps LastModified on UPDATE, so there LastModified keeps its default (the insert time).",
             ["Structure_LastModified"] = "Smoke schema omits the trigger that stamps LastModified on UPDATE (see Location_update).",
-            ["StructureType_LastModified"] = "Smoke schema omits the trigger that stamps LastModified on UPDATE (see Location_update).",
+            ["StructureType_SharedOnly"] = "Smoke schema has no VikingShared catalog (DBVersion 112), so test-seed.sql writes structure types directly; the guard would refuse it.",
+            ["PermittedStructureLink_SharedOnly"] = "Smoke schema has no VikingShared catalog (see StructureType_SharedOnly).",
+            ["StructureTemplates_SharedOnly"] = "Smoke schema has no VikingShared catalog (see StructureType_SharedOnly).",
             ["StructureLink_ReciprocalCheck"] = "Smoke schema omits the reciprocal-link check; the gRPC tests never insert reciprocal links.",
             ["UpdateStructureSpatialCache"] = "Smoke schema has no dbo.StructureSpatialCache table for the trigger to maintain (see the table allow-list).",
         };

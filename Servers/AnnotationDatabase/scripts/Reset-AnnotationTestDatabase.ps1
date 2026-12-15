@@ -6,7 +6,9 @@
 .DESCRIPTION
     Start-AnnotationTestStack.ps1 runs this before every test run, so each run starts from the same data and from the
     schema deployed databases have. Steps:
-      1. Drop AnnotationTest.
+      1. Drop AnnotationTest and the container's VikingShared catalog, then create an empty VikingShared with
+         AnnotationTest as its only member (Servers/SQL/SharedCatalog/CreateUpdateSharedCatalog.sql), so the structure
+         type IDs start at 1.
       2. Build it with Servers/SQL/DatabaseCreateUpdate/CreateUpdateDatabase.sql, the script that creates and upgrades
          every real annotation database. The template database name and Windows data folder are replaced with
          AnnotationTest and the container's /var/opt/mssql/data/. The script's two CREATE LOGIN statements fail the
@@ -14,7 +16,7 @@
       3. Check that DBVersion reached the highest step in the script.
       4. Insert StructureType 1, Structure 1 and Location 1 (test-seed.sql).
     It works only through `docker exec` into the container, so it cannot reach any other SQL Server, and it drops only
-    AnnotationTest.
+    AnnotationTest and the container's own VikingShared.
 
 .PARAMETER ContainerName
     The local SQL Server container (profile local-sql of Servers/GrpcAnnotationService/docker-compose.yml).
@@ -35,6 +37,7 @@ $ErrorActionPreference = "Stop"
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..\..")).Path
 $createUpdate = Join-Path $repoRoot "Servers\SQL\DatabaseCreateUpdate\CreateUpdateDatabase.sql"
+$sharedCatalog = Join-Path $repoRoot "Servers\SQL\SharedCatalog\CreateUpdateSharedCatalog.sql"
 $seed = Join-Path $PSScriptRoot "test-seed.sql"
 
 if (-not (Test-Path $EnvFile)) {
@@ -59,11 +62,23 @@ BEGIN
     ALTER DATABASE [AnnotationTest] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
     DROP DATABASE [AnnotationTest];
 END
+IF DB_ID(N'VikingShared') IS NOT NULL
+BEGIN
+    ALTER DATABASE [VikingShared] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
+    DROP DATABASE [VikingShared];
+END
 "@
-Write-Host "Dropping AnnotationTest in '$ContainerName' ..."
+Write-Host "Dropping AnnotationTest and VikingShared in '$ContainerName' ..."
 docker @sqlcmd -b -Q $drop
 if ($LASTEXITCODE -ne 0) {
     throw "Could not drop AnnotationTest in '$ContainerName' (sqlcmd exit $LASTEXITCODE). Is the container running and healthy?"
+}
+
+# The server connects as sa (sysadmin), so no editor login is needed.
+Write-Host "Creating an empty VikingShared catalog from $sharedCatalog ..."
+Get-Content -Raw $sharedCatalog | docker @sqlcmd -I -b -v SEED_DATABASE=none MEMBERS=AnnotationTest EDITOR_LOGINS=none | Out-Null
+if ($LASTEXITCODE -ne 0) {
+    throw "CreateUpdateSharedCatalog.sql failed (sqlcmd exit $LASTEXITCODE)."
 }
 
 Write-Host "Building AnnotationTest from $createUpdate ..."

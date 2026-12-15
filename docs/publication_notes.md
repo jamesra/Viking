@@ -634,6 +634,16 @@ trust for $\rho \le 0.5$, a cosine fall to 0 at $\rho = 0.95$ (`circle_diameter_
   `nornir_imageregistration/mosaic_remap.py` (`MosaicPointRemapper`), which the transfer-map sample reports use.
   Rejected: an affine per piece fitted from matching tissue (only needed when tiles themselves change); anchoring the
   new mosaic on one tile (fixes only one rigid piece).
+- **2026-12-15 Structure types shared across annotation databases (DBVersion 112).** So that one type ID means the
+  same cell class in every volume (RC1, RC2, RPC1-3 and the test databases) and counts can be compared across volumes,
+  structure types, permitted structure links and structure templates live in one catalog database, VikingShared, on
+  the same SQL Server. The catalog allocates IDs; each volume keeps a copy (its foreign keys and backups stay whole),
+  and every write goes through one procedure that changes the catalog and every member's copy in one transaction
+  (James, review q002045). Types are never deleted, only marked obsolete (q002050). The initial catalog merged the
+  volumes, which already agreed on IDs 1-270 by name: a missing parent was taken from a volume that had one, notes from
+  every volume were kept (q002046), and RC2's unused type 269 was replaced (q002047). Rejected: replication or periodic
+  sync (two volumes could hand out the same ID between syncs), and one shared table read across databases (a volume
+  restored alone would lose its types).
 
 ## Discussion points
 

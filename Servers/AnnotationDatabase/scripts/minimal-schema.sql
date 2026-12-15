@@ -19,7 +19,7 @@ GO
 IF OBJECT_ID(N'dbo.StructureType', N'U') IS NULL
 BEGIN
     CREATE TABLE [dbo].[StructureType] (
-        [ID]            BIGINT IDENTITY (1, 1) NOT NULL,
+        [ID]            BIGINT NOT NULL,
         [ParentID]      BIGINT NULL,
         [Name]          NVARCHAR (128) NOT NULL,
         [Notes]         NVARCHAR (MAX) NULL,
@@ -34,6 +34,7 @@ BEGIN
         [Username]      NVARCHAR (254) CONSTRAINT [DF_StructureType_Username] DEFAULT (N'') NOT NULL,
         [LastModified]  DATETIME CONSTRAINT [DF_StructureType_LastModified] DEFAULT (getutcdate()) NOT NULL,
         [Created]       DATETIME CONSTRAINT [DF_StructureType_Created] DEFAULT (getutcdate()) NOT NULL,
+        [Obsolete]      BIT CONSTRAINT [DF_StructureType_Obsolete] DEFAULT ((0)) NOT NULL,
         CONSTRAINT [PK_StructureType] PRIMARY KEY CLUSTERED ([ID] ASC),
         CONSTRAINT [FK_StructureType_StructureType] FOREIGN KEY ([ParentID]) REFERENCES [dbo].[StructureType] ([ID])
     );

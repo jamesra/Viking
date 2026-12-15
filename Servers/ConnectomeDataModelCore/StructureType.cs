@@ -69,6 +69,11 @@ namespace Viking.DataModel.Annotation
         public DateTime LastModified { get; set; }
         [Column(TypeName = "datetime")]
         public DateTime Created { get; set; }
+        /// <summary>
+        /// Retired: types are never deleted (DBVersion 112), so clients hide an obsolete type when a new structure's
+        /// type is chosen; existing structures keep it.
+        /// </summary>
+        public bool Obsolete { get; set; }
 
         [ForeignKey(nameof(ParentId))]
         [InverseProperty(nameof(StructureType.InverseParent))]

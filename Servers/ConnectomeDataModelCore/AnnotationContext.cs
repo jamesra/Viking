@@ -294,6 +294,12 @@ namespace Viking.DataModel.Annotation
                 entity.HasIndex(e => e.ParentId, "ParentID")
                     .HasFillFactor((byte)90);
 
+                // The VikingShared catalog allocates the ID (DBVersion 112); the local table is a copy written only
+                // through dbo.SharedStructureType_Create, _Update and _SetObsolete.
+                entity.Property(e => e.Id).ValueGeneratedNever();
+
+                entity.Property(e => e.Obsolete).HasDefaultValueSql("((0))");
+
                 entity.Property(e => e.Code)
                     .HasDefaultValueSql("(N'No Code')")
                     .HasComment("Code used to identify these items in the UI");

@@ -77,6 +77,13 @@ namespace gRPCAnnotationService
                 return new RpcException(new Status(StatusCode.InvalidArgument, refusedRequest.Message, e));
             }
 
+            if (e is SharedCatalogRefusal refusedByCatalog)
+            {
+                logger.LogWarning("{Operation} refused by the shared structure type catalog ({Number}): {Reason}",
+                    operation, refusedByCatalog.Number, refusedByCatalog.Message);
+                return new RpcException(new Status(refusedByCatalog.Code, refusedByCatalog.Message, e));
+            }
+
             if (DatabaseRefusal(e) is { } refusedByDatabase)
             {
                 logger.LogWarning("{Operation} refused by the database: {Reason}", operation, refusedByDatabase.Message);

@@ -78,7 +78,10 @@ namespace Viking.DataModel.Annotation
                 tb.HasTrigger("Structure_LastModified");
                 tb.HasTrigger("Structure_delete");
             });
-            modelBuilder.Entity<StructureType>().ToTable(tb => tb.HasTrigger("StructureType_LastModified"));
+            // Guards: the three shared tables change only through the VikingShared catalog procedures (DBVersion 112).
+            modelBuilder.Entity<StructureType>().ToTable(tb => tb.HasTrigger("StructureType_SharedOnly"));
+            modelBuilder.Entity<PermittedStructureLink>().ToTable(tb => tb.HasTrigger("PermittedStructureLink_SharedOnly"));
+            modelBuilder.Entity<StructureTemplate>().ToTable(tb => tb.HasTrigger("StructureTemplates_SharedOnly"));
             modelBuilder.Entity<StructureLink>().ToTable(tb => tb.HasTrigger("StructureLink_ReciprocalCheck"));
         }
     }

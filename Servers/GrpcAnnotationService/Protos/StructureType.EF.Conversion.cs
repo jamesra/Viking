@@ -73,6 +73,7 @@ namespace gRPCAnnotationService.Protos
                 Color = unchecked((uint)src.Color),
                 Name = src.Name ?? string.Empty,
                 StructureAttributes = src.StructureTags ?? string.Empty,
+                Obsolete = src.Obsolete,
                 //Markuptype = src.MarkupType
             };
 

@@ -98,6 +98,7 @@ namespace gRPCAnnotationService
                     options.EnableSensitiveDataLogging();
                 }
             });
+            services.AddScoped<ISharedStructureTypeCatalog, SqlSharedStructureTypeCatalog>();
 
             services.AddHttpContextAccessor();
 

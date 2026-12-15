@@ -1,4 +1,4 @@
-using Grpc.Core;
+﻿using Grpc.Core;
 using gRPCAnnotationService.Protos;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -17,15 +17,22 @@ namespace gRPCAnnotationService
     /// <summary>
     /// Allowed type-to-type link rules. Composite key is SourceTypeId+TargetTypeId, not a long ID.
     /// Clients load this after StructureTypes so the updater can attach rules to types already in cache.
+    /// The table is a copy of the VikingShared catalog (DBVersion 112): every write goes through
+    /// <see cref="ISharedStructureTypeCatalog"/>, which copies it into every annotation database.
     /// </summary>
     public class PermittedStructureLinksService : Viking.AnnotationServiceTypes.gRPC.V1.Protos.PermittedStructureLinks.PermittedStructureLinksBase
     {
         private readonly AnnotationContext _context;
+        private readonly ISharedStructureTypeCatalog _catalog;
         private readonly ILogger<PermittedStructureLinksService> _logger;
-        public PermittedStructureLinksService(AnnotationContext context, ILogger<PermittedStructureLinksService> logger)
+
+        /// <summary><paramref name="catalog"/> defaults to the procedures on <paramref name="context"/>'s database.</summary>
+        public PermittedStructureLinksService(AnnotationContext context, ILogger<PermittedStructureLinksService> logger,
+            ISharedStructureTypeCatalog catalog = null)
         {
             _logger = logger;
             _context = context;
+            _catalog = catalog ?? new SqlSharedStructureTypeCatalog(context);
         }
 
         /// <summary>Full table. No incremental watermark.</summary>
@@ -43,48 +50,31 @@ namespace gRPCAnnotationService
         }
 
         /// <summary>
-        /// Inserts one permitted link and returns the stored row. Throws InvalidArgument when the request carries no
-        /// link, NotFound, naming the missing type IDs and saving nothing, when the source or target structure type does
-        /// not exist, and then AlreadyExists, naming the pair and leaving the stored row unchanged, when a link with
-        /// that source and target is stored. The key is directional: the reverse pair is a different link.
+        /// Inserts one permitted link in every annotation database and returns the stored row. Throws InvalidArgument
+        /// when the request carries no link; the catalog's refusals map through <see cref="SharedCatalogRefusal"/>:
+        /// NotFound ("Structure types not found: ...") when the source or target type does not exist, AlreadyExists
+        /// when a link with that source and target exists. The key is directional: the reverse pair is a different link.
         /// </summary>
         public override async Task<CreatePermittedStructureLinkResponse> CreatePermittedStructureLink(CreatePermittedStructureLinkRequest request, ServerCallContext context)
         {
             try
             {
                 var ct = context.CancellationToken;
-                if (request.NewObj == null)
-                    throw new RpcException(new Status(StatusCode.InvalidArgument, "A permitted structure link is required"));
-                var named = new[] { request.NewObj.SourceTypeId, request.NewObj.TargetTypeId };
-                var live = await LiveStructureTypeIdsAsync(named, ct);
-                var missing = named.Distinct().Where(id => !live.Contains(id)).ToArray();
-                if (missing.Length > 0)
-                    throw new RpcException(new Status(StatusCode.NotFound, $"Structure types not found: {string.Join(", ", missing)}"));
-
-                if (await FindLiveAsync(request.NewObj, ct) != null)
-                    throw new RpcException(new Status(StatusCode.AlreadyExists,
-                        $"Permitted structure link already exists: {request.NewObj.SourceTypeId} -> {request.NewObj.TargetTypeId}"));
-
-                var new_obj = request.NewObj.ToPermittedStructureLink();
-                var ef_result = await _context.PermittedStructureLinks.AddAsync(new_obj, ct);
-                await _context.SaveChangesAsync(ct);
-
-                return new CreatePermittedStructureLinkResponse
-                {
-                    Result = ef_result.Entity.ToProtobufMessage()
-                };
+                var link = request.NewObj
+                    ?? throw new RpcException(new Status(StatusCode.InvalidArgument, "A permitted structure link is required"));
+                await _catalog.InsertLinkAsync(link.SourceTypeId, link.TargetTypeId, link.Bidirectional, ct);
+                return new CreatePermittedStructureLinkResponse { Result = (await StoredAsync(link, ct)).ToProtobufMessage() };
             }
             catch (Exception e) { throw AnnotationRpc.Failure(_logger, nameof(CreatePermittedStructureLink), e, context); }
         }
 
         /// <summary>
-        /// Applies a batch of insert, update, and delete changes in order, in one save. Each change sees
-        /// the changes before it: <c>Sucess</c> is false, and only that row is skipped, for an insert whose
-        /// row (keyed by source and target type) already exists or is queued, or that names a source or
-        /// target type that does not exist (see <see cref="LiveStructureTypeIdsAsync"/>), and for an update
-        /// or delete whose row does not exist or was deleted earlier in the batch. Only <c>Bidirectional</c>
-        /// can change on update. A delete echoes the request key. A change whose action is not a <see cref="DBAction"/>
-        /// value fails its own row.
+        /// Applies the batch in order, one catalog call per row, each committed on its own (in every annotation
+        /// database). <c>Sucess</c> is false, and only that row is skipped, when the catalog refuses it
+        /// (<see cref="SharedCatalogRefusal"/>): an insert whose link exists or names a type that does not exist, an
+        /// update or delete whose link does not exist. Only <c>Bidirectional</c> can change on update. A delete echoes
+        /// the request key. A change whose action is not a <see cref="DBAction"/> value fails its own row. Any other
+        /// failure ends the batch with the rows before it applied.
         /// </summary>
         public override async Task<UpdatePermittedStructureLinksResponse> UpdatePermittedStructureLinks(UpdatePermittedStructureLinksRequest request, ServerCallContext context)
         {
@@ -92,106 +82,59 @@ namespace gRPCAnnotationService
             {
                 var ct = context.CancellationToken;
                 var response = new UpdatePermittedStructureLinksResponse();
-                var liveTypes = await LiveStructureTypeIdsAsync(request.Changes.Where(c => c.Action == DBAction.Insert)
-                    .SelectMany(c => new[] { c.Result.SourceTypeId, c.Result.TargetTypeId }), ct);
 
                 foreach (var r in request.Changes)
                 {
-                    var row_response = r.Action switch
+                    PermittedStructureLinkChangeResponse rowResponse;
+                    try
                     {
-                        DBAction.None => new PermittedStructureLinkChangeResponse { Sucess = true },
-                        DBAction.Insert => await QueueInsertAsync(r.Result, liveTypes, ct),
-                        DBAction.Update => await QueueUpdateAsync(r.Result, ct),
-                        DBAction.Delete => await QueueDeleteAsync(r.Result, ct),
-                        _ => new PermittedStructureLinkChangeResponse { Sucess = false },
-                    };
-                    row_response.Action = r.Action;
-                    response.Changes.Add(row_response);
-                }
+                        rowResponse = r.Action switch
+                        {
+                            DBAction.None => new PermittedStructureLinkChangeResponse { Sucess = true },
+                            DBAction.Insert => await InsertRowAsync(r.Result, ct),
+                            DBAction.Update => await UpdateRowAsync(r.Result, ct),
+                            DBAction.Delete => await DeleteRowAsync(r.Result, ct),
+                            _ => new PermittedStructureLinkChangeResponse { Sucess = false },
+                        };
+                    }
+                    catch (SharedCatalogRefusal refusal)
+                    {
+                        _logger.LogWarning("UpdatePermittedStructureLinks row refused by the shared structure type catalog ({Number}): {Reason}",
+                            refusal.Number, refusal.Message);
+                        rowResponse = new PermittedStructureLinkChangeResponse { Sucess = false };
+                    }
 
-                await _context.SaveChangesAsync(ct);
+                    rowResponse.Action = r.Action;
+                    response.Changes.Add(rowResponse);
+                }
 
                 return response;
             }
             catch (Exception e) { throw AnnotationRpc.Failure(_logger, nameof(UpdatePermittedStructureLinks), e, context); }
         }
 
-        /// <summary>
-        /// Adds one insert of an <see cref="UpdatePermittedStructureLinks"/> batch to the change tracker and replies with
-        /// the queued row. Fails the row, adding nothing, when its source or target type is outside
-        /// <paramref name="liveTypes"/> or a link with its key exists as the batch so far leaves it.
-        /// </summary>
-        private async Task<PermittedStructureLinkChangeResponse> QueueInsertAsync(ProtoPermittedStructureLink link,
-            HashSet<long> liveTypes, CancellationToken ct)
+        private async Task<PermittedStructureLinkChangeResponse> InsertRowAsync(ProtoPermittedStructureLink link, CancellationToken ct)
         {
-            if (!liveTypes.Contains(link.SourceTypeId) || !liveTypes.Contains(link.TargetTypeId)
-                || await FindLiveAsync(link, ct) != null)
-                return new PermittedStructureLinkChangeResponse { Sucess = false };
-
-            var inserted = await _context.PermittedStructureLinks.AddAsync(link.ToPermittedStructureLink(), ct);
-            return new PermittedStructureLinkChangeResponse { Sucess = true, Result = inserted.Entity.ToProtobufMessage() };
+            await _catalog.InsertLinkAsync(link.SourceTypeId, link.TargetTypeId, link.Bidirectional, ct);
+            return new PermittedStructureLinkChangeResponse { Sucess = true, Result = (await StoredAsync(link, ct)).ToProtobufMessage() };
         }
 
-        /// <summary>
-        /// Sets <c>Bidirectional</c> on the link with this key, the only field an update of an
-        /// <see cref="UpdatePermittedStructureLinks"/> batch changes, and replies with the row. Fails the row when the link
-        /// is absent as the batch so far leaves it.
-        /// </summary>
-        private async Task<PermittedStructureLinkChangeResponse> QueueUpdateAsync(ProtoPermittedStructureLink link, CancellationToken ct)
+        private async Task<PermittedStructureLinkChangeResponse> UpdateRowAsync(ProtoPermittedStructureLink link, CancellationToken ct)
         {
-            var psl = await FindLiveAsync(link, ct);
-            if (psl == null)
-                return new PermittedStructureLinkChangeResponse { Sucess = false };
-
-            // Tracked (stored, or queued by this batch), so change tracking saves the new value.
-            psl.Bidirectional = link.Bidirectional;
-            return new PermittedStructureLinkChangeResponse { Sucess = true, Result = psl.ToProtobufMessage() };
+            await _catalog.UpdateLinkAsync(link.SourceTypeId, link.TargetTypeId, link.Bidirectional, ct);
+            return new PermittedStructureLinkChangeResponse { Sucess = true, Result = (await StoredAsync(link, ct)).ToProtobufMessage() };
         }
 
-        /// <summary>
-        /// Marks the link with this key for removal by the <see cref="UpdatePermittedStructureLinks"/> batch's save. Fails
-        /// the row when the link is absent as the batch so far leaves it.
-        /// </summary>
-        private async Task<PermittedStructureLinkChangeResponse> QueueDeleteAsync(ProtoPermittedStructureLink link, CancellationToken ct)
+        private async Task<PermittedStructureLinkChangeResponse> DeleteRowAsync(ProtoPermittedStructureLink link, CancellationToken ct)
         {
-            var EF_remove_row = await FindLiveAsync(link, ct);
-            if (EF_remove_row == null)
-                return new PermittedStructureLinkChangeResponse { Sucess = false };
-
-            _context.PermittedStructureLinks.Remove(EF_remove_row);
+            await _catalog.DeleteLinkAsync(link.SourceTypeId, link.TargetTypeId, ct);
             // Echo the request key so clients can reconcile DeletedIDs without a row read.
             return new PermittedStructureLinkChangeResponse { Sucess = true, Result = link };
         }
 
-        /// <summary>
-        /// The stored types among the source and target types <paramref name="ids"/> names.
-        /// FK_PermittedStructureLink_SourceType and _TargetType would fail the save of a link naming any other
-        /// type as a generic Unknown failure (and roll back a whole batch), so callers refuse that link first.
-        /// No IDs cost no query.
-        /// </summary>
-        private async Task<HashSet<long>> LiveStructureTypeIdsAsync(IEnumerable<long> ids, CancellationToken ct)
-        {
-            var named = ids.ToArray();
-
-            var live = new HashSet<long>();
-            if (named.Length == 0)
-                return live;
-
-            foreach (var chunk in named.DistinctChunk())
-                live.UnionWith(await _context.StructureTypes.AsNoTracking()
-                    .Where(t => chunk.Contains(t.Id)).Select(t => t.Id).ToListAsync(ct));
-
-            return live;
-        }
-
-        /// <summary>
-        /// The link with this key as the batch so far leaves it: Find looks in the change tracker before the
-        /// database, so a row queued by an earlier insert is found, and one queued for delete counts as absent.
-        /// </summary>
-        private async Task<EfPermittedStructureLink> FindLiveAsync(ProtoPermittedStructureLink key, CancellationToken ct)
-        {
-            var row = await _context.PermittedStructureLinks.FindAsync(new object[] { key.SourceTypeId, key.TargetTypeId }, ct);
-            return row == null || _context.Entry(row).State == EntityState.Deleted ? null : row;
-        }
+        /// <summary>The stored link with this key, read after a catalog call committed it.</summary>
+        private Task<EfPermittedStructureLink> StoredAsync(ProtoPermittedStructureLink key, CancellationToken ct) =>
+            _context.PermittedStructureLinks.AsNoTracking()
+                .FirstAsync(p => p.SourceTypeId == key.SourceTypeId && p.TargetTypeId == key.TargetTypeId, ct);
     }
 }

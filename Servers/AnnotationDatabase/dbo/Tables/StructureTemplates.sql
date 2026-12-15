@@ -20,3 +20,18 @@ EXECUTE sp_addextendedproperty @name = N'MS_Description', @value = N'The structu
 GO
 EXECUTE sp_addextendedproperty @name = N'MS_Description', @value = N'The tags to create with the new structure type', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'StructureTemplates', @level2type = N'COLUMN', @level2name = N'StructureTags';
 
+GO
+-- StructureTemplates_SharedOnly: refuses every change of StructureTemplates that does not come from the VikingShared catalog procedures, which set the
+-- session flag Viking.StructureTypeSync while they copy a change into each member (DBVersion 112).
+-- The catalog has no procedure that edits templates yet.
+CREATE TRIGGER [dbo].[StructureTemplates_SharedOnly]
+   ON [dbo].[StructureTemplates]
+   AFTER INSERT, UPDATE, DELETE
+AS
+BEGIN
+	SET NOCOUNT ON;
+	IF NOT EXISTS (SELECT 1 FROM inserted) AND NOT EXISTS (SELECT 1 FROM deleted)
+		RETURN;
+	IF ISNULL(CAST(SESSION_CONTEXT(N'Viking.StructureTypeSync') AS int), 0) <> 1
+		THROW 50007, N'StructureTemplates is shared by every annotation database through the VikingShared catalog', 1;
+END
