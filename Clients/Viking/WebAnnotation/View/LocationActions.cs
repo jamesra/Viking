@@ -131,11 +131,27 @@ namespace WebAnnotation
                 LocationType.OPENCURVE => CreateCommandForlineOrOpenCurve(action, Parent, loc, volumePosition),
                 LocationType.CLOSEDCURVE => CreateCommandForClosedCurve(action, Parent, loc, volumePosition),
                 LocationType.POLYGON or LocationType.CURVEPOLYGON => CreateCommandForPolygon(action, Parent, loc, volumePosition),
-                LocationType.POINT => throw new NotImplementedException("No commands available for polygons"),
+                LocationType.POINT => CreateCommandForPoints(action, Parent, loc),
                 _ => throw new NotImplementedException("Unexpected location type"),
             };
         }
 
+
+        /// <summary>
+        /// Commands for a point location. Points are drawn as circles (<see cref="LocationCircleView"/>), so the view offers
+        /// the circle actions, but a point has no radius to resize and no move command of its own: only links are created.
+        /// Every other action starts nothing (null), as <see cref="LocationAction.NONE"/> does, rather than failing.
+        /// </summary>
+        public static Viking.UI.Commands.Command CreateCommandForPoints(LocationAction action,
+                                                                        Viking.UI.Controls.SectionViewerControl Parent,
+                                                                        LocationObj loc)
+        {
+            if (action == LocationAction.CREATELINK)
+                return new LinkAnnotationsCommand(Parent, loc);
+
+            System.Diagnostics.Trace.WriteLine($"Point location {loc.ID}: no {action} command for points; nothing started.", "WebAnnotation");
+            return null;
+        }
 
         public static Viking.UI.Commands.Command CreateCommandForCircles(LocationAction action,
                                                                          Viking.UI.Controls.SectionViewerControl Parent,

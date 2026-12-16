@@ -37,6 +37,7 @@
         <Compile Include="View\SolidPolygonFillFallbackTests.cs" />
         <Compile Include="View\StructureLinkRestoreAfterRemovalTests.cs" />
         <Compile Include="Actions\ChangeTypeActionTests.cs" />
+    <Compile Include="Actions\PointLocationCommandTests.cs" />
         <Compile Include="LocationShapeUpdateTests.cs" />
         <Compile Include="RTreeRectangleEqualsTests.cs" />
         <Compile Include="WebAnnotationModelExtensionsTests.cs" />
