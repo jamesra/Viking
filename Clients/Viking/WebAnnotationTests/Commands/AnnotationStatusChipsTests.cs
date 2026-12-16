@@ -25,6 +25,16 @@ namespace WebAnnotationTests.Commands
         }
 
         [TestMethod]
+        public void DescribeAutoPolygonizeNamesTheTargetCellWhenOn()
+        {
+            Assert.AreEqual("AutoPoly C 8892", AnnotationStatusChips.DescribeAutoPolygonize(true, busy: false, targetCellId: 8892).Text);
+            Assert.AreEqual("AutoPoly Busy", AnnotationStatusChips.DescribeAutoPolygonize(true, busy: true, targetCellId: 8892).Text);
+            Assert.AreEqual("AutoPoly Off", AnnotationStatusChips.DescribeAutoPolygonize(false, busy: false, targetCellId: 8892).Text);
+            Assert.AreEqual("Auto Polygonize One Cell… (C 8892)", WebAnnotation.AnnotationMenu.AutoPolygonizeOneCellText(8892));
+            Assert.AreEqual("Auto Polygonize One Cell…", WebAnnotation.AnnotationMenu.AutoPolygonizeOneCellText(null));
+        }
+
+        [TestMethod]
         public void DescribeAutoPolygonizePausedByZoomWinsOverOnButNotBusyOrOff()
         {
             Assert.AreEqual("AutoPoly Zoom", AnnotationStatusChips.DescribeAutoPolygonize(true, busy: false, pausedByZoom: true).Text);

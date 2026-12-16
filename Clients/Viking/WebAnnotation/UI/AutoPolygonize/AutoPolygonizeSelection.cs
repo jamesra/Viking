@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Threading;
 using Viking.AnnotationServiceTypes.Interfaces;
 using Viking.VolumeModel;
 using WebAnnotation.UI.Commands.Segmentation;
@@ -87,6 +88,28 @@ namespace WebAnnotation.UI.AutoPolygonize
         /// not loaded yet; a later pass picks the circle up once it is.
         /// </summary>
         public static bool IsCell(StructureObj? structure) => structure is not null && !structure.ParentID.HasValue;
+
+        /// <summary>0 = every cell; read on the auto-polygonize worker, so it is a plain long read with Interlocked.</summary>
+        private static long targetCellId;
+
+        /// <summary>
+        /// The one cell auto-polygonize is limited to (Annotation menu "Auto Polygonize One Cell…", Becca Pfeiffer,
+        /// 2026-12-16: on a tablet every circle in view is too many, Muller cells especially), or null for every cell.
+        /// Kept for this session only; turning auto-polygonize off clears it.
+        /// </summary>
+        public static long? TargetCellId
+        {
+            get
+            {
+                long id = Interlocked.Read(ref targetCellId);
+                return id > 0 ? id : null;
+            }
+            set => Interlocked.Exchange(ref targetCellId, value is long id && id > 0 ? id : 0);
+        }
+
+        /// <summary>True when no target cell is set, or <paramref name="structure"/> is the target cell.</summary>
+        public static bool IsTargetCell(StructureObj? structure, long? target) =>
+            target is not long id || (structure is not null && structure.ID == id);
 
         /// <summary>
         /// True for a circle whose volume center is inside the inset bounds.

@@ -11,6 +11,7 @@ using Viking.UI;
 using Viking.UI.WPF;
 using VikingXNAGraphics;
 using WebAnnotation.UI;
+using WebAnnotation.UI.AutoPolygonize;
 using WebAnnotation.UI.Commands.Segmentation;
 using WebAnnotation.View;
 using WebAnnotation.ViewModel;
@@ -26,6 +27,7 @@ namespace WebAnnotation
         private static ToolStripMenuItem? menuPenMode;
         private static ToolStripMenuItem? menuShowPenActionButtons;
         private static ToolStripMenuItem? menuAutoPolygonizeCircles;
+        private static ToolStripMenuItem? menuAutoPolygonizeOneCell;
         /// <summary>Cancels the running opacity preview pass. Read and replaced only under <see cref="_circleOpacityUpdateLock"/>.</summary>
         private static CancellationTokenSource? _opacityUpdateCancellationTokenSource;
         internal static System.Threading.Timer? _circleOpacityUpdateTimer;
@@ -100,6 +102,14 @@ namespace WebAnnotation
             };
             menuAutoPolygonizeCircles.Click += OnAutoPolygonizeCircles;
             menuRoot.DropDownItems.Add(menuAutoPolygonizeCircles);
+
+            menuAutoPolygonizeOneCell = new ToolStripMenuItem(AutoPolygonizeOneCellText(null))
+            {
+                ToolTipText = "Auto-polygonizes only the circles of one cell, on every section you visit. " +
+                              "Leave the number empty, or turn Auto Polygonize Circles off, to go back to every cell."
+            };
+            menuAutoPolygonizeOneCell.Click += OnAutoPolygonizeOneCell;
+            menuRoot.DropDownItems.Add(menuAutoPolygonizeOneCell);
 
             ToolStripMenuItem menuRandomizeColors = new("Randomize All Colors")
             {
@@ -827,6 +837,8 @@ namespace WebAnnotation
             // Always re-arm idle so a view that is now in range starts without a camera nudge.
             if (Global.AnnotationSettings.AutoPolygonizeCircles)
                 AnnotationOverlay.CurrentOverlay?.RequestAutoPolygonizeIdlePass();
+            else
+                AutoPolygonizeSelection.TargetCellId = null;
             if (menuAutoPolygonizeCircles != null)
                 menuAutoPolygonizeCircles.Checked = viewModel.AutoPolygonizeCircles;
             Global.AnnotationSettings.PolygonPointRadius = viewModel.PolygonPointRadius;
@@ -1167,6 +1179,59 @@ namespace WebAnnotation
         public static void OnAutoPolygonizeCircles(object sender, EventArgs e)
         {
             Global.AnnotationSettings.AutoPolygonizeCircles = !Global.AnnotationSettings.AutoPolygonizeCircles;
+            if (!Global.AnnotationSettings.AutoPolygonizeCircles)
+                AutoPolygonizeSelection.TargetCellId = null;
+            AnnotationStatusChips.Refresh();
+        }
+
+        /// <summary>Menu text for the one-cell item: the target cell, when one is set.</summary>
+        internal static string AutoPolygonizeOneCellText(long? targetCellId) =>
+            targetCellId is long id ? $"Auto Polygonize One Cell… (C {id})" : "Auto Polygonize One Cell…";
+
+        /// <summary>
+        /// Asks for a cell number and limits auto-polygonize to that cell's circles, turning auto-polygonize on
+        /// (Becca Pfeiffer, 2026-12-16; James approved, review q002067). An empty number goes back to every cell.
+        /// </summary>
+        public static void OnAutoPolygonizeOneCell(object sender, EventArgs e)
+        {
+            long? current = AutoPolygonizeSelection.TargetCellId;
+            using Viking.UI.Forms.InputBox box = new(
+                "Cell number to auto-polygonize (empty for every cell):",
+                current?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
+                _ => true)
+            {
+                Text = "Auto Polygonize One Cell"
+            };
+            if (box.ShowDialog() != DialogResult.OK)
+                return;
+
+            string text = box.Value.Trim();
+            if (text.Length == 0)
+            {
+                AutoPolygonizeSelection.TargetCellId = null;
+            }
+            else
+            {
+                if (!long.TryParse(text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out long id) || id <= 0)
+                {
+                    MessageBox.Show($"\"{text}\" is not a cell number.", "Auto Polygonize One Cell", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+
+                WebAnnotationModel.StructureObj? cell = WebAnnotationModel.Store.Structures.GetObjectByID(id, true);
+                if (!AutoPolygonizeSelection.IsCell(cell))
+                {
+                    MessageBox.Show(cell is null ? $"There is no structure {id}." : $"Structure {id} is not a cell (it has a parent structure).",
+                        "Auto Polygonize One Cell", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+
+                AutoPolygonizeSelection.TargetCellId = id;
+                Global.AnnotationSettings.AutoPolygonizeCircles = true;
+            }
+
+            if (Global.AnnotationSettings.AutoPolygonizeCircles)
+                AnnotationOverlay.CurrentOverlay?.RequestAutoPolygonizeIdlePass();
             AnnotationStatusChips.Refresh();
         }
 
@@ -1180,6 +1245,12 @@ namespace WebAnnotation
                 menuPenMode.Checked = penMode;
             if (menuAutoPolygonizeCircles != null)
                 menuAutoPolygonizeCircles.Checked = autoPolygonize;
+            if (menuAutoPolygonizeOneCell != null)
+            {
+                long? target = AutoPolygonizeSelection.TargetCellId;
+                menuAutoPolygonizeOneCell.Checked = autoPolygonize && target.HasValue;
+                menuAutoPolygonizeOneCell.Text = AutoPolygonizeOneCellText(target);
+            }
         }
 
         /// <summary>

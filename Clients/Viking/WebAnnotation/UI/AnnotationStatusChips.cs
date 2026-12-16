@@ -90,9 +90,12 @@ namespace WebAnnotation.UI
             bool autoOn = Global.AnnotationSettings.AutoPolygonizeCircles;
             bool autoBusy = AnnotationOverlay.CurrentOverlay?.IsAutoPolygonizeBusy == true;
             bool autoPaused = autoOn && AnnotationOverlay.CurrentOverlay?.IsAutoPolygonizePausedByZoom == true;
-            var auto = DescribeAutoPolygonize(autoOn, autoBusy, autoPaused);
+            long? autoTarget = AutoPolygonize.AutoPolygonizeSelection.TargetCellId;
+            var auto = DescribeAutoPolygonize(autoOn, autoBusy, autoPaused, autoTarget);
             string autoTip = !autoOn
                 ? "Idle auto-polygonize is off. Click to enable."
+                : autoTarget is long targetId && !autoBusy && !autoPaused
+                    ? $"Idle auto-polygonize is on for cell {targetId} only (Annotation > Auto Polygonize One Cell…). Click to disable."
                 : autoBusy
                     ? "Auto-polygonize is segmenting circles in view."
                     : autoPaused
@@ -162,7 +165,8 @@ namespace WebAnnotation.UI
         internal static (string Text, bool EmphasizeOn, bool EmphasizeBusy) DescribeAutoPolygonize(
             bool enabled,
             bool busy,
-            bool pausedByZoom = false)
+            bool pausedByZoom = false,
+            long? targetCellId = null)
         {
             if (!enabled)
                 return ("AutoPoly Off", false, false);
@@ -170,7 +174,7 @@ namespace WebAnnotation.UI
                 return ("AutoPoly Busy", false, true);
             if (pausedByZoom)
                 return ("AutoPoly Zoom", false, true);
-            return ("AutoPoly On", true, false);
+            return (targetCellId is long id ? $"AutoPoly C {id}" : "AutoPoly On", true, false);
         }
 
         /// <summary>

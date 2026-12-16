@@ -180,9 +180,12 @@ namespace WebAnnotation.UI
             if (buttonAutoPolygonize is { IsDisposed: false })
             {
                 buttonAutoPolygonize.Checked = autoOn;
-                buttonAutoPolygonize.ToolTipText = autoOn
-                    ? "Auto Polygonize (on) — click to turn off idle SAM2 proposals"
-                    : "Auto Polygonize (off) — click to enable idle SAM2 proposals for circles";
+                long? target = AutoPolygonize.AutoPolygonizeSelection.TargetCellId;
+                buttonAutoPolygonize.ToolTipText = !autoOn
+                    ? "Auto Polygonize (off) — click to enable idle SAM2 proposals for circles"
+                    : target is long id
+                        ? $"Auto Polygonize (on, cell {id} only) — click to turn off idle SAM2 proposals"
+                        : "Auto Polygonize (on) — click to turn off idle SAM2 proposals";
             }
 
             SyncMaskThreshold();

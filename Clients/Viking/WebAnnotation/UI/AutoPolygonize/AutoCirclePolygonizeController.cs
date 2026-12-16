@@ -2489,12 +2489,16 @@ namespace WebAnnotation.UI.AutoPolygonize
         }
 
         /// <summary>
-        /// A circle auto-polygonize may send for this view: a cell's (<see cref="AutoPolygonizeSelection.IsCell"/>), away
-        /// from the edges, wholly on screen and above the minimum radius. See <see cref="AutoPolygonizeSelection"/>.IsEligibleCircle.
+        /// A circle auto-polygonize may send for this view: a cell's (<see cref="AutoPolygonizeSelection.IsCell"/>), the
+        /// target cell's when one is set (<see cref="AutoPolygonizeSelection.TargetCellId"/>), away from the edges, wholly
+        /// on screen and above the minimum radius. See <see cref="AutoPolygonizeSelection"/>.IsEligibleCircle.
         /// </summary>
         private static bool IsEligibleCircleInView(LocationObj loc, Rectangle viewBounds, Rectangle inset)
         {
-            return AutoPolygonizeSelection.IsCell(loc.Parent) && AutoPolygonizeSelection.IsEligibleCircle(
+            StructureObj? cell = loc.Parent;
+            return AutoPolygonizeSelection.IsCell(cell) &&
+                AutoPolygonizeSelection.IsTargetCell(cell, AutoPolygonizeSelection.TargetCellId) &&
+                AutoPolygonizeSelection.IsEligibleCircle(
                 loc.TypeCode,
                 loc.VolumeCenter(),
                 inset,

@@ -57,6 +57,38 @@ namespace WebAnnotationTests.Commands
             Assert.IsFalse(AutoPolygonizeSelection.IsCell(null), "a structure not loaded yet");
         }
 
+        /// <summary>"Auto Polygonize One Cell…": with a target set, only that cell's circles qualify; without one, every cell's.</summary>
+        [TestMethod]
+        public void TargetCellLimitsAutoPolygonizeToThatCell()
+        {
+            StructureObj target = new(new AnnotationService.Types.Structure { ID = 8892, TypeID = 1 });
+            StructureObj other = new(new AnnotationService.Types.Structure { ID = 8890, TypeID = 1 });
+            Assert.IsTrue(AutoPolygonizeSelection.IsTargetCell(other, null), "no target: every cell");
+            Assert.IsTrue(AutoPolygonizeSelection.IsTargetCell(target, 8892));
+            Assert.IsFalse(AutoPolygonizeSelection.IsTargetCell(other, 8892));
+            Assert.IsFalse(AutoPolygonizeSelection.IsTargetCell(null, 8892), "a structure not loaded yet");
+        }
+
+        [TestMethod]
+        public void TargetCellIdClearsOnNullOrNonPositive()
+        {
+            long? saved = AutoPolygonizeSelection.TargetCellId;
+            try
+            {
+                AutoPolygonizeSelection.TargetCellId = 8892;
+                Assert.AreEqual(8892L, AutoPolygonizeSelection.TargetCellId);
+                AutoPolygonizeSelection.TargetCellId = 0;
+                Assert.IsNull(AutoPolygonizeSelection.TargetCellId);
+                AutoPolygonizeSelection.TargetCellId = 5;
+                AutoPolygonizeSelection.TargetCellId = null;
+                Assert.IsNull(AutoPolygonizeSelection.TargetCellId);
+            }
+            finally
+            {
+                AutoPolygonizeSelection.TargetCellId = saved;
+            }
+        }
+
         [TestMethod]
         public void NonCirclesAreNotEligible()
         {
