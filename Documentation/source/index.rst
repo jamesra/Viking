@@ -39,6 +39,7 @@ Contents
    Server Operation Documentation <server/toctree>
    Deployment <deployment/toctree>
    About <about>
+   Decision Records <decisions/index>
    :maxdepth: 2
    
 Account creation
