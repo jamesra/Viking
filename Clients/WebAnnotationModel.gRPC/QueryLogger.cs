@@ -59,7 +59,7 @@ namespace WebAnnotationModel.gRPC
         private string PrepareQueryDetails(string Description, long numObjects, DateTime StartTime, DateTime QueryEndTime, DateTime ParseEndTime)
         {
             StringBuilder sb = new StringBuilder();
-            sb.AppendFormat("Finished {1} query, {2} returned\n", Description, numObjects);
+            sb.AppendFormat("Finished {0} query, {1} returned\n", Description, numObjects);
             sb.AppendFormat("\tQuery time: {0} (sec)\n", new TimeSpan(QueryEndTime.Ticks - StartTime.Ticks).TotalSeconds);
             sb.AppendFormat("\tParse time: {0} (sec)\n", new TimeSpan(ParseEndTime.Ticks - QueryEndTime.Ticks).TotalSeconds);
 
