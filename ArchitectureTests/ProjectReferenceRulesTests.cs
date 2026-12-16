@@ -92,6 +92,87 @@ public sealed class ProjectReferenceRulesTests
         AssertNone(violations, "A project that is not a test references a test project");
     }
 
+    /// <summary>The foundation libraries: the geometry, utility, annotation-contract and visualization libraries.</summary>
+    private static readonly string[] FoundationLibraries =
+    [
+        "Geometry.Core/Geometry.Core.csproj",
+        "Geometry/Geometry.csproj",
+        "Utils/Utils.csproj",
+        "GeometrySqlTypeMapper/GeometryOGCMapper.csproj",
+        "AnnotationInterfaces/AnnotationInterfaces.csproj",
+        "AnnotationVizLib/AnnotationVizLib.csproj",
+        "AnnotationVizLibODataClient/AnnotationVizLibODataClient.csproj",
+    ];
+
+    [TestMethod]
+    public void Foundation_LibrariesNeverDependOnClientsOrServers()
+    {
+        // Reason: the foundation libraries are shared by clients and servers; a transitive dependency on either
+        // drags a client or a service into every consumer, even where each direct reference looks harmless.
+        AssertNone(FoundationDependencyViolations(Graph, FoundationLibraries),
+            "A foundation library depends, directly or transitively, on a project under Clients/ or Servers/");
+    }
+
+    [TestMethod]
+    public void FoundationDependencyViolations_FlagTransitiveReachAndMissingLibraries()
+    {
+        // Guards Foundation_LibrariesNeverDependOnClientsOrServers: the repo has no violation to show the rule bites.
+        string root = Directory.CreateTempSubdirectory("arch-foundation-").FullName;
+        try
+        {
+            WriteProject(root, "Found/Found.csproj", "../Mid/Mid.csproj");
+            WriteProject(root, "Mid/Mid.csproj", "../Clients/App/App.csproj");
+            WriteProject(root, "Clients/App/App.csproj");
+            WriteProject(root, "Clean/Clean.csproj", "../Mid2/Mid2.csproj");
+            WriteProject(root, "Mid2/Mid2.csproj");
+            var graph = ProjectGraph.Load(root);
+
+            var reached = FoundationDependencyViolations(graph, ["Found/Found.csproj", "Clean/Clean.csproj"]).ToList();
+            Assert.AreEqual(1, reached.Count, string.Join("; ", reached));
+            StringAssert.Contains(reached[0], "Found/Found.csproj");
+            StringAssert.Contains(reached[0], "Clients/App/App.csproj");
+
+            var missing = FoundationDependencyViolations(graph, ["Clean/Clean.csproj", "Gone/Gone.csproj"]).ToList();
+            Assert.AreEqual(1, missing.Count, string.Join("; ", missing));
+            StringAssert.Contains(missing[0], "Gone/Gone.csproj");
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// For each named project: a violation when it is not in the graph (so the rule cannot pass vacuously), and one per
+    /// project under <c>Clients/</c> or <c>Servers/</c> in its transitive ProjectReference closure.
+    /// </summary>
+    private static IEnumerable<string> FoundationDependencyViolations(ProjectGraph graph, IEnumerable<string> libraries)
+    {
+        foreach (string library in libraries)
+        {
+            if (!graph.Nodes.ContainsKey(library))
+            {
+                yield return $"{library} is not in the project graph";
+                continue;
+            }
+
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { library };
+            var pending = new Stack<string>([library]);
+            while (pending.Count > 0)
+            {
+                string current = pending.Pop();
+                foreach (var edge in graph.Edges.Where(e => string.Equals(e.From, current, StringComparison.OrdinalIgnoreCase)))
+                {
+                    if (!seen.Add(edge.To))
+                        continue;
+                    if (IsUnder(edge.To, "Clients/") || IsUnder(edge.To, "Servers/"))
+                        yield return $"{library} reaches {edge.To} (via {edge.From})";
+                    pending.Push(edge.To);
+                }
+            }
+        }
+    }
+
     [TestMethod]
     [DataRow("Microsoft.NET.Sdk", "Microsoft.NET.Test.Sdk", true)]
     [DataRow("Microsoft.NET.Sdk", "MSTest.TestFramework", true)]
