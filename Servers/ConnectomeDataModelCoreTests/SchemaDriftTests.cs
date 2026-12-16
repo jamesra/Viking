@@ -48,9 +48,12 @@ namespace ConnectomeDataModelCoreTests
     /// that file must be on the build list) and <c>minimal-schema.sql</c>. Trigger bodies are not compared.
     /// </para>
     /// <para>
-    /// Column defaults and foreign keys are compared the same way (<see cref="ReplayConstraints"/>): defaults by table, column,
-    /// constraint name and expression; foreign keys by name (or columns when unnamed), columns, referenced table and columns,
-    /// and ON DELETE / ON UPDATE actions. Check, unique and primary key constraints are not compared. A table rebuilt by
+    /// Column defaults, foreign keys, primary keys and unique constraints are compared the same way
+    /// (<see cref="ReplayConstraints"/>): defaults by table, column, constraint name and expression; foreign keys by name (or
+    /// columns when unnamed), columns, referenced table and columns, and ON DELETE / ON UPDATE actions; primary keys by table,
+    /// name, clustering and key columns in order; unique constraints by name (or columns when unnamed), clustering and key
+    /// columns in order (column names compared without case, ASC dropped as the default). Check constraints are not compared,
+    /// and neither are constraint options such as FILLFACTOR. A table rebuilt by
     /// dynamic SQL (StructureType, DBVersion 112) keeps the constraints read before it, since the ones put back by
     /// <c>EXEC('...' + @Sql)</c> cannot be read.
     /// </para>
@@ -167,7 +170,7 @@ namespace ConnectomeDataModelCoreTests
         private static readonly Dictionary<string, string> AllowedIndexDifferences = new();
 
         /// <summary>
-        /// Differences between the defaults and foreign keys <c>CreateUpdateDatabase.sql</c> leaves behind and the ones
+        /// Differences between the defaults, foreign keys, primary keys and unique constraints <c>CreateUpdateDatabase.sql</c> leaves behind and the ones
         /// <c>dbo/Tables</c> defines, keyed by the text <see cref="CompareConstraints"/> reports.
         /// </summary>
         private static readonly Dictionary<string, string> AllowedConstraintDifferences = new();
@@ -600,10 +603,10 @@ namespace ConnectomeDataModelCoreTests
         }
 
         [Fact]
-        public void UpdateScriptAndSqlProjectAgreeOnDefaultsAndForeignKeys()
+        public void UpdateScriptAndSqlProjectAgreeOnDefaultsForeignKeysAndKeys()
         {
             var differences = CompareConstraints(UpdateScript, ReplayConstraints(ReadUpdateScript()), SqlProject, ReadSqlProjectConstraints()).ToList();
-            AssertOnlyAllowed(differences, AllowedConstraintDifferences, "default or foreign key difference");
+            AssertOnlyAllowed(differences, AllowedConstraintDifferences, "default, foreign key, primary key or unique constraint difference");
         }
 
         [Fact]
@@ -613,13 +616,17 @@ namespace ConnectomeDataModelCoreTests
             var script = ReplayConstraints(ReadUpdateScript());
             var project = ReadSqlProjectConstraints();
 
-            Assert.True(script.Count >= 30, $"only {script.Count} defaults and foreign keys replayed from the update script");
-            Assert.True(project.Count >= 30, $"only {project.Count} defaults and foreign keys read from dbo/Tables");
+            Assert.True(script.Count >= 30, $"only {script.Count} constraints replayed from the update script");
+            Assert.True(project.Count >= 30, $"only {project.Count} constraints read from dbo/Tables");
             Assert.Equal("FK_Location_StructureBase1: (ParentID) -> Structure(ID) ON DELETE CASCADE ON UPDATE NO ACTION",
                 script["foreign key dbo.Location.FK_Location_StructureBase1"].Text);
             Assert.Equal("(unnamed): (ID) -> Structure(ID) ON DELETE CASCADE ON UPDATE NO ACTION",
                 script["foreign key dbo.StructureSpatialCache(ID)"].Text);
             Assert.Equal("DF_Location_TypeCode DEFAULT 1", project["default dbo.Location.TypeCode"].Text);
+            Assert.Equal("PK_LocationLink: PRIMARY KEY CLUSTERED (a, b)", script["primary key dbo.LocationLink"].Text);
+            Assert.Equal("PK_LocationLink: PRIMARY KEY CLUSTERED (a, b)", project["primary key dbo.LocationLink"].Text);
+            Assert.Equal("source_target_unique: UNIQUE NONCLUSTERED (sourceid, targetid)", script["unique dbo.StructureLink.source_target_unique"].Text);
+            Assert.Equal("source_target_unique: UNIQUE NONCLUSTERED (sourceid, targetid)", project["unique dbo.StructureLink.source_target_unique"].Text);
             // The script drops the Radius default and never adds it back.
             Assert.DoesNotContain("default dbo.Location.Radius", script.Keys);
         }
@@ -646,8 +653,57 @@ namespace ConnectomeDataModelCoreTests
             Assert.Equal(
                 "default dbo.T.C=(unnamed) DEFAULT n'x'|default dbo.T.D=DF_T_D DEFAULT 7|" +
                 "foreign key dbo.T.FK_T_P=FK_T_P: (ID) -> P(ID) ON DELETE CASCADE ON UPDATE NO ACTION|" +
-                "foreign key dbo.T.FK_T_Q=FK_T_Q: (B, C) -> Q(X, Y) ON DELETE NO ACTION ON UPDATE CASCADE",
+                "foreign key dbo.T.FK_T_Q=FK_T_Q: (B, C) -> Q(X, Y) ON DELETE NO ACTION ON UPDATE CASCADE|" +
+                "primary key dbo.T=PK_T: PRIMARY KEY CLUSTERED (id)",
                 string.Join("|", constraints.Select(p => $"{p.Key}={p.Value.Text}")));
+        }
+
+        [Fact]
+        public void ReplayConstraintsReadsPrimaryKeysAndUniqueConstraints()
+        {
+            var constraints = ReplayConstraints(
+                "CREATE TABLE [dbo].[A] (\n" +
+                "  [ID] bigint NOT NULL CONSTRAINT [PK_A] PRIMARY KEY NONCLUSTERED,\n" +
+                "  [X] int NOT NULL UNIQUE,\n" +
+                "  [Y] int NOT NULL DEFAULT (1))\n" +
+                "CREATE TABLE [dbo].[B] (\n" +
+                "  [P] int NOT NULL, [Q] int NOT NULL,\n" +
+                "  PRIMARY KEY CLUSTERED ([P] ASC, [Q] DESC) WITH (FILLFACTOR = 90),\n" +
+                "  CONSTRAINT [U_B] UNIQUE NONCLUSTERED ([Q] ASC))\n" +
+                "CREATE TABLE [dbo].[C] ([ID] int NOT NULL PRIMARY KEY)\n" +
+                "CREATE TABLE #Temp ([ID] int NOT NULL PRIMARY KEY)\n" +
+                "ALTER TABLE C ADD CONSTRAINT U_C1 UNIQUE(Q1,R1)\n" +
+                "EXEC('ALTER TABLE [dbo].[C] ADD  CONSTRAINT [U_C2] UNIQUE NONCLUSTERED \n([Q2] ASC)')\n" +
+                "ALTER TABLE [dbo].[C] ADD CONSTRAINT [U_C3] UNIQUE ([Z])\n" +
+                "ALTER TABLE [dbo].[C] DROP CONSTRAINT [U_C3]\n" +
+                "ALTER TABLE [dbo].[B] DROP CONSTRAINT [U_B]\n");
+
+            Assert.Equal(
+                "default dbo.A.Y=(unnamed) DEFAULT 1|primary key dbo.A=PK_A: PRIMARY KEY NONCLUSTERED (id)|primary key dbo.B=(unnamed): PRIMARY KEY CLUSTERED (p, q desc)|" +
+                "primary key dbo.C=(unnamed): PRIMARY KEY CLUSTERED (id)|unique dbo.A(x)=(unnamed): UNIQUE NONCLUSTERED (x)|" +
+                "unique dbo.C.U_C1=U_C1: UNIQUE NONCLUSTERED (q1, r1)|unique dbo.C.U_C2=U_C2: UNIQUE NONCLUSTERED (q2)",
+                string.Join("|", constraints.Select(p => $"{p.Key}={p.Value.Text}")));
+        }
+
+        [Fact]
+        public void ConstraintCompareReportsAChangedPrimaryKeyAndADroppedUniqueConstraint()
+        {
+            var script = ReadUpdateScript();
+            var project = ReadSqlProjectConstraints();
+
+            const string pk = "CONSTRAINT [PK_LocationLink] PRIMARY KEY CLUSTERED";
+            Assert.Single(Regex.Matches(script, Regex.Escape(pk)));
+            var changedKey = script.Replace(pk, pk.Replace("CLUSTERED", "NONCLUSTERED"));
+            var differences = CompareConstraints(UpdateScript, ReplayConstraints(changedKey), SqlProject, project).ToList();
+            Assert.Contains($"primary key dbo.LocationLink: PK_LocationLink: PRIMARY KEY NONCLUSTERED (a, b) in {UpdateScript}, PK_LocationLink: PRIMARY KEY CLUSTERED (a, b) in {SqlProject}", differences);
+
+            var columns = new Regex(@"(CONSTRAINT \[PK_LocationLink\] PRIMARY KEY CLUSTERED\s*\(\s*)\[A\] ASC,\s*\[B\] ASC");
+            differences = CompareConstraints(UpdateScript, ReplayConstraints(columns.Replace(script, "$1[B] ASC, [A] ASC")), SqlProject, project).ToList();
+            Assert.Contains(differences, d => d.StartsWith("primary key dbo.LocationLink: PK_LocationLink: PRIMARY KEY CLUSTERED (b, a) in " + UpdateScript, StringComparison.Ordinal));
+
+            var dropped = ReplayConstraints(script + "\nALTER TABLE [dbo].[StructureLink] DROP CONSTRAINT [source_target_unique]\n");
+            differences = CompareConstraints(UpdateScript, dropped, SqlProject, project).ToList();
+            Assert.Contains($"unique dbo.StructureLink.source_target_unique only in {SqlProject}, not in {UpdateScript}", differences);
         }
 
         [Fact]
@@ -1472,7 +1528,7 @@ namespace ConnectomeDataModelCoreTests
 
         // ---- Defaults and foreign keys ----------------------------------------------------------------
 
-        /// <summary>One default or foreign key constraint: its table, its name (null when unnamed) and its comparable text, which includes the name.</summary>
+        /// <summary>One default, foreign key, primary key or unique constraint: its table, its name (null when unnamed) and its comparable text, which includes the name.</summary>
         private sealed record Constraint(string Table, string Name, string Text);
 
         private const string ForeignKeyClause =
@@ -1493,6 +1549,18 @@ namespace ConnectomeDataModelCoreTests
         /// <summary>A constraint dropped by a name written in the text; a name built at run time (<c>' + @Name</c>) is not matched.</summary>
         private static readonly Regex DropConstraintStatement = new(
             AlterDboTable + @"DROP\s+CONSTRAINT\s+(?:IF\s+EXISTS\s+)?\[?(?<name>\w+)\]?", Ci);
+
+        /// <summary>
+        /// A primary key or unique constraint: <c>[CONSTRAINT name] PRIMARY KEY|UNIQUE [CLUSTERED|NONCLUSTERED] [(columns)]</c>.
+        /// Inside a CREATE TABLE column definition it has no column list (the column is the key).
+        /// </summary>
+        private const string KeyClause =
+            @"(?:\bCONSTRAINT\s+\[?(?<name>\w+)\]?\s+)?\b(?<kind>PRIMARY\s+KEY|UNIQUE)\b\s*(?<cluster>NONCLUSTERED|CLUSTERED)?\s*(?:\((?<cols>[^)]*)\))?";
+
+        private static readonly Regex AddKeyStatement = new(
+            AlterDboTable + @"ADD\s+CONSTRAINT\s+\[?(?<name>\w+)\]?\s+(?<kind>PRIMARY\s+KEY|UNIQUE)\b\s*(?<cluster>NONCLUSTERED|CLUSTERED)?\s*\((?<cols>[^)]*)\)", Ci);
+
+        private static readonly Regex InlineKey = new(KeyClause, Ci);
 
         /// <summary>A foreign key inside a CREATE TABLE item, named or not, table-level or following a column definition.</summary>
         private static readonly Regex InlineForeignKey = new(@"(?:\bCONSTRAINT\s+\[?(?<name>\w+)\]?\s+)?" + ForeignKeyClause, Ci);
@@ -1518,6 +1586,7 @@ namespace ConnectomeDataModelCoreTests
             var statements = CreateTableHead.Matches(sql).Select(m => (Kind: "table", Match: m))
                 .Concat(AddDefaultStatement.Matches(sql).Select(m => (Kind: "default", Match: m)))
                 .Concat(AddForeignKeyStatement.Matches(sql).Select(m => (Kind: "foreign key", Match: m)))
+                .Concat(AddKeyStatement.Matches(sql).Select(m => (Kind: "key", Match: m)))
                 .Concat(DropConstraintStatement.Matches(sql).Select(m => (Kind: "drop", Match: m)))
                 .OrderBy(s => s.Match.Index);
             foreach (var (kind, m) in statements)
@@ -1532,6 +1601,9 @@ namespace ConnectomeDataModelCoreTests
                         break;
                     case "foreign key":
                         PutForeignKey(constraints, m.Groups["table"].Value, m.Groups["name"].Value, m);
+                        break;
+                    case "key":
+                        PutKey(constraints, m.Groups["table"].Value, m.Groups["name"].Value, m, null);
                         break;
                     default:
                         var table = m.Groups["table"].Value;
@@ -1551,6 +1623,10 @@ namespace ConnectomeDataModelCoreTests
                 var foreignKey = InlineForeignKey.Match(item);
                 if (foreignKey.Success)
                     PutForeignKey(constraints, table, foreignKey.Groups["name"].Success ? foreignKey.Groups["name"].Value : null, foreignKey);
+                var key = InlineKey.Match(item);
+                if (key.Success)
+                    PutKey(constraints, table, key.Groups["name"].Success ? key.Groups["name"].Value : null, key,
+                        IsTableLevelItem(item) ? null : ColumnStart.Match(item).Groups["name"].Value);
                 if (IsTableLevelItem(item))
                     continue;
                 var column = ColumnStart.Match(item);
@@ -1562,6 +1638,25 @@ namespace ConnectomeDataModelCoreTests
 
         private static void PutDefault(SortedDictionary<string, Constraint> constraints, string table, string column, string name, string expression) =>
             constraints[$"default dbo.{table}.{column}"] = new Constraint(table, name, $"{name ?? "(unnamed)"} DEFAULT {NormaliseExpression(expression)}");
+
+        /// <summary>
+        /// Records a primary key (keyed "primary key dbo.Table", one per table) or unique constraint (keyed "unique dbo.Table.Name",
+        /// or "unique dbo.Table(columns)" when unnamed). <paramref name="column"/> is the key column of a column-level definition,
+        /// or null when the match carries a column list. Column names are lower-cased and ASC dropped, since SQL Server ignores
+        /// their case and ASC is the default; clustering defaults to CLUSTERED for a primary key and NONCLUSTERED for a unique constraint.
+        /// </summary>
+        private static void PutKey(SortedDictionary<string, Constraint> constraints, string table, string name, Match m, string column)
+        {
+            var primary = Regex.IsMatch(m.Groups["kind"].Value, @"^PRIMARY", Ci);
+            var columns = column != null
+                ? column.ToLowerInvariant()
+                : string.Join(", ", m.Groups["cols"].Value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Select(c => Regex.Replace(c.Replace("[", "").Replace("]", ""), @"\s+ASC$", "", Ci).Trim().ToLowerInvariant()));
+            var cluster = m.Groups["cluster"].Success ? m.Groups["cluster"].Value.ToUpperInvariant() : primary ? "CLUSTERED" : "NONCLUSTERED";
+            var text = $"{name ?? "(unnamed)"}: {(primary ? "PRIMARY KEY" : "UNIQUE")} {cluster} ({columns})";
+            var key = primary ? $"primary key dbo.{table}" : name == null ? $"unique dbo.{table}({columns})" : $"unique dbo.{table}.{name}";
+            constraints[key] = new Constraint(table, name, text);
+        }
 
         private static void PutForeignKey(SortedDictionary<string, Constraint> constraints, string table, string name, Match m)
         {
