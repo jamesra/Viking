@@ -515,8 +515,9 @@ GO
    parent another member gives it, when exactly one such parent exists ("Any type with a parent, preserve the parent
    in other volumes").
  - Notes: every distinct non-empty text across the members is kept, the chosen row's first, one per line ("Any notes
-   are preserved as well, regardless of which volume they are in").
- - Code, colour and every other field: the chosen row's.
+   are preserved as well, regardless of which volume they are in"); 263 GJ Endo takes the text James chose instead
+   (review q002052).
+ - Code, colour and every other field: the chosen row's (RC1's colours win, review q002051).
  - A member's row whose name differs from the chosen row's is reported; DBVersion 112 replaces it in that member if
    nothing there uses it (review q002047), and stops otherwise.
  - Permitted structure links: the union of every member's rules whose two types carry the catalog's names there;
@@ -594,6 +595,9 @@ BEGIN
 		FROM texts t GROUP BY ID)
 	UPDATE c SET Notes = m.Notes FROM dbo.StructureType c JOIN merged m ON m.ID = c.ID
 	WHERE ISNULL(c.Notes, N'') <> m.Notes
+
+	/* 263 GJ Endo: the members' two notes are replaced by the text James chose (review q002052, 2026-12-16). */
+	UPDATE dbo.StructureType SET Notes = N'Use for scar, bleb, and bud stages' WHERE ID = 263 AND Name = N'GJ Endo'
 
 	DECLARE @renamed nvarchar(max) = NULL
 	SELECT @renamed = ISNULL(@renamed + N', ', N'') + r.Db + N' ' + CAST(r.ID AS nvarchar(20)) + N' ' + r.Name + N' (catalog: ' + c.Name + N')'
