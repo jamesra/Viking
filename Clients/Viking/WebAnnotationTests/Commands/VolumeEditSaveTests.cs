@@ -137,6 +137,34 @@ namespace WebAnnotationTests.Commands
         }
 
         /// <summary>
+        /// A failed save of a line edit puts back the width the line had stored, none included. <see cref="LocationObj.Width"/>
+        /// never reads null (it reads at least the minimum width), so restoring from it gave a line with no stored width the
+        /// minimum width.
+        /// </summary>
+        [TestMethod]
+        public void AFailedLineEditSaveRestoresALineWithNoStoredWidthWithoutWidth()
+        {
+            IVolumeToSectionTransform transform = new ScaleTransform(2, new Vector2(300, -100));
+            Func<bool> savedSave = LocationActions.SaveLineEdit;
+            try
+            {
+                LocationObj location = LocationVolumeGeometryTests.NewLocation(LocationType.POLYLINE, Wkt("LINESTRING (1800 2800, 1950 3050, 2100 2900)"));
+                Assert.IsNull(location.StoredWidth);
+                LocationVolumeGeometry before = LocationVolumeGeometry.For(location, transform);
+                Vector2[] moved = [.. before.ControlPoints.Select(p => p + new Vector2(240, -130))];
+                LocationActions.SaveLineEdit = () => false;
+
+                LocationActions.UpdateLineLocationCallback(null, location, transform, moved, 20, "Move");
+
+                Assert.IsNull(location.StoredWidth, "a failed save puts back no width, not the minimum width");
+            }
+            finally
+            {
+                LocationActions.SaveLineEdit = savedSave;
+            }
+        }
+
+        /// <summary>
         /// Straight-segment lines (POLYLINE) take the mouse handling of every other line and curve: the view used to override
         /// it so Ctrl+click could only add, Shift did nothing and a plain drag always started a linked location (Docs RC).
         /// </summary>

@@ -626,7 +626,8 @@ namespace Viking.AU
                 return false;
 
             // The width is set first because the cache is derived for it; a failed repair puts the old width back.
-            double? oldWidth = loc.Width;
+            // StoredWidth, not Width: Width never reads null (it reads at least the minimum width).
+            double? oldWidth = loc.StoredWidth;
             loc.Width = width;
             try
             {

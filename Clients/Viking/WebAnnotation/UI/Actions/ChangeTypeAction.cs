@@ -218,6 +218,8 @@ namespace WebAnnotation.UI.Actions
         /// Changes nothing, and writes a trace line, when any vertex of the polyline cannot be mapped to the section.
         /// On a save fault the location's original type and shape are restored.
         /// </summary>
+        /// <exception cref="ArgumentException">The new shape cannot be set (see <c>SetShapeFromGeometryInSection</c>); the
+        /// location keeps its original type, shape and width.</exception>
         public void OnExecute()
         {
             Microsoft.SqlServer.Types.SqlGeometry originalShape = Location.MosaicShape;
@@ -238,7 +240,16 @@ namespace WebAnnotation.UI.Actions
             // A polygon has no width, and the database refuses a polyline without one: the new line gets the default line
             // width, as a freshly drawn line does (James, 2026-12-14, review q001496).
             Location.Width = originalWidth ?? Global.DefaultClosedLineWidth;
-            Location.SetShapeFromGeometryInSection(Transform, mosaic_polygon.ToSqlGeometry());
+            try
+            {
+                Location.SetShapeFromGeometryInSection(Transform, mosaic_polygon.ToSqlGeometry());
+            }
+            catch (ArgumentException)
+            {
+                Location.TypeCode = originalType;
+                Location.Width = originalWidth;
+                throw;
+            }
 
             if (LocationActions.SaveLineEdit())
             {

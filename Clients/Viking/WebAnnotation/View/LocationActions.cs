@@ -807,7 +807,9 @@ namespace WebAnnotation
         {
             SqlGeometry undoShape = loc.MosaicShape;
             LocationType undoType = loc.TypeCode;
-            double? undoWidth = loc.Width;
+            // StoredWidth, not Width: Width never reads null (it reads at least the minimum width), so a line with no stored
+            // width would get the minimum width back.
+            double? undoWidth = loc.StoredWidth;
             if (!SaveVolumeLineEdit(loc, transform, volumeControlPoints, volumeWidth, out string failure))
             {
                 ShowUnmappedEdit(owner, failure, "Could not save annotation");

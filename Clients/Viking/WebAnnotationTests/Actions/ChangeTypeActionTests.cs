@@ -155,5 +155,47 @@ namespace WebAnnotationTests.Actions
             Assert.AreEqual(LocationType.POLYLINE, location.TypeCode);
             Assert.AreEqual(3.0, location.StoredWidth);
         }
+
+        /// <summary>
+        /// When the new line maps into the section but the section cannot map it back onto the volume, setting the shape
+        /// throws; the polygon keeps its type and gets no width, as <see cref="ChangeToPolygonAction"/> does. Before, it was
+        /// left a polyline with the polygon's shape and the default width.
+        /// </summary>
+        [TestMethod]
+        public void ChangeToPolylineThatCannotBeSetKeepsThePolygonTypeAndNoWidth()
+        {
+            LocationObj location = NewLocation(LocationType.CURVEPOLYGON, "POLYGON((10 10, 90 10, 90 90, 10 90, 10 10))");
+            string originalShape = location.MosaicShape.ToString();
+            bool saved = false;
+            WebAnnotation.LocationActions.SaveLineEdit = () => saved = true;
+
+            ChangeToPolylineAction action = new(location, new Polyline([new(20, 20), new(50, 60), new(80, 20)]), new InverseOnlyTransform());
+            Assert.ThrowsException<System.ArgumentException>(action.OnExecute);
+
+            Assert.AreEqual(LocationType.CURVEPOLYGON, location.TypeCode);
+            Assert.AreEqual(originalShape, location.MosaicShape.ToString());
+            Assert.IsNull(location.StoredWidth, "a polygon may not keep a width");
+            Assert.IsFalse(saved);
+        }
+
+        /// <summary>
+        /// Maps volume to section everywhere (identity) but no section point onto the volume, as where a stos's inverse
+        /// reaches beyond its forward hull.
+        /// </summary>
+        private sealed class InverseOnlyTransform : IVolumeToSectionTransform
+        {
+            public long ID => 0;
+            public Rectangle? SectionBounds => null;
+            public Rectangle? VolumeBounds => null;
+
+            public bool TrySectionToVolume(Vector2 P, out Vector2 transformedP) { transformedP = P; return false; }
+            public bool TryVolumeToSection(Vector2 P, out Vector2 transformedP) { transformedP = P; return true; }
+            public bool[] TrySectionToVolume(in Vector2[] Points, out Vector2[] transformedP) { transformedP = (Vector2[])Points.Clone(); return new bool[Points.Length]; }
+            public bool[] TryVolumeToSection(in Vector2[] Points, out Vector2[] transformedP) { transformedP = (Vector2[])Points.Clone(); return System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Repeat(true, Points.Length)); }
+            public Vector2 SectionToVolume(Vector2 P) => throw new System.ArgumentOutOfRangeException(nameof(P));
+            public Vector2 VolumeToSection(Vector2 P) => P;
+            public Vector2[] SectionToVolume(Vector2[] Points) => throw new System.ArgumentOutOfRangeException(nameof(Points));
+            public Vector2[] VolumeToSection(Vector2[] Points) => (Vector2[])Points.Clone();
+        }
     }
 }
