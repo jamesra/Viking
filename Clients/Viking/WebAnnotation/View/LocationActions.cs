@@ -791,7 +791,10 @@ namespace WebAnnotation
             }
         }
 
-        /// <summary>The store save of a line or curve edit; tests replace it, since they have no annotation server.</summary>
+        /// <summary>
+        /// The store save of a line or curve edit, also of the pen's convert-to-line (<see cref="UI.Actions.ChangeToPolylineAction"/>);
+        /// tests replace it, since they have no annotation server.
+        /// </summary>
         internal static Func<bool> SaveLineEdit = AnnotationOverlay.SaveLocationsWithMessageBoxOnError;
 
         /// <summary>

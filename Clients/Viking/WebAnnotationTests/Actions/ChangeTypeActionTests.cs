@@ -31,9 +31,14 @@ namespace WebAnnotationTests.Actions
         }
 
         [TestCleanup]
-        public void RestoreWarning() => WebAnnotation.LocationActions.ShowWarning = savedWarning;
+        public void RestoreWarning()
+        {
+            WebAnnotation.LocationActions.ShowWarning = savedWarning;
+            WebAnnotation.LocationActions.SaveLineEdit = savedSave;
+        }
 
         private System.Action<System.Windows.Forms.IWin32Window, string, string> savedWarning;
+        private readonly System.Func<bool> savedSave = WebAnnotation.LocationActions.SaveLineEdit;
         private readonly System.Collections.Generic.List<string> warnings = [];
 
         /// <summary>
@@ -97,6 +102,58 @@ namespace WebAnnotationTests.Actions
             Assert.AreEqual(LocationType.CURVEPOLYGON, location.TypeCode);
             Assert.AreEqual(originalShape, location.MosaicShape.ToString());
             CollectionAssert.AreEqual(new[] { "Could not convert to line" }, warnings, "the user is told why nothing changed");
+        }
+
+        /// <summary>
+        /// A polygon has no stored width and the database refuses a line without one, so the pen's convert-to-line stores the
+        /// default line width. <see cref="LocationObj.Width"/> never reads null (it reads the minimum width), so a
+        /// <c>Width ??= default</c> never stored it.
+        /// </summary>
+        [TestMethod]
+        public void ChangeToPolylineFromPolygonStoresTheDefaultLineWidth()
+        {
+            LocationObj location = NewLocation(LocationType.CURVEPOLYGON, "POLYGON((10 10, 90 10, 90 90, 10 90, 10 10))");
+            Assert.IsNull(location.StoredWidth);
+            double? widthSaved = null;
+            WebAnnotation.LocationActions.SaveLineEdit = () => { widthSaved = location.StoredWidth; return true; };
+
+            new ChangeToPolylineAction(location, new Polyline([new(20, 20), new(50, 60), new(80, 20)]), CreateBoundedTransform()).OnExecute();
+
+            Assert.AreEqual(WebAnnotation.Global.DefaultClosedLineWidth, widthSaved, "the line is saved with the default width");
+            Assert.AreEqual(LocationType.POLYLINE, location.TypeCode);
+            Assert.AreEqual(WebAnnotation.Global.DefaultClosedLineWidth, location.StoredWidth);
+        }
+
+        /// <summary>
+        /// A failed save gives the polygon back with no width: the minimum width <see cref="LocationObj.Width"/> reads would
+        /// be refused on a polygon. The same value goes to Ctrl+Z after a successful save.
+        /// </summary>
+        [TestMethod]
+        public void ChangeToPolylineFailedSaveRestoresThePolygonWithoutWidth()
+        {
+            LocationObj location = NewLocation(LocationType.CURVEPOLYGON, "POLYGON((10 10, 90 10, 90 90, 10 90, 10 10))");
+            string originalShape = location.MosaicShape.ToString();
+            WebAnnotation.LocationActions.SaveLineEdit = () => false;
+
+            new ChangeToPolylineAction(location, new Polyline([new(20, 20), new(50, 60), new(80, 20)]), CreateBoundedTransform()).OnExecute();
+
+            Assert.AreEqual(LocationType.CURVEPOLYGON, location.TypeCode);
+            Assert.AreEqual(originalShape, location.MosaicShape.ToString());
+            Assert.IsNull(location.StoredWidth, "a polygon may not keep a width");
+        }
+
+        /// <summary>A curve that already has a width keeps it when the pen redraws it as a line.</summary>
+        [TestMethod]
+        public void ChangeToPolylineKeepsAnExistingStoredWidth()
+        {
+            LocationObj location = NewLocation(LocationType.OPENCURVE, "LINESTRING(10 10, 50 50, 90 10)");
+            location.Width = 3;
+            WebAnnotation.LocationActions.SaveLineEdit = () => true;
+
+            new ChangeToPolylineAction(location, new Polyline([new(20, 20), new(50, 60), new(80, 20)]), CreateBoundedTransform()).OnExecute();
+
+            Assert.AreEqual(LocationType.POLYLINE, location.TypeCode);
+            Assert.AreEqual(3.0, location.StoredWidth);
         }
     }
 }

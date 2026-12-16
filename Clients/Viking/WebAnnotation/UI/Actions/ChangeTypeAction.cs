@@ -231,14 +231,16 @@ namespace WebAnnotation.UI.Actions
                 return;
             }
 
-            double? originalWidth = Location.Width;
+            // StoredWidth, not Width: Width never reads null (it reads at least the minimum width), so a polygon's missing
+            // width would be restored as the minimum, which the database refuses on a polygon.
+            double? originalWidth = Location.StoredWidth;
             Location.TypeCode = LocationType.POLYLINE;
             // A polygon has no width, and the database refuses a polyline without one: the new line gets the default line
             // width, as a freshly drawn line does (James, 2026-12-14, review q001496).
-            Location.Width ??= Global.DefaultClosedLineWidth;
+            Location.Width = originalWidth ?? Global.DefaultClosedLineWidth;
             Location.SetShapeFromGeometryInSection(Transform, mosaic_polygon.ToSqlGeometry());
 
-            if (AnnotationOverlay.SaveLocationsWithMessageBoxOnError())
+            if (LocationActions.SaveLineEdit())
             {
                 UndoManager.PushLocationShape("Change Type", Location, Transform, originalShape, originalType, originalWidth);
             }
