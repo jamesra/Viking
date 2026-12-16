@@ -6,8 +6,7 @@ namespace Viking.UI.Controls
 {
     public partial class SectionViewerControl
     {
-        private Panel? _noticeBanner;
-        private Label? _noticeBannerText;
+        private NoticeBannerPanel? _noticeBanner;
         private Action? _noticeBannerRetry;
         private Func<string>? _noticeBannerDetails;
 
@@ -39,10 +38,10 @@ namespace Viking.UI.Controls
             }
 
             EnsureNoticeBanner();
-            _noticeBannerText!.Text = message;
             _noticeBannerRetry = retry;
             _noticeBannerDetails = details;
-            _noticeBanner!.Visible = true;
+            _noticeBanner!.SetMessage(message);
+            _noticeBanner.Visible = true;
         }
 
         /// <summary>Hides the banner <see cref="ShowNoticeBanner"/> shows, if it is up. Call from any thread.</summary>
@@ -72,25 +71,9 @@ namespace Viking.UI.Controls
             if (_noticeBanner is not null)
                 return;
 
-            _noticeBannerText = new Label { AutoSize = true, Margin = new Padding(6, 7, 12, 0) };
-            Button retry = new() { Text = "Retry", AutoSize = true };
-            retry.Click += (_, _) => _noticeBannerRetry?.Invoke();
-            Button details = new() { Text = "Details", AutoSize = true };
-            details.Click += (_, _) => ShowCopyableDetails("Change not saved", _noticeBannerDetails?.Invoke() ?? string.Empty);
-            Button dismiss = new() { Text = "Dismiss", AutoSize = true };
-            dismiss.Click += (_, _) => _noticeBanner!.Visible = false;
-
-            FlowLayoutPanel row = new() { Dock = DockStyle.Fill, WrapContents = false };
-            row.Controls.AddRange([_noticeBannerText, retry, details, dismiss]);
-            _noticeBanner = new Panel
-            {
-                Name = "noticeBanner",
-                Dock = DockStyle.Top,
-                Height = 34,
-                BackColor = Color.FromArgb(255, 236, 179),
-                Visible = false
-            };
-            _noticeBanner.Controls.Add(row);
+            _noticeBanner = new NoticeBannerPanel(
+                () => _noticeBannerRetry?.Invoke(),
+                () => ShowCopyableDetails("Change not saved", _noticeBannerDetails?.Invoke() ?? string.Empty));
 
             // Host it on the form, as the viewer tool strip is: DirectX Present on this control would cover a child. Just
             // above this control in the form's z-order, so it docks after the menu and tool strip and sits right above the view.
