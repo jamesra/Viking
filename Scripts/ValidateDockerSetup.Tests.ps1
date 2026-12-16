@@ -86,9 +86,20 @@ Describe 'Get-ComposeSettingGaps' {
 
     It 'skips a service behind a profile the stack does not turn on, and checks it when it does' {
         $config = New-Config '{ "profiles": ["local-sql"] }'
-        @(Get-ComposeSettingGaps -Config $config).Count | Should Be 0
-        @(Get-ComposeSettingGaps -Config $config -Profiles 'other').Count | Should Be 0
+        $both = '{ "services": { "svc": ' + $compliant + ', "gated": { "profiles": ["local-sql"] } } }' | ConvertFrom-Json
+        @(Get-ComposeSettingGaps -Config $both).Count | Should Be 0
+        @(Get-ComposeSettingGaps -Config $both -Profiles 'other').Count | Should Be 0
+        @(Get-ComposeSettingGaps -Config $both -Profiles 'local-sql').Count | Should Be 3
         @(Get-ComposeSettingGaps -Config $config -Profiles 'local-sql').Count | Should Be 3
+    }
+
+    It 'reports a config in which no service was checked (none listed, or every one skipped)' {
+        $skipped = New-Config '{ "profiles": ["local-sql"] }'
+        foreach ($config in $skipped, ('{ "services": {} }' | ConvertFrom-Json), ('{ "name": "x" }' | ConvertFrom-Json)) {
+            $gaps = @(Get-ComposeSettingGaps -Config $config)
+            $gaps.Count | Should Be 1
+            $gaps[0] | Should Match '^no service was checked'
+        }
     }
 }
 
@@ -100,6 +111,13 @@ Describe 'deploy registry compose stacks' {
         $names -contains 'viking-annotation' | Should Be $true
         $names -contains 'viking-proxy' | Should Be $true
         $names -contains 'viking-iis' | Should Be $false
+    }
+
+    It 'throws for a registry that lists no compose stack' {
+        $empty = Join-Path $TestDrive 'stacks.psd1'
+        Set-Content -LiteralPath $empty -Value "@{ Stacks = @{ 'only-iis' = @{ Engine = 'iis'; ComposeFiles = @() } } }"
+        $message = try { Get-ComposeStacks -RegistryPath $empty; 'no exception' } catch { $_.Exception.Message }
+        $message | Should Match 'lists no compose stack$'
     }
 
     foreach ($stack in $stacks) {

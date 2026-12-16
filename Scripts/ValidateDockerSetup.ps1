@@ -81,18 +81,21 @@ function Test-Check {
 <#
 .SYNOPSIS
     The stacks of a stack registry (deploy/stacks.psd1) that list compose files: name, compose files, default
-    profiles.
+    profiles. Throws when the registry lists no compose stack, so an empty or renamed registry is never a pass.
 #>
 function Get-ComposeStacks {
     param([Parameter(Mandatory)][string]$RegistryPath)
 
     $registry = Import-PowerShellDataFile -LiteralPath $RegistryPath
+    $found = 0
     foreach ($name in ($registry.Stacks.Keys | Sort-Object)) {
         $stack = $registry.Stacks[$name]
         # The IIS stack lists no compose files.
         if (@($stack.ComposeFiles).Count -eq 0) { continue }
+        $found++
         [pscustomobject]@{ Name = $name; ComposeFiles = @($stack.ComposeFiles); Profiles = @($stack.Profiles) }
     }
+    if ($found -eq 0) { throw "$RegistryPath lists no compose stack" }
 }
 
 <#
@@ -122,7 +125,8 @@ function Get-ComposeConfig {
 .DESCRIPTION
     Services whose profiles are all outside Profiles are skipped (the stack never starts them). Every other service
     needs cap_drop ALL and security_opt no-new-privileges:true; pids_limit is required unless restart is "no".
-    Returns nothing when every service has them.
+    Returns nothing when every service has them. A config in which no service was checked (none listed, or all
+    skipped) is reported as a gap, so a check of nothing is never a pass.
 #>
 function Get-ComposeSettingGaps {
     param(
@@ -130,12 +134,15 @@ function Get-ComposeSettingGaps {
         [string[]]$Profiles = @()
     )
 
-    foreach ($service in $Config.services.PSObject.Properties) {
+    $services = if ($null -eq $Config.services) { @() } else { @($Config.services.PSObject.Properties) }
+    $checked = 0
+    foreach ($service in $services) {
         $settings = $service.Value
         $serviceProfiles = @($settings.profiles | Where-Object { $_ })
         if ($serviceProfiles.Count -gt 0 -and -not ($serviceProfiles | Where-Object { $Profiles -contains $_ })) {
             continue
         }
+        $checked++
         if (@($settings.cap_drop) -notcontains 'ALL') {
             "$($service.Name): cap_drop does not list ALL"
         }
@@ -145,6 +152,9 @@ function Get-ComposeSettingGaps {
         if ($settings.restart -ne 'no' -and $null -eq $settings.pids_limit) {
             "$($service.Name): pids_limit is not set"
         }
+    }
+    if ($checked -eq 0) {
+        "no service was checked ($($services.Count) listed, none started by default)"
     }
 }
 
@@ -242,7 +252,14 @@ Write-Host ""
 Write-Host "Checking compose stack container settings..." -ForegroundColor Yellow
 Write-Host ""
 
-foreach ($stack in Get-ComposeStacks -RegistryPath (Join-Path $SolutionRoot "deploy/stacks.psd1")) {
+$composeStacks = @()
+Test-Check -Name "Compose stack registry" -Test {
+    $script:composeStacks = @(Get-ComposeStacks -RegistryPath (Join-Path $SolutionRoot "deploy/stacks.psd1"))
+    $script:composeStacks.Count -gt 0
+} -SuccessMessage "deploy/stacks.psd1 lists compose stacks" `
+  -FailureMessage "deploy/stacks.psd1 lists no compose stack" | Out-Null
+
+foreach ($stack in $composeStacks) {
     try {
         $composePaths = $stack.ComposeFiles | ForEach-Object { Join-Path $SolutionRoot $_ }
         $gaps = @(Get-ComposeSettingGaps -Config (Get-ComposeConfig -ComposeFiles $composePaths) -Profiles $stack.Profiles)
