@@ -65,8 +65,6 @@ namespace AnnotationVizLib
             EdgeAttribs.Add("SourceLabel", edge.SourceNodeKey);
             EdgeAttribs.Add("TargetLabel", edge.TargetNodeKey);
 
-            //AppendEdgeStatistics(graph, edge, ref EdgeAttribs);
-
             foreach (string attrib in edge.Attributes.Keys)
             {
                 if (!EdgeAttribs.ContainsKey(attrib) && !TLPAttributes.AttributesExcludedFromTLP.Contains(attrib))
@@ -79,60 +77,6 @@ namespace AnnotationVizLib
 
             return tlpedge;
         }
-
-        /// <summary>
-        /// Append statistics about the edge to edge attributes
-        /// </summary>
-        /// <param name="edge"></param>
-        private static void AppendEdgeStatistics(MotifGraph graph, MotifEdge edge, ref IDictionary<string, string> EdgeAttribs)
-        {
-            MotifNode sourceNode = graph.Nodes[edge.SourceNodeKey];
-            MotifNode targetNode = graph.Nodes[edge.TargetNodeKey];
-
-            double PercentOccurenceInSourceCells = ((double)edge.SourceCellCount / (double)sourceNode.StructureCount) * 100.0;
-            EdgeAttribs.Add("%OccurenceInSourceCells", PercentOccurenceInSourceCells.ToString());
-
-            double PercentOccurenceInTargetCells = ((double)edge.TargetCellCount / (double)targetNode.StructureCount) * 100.0;
-            EdgeAttribs.Add("%OccurenceInTargetCells", PercentOccurenceInTargetCells.ToString());
-
-            if (edge.Directional)
-            {
-                double PercentOfSourceOutput = ((double)edge.SourceConnectionCount / (double)sourceNode.OutputEdgesCount) * 100.0;
-                double PercentOfTargetInput = ((double)edge.TargetConnectionCount / (double)targetNode.InputEdgesCount) * 100.0;
-
-                EdgeAttribs.Add("%ofSourceTypeOutput", PercentOfSourceOutput.ToString());
-                EdgeAttribs.Add("%ofTargetTypeInput", PercentOfTargetInput.ToString());
-            }
-            else
-            {
-                double PercentOfSourceBidirectionalOutput = ((double)edge.SourceConnectionCount / (double)sourceNode.BidirectionalEdgesCount) * 100.0;
-                double PercentOfTargetBidirectionalOutput = ((double)edge.TargetConnectionCount / (double)targetNode.BidirectionalEdgesCount) * 100.0;
-
-                EdgeAttribs.Add("%ofSourceTypeBidirectional", PercentOfSourceBidirectionalOutput.ToString());
-                EdgeAttribs.Add("%ofTargetTypeBidirectional", PercentOfTargetBidirectionalOutput.ToString());
-            }
-
-            double AvgSourceLinks = edge.SourceStructIDs.Average(source => source.Value.Count);
-            double AvgTargetLinks = edge.TargetStructIDs.Average(target => target.Value.Count);
-
-            EdgeAttribs.Add("Avg#OfOutputsPerSource", AvgSourceLinks.ToString());
-            EdgeAttribs.Add("Avg#OfInputsPerTarget", AvgTargetLinks.ToString());
-
-            if (edge.SourceCellCount > 1)
-            {
-
-                double StdDevSourceLinks = edge.SourceStructIDs.Select(source => (double)source.Value.Count).StdDev();
-                EdgeAttribs.Add("StdDevOfOutputsPerSource", StdDevSourceLinks.ToString());
-            }
-
-            if (edge.TargetCellCount > 1)
-            {
-                double StdDevTargetLinks = edge.TargetStructIDs.Select(target => (double)target.Value.Count).StdDev();
-                EdgeAttribs.Add("StdDevOfInputsPerTarget", StdDevTargetLinks.ToString());
-            }
-        }
-
-
 
         public string StructureLabelUrl(MotifNode node)
         {
