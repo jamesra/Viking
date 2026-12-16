@@ -312,13 +312,13 @@ namespace VikingXNAGraphics
             }
             catch (EdgesIntersectTriangulationException)
             {
-                Mesh = TrySimplifyPolygon(centered_poly);
+                Mesh = TrySimplifyPolygon(centered_poly) ?? TryMergeNearDuplicateVertices(centered_poly);
                 if (Mesh is null)
                     throw;
             }
             catch (NonconformingTriangulationException)
             {
-                Mesh = TrySimplifyPolygon(centered_poly);
+                Mesh = TrySimplifyPolygon(centered_poly) ?? TryMergeNearDuplicateVertices(centered_poly);
                 if (Mesh is null)
                     throw;
             }
@@ -357,11 +357,62 @@ namespace VikingXNAGraphics
             {
                 return simpler_centered_poly.Triangulate();
             }
-            catch (EdgesIntersectTriangulationException)
+            catch (Exception ex) when (ex is EdgesIntersectTriangulationException or NonconformingTriangulationException)
             {
                 Trace.WriteLine($"Simplification failed using {simpler_centered_poly}.");
                 return null;
             }
+        }
+
+        /// <summary>
+        /// Merge distances, in volume px, tried in order by <see cref="TryMergeNearDuplicateVertices"/>.
+        /// </summary>
+        internal static readonly double[] NearDuplicateTolerances = [0.05, 0.1, 0.25, 0.5, 1.0];
+
+        /// <summary>
+        /// Last fill fallback, for display only (hit tests keep the full ring). An outline can hold two vertices a few
+        /// hundredths of a px apart (seen after overlap trims: RC1 c8892, Becca 2026-12-16). Smoothing turns them into a
+        /// squiggle whose edges come within 0.004 px of each other. The triangulator rejects that as crossing edges, and
+        /// Catmull-Rom simplify keeps it, so the cell was drawn with no fill until its outline was edited again. Merging
+        /// vertices closer than the smallest tolerance that triangulates removes the squiggle.
+        /// </summary>
+        private static TriangulationMesh<IVertex2D<PolygonIndex>> TryMergeNearDuplicateVertices(Polygon centered_poly)
+        {
+            foreach (double tolerance in NearDuplicateTolerances)
+            {
+                try
+                {
+                    Polygon merged = new(MergeNearDuplicates(centered_poly.ExteriorRing, tolerance),
+                        centered_poly.InteriorRings.Select(ring => MergeNearDuplicates(ring, tolerance)));
+                    return merged.Triangulate();
+                }
+                catch (Exception ex) when (ex is EdgesIntersectTriangulationException or NonconformingTriangulationException or ArgumentException)
+                {
+                }
+            }
+
+            Trace.WriteLine($"Could not triangulate polygon {centered_poly} after merging vertices up to {NearDuplicateTolerances[NearDuplicateTolerances.Length - 1]} px apart.");
+            return null;
+        }
+
+        /// <summary>
+        /// The closed <paramref name="ring"/> without vertices within <paramref name="tolerance"/> of the last vertex kept
+        /// (the closing vertex included).
+        /// </summary>
+        public static Geometry.Vector2[] MergeNearDuplicates(Geometry.Vector2[] ring, double tolerance)
+        {
+            List<Geometry.Vector2> kept = new(ring.Length);
+            for (int i = 0; i < ring.Length - 1; i++)
+            {
+                if (kept.Count == 0 || Geometry.Vector2.Distance(kept[kept.Count - 1], ring[i]) > tolerance)
+                    kept.Add(ring[i]);
+            }
+
+            while (kept.Count > 3 && Geometry.Vector2.Distance(kept[kept.Count - 1], kept[0]) <= tolerance)
+                kept.RemoveAt(kept.Count - 1);
+
+            kept.Add(kept[0]);
+            return [.. kept];
         }
 
         private static MeshView<VertexPositionColor> InitializeModelView(Polygon InputPolygon, Color InputColor)
