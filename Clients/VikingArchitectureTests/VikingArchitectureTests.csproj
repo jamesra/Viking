@@ -8,7 +8,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>VikingArchitectureTests</RootNamespace>
     <AssemblyName>VikingArchitectureTests</AssemblyName>
-    <IsPacked>false</IsPacked>
+    <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
     <!-- The core libraries whose types the type-level rule inspects. -->

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 614" role="img" aria-labelledby="t d" font-family="Segoe UI, Arial, sans-serif">
+<title id="t">Client project layers</title><desc id="d">Viking.exe is the top layer, then WebAnnotation, WebAnnotationModel, VikingCore (NGVV), VolumeModel, Geometry and Geometry.Core. Arrows point from a project to a project it references.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#444"/></marker></defs>
+<style>.b{fill:#eef3fb;stroke:#2f5d9e;stroke-width:1.5}.n{font-size:15px;font-weight:600;fill:#111;text-anchor:middle}.s{font-size:12px;fill:#444;text-anchor:middle}.e{fill:none;stroke:#444;stroke-width:1.4;marker-end:url(#a)}</style>
+<rect class="b" x="215" y="30" width="230" height="50" rx="6"/><text class="n" x="330" y="52">Viking.exe</text><text class="s" x="330" y="70">Clients/Viking/Viking</text>
+<rect class="b" x="215" y="114" width="230" height="50" rx="6"/><text class="n" x="330" y="136">WebAnnotation</text><text class="s" x="330" y="154">annotation viewer</text>
+<rect class="b" x="215" y="198" width="230" height="50" rx="6"/><text class="n" x="330" y="220">WebAnnotationModel</text><text class="s" x="330" y="238">annotation data model</text>
+<rect class="b" x="215" y="282" width="230" height="50" rx="6"/><text class="n" x="330" y="304">VikingCore</text><text class="s" x="330" y="322">NGVV: the viewer core</text>
+<rect class="b" x="215" y="366" width="230" height="50" rx="6"/><text class="n" x="330" y="388">VolumeModel</text><text class="s" x="330" y="406">volumes, sections, transforms</text>
+<rect class="b" x="215" y="450" width="230" height="50" rx="6"/><text class="n" x="330" y="472">Geometry</text><text class="s" x="330" y="490">geometry, transform types</text>
+<rect class="b" x="215" y="534" width="230" height="50" rx="6"/><text class="n" x="330" y="556">Geometry.Core</text><text class="s" x="330" y="574">primitives</text>
+<line class="e" x1="330" y1="80" x2="330" y2="114"/>
+<line class="e" x1="330" y1="164" x2="330" y2="198"/>
+<line class="e" x1="330" y1="248" x2="330" y2="282"/>
+<line class="e" x1="330" y1="332" x2="330" y2="366"/>
+<line class="e" x1="330" y1="416" x2="330" y2="450"/>
+<line class="e" x1="330" y1="500" x2="330" y2="534"/>
+<path class="e" d="M445 55 C595 55 595 299 447 299"/>
+<path class="e" d="M445 133 C555 133 555 391 447 391"/>
+<path class="e" d="M445 147 C505 147 505 315 447 315"/>
+<path class="e" d="M215 139 C65 139 65 463 213 463"/>
+<path class="e" d="M215 223 C110 223 110 475 213 475"/>
+<path class="e" d="M215 307 C155 307 155 487 213 487"/>
+</svg>
