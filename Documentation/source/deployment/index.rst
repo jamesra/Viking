@@ -88,6 +88,15 @@ Verify
   the shared certificate.
 * Viking opens a volume whose VikingXML points at the new endpoints.
 
+Compose file check
+==================
+
+``Scripts/ValidateDockerSetup.ps1`` (PowerShell 7) renders every compose stack in ``deploy/stacks.psd1`` with
+``docker compose config --no-interpolate`` and checks that each service the stack starts sets ``cap_drop: [ALL]``,
+``security_opt: ["no-new-privileges:true"]`` and, unless it is a one-shot job (``restart: "no"``), ``pids_limit``.
+It reads no env files and starts nothing. Its tests, including mutated compose files that must fail, are
+``pwsh -c "Invoke-Pester .\Scripts\ValidateDockerSetup.Tests.ps1"``.
+
 SQL has no automated backups yet: see :doc:`sql`.
 
 .. _Set up server hosts: https://connectomes.pitt.edu/how-to/set-up-server-hosts.html

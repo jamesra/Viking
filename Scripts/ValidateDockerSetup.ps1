@@ -1,5 +1,24 @@
-# Validate Docker setup before building
-# This script checks prerequisites and configuration
+<#
+.SYNOPSIS
+    Validates the Docker setup before building: prerequisites, required files, and the container settings of every
+    compose stack in deploy/stacks.psd1.
+
+.DESCRIPTION
+    Prints one PASS/FAIL line per check and exits 1 when any check fails.
+
+    The compose check renders each compose stack's files with `docker compose config --no-interpolate` (so no
+    environment values are read or printed) and requires, for every service the stack starts by default (services
+    behind a profile the stack does not turn on are skipped):
+      - cap_drop lists ALL,
+      - security_opt has no-new-privileges:true,
+      - pids_limit is set, unless the service is a one-shot job (restart: "no").
+
+.PARAMETER Detailed
+    Also print the success message of each passing check.
+
+.EXAMPLE
+    .\Scripts\ValidateDockerSetup.ps1 -Detailed
+#>
 
 param(
     [Parameter(Mandatory=$false)]
@@ -56,6 +75,76 @@ function Test-Check {
         }
         $script:failed++
         return $false
+    }
+}
+
+<#
+.SYNOPSIS
+    The stacks of a stack registry (deploy/stacks.psd1) that list compose files: name, compose files, default
+    profiles.
+#>
+function Get-ComposeStacks {
+    param([Parameter(Mandatory)][string]$RegistryPath)
+
+    $registry = Import-PowerShellDataFile -LiteralPath $RegistryPath
+    foreach ($name in ($registry.Stacks.Keys | Sort-Object)) {
+        $stack = $registry.Stacks[$name]
+        # The IIS stack lists no compose files.
+        if (@($stack.ComposeFiles).Count -eq 0) { continue }
+        [pscustomobject]@{ Name = $name; ComposeFiles = @($stack.ComposeFiles); Profiles = @($stack.Profiles) }
+    }
+}
+
+<#
+.SYNOPSIS
+    Renders compose files with `docker compose config` (no interpolation, no path resolution) and returns the parsed
+    JSON. Throws when compose rejects the files.
+#>
+function Get-ComposeConfig {
+    param([Parameter(Mandatory)][string[]]$ComposeFiles)
+
+    $ErrorActionPreference = 'Continue'
+    $fileArgs = foreach ($file in $ComposeFiles) { '-f'; $file }
+    $output = docker compose @fileArgs config --no-interpolate --no-path-resolution --format json 2>&1
+    $exitCode = $LASTEXITCODE
+    $stderr = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+    $stdout = @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
+    if ($exitCode -ne 0) {
+        throw "docker compose config failed for $($ComposeFiles -join ', '): $($stderr -join ' ')"
+    }
+    ($stdout -join "`n") | ConvertFrom-Json
+}
+
+<#
+.SYNOPSIS
+    Lists the services of a rendered compose config that lack the required container settings, one line each.
+
+.DESCRIPTION
+    Services whose profiles are all outside Profiles are skipped (the stack never starts them). Every other service
+    needs cap_drop ALL and security_opt no-new-privileges:true; pids_limit is required unless restart is "no".
+    Returns nothing when every service has them.
+#>
+function Get-ComposeSettingGaps {
+    param(
+        [Parameter(Mandatory)]$Config,
+        [string[]]$Profiles = @()
+    )
+
+    foreach ($service in $Config.services.PSObject.Properties) {
+        $settings = $service.Value
+        $serviceProfiles = @($settings.profiles | Where-Object { $_ })
+        if ($serviceProfiles.Count -gt 0 -and -not ($serviceProfiles | Where-Object { $Profiles -contains $_ })) {
+            continue
+        }
+        if (@($settings.cap_drop) -notcontains 'ALL') {
+            "$($service.Name): cap_drop does not list ALL"
+        }
+        if (-not (@($settings.security_opt) | Where-Object { $_ -match '^no-new-privileges(:true)?$' })) {
+            "$($service.Name): security_opt does not set no-new-privileges:true"
+        }
+        if ($settings.restart -ne 'no' -and $null -eq $settings.pids_limit) {
+            "$($service.Name): pids_limit is not set"
+        }
     }
 }
 
@@ -147,6 +236,26 @@ Test-Check -Name "DataExport Project" -Test {
 Test-Check -Name "Solution File" -Test {
     Test-Path (Join-Path $SolutionRoot "Everything.sln")
 } -SuccessMessage "Everything.sln found"
+
+# Container settings of every compose stack the deploy registry lists
+Write-Host ""
+Write-Host "Checking compose stack container settings..." -ForegroundColor Yellow
+Write-Host ""
+
+foreach ($stack in Get-ComposeStacks -RegistryPath (Join-Path $SolutionRoot "deploy/stacks.psd1")) {
+    try {
+        $composePaths = $stack.ComposeFiles | ForEach-Object { Join-Path $SolutionRoot $_ }
+        $gaps = @(Get-ComposeSettingGaps -Config (Get-ComposeConfig -ComposeFiles $composePaths) -Profiles $stack.Profiles)
+    }
+    catch {
+        $gaps = @($_.Exception.Message)
+    }
+    Test-Check -Name "Container settings: $($stack.Name)" -Test {
+        $gaps.Count -eq 0
+    } -SuccessMessage "Every service sets cap_drop ALL, no-new-privileges and (unless one-shot) pids_limit" `
+      -FailureMessage ($gaps -join "; ") `
+      -FixSuggestion "Add the missing settings to $($stack.ComposeFiles -join ', ')"
+}
 
 # Summary
 Write-Host ""
