@@ -21,7 +21,7 @@ namespace WebAnnotationModel.gRPC
 
     /// <summary>
     /// Structure-to-structure links. Arrive with structure query payloads via
-    /// ProcessorForServerStructures. Not loaded in AnnotationStores.InitializeAsync.
+    /// ProcessorForServerAnnotationSets. Not loaded in AnnotationStores.InitializeAsync.
     /// </summary>
     internal class StructureLinkStore : StoreBaseWithKey<StructureLinkKey, StructureLinkObj, IStructureLink, StructureLinkObj, IStructureLink>, IStructureLinkStore 
     { 
