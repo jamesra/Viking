@@ -323,7 +323,15 @@ namespace Viking.UI.WPF.ViewModels
                     ClientSecret = IdentityAppSettings.ClientSecret
                 };
 
-                var tokenResponse = await tokenHelper.RetrieveBearerToken(Username, Password);
+                ProtocolResponse tokenResponse;
+                try
+                {
+                    tokenResponse = await tokenHelper.RetrieveBearerToken(Username, Password);
+                }
+                catch (Exception ex)
+                {
+                    throw ServerRequestException.For("the identity server", identityUri, ex);
+                }
 
                 if (tokenResponse.IsError)
                 {
@@ -380,7 +388,15 @@ namespace Viking.UI.WPF.ViewModels
                     ClientSecret = IdentityAppSettings.ClientSecret
                 };
 
-                var tokenResponse = await tokenHelper.RetrieveBearerToken("anonymous", anonymousPassword);
+                ProtocolResponse tokenResponse;
+                try
+                {
+                    tokenResponse = await tokenHelper.RetrieveBearerToken("anonymous", anonymousPassword);
+                }
+                catch (Exception ex)
+                {
+                    throw ServerRequestException.For("the identity server", identityUri, ex);
+                }
 
                 if (tokenResponse is null || tokenResponse.IsError)
                 {

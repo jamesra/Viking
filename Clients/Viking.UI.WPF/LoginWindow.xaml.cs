@@ -462,27 +462,41 @@ namespace Viking.UI.WPF
                     Trace.WriteLine("[LoginWindow] Using launch API token as volume bearer token (no password for ROPC).");
                     apiToken = ApiToken;
                     volumeToken = ApiToken;
-                    accessibleVolume = await LookupAccessibleVolumeAsync(
-                        apiToken,
-                        identityApiUrl,
-                        identityServerUrl,
-                        InitialVolumeName,
-                        volumeName,
-                        parsedVolumeName);
+                    try
+                    {
+                        accessibleVolume = await LookupAccessibleVolumeAsync(
+                            apiToken,
+                            identityApiUrl,
+                            identityServerUrl,
+                            InitialVolumeName,
+                            volumeName,
+                            parsedVolumeName);
+                    }
+                    catch (Exception ex) when (ex is not ServerRequestException)
+                    {
+                        throw ServerRequestException.For("the identity server", identityApiUrl ?? identityServerUrl, ex);
+                    }
                 }
                 else
                 {
                     SetViewModelStatusMessage($"Authenticating to volume '{volumeName}'...");
 
-                    (apiToken, volumeToken, accessibleVolume) = await VolumeAuthHelper.RequestVolumeBearerTokenWithApiTokenAsync(
-                        _savedUsername,
-                        _savedPassword,
-                        volumeName,
-                        identityApiUrl,
-                        identityServerUrl,
-                        requireReviewRights: false,
-                        clientSecret: IdentityAppSettings.ClientSecret,
-                        alternateVolumeNames: alternateVolumeNames);
+                    try
+                    {
+                        (apiToken, volumeToken, accessibleVolume) = await VolumeAuthHelper.RequestVolumeBearerTokenWithApiTokenAsync(
+                            _savedUsername,
+                            _savedPassword,
+                            volumeName,
+                            identityApiUrl,
+                            identityServerUrl,
+                            requireReviewRights: false,
+                            clientSecret: IdentityAppSettings.ClientSecret,
+                            alternateVolumeNames: alternateVolumeNames);
+                    }
+                    catch (Exception ex) when (ex is not ServerRequestException)
+                    {
+                        throw ServerRequestException.For("the identity server", identityApiUrl ?? identityServerUrl, ex);
+                    }
 
                     ApiToken = apiToken;
                 }
@@ -668,7 +682,15 @@ namespace Viking.UI.WPF
                     throw new Exception("Invalid Identity Server URL");
                 }
 
-                var (apiToken, volumeToken) = await RequestVolumePermissionsToken(volumeName, identityApiUrl, identityServerUrl);
+                TokenResponse apiToken, volumeToken;
+                try
+                {
+                    (apiToken, volumeToken) = await RequestVolumePermissionsToken(volumeName, identityApiUrl, identityServerUrl);
+                }
+                catch (Exception ex) when (ex is not ServerRequestException)
+                {
+                    throw ServerRequestException.For("the identity server", identityApiUrl ?? identityServerUrl, ex);
+                }
                 ApiToken = apiToken;
                 BearerToken = volumeToken;
 
@@ -898,16 +920,25 @@ namespace Viking.UI.WPF
                 UpdateViewModelStatus(true, $"Authenticating to annotation server '{choice.Name}'...");
 
                 // Volume JWT scopes are minted from the annotation server name, so re-mint for the choice.
-                var (apiToken, volumeToken, accessibleVolume) = await VolumeAuthHelper.RequestVolumeBearerTokenWithApiTokenAsync(
-                    _savedUsername,
-                    _savedPassword,
-                    _pendingAnnotationVolumeName,
-                    _pendingAnnotationIdentityApiUrl,
-                    _pendingAnnotationIdentityServerUrl,
-                    requireReviewRights: false,
-                    clientSecret: IdentityAppSettings.ClientSecret,
-                    annotationServerName: choice.Name,
-                    alternateVolumeNames: _pendingAnnotationAlternateNames);
+                TokenResponse apiToken, volumeToken;
+                UserResourcePermissions accessibleVolume;
+                try
+                {
+                    (apiToken, volumeToken, accessibleVolume) = await VolumeAuthHelper.RequestVolumeBearerTokenWithApiTokenAsync(
+                        _savedUsername,
+                        _savedPassword,
+                        _pendingAnnotationVolumeName,
+                        _pendingAnnotationIdentityApiUrl,
+                        _pendingAnnotationIdentityServerUrl,
+                        requireReviewRights: false,
+                        clientSecret: IdentityAppSettings.ClientSecret,
+                        annotationServerName: choice.Name,
+                        alternateVolumeNames: _pendingAnnotationAlternateNames);
+                }
+                catch (Exception ex) when (ex is not ServerRequestException)
+                {
+                    throw ServerRequestException.For("the identity server", _pendingAnnotationIdentityApiUrl ?? _pendingAnnotationIdentityServerUrl, ex);
+                }
 
                 ApiToken = apiToken;
                 VolumeSignIn.ApplyAccessibleVolumeSession(accessibleVolume, choice);
@@ -970,7 +1001,8 @@ namespace Viking.UI.WPF
             catch (Exception ex)
             {
                 System.Diagnostics.Trace.WriteLine($"Error loading volume XML: {ex}");
-                throw;
+                Uri.TryCreate(volumeUrl, UriKind.Absolute, out Uri volumeUri);
+                throw ServerRequestException.For("the volume host", volumeUri, ex);
             }
         }
 
