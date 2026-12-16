@@ -48,6 +48,13 @@ namespace ConnectomeDataModelCoreTests
     /// that file must be on the build list) and <c>minimal-schema.sql</c>. Trigger bodies are not compared.
     /// </para>
     /// <para>
+    /// Column defaults and foreign keys are compared the same way (<see cref="ReplayConstraints"/>): defaults by table, column,
+    /// constraint name and expression; foreign keys by name (or columns when unnamed), columns, referenced table and columns,
+    /// and ON DELETE / ON UPDATE actions. Check, unique and primary key constraints are not compared. A table rebuilt by
+    /// dynamic SQL (StructureType, DBVersion 112) keeps the constraints read before it, since the ones put back by
+    /// <c>EXEC('...' + @Sql)</c> cannot be read.
+    /// </para>
+    /// <para>
     /// Indexes are compared between the update script (<see cref="ReplayIndexes"/>) and the <c>CREATE INDEX</c> statements
     /// in the built <c>dbo/Tables/*.sql</c> files, by table and name, kind (UNIQUE, CLUSTERED, NONCLUSTERED, SPATIAL), key
     /// columns in order with their direction, and INCLUDE columns. Index options (fill factor, spatial grid and bounding
@@ -61,7 +68,7 @@ namespace ConnectomeDataModelCoreTests
     /// session settings). Computed columns (<c>AS expr [PERSISTED]</c>) compare by expression text with
     /// whitespace, brackets, parentheses and case removed, not by type, because SQL Server stores the
     /// expression re-bracketed and re-parenthesised; a change that only moves parentheses is not seen.
-    /// Table-level constraints, defaults, identity, indexes (checked separately, see above), extended properties,
+    /// Check, unique and primary key constraints, identity, indexes (checked separately, see above), extended properties,
     /// statistics, the <c>graph</c> schema and the <c>UserActivity</c> view are not compared. <c>--</c> and
     /// <c>/* */</c> comments are removed before parsing, so a comment sign inside a string literal in a
     /// table definition would be misread. <c>float(53)</c> and <c>float</c> are the same type, and so are
@@ -158,6 +165,12 @@ namespace ConnectomeDataModelCoreTests
         /// defines, keyed by the text <see cref="CompareIndexes"/> reports.
         /// </summary>
         private static readonly Dictionary<string, string> AllowedIndexDifferences = new();
+
+        /// <summary>
+        /// Differences between the defaults and foreign keys <c>CreateUpdateDatabase.sql</c> leaves behind and the ones
+        /// <c>dbo/Tables</c> defines, keyed by the text <see cref="CompareConstraints"/> reports.
+        /// </summary>
+        private static readonly Dictionary<string, string> AllowedConstraintDifferences = new();
 
         private const string NoSqlProjectFile =
             "Created by a DBVersion step in CreateUpdateDatabase.sql, but dbo/Functions has no file for it and the sqlproj " +
@@ -584,6 +597,80 @@ namespace ConnectomeDataModelCoreTests
 
             differences = CompareIndexes(UpdateScript, reordered, SqlProject, ReadSqlProjectIndexes()).ToList();
             Assert.Contains(differences, d => d.StartsWith("index dbo.LocationLink.a: NONCLUSTERED (A DESC) INCLUDE (B) in " + UpdateScript, StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public void UpdateScriptAndSqlProjectAgreeOnDefaultsAndForeignKeys()
+        {
+            var differences = CompareConstraints(UpdateScript, ReplayConstraints(ReadUpdateScript()), SqlProject, ReadSqlProjectConstraints()).ToList();
+            AssertOnlyAllowed(differences, AllowedConstraintDifferences, "default or foreign key difference");
+        }
+
+        [Fact]
+        public void ConstraintParsersReadTheRealSources()
+        {
+            // Guards against a parser that silently reads nothing, which would make the drift check vacuous.
+            var script = ReplayConstraints(ReadUpdateScript());
+            var project = ReadSqlProjectConstraints();
+
+            Assert.True(script.Count >= 30, $"only {script.Count} defaults and foreign keys replayed from the update script");
+            Assert.True(project.Count >= 30, $"only {project.Count} defaults and foreign keys read from dbo/Tables");
+            Assert.Equal("FK_Location_StructureBase1: (ParentID) -> Structure(ID) ON DELETE CASCADE ON UPDATE NO ACTION",
+                script["foreign key dbo.Location.FK_Location_StructureBase1"].Text);
+            Assert.Equal("(unnamed): (ID) -> Structure(ID) ON DELETE CASCADE ON UPDATE NO ACTION",
+                script["foreign key dbo.StructureSpatialCache(ID)"].Text);
+            Assert.Equal("DF_Location_TypeCode DEFAULT 1", project["default dbo.Location.TypeCode"].Text);
+            // The script drops the Radius default and never adds it back.
+            Assert.DoesNotContain("default dbo.Location.Radius", script.Keys);
+        }
+
+        [Fact]
+        public void ReplayConstraintsAppliesCreateAddAndDropInFileOrder()
+        {
+            var constraints = ReplayConstraints(
+                "-- ALTER TABLE T ADD CONSTRAINT [InComment] DEFAULT (1) FOR [A]\n" +
+                "CREATE TABLE [dbo].[T] (\n" +
+                "  [ID] bigint NOT NULL,\n" +
+                "  [B] bit NOT NULL CONSTRAINT [DF_T_B] DEFAULT ((0)),\n" +
+                "  [C] nvarchar(8) COLLATE DATABASE_DEFAULT NOT NULL DEFAULT N'x',\n" +
+                "  CONSTRAINT [FK_T_P] FOREIGN KEY ([ID]) REFERENCES [dbo].[P] ([ID]) ON DELETE CASCADE,\n" +
+                "  CONSTRAINT [PK_T] PRIMARY KEY ([ID]))\n" +
+                "ALTER TABLE [dbo].[T] ADD CONSTRAINT [DF_T_D]  DEFAULT (getutcdate()) FOR [D]\n" +
+                "ALTER TABLE [dbo].[T]  WITH CHECK ADD  CONSTRAINT [FK_T_Q] FOREIGN KEY([B], [C])\n REFERENCES [Q] ([X], [Y])\n ON UPDATE CASCADE\n" +
+                "ALTER TABLE [graph].[T] ADD CONSTRAINT [DF_Other] DEFAULT (1) FOR [Z]\n" +
+                "EXEC(' ALTER TABLE T DROP CONSTRAINT DF_T_B ')\n" +
+                "ALTER TABLE T DROP CONSTRAINT [FK_NeverCreated]\n" +
+                "ALTER TABLE [dbo].[T] DROP CONSTRAINT [DF_T_D]\n" +
+                "ALTER TABLE [dbo].[T] ADD CONSTRAINT [DF_T_D]  DEFAULT ((7)) FOR [D]\n");
+
+            Assert.Equal(
+                "default dbo.T.C=(unnamed) DEFAULT n'x'|default dbo.T.D=DF_T_D DEFAULT 7|" +
+                "foreign key dbo.T.FK_T_P=FK_T_P: (ID) -> P(ID) ON DELETE CASCADE ON UPDATE NO ACTION|" +
+                "foreign key dbo.T.FK_T_Q=FK_T_Q: (B, C) -> Q(X, Y) ON DELETE NO ACTION ON UPDATE CASCADE",
+                string.Join("|", constraints.Select(p => $"{p.Key}={p.Value.Text}")));
+        }
+
+        [Fact]
+        public void ConstraintCompareReportsAChangedDefaultAndAChangedDeleteAction()
+        {
+            var script = ReadUpdateScript();
+            var project = ReadSqlProjectConstraints();
+
+            const string typeCode = "ADD  CONSTRAINT [DF_Location_TypeCode]  DEFAULT ((1)) FOR [TypeCode]";
+            Assert.Single(Regex.Matches(script, Regex.Escape(typeCode)));
+            var changed = ReplayConstraints(script.Replace(typeCode, typeCode.Replace("((1))", "((2))")));
+            var differences = CompareConstraints(UpdateScript, changed, SqlProject, project).ToList();
+            Assert.Contains($"default dbo.Location.TypeCode: DF_Location_TypeCode DEFAULT 2 in {UpdateScript}, DF_Location_TypeCode DEFAULT 1 in {SqlProject}", differences);
+
+            var cascade = new Regex(@"(FOREIGN KEY\(\[ParentID\]\)\s*REFERENCES \[dbo\]\.\[Structure\] \(\[ID\]\)\s*)ON DELETE CASCADE");
+            Assert.Single(cascade.Matches(script));
+            var noCascade = ReplayConstraints(cascade.Replace(script, "$1"));
+            differences = CompareConstraints(UpdateScript, noCascade, SqlProject, project).ToList();
+            Assert.Contains(differences, d => d.StartsWith("foreign key dbo.Location.FK_Location_StructureBase1: FK_Location_StructureBase1: (ParentID) -> Structure(ID) ON DELETE NO ACTION", StringComparison.Ordinal));
+
+            var dropped = ReplayConstraints(script + "\nALTER TABLE [dbo].[Location] DROP CONSTRAINT [DF_Location_Closed]\n");
+            differences = CompareConstraints(UpdateScript, dropped, SqlProject, project).ToList();
+            Assert.Contains($"default dbo.Location.Closed only in {SqlProject}, not in {UpdateScript}", differences);
         }
 
         [Fact]
@@ -1381,6 +1468,147 @@ namespace ConnectomeDataModelCoreTests
                 yield return $"index dbo.{key} only in {nameB}, not in {nameA}";
             foreach (var key in a.Keys.Intersect(b.Keys).Where(k => a[k] != b[k]))
                 yield return $"index dbo.{key}: {a[key]} in {nameA}, {b[key]} in {nameB}";
+        }
+
+        // ---- Defaults and foreign keys ----------------------------------------------------------------
+
+        /// <summary>One default or foreign key constraint: its table, its name (null when unnamed) and its comparable text, which includes the name.</summary>
+        private sealed record Constraint(string Table, string Name, string Text);
+
+        private const string ForeignKeyClause =
+            @"FOREIGN\s+KEY\s*\((?<cols>[^)]*)\)\s*REFERENCES\s+(?:\[?dbo\]?\.)?\[?(?<ref>\w+)\]?\s*\((?<refcols>[^)]*)\)" +
+            @"(?<actions>(?:\s*ON\s+(?:DELETE|UPDATE)\s+(?:NO\s+ACTION|CASCADE|SET\s+NULL|SET\s+DEFAULT))*)";
+
+        private const string AlterDboTable = @"\bALTER\s+TABLE\s+(?:\[?dbo\]?\.)?\[?(?<table>\w+)\]?\s+";
+
+        private const RegexOptions Ci = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
+
+        /// <summary>ALTER TABLE ... ADD CONSTRAINT name DEFAULT expression FOR column; the expression ends at FOR, on one line.</summary>
+        private static readonly Regex AddDefaultStatement = new(
+            AlterDboTable + @"ADD\s+CONSTRAINT\s+\[?(?<name>\w+)\]?\s+DEFAULT\s+(?<expr>.+?)\s+FOR\s+\[?(?<column>\w+)\]?", Ci);
+
+        private static readonly Regex AddForeignKeyStatement = new(
+            AlterDboTable + @"(?:WITH\s+(?:NO)?CHECK\s+)?ADD\s+CONSTRAINT\s+\[?(?<name>\w+)\]?\s+" + ForeignKeyClause, Ci);
+
+        /// <summary>A constraint dropped by a name written in the text; a name built at run time (<c>' + @Name</c>) is not matched.</summary>
+        private static readonly Regex DropConstraintStatement = new(
+            AlterDboTable + @"DROP\s+CONSTRAINT\s+(?:IF\s+EXISTS\s+)?\[?(?<name>\w+)\]?", Ci);
+
+        /// <summary>A foreign key inside a CREATE TABLE item, named or not, table-level or following a column definition.</summary>
+        private static readonly Regex InlineForeignKey = new(@"(?:\bCONSTRAINT\s+\[?(?<name>\w+)\]?\s+)?" + ForeignKeyClause, Ci);
+
+        /// <summary>A column's DEFAULT inside a CREATE TABLE item, with its constraint name when it has one.</summary>
+        private static readonly Regex InlineDefault = new(
+            @"(?:\bCONSTRAINT\s+\[?(?<name>\w+)\]?\s+)?\bDEFAULT\s+(?<expr>.+?)(?=\s+(?:NOT\s+NULL|NULL|CONSTRAINT|PRIMARY|UNIQUE|REFERENCES|FOREIGN|CHECK|IDENTITY)\b|\s*$)",
+            Ci | RegexOptions.Singleline);
+
+        /// <summary>
+        /// The dbo column defaults (keyed "default dbo.Table.Column") and foreign keys (keyed "foreign key dbo.Table.Name", or
+        /// "foreign key dbo.Table(Columns)" when unnamed) a database built from the text ends with, in file order: CREATE TABLE
+        /// adds its inline ones to the table's (a rebuilt table keeps the ones put back by dynamic SQL, which is not read),
+        /// ALTER TABLE ... ADD CONSTRAINT adds or replaces one, and DROP CONSTRAINT with a literal name removes it. Works
+        /// inside <c>EXEC('...')</c>. Check, unique and primary key constraints are not read; defaults compare by expression with
+        /// whitespace, brackets, parentheses and case removed (as computed columns do), foreign keys by columns, referenced
+        /// table and columns, and ON DELETE / ON UPDATE actions (NO ACTION when absent). Comments are removed first.
+        /// </summary>
+        private static SortedDictionary<string, Constraint> ReplayConstraints(string sql)
+        {
+            sql = StripComments(sql);
+            var constraints = new SortedDictionary<string, Constraint>(StringComparer.Ordinal);
+            var statements = CreateTableHead.Matches(sql).Select(m => (Kind: "table", Match: m))
+                .Concat(AddDefaultStatement.Matches(sql).Select(m => (Kind: "default", Match: m)))
+                .Concat(AddForeignKeyStatement.Matches(sql).Select(m => (Kind: "foreign key", Match: m)))
+                .Concat(DropConstraintStatement.Matches(sql).Select(m => (Kind: "drop", Match: m)))
+                .OrderBy(s => s.Match.Index);
+            foreach (var (kind, m) in statements)
+            {
+                switch (kind)
+                {
+                    case "table":
+                        AddInlineConstraints(constraints, m.Groups["name"].Value, BalancedBody(sql, m.Index + m.Length - 1));
+                        break;
+                    case "default":
+                        PutDefault(constraints, m.Groups["table"].Value, m.Groups["column"].Value, m.Groups["name"].Value, m.Groups["expr"].Value);
+                        break;
+                    case "foreign key":
+                        PutForeignKey(constraints, m.Groups["table"].Value, m.Groups["name"].Value, m);
+                        break;
+                    default:
+                        var table = m.Groups["table"].Value;
+                        var name = m.Groups["name"].Value;
+                        foreach (var key in constraints.Where(c => c.Value.Table == table && string.Equals(c.Value.Name, name, StringComparison.OrdinalIgnoreCase)).Select(c => c.Key).ToList())
+                            constraints.Remove(key);
+                        break;
+                }
+            }
+            return constraints;
+        }
+
+        private static void AddInlineConstraints(SortedDictionary<string, Constraint> constraints, string table, string body)
+        {
+            foreach (var item in SplitTopLevel(body))
+            {
+                var foreignKey = InlineForeignKey.Match(item);
+                if (foreignKey.Success)
+                    PutForeignKey(constraints, table, foreignKey.Groups["name"].Success ? foreignKey.Groups["name"].Value : null, foreignKey);
+                if (IsTableLevelItem(item))
+                    continue;
+                var column = ColumnStart.Match(item);
+                var @default = InlineDefault.Match(item);
+                if (column.Success && @default.Success)
+                    PutDefault(constraints, table, column.Groups["name"].Value, @default.Groups["name"].Success ? @default.Groups["name"].Value : null, @default.Groups["expr"].Value);
+            }
+        }
+
+        private static void PutDefault(SortedDictionary<string, Constraint> constraints, string table, string column, string name, string expression) =>
+            constraints[$"default dbo.{table}.{column}"] = new Constraint(table, name, $"{name ?? "(unnamed)"} DEFAULT {NormaliseExpression(expression)}");
+
+        private static void PutForeignKey(SortedDictionary<string, Constraint> constraints, string table, string name, Match m)
+        {
+            static string Columns(string list) => string.Join(", ", list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(c => c.Trim('[', ']', ' ')));
+            static string Action(string actions, string verb)
+            {
+                var action = Regex.Match(actions, @"ON\s+" + verb + @"\s+(?<action>NO\s+ACTION|CASCADE|SET\s+NULL|SET\s+DEFAULT)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+                return action.Success ? Regex.Replace(action.Groups["action"].Value, @"\s+", " ").ToUpperInvariant() : "NO ACTION";
+            }
+
+            var columns = Columns(m.Groups["cols"].Value);
+            var actions = m.Groups["actions"].Value;
+            var text = $"{name ?? "(unnamed)"}: ({columns}) -> {m.Groups["ref"].Value}({Columns(m.Groups["refcols"].Value)}) " +
+                       $"ON DELETE {Action(actions, "DELETE")} ON UPDATE {Action(actions, "UPDATE")}";
+            constraints[name == null ? $"foreign key dbo.{table}({columns})" : $"foreign key dbo.{table}.{name}"] = new Constraint(table, name, text);
+        }
+
+        /// <summary>The defaults and foreign keys of the <c>dbo/Tables/*.sql</c> files on the sqlproj build list; each must be on the table its file is named for.</summary>
+        private static SortedDictionary<string, Constraint> ReadSqlProjectConstraints()
+        {
+            var built = TableBuildEntry.Matches(File.ReadAllText(RepoFile("Servers/AnnotationDatabase/AnnotationDatabase.sqlproj")))
+                .Select(m => m.Groups["name"].Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var constraints = new SortedDictionary<string, Constraint>(StringComparer.Ordinal);
+            foreach (var file in Directory.GetFiles(RepoFile("Servers/AnnotationDatabase/dbo/Tables"), "*.sql"))
+            {
+                var table = Path.GetFileNameWithoutExtension(file);
+                if (!built.Contains(table))
+                    continue;
+                foreach (var (key, constraint) in ReplayConstraints(File.ReadAllText(file)))
+                {
+                    Assert.True(constraint.Table == table, $"dbo/Tables/{table}.sql defines {key}; it belongs in the file of its table");
+                    constraints.Add(key, constraint);
+                }
+            }
+            return constraints;
+        }
+
+        /// <summary>Constraints present in one source only, and ones whose definition differs, as stable sentences (the allow-list keys).</summary>
+        private static IEnumerable<string> CompareConstraints(
+            string nameA, IReadOnlyDictionary<string, Constraint> a, string nameB, IReadOnlyDictionary<string, Constraint> b)
+        {
+            foreach (var key in a.Keys.Except(b.Keys))
+                yield return $"{key} only in {nameA}, not in {nameB}";
+            foreach (var key in b.Keys.Except(a.Keys))
+                yield return $"{key} only in {nameB}, not in {nameA}";
+            foreach (var key in a.Keys.Intersect(b.Keys).Where(k => a[k].Text != b[k].Text))
+                yield return $"{key}: {a[key].Text} in {nameA}, {b[key].Text} in {nameB}";
         }
 
         // ---- Objects created by minimal-schema.sql ---------------------------------------------------
