@@ -66,42 +66,7 @@ namespace Viking.UI.Controls
             string details = ServiceErrorTracker.ToolTip("The correction service", error)
                 + $"\r\nService URL: {State.CorrectionServiceUrl ?? "(none)"}"
                 + $"\r\nDatabase: {State.CorrectionDatabaseName ?? "(none)"}";
-            using var dialog = new Form
-            {
-                Text = "Correction service error",
-                StartPosition = FormStartPosition.CenterParent,
-                ClientSize = new Size(640, 260),
-                MinimizeBox = false,
-                MaximizeBox = false,
-                ShowIcon = false,
-                ShowInTaskbar = false,
-                FormBorderStyle = FormBorderStyle.FixedDialog
-            };
-            var box = new TextBox
-            {
-                Multiline = true,
-                ReadOnly = true,
-                ScrollBars = ScrollBars.Vertical,
-                Dock = DockStyle.Fill,
-                Text = details.Replace("\r\n", "\n").Replace("\n", "\r\n")
-            };
-            var copy = new Button { Text = "Copy", DialogResult = DialogResult.None, Width = 80 };
-            copy.Click += (_, _) => Clipboard.SetText(box.Text);
-            var close = new Button { Text = "Close", DialogResult = DialogResult.OK, Width = 80 };
-            var buttons = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Bottom,
-                FlowDirection = FlowDirection.RightToLeft,
-                Height = 36,
-                Padding = new Padding(6)
-            };
-            buttons.Controls.Add(close);
-            buttons.Controls.Add(copy);
-            dialog.Controls.Add(box);
-            dialog.Controls.Add(buttons);
-            dialog.AcceptButton = close;
-            dialog.CancelButton = close;
-            dialog.ShowDialog(FindForm());
+            ShowCopyableDetails("Correction service error", details);
         }
 
         /// <summary>

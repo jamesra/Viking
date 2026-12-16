@@ -55,4 +55,35 @@ namespace WebAnnotation.ViewModel
             return left == 0 || closeAnyway(CloseQuestion(left));
         }
     }
+
+    /// <summary>
+    /// When the "Change not saved" banner may be shown: at the first failed save, then at most once every
+    /// <see cref="Interval"/> while saves keep failing (decision record 0015, D-SaveFailureNotice: "at most once every 2.5
+    /// minutes while saves keep failing"). Once every change is saved the next failure shows it at once. Not thread-safe:
+    /// use it from the UI thread.
+    /// </summary>
+    internal sealed class SaveFailureReminder
+    {
+        /// <summary>The shortest time between two showings while saves keep failing (James Anderson, 2026-10-29).</summary>
+        public static readonly TimeSpan Interval = TimeSpan.FromMinutes(2.5);
+
+        private DateTime? _lastShownUtc;
+
+        /// <summary>
+        /// A save failed at <paramref name="nowUtc"/>: true when the banner should be shown, which also starts a new
+        /// <see cref="Interval"/>.
+        /// </summary>
+        public bool ShouldShow(DateTime nowUtc)
+        {
+            // A clock set back must not silence the banner for longer than one interval.
+            if (_lastShownUtc is DateTime last && nowUtc >= last && nowUtc - last < Interval)
+                return false;
+
+            _lastShownUtc = nowUtc;
+            return true;
+        }
+
+        /// <summary>Nothing is left unsaved (or the user asked to retry): the next failure shows the banner at once.</summary>
+        public void Reset() => _lastShownUtc = null;
+    }
 }

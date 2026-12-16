@@ -434,13 +434,87 @@ namespace WebAnnotation
         /// <summary>As <see cref="SaveLocationsWithMessageBoxOnError"/>, for the structure link store (which throws on failure).</summary>
         public static bool SaveStructureLinksWithMessageBoxOnError() => SaveWithMessageBoxOnError(Store.StructureLinks.Save, () => Store.StructureLinks.LastSaveFault);
 
-        /// <summary>Runs <paramref name="save"/>; on failure (false or an exception) shows the cause and returns false.</summary>
-        public static bool SaveWithMessageBoxOnError(Func<bool> save, Func<Exception> lastSaveFault) =>
-            WebAnnotation.ViewModel.UnsavedChanges.SaveOrShow(save, lastSaveFault, failure =>
+        /// <summary>
+        /// Runs <paramref name="save"/>; on failure (false or an exception) returns false and shows the "Change not saved"
+        /// banner (<see cref="ShowSaveFailureNotice"/>). A save that leaves nothing pending in any store hides the banner.
+        /// Until 2026-12-16 every failure opened a modal box; decision record 0015 made it a banner.
+        /// </summary>
+        public static bool SaveWithMessageBoxOnError(Func<bool> save, Func<Exception> lastSaveFault)
+        {
+            bool saved = WebAnnotation.ViewModel.UnsavedChanges.SaveOrShow(save, lastSaveFault, ShowSaveFailureNotice);
+            if (saved && PendingChangeCounts().Sum() == 0)
+                OnEverythingSaved();
+
+            return saved;
+        }
+
+        /// <summary>No store has unsaved changes: hide the banner and let the next failure show it at once. On the UI thread.</summary>
+        private static void OnEverythingSaved()
+        {
+            Viking.UI.Controls.SectionViewerControl? viewer = Viking.UI.State.ViewerControl;
+            if (viewer is not null && !viewer.IsDisposed && viewer.InvokeRequired)
             {
-                Trace.WriteLine("Save failed: " + failure, "WebAnnotation");
+                viewer.BeginInvoke((System.Action)OnEverythingSaved);
+                return;
+            }
+
+            _saveFailureReminder.Reset();
+            viewer?.HideNoticeBanner();
+        }
+
+        /// <summary>Throttles the "Change not saved" banner; touched only on the UI thread.</summary>
+        private static readonly WebAnnotation.ViewModel.SaveFailureReminder _saveFailureReminder = new();
+
+        /// <summary>The latest save failure, for the banner's Details.</summary>
+        private static Exception? _lastSaveFailure;
+
+        /// <summary>
+        /// A store save failed: the store keeps the changes and sends them again with the next save. Shows a banner saying so,
+        /// with Retry and Details (the cause, copyable), at most once every 2.5 minutes while saves keep failing
+        /// (<see cref="WebAnnotation.ViewModel.SaveFailureReminder"/>, decision record 0015). Without a viewer it falls back to
+        /// <see cref="ShowFaultExceptionMsgBox"/>.
+        /// </summary>
+        private static void ShowSaveFailureNotice(Exception failure)
+        {
+            Trace.WriteLine("Save failed: " + failure, "WebAnnotation");
+
+            Viking.UI.Controls.SectionViewerControl? viewer = Viking.UI.State.ViewerControl;
+            if (viewer is null || viewer.IsDisposed)
+            {
                 ShowFaultExceptionMsgBox(failure);
-            });
+                return;
+            }
+
+            // Saves made off the UI thread show the banner on it.
+            if (viewer.InvokeRequired)
+            {
+                viewer.BeginInvoke((System.Action)(() => ShowSaveFailureNotice(failure)));
+                return;
+            }
+
+            // A clip step fails with the reason (record mode refuses creating and deleting) instead of showing a banner.
+            if (Viking.UI.State.NoteForRecording("Change not saved: " + failure.Message))
+                return;
+
+            _lastSaveFailure = failure;
+            if (!_saveFailureReminder.ShouldShow(DateTime.UtcNow))
+                return;
+
+            viewer.ShowNoticeBanner(
+                "Change not saved: the server did not confirm it. Viking sends unsaved changes again with each save.",
+                RetryFailedSaves,
+                () => $"The server did not confirm a change, so it was probably not saved.\n\nCheck your network connection. To report it, press Copy and send this to the Viking developers.\n\nDetails:\n{_lastSaveFailure}");
+        }
+
+        /// <summary>The banner's Retry: saves every store now; a failure shows the banner again at once.</summary>
+        private static void RetryFailedSaves()
+        {
+            _saveFailureReminder.Reset();
+            SaveLocationsWithMessageBoxOnError();
+            SaveStructuresWithMessageBoxOnError();
+            SaveLocationLinksWithMessageBoxOnError();
+            SaveStructureLinksWithMessageBoxOnError();
+        }
 
         /// <summary>Changes in the annotation stores that the server has not confirmed (a failed save re-queues them).</summary>
         private static IEnumerable<int> PendingChangeCounts() =>
