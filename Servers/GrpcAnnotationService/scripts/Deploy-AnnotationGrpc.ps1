@@ -23,14 +23,15 @@
         `docker compose config --quiet`, then starts the project with
         `docker compose up -d --build grpc-annotation-service` (skipped by -WhatIf), with those
         variables set only for those calls. It then waits up to 120 seconds for
-        an unauthenticated HTTPS GET of the service's root (/) to answer 200 with the service's own
-        text (Docker accepts TCP on a published port before the service listens, and a TLS
-        handshake can complete before the app routes requests) and prints the endpoint a Viking
-        client should use.
+        an unauthenticated HTTPS GET /health to answer 200 with the service's own "Healthy" text.
+        The service answers that only when it can connect to its annotation database, a check it
+        runs inside the container, so the script never reads the connection string (Docker accepts
+        TCP on a published port before the service listens, and a TLS handshake can complete before
+        the app routes requests). It then prints the endpoint a Viking client should use.
       - -Status lists deployed viking-annotation-* projects with their containers and ports, then
         each project's Viking endpoint (https://localhost:<HTTPS port>/) and health: ready when
-        GET / answers that way within 2 seconds, not answering when the service runs but does not,
-        stopped when it is not running. Read-only.
+        GET /health answers that way within 2 seconds, not ready when the service runs but does not
+        (still starting, or its database is unreachable), stopped when it is not running. Read-only.
       - -Remove stops and removes one project's containers and network (volumes are kept).
 
     Safety contract:
@@ -47,7 +48,8 @@
         active, whose introspection secret (Identity's IDENTITY_SERVER_API_SECRET for the API resource
         Viking.Annotation) is then listed as a key to fill in. A token from one issuer
         is a 401 against the other. An existing env file is never rewritten.
-      - The script never runs schema changes or connects to the database.
+      - The script never runs schema changes or connects to the database; the service checks its own
+        database connection and reports it on GET /health.
 
 .PARAMETER Database
     Annotation database name (letters, digits, '_' and '-'). Written into the
@@ -84,7 +86,7 @@
 
 .PARAMETER Status
     Lists deployed viking-annotation-* projects with container status, published ports, endpoint
-    and health (ready, not answering or stopped).
+    and health (ready, not ready or stopped).
 
 .EXAMPLE
     .\Servers\GrpcAnnotationService\scripts\Deploy-AnnotationGrpc.ps1 -Database RC3 -SqlServer "192.168.0.110,1433" -WhatIf
@@ -148,13 +150,14 @@ $firstPort = 5011
 # 5019 is the DevTest gRPC test stack (Start-AnnotationTestStack.ps1) and 5020 its DevTest Identity server; a volume
 # never takes either.
 $reservedPorts = @(5019, 5020)
-# Seconds to wait after `up` for the HTTPS port to answer.
+# Seconds to wait after `up` for GET /health to answer Healthy.
 $startTimeoutSeconds = 120
 # Milliseconds -Status gives each running project's probe.
 $statusProbeMilliseconds = 2000
 $serviceName = 'grpc-annotation-service'
-# Start of the text the service's unauthenticated GET / answers with (Servers/GrpcAnnotationService/Startup.cs).
-$rootReplyMarker = 'Communication with gRPC endpoints must be made through a gRPC client'
+# What the service's unauthenticated GET /health answers when its database connects
+# (AnnotationDatabaseHealthCheck.ReplyPrefix + Healthy, Servers/GrpcAnnotationService/AnnotationDatabaseHealthCheck.cs).
+$healthReplyMarker = 'Viking annotation service: Healthy'
 
 <#
 .SYNOPSIS
@@ -415,17 +418,18 @@ function Get-ServicePorts([string] $ProjectName) {
 
 <#
 .SYNOPSIS
-    Returns $true when GET https://127.0.0.1:<Port>/ answers 200 with $rootReplyMarker within the timeout.
+    Returns $true when GET https://127.0.0.1:<Port>/health answers 200 with $healthReplyMarker within the timeout.
 .DESCRIPTION
     Neither a TCP connect nor a TLS handshake is enough: Docker accepts connections on a published
     port before the container listens, and Kestrel can complete a handshake before the app routes
-    requests. The service maps GET / without authorization, so the probe sends only an HTTP/1.1
+    requests. The service maps GET /health without authorization, so the probe sends only an HTTP/1.1
     request line and Host header, never a token. Any certificate is accepted (the container may use
     its self-signed localhost certificate): the probe goes only to loopback and sends nothing else.
-    A reply that is 200 without the marker (some other server on the port) is not ready.
+    A 503 Unhealthy reply (the service cannot connect to its database) and a reply that is 200
+    without the marker (some other server on the port) are not ready.
     TimeoutMilliseconds bounds the connect and each read and write. Never throws.
 #>
-function Test-HttpsRoot([int] $Port, [int] $TimeoutMilliseconds = 3000) {
+function Test-HttpsHealth([int] $Port, [int] $TimeoutMilliseconds = 3000) {
     $tcp = [System.Net.Sockets.TcpClient]::new([System.Net.Sockets.AddressFamily]::InterNetwork)
     try {
         if (-not $tcp.ConnectAsync('127.0.0.1', $Port).Wait($TimeoutMilliseconds)) { return $false }
@@ -435,7 +439,7 @@ function Test-HttpsRoot([int] $Port, [int] $TimeoutMilliseconds = 3000) {
         $ssl = [System.Net.Security.SslStream]::new($stream, $false, { $true })
         try {
             $ssl.AuthenticateAsClient('localhost')
-            $request = [System.Text.Encoding]::ASCII.GetBytes("GET / HTTP/1.1`r`nHost: localhost:$Port`r`nConnection: close`r`n`r`n")
+            $request = [System.Text.Encoding]::ASCII.GetBytes("GET /health HTTP/1.1`r`nHost: localhost:$Port`r`nConnection: close`r`n`r`n")
             $ssl.Write($request, 0, $request.Length)
             $ssl.Flush()
             $buffer = New-Object byte[] 4096
@@ -443,7 +447,7 @@ function Test-HttpsRoot([int] $Port, [int] $TimeoutMilliseconds = 3000) {
             do {
                 $read = $ssl.Read($buffer, 0, $buffer.Length)
                 $reply += [System.Text.Encoding]::ASCII.GetString($buffer, 0, $read)
-                $ready = $reply -match '^HTTP/1\.[01] 200 ' -and $reply.Contains($rootReplyMarker)
+                $ready = $reply -match '^HTTP/1\.[01] 200 ' -and $reply.Contains($healthReplyMarker)
             } while (-not $ready -and $read -gt 0 -and $reply.Length -lt 65536)
             return $ready
         }
@@ -455,11 +459,11 @@ function Test-HttpsRoot([int] $Port, [int] $TimeoutMilliseconds = 3000) {
 
 <#
 .SYNOPSIS
-    Probes the port with Test-HttpsRoot every IntervalSeconds until it answers; $false after about TimeoutSeconds.
+    Probes the port with Test-HttpsHealth every IntervalSeconds until it answers; $false after about TimeoutSeconds.
 .DESCRIPTION
     Bounded by a clock deadline: each probe gets at most 3 s and never more than the time left
     (at least 1 ms), and the wait stops instead of sleeping when the next probe would start after
-    the deadline. A port that accepts TCP but never answers GET / therefore ends the wait near
+    the deadline. A port that accepts TCP but never answers GET /health therefore ends the wait near
     TimeoutSeconds, not after attempts x (probe timeout + interval). The attempt cap
     (TimeoutSeconds / IntervalSeconds, at least one) also ends the wait when Start-Sleep is mocked
     and the clock barely moves. At least one probe always runs.
@@ -471,7 +475,7 @@ function Wait-ServiceReady([int] $Port, [int] $TimeoutSeconds, [int] $IntervalSe
     for ($i = 1; $i -le $attempts; $i++) {
         # Floor of 1 ms: a negative timeout would make the connect wait forever (-1) or throw.
         $probeMs = [Math]::Max(1, [Math]::Min(3000, $timeoutMs - $clock.ElapsedMilliseconds))
-        if (Test-HttpsRoot $Port $probeMs) { return $true }
+        if (Test-HttpsHealth $Port $probeMs) { return $true }
         if ($i -eq $attempts -or $clock.ElapsedMilliseconds + $IntervalSeconds * 1000 -ge $timeoutMs) { break }
         Start-Sleep -Seconds $IntervalSeconds
     }
@@ -480,7 +484,7 @@ function Wait-ServiceReady([int] $Port, [int] $TimeoutSeconds, [int] $IntervalSe
 
 <#
 .SYNOPSIS
-    Builds and starts grpc-annotation-service for the project, waits for its GET / to answer and prints the endpoint.
+    Builds and starts grpc-annotation-service for the project, waits for its GET /health to answer Healthy and prints the endpoint.
 .DESCRIPTION
     Runs `docker compose up -d --build grpc-annotation-service` through Invoke-ComposeService,
     then Wait-ServiceReady. Throws when compose fails or the service does not answer within
@@ -492,26 +496,26 @@ function Start-ComposeProject([string] $ProjectName, [System.Collections.IDictio
     Invoke-ComposeService $ProjectName $Variables @('up', '-d', '--build', $serviceName)
     Write-Host "Waiting up to $TimeoutSeconds s for $endpoint ..."
     if (-not (Wait-ServiceReady $httpsPort $TimeoutSeconds)) {
-        throw "$ProjectName did not answer on $endpoint within $TimeoutSeconds s. Check: docker compose --project-name $ProjectName logs $serviceName"
+        throw "$ProjectName did not answer Healthy on ${endpoint}health within $TimeoutSeconds s (not listening, or it cannot connect to its database). Check: docker compose --project-name $ProjectName logs $serviceName"
     }
     Write-Host "$ProjectName is running. Viking endpoint: $endpoint"
 }
 
 <#
 .SYNOPSIS
-    Returns the -Status line for one project: its Viking endpoint and whether it is ready, not answering, or stopped.
+    Returns the -Status line for one project: its Viking endpoint and whether it is ready, not ready, or stopped.
 .DESCRIPTION
     RunningPorts is the Ports text of the project's running grpc-annotation-service containers
     (Get-ServicePorts); none means stopped, and nothing is probed. A running service is probed
-    once with Test-HttpsRoot on the host port mapped to 443/tcp: ready when GET / answers
-    within ProbeMilliseconds, otherwise not answering. A running service that publishes
-    no HTTPS port has no endpoint and is not answering. Read-only; never throws.
+    once with Test-HttpsHealth on the host port mapped to 443/tcp: ready when GET /health answers
+    Healthy within ProbeMilliseconds, otherwise not ready (not listening yet, or its database is
+    unreachable). A running service that publishes no HTTPS port has no endpoint and is not ready. Read-only; never throws.
 #>
 function Get-StatusLine([string[]] $RunningPorts, [int] $ProbeMilliseconds) {
     if (@($RunningPorts | Where-Object { $null -ne $_ }).Count -eq 0) { return '  Endpoint: none  Health: stopped' }
     $httpsPort = Get-PublishedPort ($RunningPorts -join ', ') 443
-    if (-not $httpsPort) { return '  Endpoint: none  Health: not answering' }
-    $health = if (Test-HttpsRoot $httpsPort $ProbeMilliseconds) { 'ready' } else { 'not answering' }
+    if (-not $httpsPort) { return '  Endpoint: none  Health: not ready' }
+    $health = if (Test-HttpsHealth $httpsPort $ProbeMilliseconds) { 'ready' } else { 'not ready' }
     return "  Endpoint: https://localhost:$httpsPort/  Health: $health"
 }
 

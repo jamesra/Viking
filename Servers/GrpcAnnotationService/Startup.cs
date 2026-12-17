@@ -4,6 +4,7 @@ using Duende.AspNetCore.Authentication.OAuth2Introspection;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -50,8 +51,8 @@ namespace gRPCAnnotationService
     }
 
     /// <summary>
-    /// AnnotationContext + JWT/introspection auth. Every mapped gRPC service requires Viking.Annotation and this
-    /// server's rights (VolumeRightsRequirement).
+    /// AnnotationContext + JWT/introspection auth. Every mapped annotation gRPC service requires Viking.Annotation and
+    /// this server's rights (VolumeRightsRequirement); only the health service and GET /health answer without a token.
     /// Do not add UseHttpsRedirection — gRPC clients will not follow it.
     /// </summary>
     public class Startup
@@ -108,6 +109,11 @@ namespace gRPCAnnotationService
                 options.EnableDetailedErrors = true;
 #endif
             });
+
+            // One database check behind both the gRPC health service and GET /health (Configure).
+            services.AddGrpcHealthChecks()
+                    .AddCheck<AnnotationDatabaseHealthCheck>(AnnotationDatabaseHealthCheck.Name,
+                                                             timeout: TimeSpan.FromSeconds(10));
 
             // The issuer URL and the introspection client's secret use the host-wide names every Viking container
             // reads (VIKING_IDENTITY_URL, VIKING_<CLIENT>_CLIENT_SECRET); the client id and HTTP switches stay in
@@ -214,6 +220,14 @@ namespace gRPCAnnotationService
                 endpoints.MapGrpcService<StructureTypeService>().RequireAuthorization(ProtectedScopePolicy);
                 endpoints.MapGrpcService<PermittedStructureLinksService>().RequireAuthorization(ProtectedScopePolicy);
                 endpoints.MapGrpcService<MetaDataService>().RequireAuthorization(ProtectedScopePolicy);
+
+                // Health needs no token: it reports only whether the annotation database answers
+                // (AnnotationDatabaseHealthCheck). GET /health is what Deploy-AnnotationGrpc.ps1 polls.
+                endpoints.MapGrpcHealthChecksService();
+                endpoints.MapHealthChecks("/health", new HealthCheckOptions
+                {
+                    ResponseWriter = AnnotationDatabaseHealthCheck.WriteReply
+                });
 
                 // Only the DevTest stack (docker-compose.test-identity.yml) sets TestStack__Enabled. The integration
                 // tests read this before any call and refuse to run against a server that does not answer it, so a

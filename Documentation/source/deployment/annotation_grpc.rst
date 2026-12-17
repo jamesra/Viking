@@ -75,12 +75,13 @@ hostname and proxy upstream if it is reached through the proxy.
    ``VIKING_IDENTITY_URL`` (unless host.env names an issuer) and ``VIKING_ANNOTATION_CLIENT_SECRET`` to compose.
 3. Run the command again. It refuses to go on while a placeholder is left; otherwise it checks the
    configuration with ``docker compose config --quiet``, runs
-   ``docker compose up -d --build grpc-annotation-service``, waits up to 120 s for the service to
-   answer and prints the endpoint (``https://localhost:<port>/``). Re-running is safe.
+   ``docker compose up -d --build grpc-annotation-service``, waits up to 120 s for ``GET /health`` to
+   answer ``Viking annotation service: Healthy`` and prints the endpoint (``https://localhost:<port>/``).
+   Re-running is safe.
 4. ``-Status`` lists the deployed projects with their containers, then for each one a line such as
-   ``Endpoint: https://localhost:5011/  Health: ready``. Health is ``ready`` when an HTTPS ``GET /``
-   (no token needed) returns the service's "must be made through a gRPC client" text,
-   ``not answering`` when the service runs but does not (still starting,
+   ``Endpoint: https://localhost:5011/  Health: ready``. Health is ``ready`` when an HTTPS ``GET /health``
+   (no token needed) answers ``Viking annotation service: Healthy``,
+   ``not ready`` when the service runs but does not (still starting, its database is unreachable,
    or failing: check ``docker compose --project-name <project> logs grpc-annotation-service``), and
    ``stopped`` when it is not running. It only reads. ``-Database <database> -Remove`` runs ``down``
    (volumes are kept).
@@ -95,6 +96,24 @@ Omitted, a running project keeps the port it publishes, and a new one gets the f
 5011 up (5019 and 5020, the test stack's ports, are skipped). A ``-Port`` that is already in use is refused. ``-SqlServer`` (a connection-string server such
 as ``host,1433``) is used only when the env file is created; to change it later, edit the env file.
 The script never changes the database schema or connects to the database.
+
+Health
+------
+
+The service checks its own database connection, from inside the container, and reports it without a token in two
+forms:
+
+- ``GET /health`` answers ``200`` with ``Viking annotation service: Healthy`` when a connection to the database named
+  in ``ConnectionStrings__AnnotationConnection`` opens, and ``503`` with ``Viking annotation service: Unhealthy`` when
+  it does not. The reply names no server or database.
+- The standard gRPC health service (``grpc.health.v1.Health``, ``Check`` and ``Watch``) answers ``SERVING`` or
+  ``NOT_SERVING`` from the same check.
+
+From the host (not checked by the improvement loop, which deploys no service)::
+
+  curl -k https://localhost:5011/health
+
+The deploy script waits for and reports this check, so it never needs the connection string.
 
 Local test stack
 ================

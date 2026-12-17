@@ -7,7 +7,7 @@
     helper tests never run the script's main body. The port helper is given its in-use list as an
     argument; the HTTPS probe is tested only against loopback listeners these tests open.
 
-    The script-level settings the helpers read ($projectPrefix, $firstPort, $reservedPorts, $rootReplyMarker) are
+    The script-level settings the helpers read ($projectPrefix, $firstPort, $reservedPorts, $healthReplyMarker) are
     re-read from the script's own assignments, so a changed setting is tested, not a copy of it.
 
     The whole-script tests replace docker with a function named docker that records its
@@ -41,7 +41,7 @@ $ast = [System.Management.Automation.Language.Parser]::ParseFile($scriptPath, [r
 if ($errors.Count -gt 0) { throw "Cannot parse ${scriptPath}: $($errors[0].Message)" }
 
 $helperNames = 'Get-ProjectName', 'Find-FreePort', 'Get-UnfilledKeys', 'Get-ComposeVariables',
-               'Invoke-ComposeService', 'Get-PublishedPort', 'Get-ServicePorts', 'Test-HttpsRoot',
+               'Invoke-ComposeService', 'Get-PublishedPort', 'Get-ServicePorts', 'Test-HttpsHealth',
                'Wait-ServiceReady', 'Start-ComposeProject', 'Get-StatusLine',
                'Read-EnvFileValues', 'Get-HostComposeVariables', 'Get-MissingComposeInputs',
                'Get-TemplateLinesForEnvironment', 'Get-ProductionTargets', 'Get-SourceRevision'
@@ -51,7 +51,7 @@ $helperSource = $ast.FindAll({
     }, $true) | ForEach-Object { $_.Extent.Text }
 
 # Top-level assignments of the settings the helpers read, evaluated without running anything else.
-$settingNames = 'projectPrefix', 'firstPort', 'reservedPorts', 'serviceName', 'rootReplyMarker'
+$settingNames = 'projectPrefix', 'firstPort', 'reservedPorts', 'serviceName', 'healthReplyMarker'
 $settingSource = $ast.EndBlock.Statements |
     Where-Object {
         $_ -is [System.Management.Automation.Language.AssignmentStatementAst] -and
@@ -59,13 +59,14 @@ $settingSource = $ast.EndBlock.Statements |
         $settingNames -contains $_.Left.VariablePath.UserPath
     } | ForEach-Object { $_.Extent.Text }
 
-# The text the real service answers GET / with, read from Startup.cs so the probe is tested against it, not a copy.
-$startupPath = Join-Path $PSScriptRoot '..\Startup.cs'
-if ((Get-Content -LiteralPath $startupPath -Raw) -notmatch 'MapGet\("/",[^"]*WriteAsync\(\s*"([^"]+)"') {
-    throw "Cannot find the GET / reply text in $startupPath"
+# The text the real service answers GET /health with when its database connects: the reply prefix read from
+# AnnotationDatabaseHealthCheck.cs (so the probe is tested against it, not a copy) followed by Healthy.
+$healthCheckPath = Join-Path $PSScriptRoot '..\AnnotationDatabaseHealthCheck.cs'
+if ((Get-Content -LiteralPath $healthCheckPath -Raw) -notmatch 'const string ReplyPrefix\s*=\s*"([^"]+)"') {
+    throw "Cannot find the GET /health reply prefix in $healthCheckPath"
 }
-$startupRootText = $Matches[1]
-$rootReply = "HTTP/1.1 200 OK`r`nContent-Type: text/plain`r`nConnection: close`r`n`r`n$startupRootText"
+$serviceHealthyText = $Matches[1] + 'Healthy'
+$healthyReply = "HTTP/1.1 200 OK`r`nContent-Type: text/plain`r`nConnection: close`r`n`r`n$serviceHealthyText"
 
 <#
 .SYNOPSIS
@@ -406,34 +407,34 @@ Describe 'Deploy-AnnotationGrpc helpers' {
 
     Context 'Get-StatusLine' {
         It 'reports stopped, without probing, when no service container runs' {
-            Mock Test-HttpsRoot { $true }
+            Mock Test-HttpsHealth { $true }
             Get-StatusLine @() 2000 | Should BeExactly '  Endpoint: none  Health: stopped'
             Get-StatusLine $null 2000 | Should BeExactly '  Endpoint: none  Health: stopped'
-            Assert-MockCalled Test-HttpsRoot -Exactly 0 -Scope It
+            Assert-MockCalled Test-HttpsHealth -Exactly 0 -Scope It
         }
-        It 'reports the endpoint and ready when GET / answers' {
-            Mock Test-HttpsRoot { $true }
+        It 'reports the endpoint and ready when GET /health answers' {
+            Mock Test-HttpsHealth { $true }
             Get-StatusLine @('0.0.0.0:5011->443/tcp, [::]:5011->443/tcp') 2000 |
                 Should BeExactly '  Endpoint: https://localhost:5011/  Health: ready'
-            Assert-MockCalled Test-HttpsRoot -Exactly 1 -Scope It -ParameterFilter { $Port -eq 5011 -and $TimeoutMilliseconds -eq 2000 }
+            Assert-MockCalled Test-HttpsHealth -Exactly 1 -Scope It -ParameterFilter { $Port -eq 5011 -and $TimeoutMilliseconds -eq 2000 }
         }
-        It 'reports the endpoint and not answering when GET / does not answer' {
-            Mock Test-HttpsRoot { $false }
+        It 'reports the endpoint and not ready when GET /health does not answer' {
+            Mock Test-HttpsHealth { $false }
             Get-StatusLine @('0.0.0.0:6011->443/tcp') 750 |
-                Should BeExactly '  Endpoint: https://localhost:6011/  Health: not answering'
-            Assert-MockCalled Test-HttpsRoot -Exactly 1 -Scope It -ParameterFilter { $Port -eq 6011 -and $TimeoutMilliseconds -eq 750 }
+                Should BeExactly '  Endpoint: https://localhost:6011/  Health: not ready'
+            Assert-MockCalled Test-HttpsHealth -Exactly 1 -Scope It -ParameterFilter { $Port -eq 6011 -and $TimeoutMilliseconds -eq 750 }
         }
         It 'reads the HTTPS port from any running container of the project' {
-            Mock Test-HttpsRoot { $true }
+            Mock Test-HttpsHealth { $true }
             Get-StatusLine @('', '0.0.0.0:6011->443/tcp') 2000 |
                 Should BeExactly '  Endpoint: https://localhost:6011/  Health: ready'
         }
-        It 'reports no endpoint and not answering, without probing, when HTTPS is not published' {
-            Mock Test-HttpsRoot { $true }
+        It 'reports no endpoint and not ready, without probing, when HTTPS is not published' {
+            Mock Test-HttpsHealth { $true }
             Get-StatusLine @('0.0.0.0:5010->80/tcp, [::]:5010->80/tcp') 2000 |
-                Should BeExactly '  Endpoint: none  Health: not answering'
-            Get-StatusLine @('') 2000 | Should BeExactly '  Endpoint: none  Health: not answering'
-            Assert-MockCalled Test-HttpsRoot -Exactly 0 -Scope It
+                Should BeExactly '  Endpoint: none  Health: not ready'
+            Get-StatusLine @('') 2000 | Should BeExactly '  Endpoint: none  Health: not ready'
+            Assert-MockCalled Test-HttpsHealth -Exactly 0 -Scope It
         }
     }
 
@@ -441,28 +442,28 @@ Describe 'Deploy-AnnotationGrpc helpers' {
         Mock Start-Sleep {}
 
         It 'returns $true without sleeping when the first probe answers' {
-            Mock Test-HttpsRoot { $true }
+            Mock Test-HttpsHealth { $true }
             Wait-ServiceReady 5011 10 2 | Should Be $true
-            Assert-MockCalled Test-HttpsRoot -Exactly 1 -Scope It -ParameterFilter { $Port -eq 5011 -and $TimeoutMilliseconds -eq 3000 }
+            Assert-MockCalled Test-HttpsHealth -Exactly 1 -Scope It -ParameterFilter { $Port -eq 5011 -and $TimeoutMilliseconds -eq 3000 }
             Assert-MockCalled Start-Sleep -Exactly 0 -Scope It
         }
         It 'keeps probing until the port answers' {
             $state = @{ n = 0 }
-            Mock Test-HttpsRoot { $state.n++; $state.n -ge 3 }
+            Mock Test-HttpsHealth { $state.n++; $state.n -ge 3 }
             Wait-ServiceReady 5011 10 2 | Should Be $true
-            Assert-MockCalled Test-HttpsRoot -Exactly 3 -Scope It
+            Assert-MockCalled Test-HttpsHealth -Exactly 3 -Scope It
             Assert-MockCalled Start-Sleep -Exactly 2 -Scope It -ParameterFilter { $Seconds -eq 2 }
         }
         It 'gives up after ceiling(timeout / interval) probes' {
-            Mock Test-HttpsRoot { $false }
+            Mock Test-HttpsHealth { $false }
             Wait-ServiceReady 5011 10 3 | Should Be $false
-            Assert-MockCalled Test-HttpsRoot -Exactly 4 -Scope It
+            Assert-MockCalled Test-HttpsHealth -Exactly 4 -Scope It
             Assert-MockCalled Start-Sleep -Exactly 3 -Scope It
         }
         It 'probes at least once when the timeout is shorter than the interval' {
-            Mock Test-HttpsRoot { $false }
+            Mock Test-HttpsHealth { $false }
             Wait-ServiceReady 5011 0 2 | Should Be $false
-            Assert-MockCalled Test-HttpsRoot -Exactly 1 -Scope It
+            Assert-MockCalled Test-HttpsHealth -Exactly 1 -Scope It
         }
     }
 
@@ -474,7 +475,7 @@ Describe 'Deploy-AnnotationGrpc helpers' {
         It 'ends at the deadline when every probe runs to its own timeout' {
             # A probe against a port that accepts TCP but never answers takes its whole timeout
             # (3000 ms when none is passed). Counting attempts alone, this wait took 2 x 3 s = 6 s.
-            Mock Test-HttpsRoot {
+            Mock Test-HttpsHealth {
                 $ms = if ($TimeoutMilliseconds -gt 0) { $TimeoutMilliseconds } else { 3000 }
                 [System.Threading.Thread]::Sleep($ms)
                 $false
@@ -482,37 +483,37 @@ Describe 'Deploy-AnnotationGrpc helpers' {
             $clock = [System.Diagnostics.Stopwatch]::StartNew()
             Wait-ServiceReady 5011 2 1 | Should Be $false
             $clock.Elapsed.TotalSeconds | Should BeLessThan 2.5
-            Assert-MockCalled Test-HttpsRoot -Exactly 1 -Scope It -ParameterFilter { $TimeoutMilliseconds -le 2000 }
+            Assert-MockCalled Test-HttpsHealth -Exactly 1 -Scope It -ParameterFilter { $TimeoutMilliseconds -le 2000 }
             Assert-MockCalled Start-Sleep -Exactly 0 -Scope It
         }
         It 'does not sleep when the next probe would start after the deadline' {
-            Mock Test-HttpsRoot { [System.Threading.Thread]::Sleep(1500); $false }
+            Mock Test-HttpsHealth { [System.Threading.Thread]::Sleep(1500); $false }
             Wait-ServiceReady 5011 2 1 | Should Be $false
-            Assert-MockCalled Test-HttpsRoot -Exactly 1 -Scope It
+            Assert-MockCalled Test-HttpsHealth -Exactly 1 -Scope It
             Assert-MockCalled Start-Sleep -Exactly 0 -Scope It
         }
         It 'gives the last probe only the time left before the deadline' {
             Mock Start-Sleep { [System.Threading.Thread]::Sleep(1200) }
-            Mock Test-HttpsRoot { $false }
+            Mock Test-HttpsHealth { $false }
             Wait-ServiceReady 5011 2 1 | Should Be $false
-            Assert-MockCalled Test-HttpsRoot -Exactly 2 -Scope It
-            Assert-MockCalled Test-HttpsRoot -Exactly 1 -Scope It -ParameterFilter { $TimeoutMilliseconds -ge 1 -and $TimeoutMilliseconds -le 800 }
+            Assert-MockCalled Test-HttpsHealth -Exactly 2 -Scope It
+            Assert-MockCalled Test-HttpsHealth -Exactly 1 -Scope It -ParameterFilter { $TimeoutMilliseconds -ge 1 -and $TimeoutMilliseconds -le 800 }
         }
         It 'never passes a timeout below 1 ms when a sleep runs past the deadline' {
             # A negative timeout would make the connect wait forever (-1) or throw.
             Mock Start-Sleep { [System.Threading.Thread]::Sleep(2500) }
-            Mock Test-HttpsRoot { $false }
+            Mock Test-HttpsHealth { $false }
             Wait-ServiceReady 5011 2 1 | Should Be $false
-            Assert-MockCalled Test-HttpsRoot -Exactly 1 -Scope It -ParameterFilter { $TimeoutMilliseconds -eq 1 }
+            Assert-MockCalled Test-HttpsHealth -Exactly 1 -Scope It -ParameterFilter { $TimeoutMilliseconds -eq 1 }
         }
     }
 
-    Context 'Test-HttpsRoot' {
+    Context 'Test-HttpsHealth' {
         It 'returns $false for a port that accepts TCP but never answers TLS (as Docker does before the service listens)' {
             $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
             $listener.Start()
             try {
-                Test-HttpsRoot $listener.LocalEndpoint.Port 500 | Should Be $false
+                Test-HttpsHealth $listener.LocalEndpoint.Port 500 | Should Be $false
                 # The probe connected to this port (the connection waits in the backlog).
                 $listener.Pending() | Should Be $true
             }
@@ -523,23 +524,23 @@ Describe 'Deploy-AnnotationGrpc helpers' {
             $listener.Start()
             $port = $listener.LocalEndpoint.Port
             $listener.Stop()
-            Test-HttpsRoot $port 500 | Should Be $false
+            Test-HttpsHealth $port 500 | Should Be $false
         }
-        It 'returns $true when GET / answers 200 with the service''s text, whatever name the certificate carries' {
-            $tls = Start-LoopbackTlsServer $rootReply
+        It 'returns $true when GET /health answers 200 with the service''s text, whatever name the certificate carries' {
+            $tls = Start-LoopbackTlsServer $healthyReply
             try {
-                Test-HttpsRoot $tls.Port 5000 | Should Be $true
+                Test-HttpsHealth $tls.Port 5000 | Should Be $true
                 $request = @(Complete-LoopbackTlsServer $tls) -join ''
-                $request | Should Match '^GET / HTTP/1\.1\r\n'
+                $request | Should Match '^GET /health HTTP/1\.1\r\n'
                 $request | Should Not Match '(?im)^Authorization:'
             }
             finally { Stop-LoopbackTlsServer $tls }
         }
         It 'sends the Host header Kestrel requires and asks the server to close the connection' {
             # Kestrel answers an HTTP/1.1 request that has no Host header with 400, so the real service would never be ready.
-            $tls = Start-LoopbackTlsServer $rootReply
+            $tls = Start-LoopbackTlsServer $healthyReply
             try {
-                Test-HttpsRoot $tls.Port 5000 | Should Be $true
+                Test-HttpsHealth $tls.Port 5000 | Should Be $true
                 $request = @(Complete-LoopbackTlsServer $tls) -join ''
                 $request | Should Match "\r\nHost: localhost:$($tls.Port)\r\n"
                 $request | Should Match '\r\nConnection: close\r\n\r\n$'
@@ -547,51 +548,51 @@ Describe 'Deploy-AnnotationGrpc helpers' {
             finally { Stop-LoopbackTlsServer $tls }
         }
         It 'returns $true as soon as the text arrives, though the server keeps the connection open past the timeout' {
-            $tls = Start-LoopbackTlsServer $rootReply 3000
+            $tls = Start-LoopbackTlsServer $healthyReply 3000
             try {
-                Test-HttpsRoot $tls.Port 1500 | Should Be $true
+                Test-HttpsHealth $tls.Port 1500 | Should Be $true
                 Complete-LoopbackTlsServer $tls | Out-Null
             }
             finally { Stop-LoopbackTlsServer $tls }
         }
         It 'returns $true when the reply arrives in many small reads and the service''s text comes last' {
             # More reads than fill the 64 KiB limit if each one were counted as a whole 4096-byte buffer.
-            $parts = @("HTTP/1.1 200 OK`r`nContent-Type: text/plain`r`n`r`n") + @(1..17 | ForEach-Object { 'x' * 10 }) + @($startupRootText)
+            $parts = @("HTTP/1.1 200 OK`r`nContent-Type: text/plain`r`n`r`n") + @(1..17 | ForEach-Object { 'x' * 10 }) + @($serviceHealthyText)
             $tls = Start-LoopbackTlsServer $parts
             try {
-                Test-HttpsRoot $tls.Port 5000 | Should Be $true
+                Test-HttpsHealth $tls.Port 5000 | Should Be $true
                 Complete-LoopbackTlsServer $tls | Out-Null
             }
             finally { Stop-LoopbackTlsServer $tls }
         }
-        It 'returns $false when the TLS handshake completes but GET / gets no reply (the old handshake-only check said ready)' {
+        It 'returns $false when the TLS handshake completes but GET /health gets no reply (the old handshake-only check said ready)' {
             $tls = Start-LoopbackTlsServer
             try {
-                Test-HttpsRoot $tls.Port 2000 | Should Be $false
+                Test-HttpsHealth $tls.Port 2000 | Should Be $false
                 Complete-LoopbackTlsServer $tls
             }
             finally { Stop-LoopbackTlsServer $tls }
         }
-        It 'returns $false when GET / answers with a status other than 200' {
-            $tls = Start-LoopbackTlsServer ($rootReply -replace '^HTTP/1\.1 200 OK', 'HTTP/1.1 503 Service Unavailable')
+        It 'returns $false when GET /health answers with a status other than 200' {
+            $tls = Start-LoopbackTlsServer ($healthyReply -replace '^HTTP/1\.1 200 OK', 'HTTP/1.1 503 Service Unavailable')
             try {
-                Test-HttpsRoot $tls.Port 5000 | Should Be $false
+                Test-HttpsHealth $tls.Port 5000 | Should Be $false
                 Complete-LoopbackTlsServer $tls | Out-Null
             }
             finally { Stop-LoopbackTlsServer $tls }
         }
-        It 'returns $false when GET / answers 200 without the service''s text (another server on the port)' {
+        It 'returns $false when GET /health answers 200 without the service''s text (another server on the port)' {
             $tls = Start-LoopbackTlsServer "HTTP/1.1 200 OK`r`nContent-Type: text/html`r`nConnection: close`r`n`r`n<html>Welcome to nginx!</html>"
             try {
-                Test-HttpsRoot $tls.Port 5000 | Should Be $false
+                Test-HttpsHealth $tls.Port 5000 | Should Be $false
                 Complete-LoopbackTlsServer $tls | Out-Null
             }
             finally { Stop-LoopbackTlsServer $tls }
         }
         It 'returns $false when the service''s text is in the reply but the status is not 200' {
-            $tls = Start-LoopbackTlsServer "HTTP/1.1 404 Not Found`r`nConnection: close`r`n`r`nHTTP/1.1 200 OK $startupRootText"
+            $tls = Start-LoopbackTlsServer "HTTP/1.1 404 Not Found`r`nConnection: close`r`n`r`nHTTP/1.1 200 OK $serviceHealthyText"
             try {
-                Test-HttpsRoot $tls.Port 5000 | Should Be $false
+                Test-HttpsHealth $tls.Port 5000 | Should Be $false
                 Complete-LoopbackTlsServer $tls | Out-Null
             }
             finally { Stop-LoopbackTlsServer $tls }
@@ -600,14 +601,23 @@ Describe 'Deploy-AnnotationGrpc helpers' {
             $tls = Start-LoopbackTlsServer ("HTTP/1.1 200 OK`r`n`r`n" + ('x' * 70000)) 6000
             try {
                 $clock = [System.Diagnostics.Stopwatch]::StartNew()
-                Test-HttpsRoot $tls.Port 5000 | Should Be $false
+                Test-HttpsHealth $tls.Port 5000 | Should Be $false
                 $clock.Elapsed.TotalSeconds | Should BeLessThan 3
                 Complete-LoopbackTlsServer $tls | Out-Null
             }
             finally { Stop-LoopbackTlsServer $tls }
         }
-        It 'uses a marker the real service''s GET / text starts with' {
-            $startupRootText.StartsWith($rootReplyMarker) | Should Be $true
+        It 'returns $false when /health answers 503 Unhealthy (the service cannot connect to its database)' {
+            $prefix = $serviceHealthyText.Substring(0, $serviceHealthyText.Length - 'Healthy'.Length)
+            $tls = Start-LoopbackTlsServer "HTTP/1.1 503 Service Unavailable`r`nContent-Type: text/plain`r`nConnection: close`r`n`r`n${prefix}Unhealthy"
+            try {
+                Test-HttpsHealth $tls.Port 5000 | Should Be $false
+                Complete-LoopbackTlsServer $tls | Out-Null
+            }
+            finally { Stop-LoopbackTlsServer $tls }
+        }
+        It 'waits for exactly the text the real service''s /health answers when healthy' {
+            $healthReplyMarker | Should BeExactly $serviceHealthyText
         }
     }
 
@@ -664,7 +674,7 @@ Describe 'Deploy-AnnotationGrpc helpers' {
         It 'throws with the endpoint and a logs hint when the port does not answer in time' {
             Mock Wait-ServiceReady { $false }
             { Start-ComposeProject 'viking-annotation-rc3' @{} 5011 30 6>$null } |
-                Should Throw 'viking-annotation-rc3 did not answer on https://localhost:5011/ within 30 s. Check: docker compose --project-name viking-annotation-rc3 logs grpc-annotation-service'
+                Should Throw 'viking-annotation-rc3 did not answer Healthy on https://localhost:5011/health within 30 s (not listening, or it cannot connect to its database). Check: docker compose --project-name viking-annotation-rc3 logs grpc-annotation-service'
         }
         It 'does not wait when up fails' {
             Mock Invoke-ComposeService { throw 'docker compose up failed' }
@@ -795,7 +805,7 @@ Describe 'Deploy-AnnotationGrpc start step (docker faked)' {
 Describe 'Deploy-AnnotationGrpc -Status (docker faked)' {
     $calls = New-Object System.Collections.ArrayList
     # A loopback port with no listener stands in for a running project whose service does not answer;
-    # the script's own Test-HttpsRoot probes it.
+    # the script's own Test-HttpsHealth probes it.
     $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
     $listener.Start()
     $closedPort = $listener.LocalEndpoint.Port
@@ -821,7 +831,7 @@ Describe 'Deploy-AnnotationGrpc -Status (docker faked)' {
         $calls.Clear()
         $out = & $scriptPath -Status 6>&1 | Out-String
         $rc3 = $out.IndexOf('viking-annotation-rc3  [running(1)]')
-        $rc3Health = $out.IndexOf("  Endpoint: https://localhost:$closedPort/  Health: not answering")
+        $rc3Health = $out.IndexOf("  Endpoint: https://localhost:$closedPort/  Health: not ready")
         $old = $out.IndexOf('viking-annotation-old  [exited(1)]')
         $oldHealth = $out.IndexOf('  Endpoint: none  Health: stopped')
         $rc3 | Should Not Be -1
@@ -831,8 +841,8 @@ Describe 'Deploy-AnnotationGrpc -Status (docker faked)' {
         @([regex]::Matches($out, 'Health: ')).Count | Should Be 2
         $out | Should Not Match 'identityserver'
     }
-    It 'reports ready, with its endpoint, for a project whose GET / answers with the service''s text' {
-        $tls = Start-LoopbackTlsServer $rootReply
+    It 'reports ready, with its endpoint, for a project whose GET /health answers with the service''s text' {
+        $tls = Start-LoopbackTlsServer $healthyReply
         $saved = $fake.ls
         try {
             $fake.ls = '[{"Name":"viking-annotation-live","Status":"running(1)"}]'

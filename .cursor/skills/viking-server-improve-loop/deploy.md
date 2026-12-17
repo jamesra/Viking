@@ -17,7 +17,7 @@ A single script, `Servers/GrpcAnnotationService/scripts/Deploy-AnnotationGrpc.ps
 1. **Inputs:** `-Database <name>` (required), `-SqlServer`, `-Port` (default: next free), `-IdentityEndpoint`, `-Environment Test|Production`, `-EnvFile` (default `D:\Docker\Builds\GrpcAnnotationService\<Database>.env`).
 2. **Per-database isolation:** compose project `viking-annotation-<database>`, with container and volume names derived from it, so several databases run side by side without port or name clashes.
 3. **First run** creates the env file from the template and stops with a message listing what to fill in. **Later runs** are idempotent: build if the image is stale, start, wait for healthy.
-4. **Verify** after start: gRPC health check, a metadata call, and a connection check against the named database. Print the endpoint a Viking client should use.
+4. **Verify** after start: the script polls the service's unauthenticated `GET /health`, which answers `Viking annotation service: Healthy` only when the service can connect to its named database (checked inside the container; the same check backs the gRPC health service), so the script never reads credentials (decision D-DeployDbCheck). Still to build: a metadata call. Print the endpoint a Viking client should use.
 5. `-Remove` stops and removes the project; `-Status` lists deployed databases with endpoint and health.
 6. **Safety:** refuse a production database unless `-Environment Production` and `-ConfirmProduction` are both given; never print or log secrets; never run schema changes against an existing database (schema is applied only to the throwaway test database).
 7. Mixing a production Identity token with DevTest Identity is a 401, so identity settings come from `-Environment` only.
