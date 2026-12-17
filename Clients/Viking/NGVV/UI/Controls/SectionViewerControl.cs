@@ -585,6 +585,23 @@ namespace Viking.UI.Controls
         public string CaptureChannelKey => CaptureChannelKeyFor(
             CurrentChannel, CurrentChannelset, ColorizeTiles, Viking.UI.State.ShowTileMesh, Viking.UI.State.ShowStosMesh);
 
+        /// <summary>
+        /// True when a capture draws only the viewed section's own image, the channel <see cref="CaptureChannelKey"/> names: one
+        /// channel-set entry, taken from the selected section (not above, below or a fixed section), drawing the current
+        /// channel. Only then is the section's mosaic tileset the same picture, so a segmentation request may go in mosaic space.
+        /// </summary>
+        public bool CaptureDrawsViewedSectionOnly
+        {
+            get
+            {
+                ChannelInfo[] channelset = CurrentChannelset;
+                return channelset.Length == 1 &&
+                       channelset[0].SectionSource == ChannelInfo.SectionInfo.SELECTED &&
+                       this.Section is not null &&
+                       ChannelToDraw(channelset[0], this.Section) == CurrentChannel;
+            }
+        }
+
         /// <summary><see cref="CaptureChannelKey"/> for the given view state.</summary>
         internal static string CaptureChannelKeyFor(
             string? channel, ChannelInfo[] channelset, bool colorizeTiles, bool showTileMesh, bool showStosMesh)
@@ -1634,7 +1651,26 @@ namespace Viking.UI.Controls
             }
         }
 
-        public async Task<RenderTarget2D> RenderSceneToTexture(VikingXNA.Scene TileScene, float CenterX, float CenterY, int Z, bool showOverlays, bool asyncTextureLoad, CancellationToken token, bool drawScaleBarOverlay = true)
+        /// <summary>
+        /// True only while <see cref="RenderSceneToTexture"/> draws a capture in the section's own mosaic space. Set and reset
+        /// on the UI thread around one synchronous <see cref="Draw"/>, so the live view never draws with it.
+        /// </summary>
+        private bool drawInMosaicSpace;
+
+        /// <summary>
+        /// The tile mapping that draws <paramref name="sectionNumber"/>'s <paramref name="channel"/>: through the active volume
+        /// transform, or, with <paramref name="mosaicSpace"/>, in the section's own mosaic (no volume transform), the space
+        /// the segmentation server reads tiles in.
+        /// </summary>
+        private MappingBase TileMappingFor(int sectionNumber, string channel, bool mosaicSpace) => mosaicSpace
+            ? Viking.UI.State.volume.GetTileMapping(VolumeTransformName: null, sectionNumber, channel, this.CurrentTransform)
+            : Viking.UI.State.volume.GetTileMapping(sectionNumber, channel, this.CurrentTransform);
+
+        /// <param name="mosaicSpace">
+        /// Draw section <paramref name="Z"/> in its own mosaic space, whatever volume transform the view uses; the scene's
+        /// camera is then in mosaic coordinates. Segmentation tile capture uses it.
+        /// </param>
+        public async Task<RenderTarget2D> RenderSceneToTexture(VikingXNA.Scene TileScene, float CenterX, float CenterY, int Z, bool showOverlays, bool asyncTextureLoad, CancellationToken token, bool drawScaleBarOverlay = true, bool mosaicSpace = false)
         {
             if (token.IsCancellationRequested)
                 return null;
@@ -1644,9 +1680,9 @@ namespace Viking.UI.Controls
             TileScene.Camera.LookAt = new Vector2(CenterX, CenterY);
 
             if (!asyncTextureLoad)
-                await PreloadSceneTexturesAsync(TileScene, Z, asyncTextureLoad, token);
+                await PreloadSceneTexturesAsync(TileScene, Z, asyncTextureLoad, token, mosaicSpace);
             else
-                _ = PreloadSceneTexturesAsync(TileScene, Z, asyncTextureLoad, token);
+                _ = PreloadSceneTexturesAsync(TileScene, Z, asyncTextureLoad, token, mosaicSpace);
             /*
             Task preloadTask = await PreloadSceneTexturesAsync(TileScene, Z, false);
             do
@@ -1684,6 +1720,7 @@ namespace Viking.UI.Controls
                 {
                     this.ShowOverlays = showOverlays;
                     this.DrawScaleBarOverlay = drawScaleBarOverlay;
+                    this.drawInMosaicSpace = mosaicSpace;
                     Draw(TileScene, renderTargetTile);
                     //Obtain texture from renderTarget
                     graphicsDevice.SetRenderTarget(null);
@@ -1698,6 +1735,7 @@ namespace Viking.UI.Controls
                 {
                     this.ShowOverlays = originalShowOverlays;
                     this.DrawScaleBarOverlay = true;
+                    this.drawInMosaicSpace = false;
                     this.Scene = originalScene;
                 }
             }));
@@ -2252,7 +2290,8 @@ namespace Viking.UI.Controls
         /// Queues texture loads for a single section and returns the list of load tasks.
         /// Used by PreloadSceneTexturesAsync and for adjacent-section preloading on section change.
         /// </summary>
-        private async Task<List<Task<Texture2D>>> QueueTextureLoadsForSectionAsync(Scene scene, int sectionZ, bool highestResolutionOnly, CancellationToken token)
+        /// <param name="mosaicSpace">Load the tiles of the section's own mosaic, as <see cref="TileMappingFor"/> says.</param>
+        private async Task<List<Task<Texture2D>>> QueueTextureLoadsForSectionAsync(Scene scene, int sectionZ, bool highestResolutionOnly, CancellationToken token, bool mosaicSpace = false)
         {
             List<Task<Texture2D>> listGetTextureTasks = [];
 
@@ -2262,7 +2301,7 @@ namespace Viking.UI.Controls
             SectionViewModel visibleSection = Volume.SectionViewModels[sectionZ];
             foreach ((ChannelInfo channel, Section section) in visibleSection.ChannelSectionsToDraw())
             {
-                MappingBase Mapping = Viking.UI.State.volume.GetTileMapping(section.Number, ChannelToDraw(channel, visibleSection), this.CurrentTransform);
+                MappingBase Mapping = TileMappingFor(section.Number, ChannelToDraw(channel, visibleSection), mosaicSpace);
                 if (Mapping is null)
                     continue;
 
@@ -2317,9 +2356,10 @@ namespace Viking.UI.Controls
         /// <param name="HighestResolutionOnly">If this is true we only load the high resolution textures.  This is used when the scene should not be drawn until all textures are loaded and there is no reason to load intermediate textures.</param>
         /// <param name="token"></param>
         /// <returns></returns>
-        protected async Task PreloadSceneTexturesAsync(Scene scene, int Z, bool HighestResolutionOnly, CancellationToken token)
+        /// <param name="mosaicSpace">Load the tiles of the section's own mosaic, as <see cref="TileMappingFor"/> says.</param>
+        protected async Task PreloadSceneTexturesAsync(Scene scene, int Z, bool HighestResolutionOnly, CancellationToken token, bool mosaicSpace = false)
         {
-            var listGetTextureTasks = await QueueTextureLoadsForSectionAsync(scene, Z, HighestResolutionOnly, token);
+            var listGetTextureTasks = await QueueTextureLoadsForSectionAsync(scene, Z, HighestResolutionOnly, token, mosaicSpace);
             if (listGetTextureTasks.Count == 0)
                 return;
 
@@ -2637,7 +2677,7 @@ namespace Viking.UI.Controls
             //                                             new Microsoft.Xna.Framework.Color(0,1f,0),
             //                                          new Microsoft.Xna.Framework.Color(0,0,1f)};
 
-            MappingBase mapping = Viking.UI.State.volume.GetTileMapping(section.Number, channel, this.CurrentTransform);
+            MappingBase mapping = TileMappingFor(section.Number, channel, drawInMosaicSpace);
             if (mapping is null)
                 return null;
 
@@ -2920,10 +2960,7 @@ namespace Viking.UI.Controls
                     string ChannelName = ChannelToDraw(channel, this.Section);
 
                     //Find the mapping to use: the mosaic chosen under Section > Channel, as every other draw path uses
-                    MappingBase mapping = this.Section.VolumeViewModel.GetTileMapping(Volume.ActiveVolumeTransform,
-                                                                    sectionToDraw.Number,
-                                                                    ChannelName,
-                                                                    this.CurrentTransform);
+                    MappingBase mapping = TileMappingFor(sectionToDraw.Number, ChannelName, drawInMosaicSpace);
 
                     if (mapping is null)
                         continue;

@@ -11,7 +11,7 @@ Notes for whoever updates this file. Comments like this one are not shown in Vik
   changes, rename the unreleased heading to the new version; when a version ships, replace "not yet released" with the date
   and channel, for example "2026-10-26 (Viking Test, unsigned)".
 
-Committed application version: 1.2.167.0. Last Viking Test build: 1.2.167 (2026-12-17).
+Committed application version: 1.2.168.0. Last Viking Test build: 1.2.167 (2026-12-17).
 Viking Test builds 1.2.153 to 1.2.157 and the 1.2.158 changes were folded into the 1.2.158 release on 2026-12-07, grouped
 by what an annotator does (### subheadings); none of their fixes was marked as a bug only those test builds had. The two
 Split bullets became one with the final behaviour; the 1.2.156 GrpcTrust bullet was dropped because that change was reverted.
@@ -32,6 +32,10 @@ Some Velopack builds skipped patch numbers in a single bump (for example 1.2.48 
 version recorded in Clients/Viking/Viking/Viking.csproj when that work shipped. Older 1.1.x notes live in
 Documentation/source/Client/versionhistory.rst.
 -->
+
+## 1.2.168 — not yet released
+
+* **Segmentation starts sooner on a registered volume.** Segment, auto-polygonize and overlap settling send their prompts in the section's own image space, so the segmentation server reads the section's images itself instead of waiting for Viking to draw and send every image tile. The results are drawn where you clicked, as before. Painting a mask still sends its tiles from Viking. <!-- SegmentationMosaicPrompt; SegmentationViewportSession.SegmentAsync sends MOSAIC and resamples with SegmentationFieldResampler.ToVolume(downsample); prefetch maps regions; RenderSceneToTexture(mosaicSpace). Pitt audit 2026-12-17: every request was VOLUME since 7ee9f2ea and the server read no tile itself. James approved in chat 2026-12-17 (Dispatcher item 350). -->
 
 ## 1.2.167 — 2026-12-17 (Viking Test, unsigned)
 

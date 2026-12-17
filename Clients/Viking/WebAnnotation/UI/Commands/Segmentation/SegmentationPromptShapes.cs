@@ -197,6 +197,47 @@ namespace WebAnnotation.UI.Commands.Segmentation
         /// <summary>True when there are none.</summary>
         public bool IsEmpty => entries.Count == 0;
 
+        /// <summary>
+        /// A copy with every shape mapped from volume space into the section's mosaic through <paramref name="transform"/>, for a
+        /// request sent in mosaic space (<see cref="SegmentationMosaicPrompt"/>): circles by the inverse five-point rule, polygon
+        /// rings and line points vertex by vertex (a curve keeps its control points and fit), a line's width divided by the local
+        /// scale. A shape any of whose points does not map is left out and counted in <paramref name="dropped"/>;
+        /// <see cref="SegmentationMosaicPrompt.TryMap"/> then keeps the whole request in volume space.
+        /// </summary>
+        /// <param name="dropped">How many shapes were left out.</param>
+        public SegmentationBackgroundShapes MapToMosaic(Viking.VolumeModel.IVolumeToSectionTransform transform, out int dropped)
+        {
+            if (transform is null)
+                throw new ArgumentNullException(nameof(transform));
+
+            SegmentationBackgroundShapes mosaic = new();
+            dropped = 0;
+            foreach (Entry entry in entries)
+            {
+                bool added = entry.Kind switch
+                {
+                    Kind.Circle => SegmentationMosaicPrompt.TryMapCircle(entry.Circle, transform) is Circle circle && mosaic.TryAdd(() => mosaic.AddCircle(circle)),
+                    Kind.Polygon => SegmentationMosaicPrompt.TryMapRings(entry.Rings, transform) is IReadOnlyList<Vector2[]> rings &&
+                        mosaic.TryAdd(() => mosaic.AddPolygon(rings, entry.Interpolations)),
+                    _ => SegmentationMosaicPrompt.TryMapPoints(entry.Points, transform) is Vector2[] points &&
+                        SegmentationMosaicPrompt.TryMapWidth(entry.Width, points, transform) is double width &&
+                        mosaic.TryAdd(() => mosaic.AddLine(points, entry.Closed, width, entry.Interpolations)),
+                };
+                if (!added)
+                    dropped++;
+            }
+
+            return mosaic;
+        }
+
+        /// <summary>Runs <paramref name="add"/>; true when it added a shape (an Add method skips a degenerate one).</summary>
+        private bool TryAdd(Action add)
+        {
+            int before = entries.Count;
+            add();
+            return entries.Count > before;
+        }
+
         /// <summary>Adds every shape of <paramref name="other"/> after this one's, in their order.</summary>
         public void Append(SegmentationBackgroundShapes other)
         {
