@@ -4,11 +4,11 @@ using Microsoft.Xna.Framework.Input;
 using System;
 using System.Collections.Generic;
 
-namespace MonogameTestbed
+namespace Hamr
 {
     /// <summary>
-    /// Screen-space popup for DesktopGL/SDL (no native ContextMenuStrip). Same drawing style as
-    /// <see cref="TestbedMenuBar"/>.
+    /// Screen-space popup drawn in the 3D view, driven by the same polled mouse state as the camera, so a
+    /// right-click on a slice opens it where the cursor is.
     /// </summary>
     sealed class SliceContextMenu
     {
@@ -23,6 +23,9 @@ namespace MonogameTestbed
         float _sizeFactor = 1f;
 
         public bool IsOpen => _items.Count > 0;
+
+        /// <summary>HUD text and row sizes grow with the viewport past 1200 pixels high.</summary>
+        static float HudSizeFactorFor(int viewportHeight) => Math.Max(1f, viewportHeight / 1200f);
 
         public void Open(Point screenAnchor, IReadOnlyList<(string Label, Action Action, bool Enabled)> items)
         {
@@ -109,11 +112,11 @@ namespace MonogameTestbed
             if (!IsOpen || spriteBatch is null || font is null || whitePixel is null)
                 return;
 
-            _sizeFactor = MonoTestbed.HudSizeFactorFor(viewportHeight);
+            _sizeFactor = HudSizeFactorFor(viewportHeight);
             Layout(spriteBatch.GraphicsDevice.Viewport.Width, viewportHeight, font);
 
             spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
-            Point mouse = Mouse.GetState().Position;
+            Point mouse = _prevMouse.Position;
             foreach (var item in _items)
             {
                 bool hover = item.Bounds.Contains(mouse);
@@ -142,7 +145,7 @@ namespace MonogameTestbed
             if (_items.Count == 0)
                 return;
 
-            _sizeFactor = MonoTestbed.HudSizeFactorFor(viewportHeight);
+            _sizeFactor = HudSizeFactorFor(viewportHeight);
             int rowHeight = Scaled(BaseRowHeight);
             float textScale = BaseTextScale * _sizeFactor;
 

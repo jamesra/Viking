@@ -28,24 +28,6 @@ using Vector3 = Microsoft.Xna.Framework.Vector3;
 
 namespace MonogameTestbed
 {
-    class RegionView
-    {
-        public List<LineSetView> PolygonViews;
-        public List<LabelView> LabelViews;
-
-        public bool HasGeometry =>
-            PolygonViews is { Count: > 0 } && PolygonViews.Exists(v => v.LineViews is { Count: > 0 });
-
-        public void Draw(MonoTestbed window, Scene scene)
-        {
-            LineView.Draw(window.GraphicsDevice, scene, window.lineManager, [.. PolygonViews.SelectMany(rpv => rpv.LineViews)]);
-            DeviceStateManager.SetDepthStencilValue(window.GraphicsDevice, window.GraphicsDevice.DepthStencilState.ReferenceStencil + 1);
-            LabelView.Draw(window.spriteBatch, window.fontArial, scene, LabelViews);
-            DeviceStateManager.SetDepthStencilValue(window.GraphicsDevice, window.GraphicsDevice.DepthStencilState.ReferenceStencil + 1);
-        }
-    }
-
-
     class BajajOTVAssignmentView
     {
         public readonly IShape2D[] Shapes = null;
@@ -976,6 +958,9 @@ namespace MonogameTestbed
             return psv;
         }
 
+        /// <summary>Contours that are LocationLinked but have no spanning face; the magenta Hamr's slice overlay uses.</summary>
+        internal static readonly Color UntiledLinkedContourColor = Color.Magenta.SetAlpha(0.9f);
+
         /// <summary>Upper-contour markers and index labels in line views (distinct from LimeGreen face-complete).</summary>
         internal static readonly Color UpperContourColor = Color.DodgerBlue;
 
@@ -1022,7 +1007,7 @@ namespace MonogameTestbed
 
             return [.. isUpper.Select((upper, i) =>
                 tint is not null && tint.Contains(i)
-                    ? MeshAssemblyPlannerIncompleteView.UntiledLinkedContourColor
+                    ? UntiledLinkedContourColor
                     : upper ? UpperContourColor : LowerContourColor)];
         }
 

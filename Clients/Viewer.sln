@@ -76,6 +76,10 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Hamr", "Hamr", "{66078494-D
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hamr.Core", "Hamr\Hamr.Core\Hamr.Core.csproj", "{D4A32F96-DFF1-47A2-B89B-D3440588C168}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hamr", "Hamr\Hamr\Hamr.csproj", "{6584F422-094D-402C-AF06-C4FEF97C096E}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HamrTests", "Hamr\HamrTests\HamrTests.csproj", "{FB306088-5EBD-4214-BA10-40EB6A28DD06}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -702,12 +706,50 @@ Global
 		{D4A32F96-DFF1-47A2-B89B-D3440588C168}.ReleaseWithSymbols|x64.Build.0 = Debug|x64
 		{D4A32F96-DFF1-47A2-B89B-D3440588C168}.ReleaseWithSymbols|x86.ActiveCfg = Debug|x64
 		{D4A32F96-DFF1-47A2-B89B-D3440588C168}.ReleaseWithSymbols|x86.Build.0 = Debug|x64
+		{6584F422-094D-402C-AF06-C4FEF97C096E}.Debug|Any CPU.ActiveCfg = Debug|x64
+		{6584F422-094D-402C-AF06-C4FEF97C096E}.Debug|Any CPU.Build.0 = Debug|x64
+		{6584F422-094D-402C-AF06-C4FEF97C096E}.Debug|x64.ActiveCfg = Debug|x64
+		{6584F422-094D-402C-AF06-C4FEF97C096E}.Debug|x64.Build.0 = Debug|x64
+		{6584F422-094D-402C-AF06-C4FEF97C096E}.Debug|x86.ActiveCfg = Debug|x64
+		{6584F422-094D-402C-AF06-C4FEF97C096E}.Debug|x86.Build.0 = Debug|x64
+		{6584F422-094D-402C-AF06-C4FEF97C096E}.Release|Any CPU.ActiveCfg = Release|x64
+		{6584F422-094D-402C-AF06-C4FEF97C096E}.Release|Any CPU.Build.0 = Release|x64
+		{6584F422-094D-402C-AF06-C4FEF97C096E}.Release|x64.ActiveCfg = Release|x64
+		{6584F422-094D-402C-AF06-C4FEF97C096E}.Release|x64.Build.0 = Release|x64
+		{6584F422-094D-402C-AF06-C4FEF97C096E}.Release|x86.ActiveCfg = Release|x64
+		{6584F422-094D-402C-AF06-C4FEF97C096E}.Release|x86.Build.0 = Release|x64
+		{6584F422-094D-402C-AF06-C4FEF97C096E}.ReleaseWithSymbols|Any CPU.ActiveCfg = Debug|x64
+		{6584F422-094D-402C-AF06-C4FEF97C096E}.ReleaseWithSymbols|Any CPU.Build.0 = Debug|x64
+		{6584F422-094D-402C-AF06-C4FEF97C096E}.ReleaseWithSymbols|x64.ActiveCfg = Debug|x64
+		{6584F422-094D-402C-AF06-C4FEF97C096E}.ReleaseWithSymbols|x64.Build.0 = Debug|x64
+		{6584F422-094D-402C-AF06-C4FEF97C096E}.ReleaseWithSymbols|x86.ActiveCfg = Debug|x64
+		{6584F422-094D-402C-AF06-C4FEF97C096E}.ReleaseWithSymbols|x86.Build.0 = Debug|x64
+		{FB306088-5EBD-4214-BA10-40EB6A28DD06}.Debug|Any CPU.ActiveCfg = Debug|x64
+		{FB306088-5EBD-4214-BA10-40EB6A28DD06}.Debug|Any CPU.Build.0 = Debug|x64
+		{FB306088-5EBD-4214-BA10-40EB6A28DD06}.Debug|x64.ActiveCfg = Debug|x64
+		{FB306088-5EBD-4214-BA10-40EB6A28DD06}.Debug|x64.Build.0 = Debug|x64
+		{FB306088-5EBD-4214-BA10-40EB6A28DD06}.Debug|x86.ActiveCfg = Debug|x64
+		{FB306088-5EBD-4214-BA10-40EB6A28DD06}.Debug|x86.Build.0 = Debug|x64
+		{FB306088-5EBD-4214-BA10-40EB6A28DD06}.Release|Any CPU.ActiveCfg = Release|x64
+		{FB306088-5EBD-4214-BA10-40EB6A28DD06}.Release|Any CPU.Build.0 = Release|x64
+		{FB306088-5EBD-4214-BA10-40EB6A28DD06}.Release|x64.ActiveCfg = Release|x64
+		{FB306088-5EBD-4214-BA10-40EB6A28DD06}.Release|x64.Build.0 = Release|x64
+		{FB306088-5EBD-4214-BA10-40EB6A28DD06}.Release|x86.ActiveCfg = Release|x64
+		{FB306088-5EBD-4214-BA10-40EB6A28DD06}.Release|x86.Build.0 = Release|x64
+		{FB306088-5EBD-4214-BA10-40EB6A28DD06}.ReleaseWithSymbols|Any CPU.ActiveCfg = Debug|x64
+		{FB306088-5EBD-4214-BA10-40EB6A28DD06}.ReleaseWithSymbols|Any CPU.Build.0 = Debug|x64
+		{FB306088-5EBD-4214-BA10-40EB6A28DD06}.ReleaseWithSymbols|x64.ActiveCfg = Debug|x64
+		{FB306088-5EBD-4214-BA10-40EB6A28DD06}.ReleaseWithSymbols|x64.Build.0 = Debug|x64
+		{FB306088-5EBD-4214-BA10-40EB6A28DD06}.ReleaseWithSymbols|x86.ActiveCfg = Debug|x64
+		{FB306088-5EBD-4214-BA10-40EB6A28DD06}.ReleaseWithSymbols|x86.Build.0 = Debug|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{D4A32F96-DFF1-47A2-B89B-D3440588C168} = {66078494-DB70-C296-3A94-7137505DDC8C}
+		{6584F422-094D-402C-AF06-C4FEF97C096E} = {66078494-DB70-C296-3A94-7137505DDC8C}
+		{FB306088-5EBD-4214-BA10-40EB6A28DD06} = {66078494-DB70-C296-3A94-7137505DDC8C}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {F9607612-2CF2-4BF6-BA54-42F646BAA65D}

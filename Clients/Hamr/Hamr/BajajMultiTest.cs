@@ -20,9 +20,10 @@ using VikingXNA;
 using VikingXNAGraphics;
 using Vector2 = Microsoft.Xna.Framework.Vector2;
 using Vector3 = Microsoft.Xna.Framework.Vector3;
+using MonogameTestbed;
 
 
-namespace MonogameTestbed
+namespace Hamr
 {
     class BajajMultiOTVAssignmentView
     {
@@ -571,7 +572,7 @@ namespace MonogameTestbed
         }
 
 
-        public void Draw(MonoTestbed window, Scene scene)
+        public void Draw(IMeshDrawHost window, Scene scene)
         {
             //window.GraphicsDevice.Clear(ClearOptions.DepthBuffer | ClearOptions.Stencil | ClearOptions.Target, Color.DarkGray, 1.0f, 0);
             StringBuilder ViewLabels = new();
@@ -690,7 +691,7 @@ namespace MonogameTestbed
             LabelView.Draw(window.spriteBatch, window.fontArial, scene, new LabelView[] { label });
         }
 
-        public void Draw3D(MonoTestbed window, Scene3D scene)
+        public void Draw3D(IMeshDrawHost window, Scene3D scene)
         {
             ApplySliceGraphPlacement();
             scene.Viewport = window.GraphicsDevice.Viewport;
@@ -738,7 +739,7 @@ namespace MonogameTestbed
         /// visible under the later translucent front pass.
         /// Skipped when cull is <see cref="CullMode.None"/> (both faces already drawn in the color pass).
         /// </summary>
-        public void Draw3DShellDepthOccluder(MonoTestbed window, Scene3D scene)
+        public void Draw3DShellDepthOccluder(IMeshDrawHost window, Scene3D scene)
         {
             if (!IsTopLevelStructure || !ShowCompositeMesh || CompositeMeshView is null)
                 return;
@@ -766,7 +767,7 @@ namespace MonogameTestbed
             }
         }
 
-        void DrawSolidCompositeMesh(MonoTestbed window, Scene3D scene, CullMode cull)
+        void DrawSolidCompositeMesh(IMeshDrawHost window, Scene3D scene, CullMode cull)
         {
                             bool drewSolidMesh = false;
                             var rootMeshModel = RootDisplayModel;
@@ -1084,19 +1085,78 @@ namespace MonogameTestbed
 /// <summary>
 /// Generates a single mesh for a cell or a subset of a cell based on a Z range.  Used to debug the generation of whole cells and the merging of multiple slice meshes.
 /// </summary>
-class BajajMultiAssignmentTest : IGraphicsTest, ITestLegend, ITestHotkeyHelp, IViewMenuTarget, IFileMenuTarget, ITestSettings
+class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
 {
     public string Title => this.GetType().Name;
 
-    public IReadOnlyList<TestSettingItem> GetSettings() =>
-    [
-        new()
+    /// <summary>Scene clear colour: dark grey at 64/256 per channel, as in MonogameTestbed.</summary>
+    static readonly Color DefaultBackground = new(64f / 256f, 64f / 256f, 64f / 256f);
+
+    static void SyncViewport(Scene scene, GraphicsDevice device)
+    {
+        if (scene is not null && device is not null && !scene.Viewport.Equals(device.Viewport))
+            scene.Viewport = device.Viewport;
+    }
+
+    static void SyncViewport(Scene3D scene, GraphicsDevice device)
+    {
+        if (scene is not null && device is not null && !scene.Viewport.Equals(device.Viewport))
+            scene.Viewport = device.Viewport;
+    }
+
+    /// <summary>Backface culling on the top-level cell shells (View menu, K).</summary>
+    public bool BackfaceCulling
+    {
+        get => BackfaceCullingEnabled;
+        set => SetBackfaceCulling(value);
+    }
+
+    /// <summary>Assembly bounding-box overlay on every structure (View menu, B).</summary>
+    public bool ShowAssemblyBoundingBoxes
+    {
+        get => WrapViews.Any(v => v.ShowAssemblyBoundingBoxes);
+        set
         {
-            Label = "Backface culling",
-            IsChecked = () => BackfaceCullingEnabled,
-            Apply = () => SetBackfaceCulling(!BackfaceCullingEnabled)
+            foreach (var wrapView in WrapViews)
+                wrapView.ShowAssemblyBoundingBoxes = value;
+            _hudDirty = true;
         }
-    ];
+    }
+
+    /// <summary>Reflect volume Z in the 3D view (View menu, I); export stays in volume coordinates.</summary>
+    public bool InvertZ
+    {
+        get => Program.options?.InvertZ == true;
+        set
+        {
+            if (Program.options is null || Program.options.InvertZ == value)
+                return;
+            Program.options.InvertZ = value;
+            if (scene3D != null)
+                scene3D.World = ViewZAxisWorld;
+            if (_window != null)
+                FrameCameraOnRenderedMesh(_window);
+            _hudDirty = true;
+        }
+    }
+
+    /// <summary>Aim the camera at the meshes (View menu, F).</summary>
+    public void FrameCamera()
+    {
+        if (_window != null)
+            FrameCameraOnRenderedMesh(_window);
+    }
+
+    /// <summary>Structures whose meshing has finished, of all queued.</summary>
+    public (int Done, int Total) StructureProgress => (Volatile.Read(ref _structuresDone), WrapViews.Count);
+
+    int _structuresDone;
+
+    /// <summary>Failed slices across every structure so far.</summary>
+    public int FailedSliceCount => CountFailedSlices().Total;
+
+    /// <summary>Folder File, Save Mesh writes to.</summary>
+    public static string SaveFolder => MeshExporter.DefaultOutputPath;
 
     bool BackfaceCullingEnabled =>
         WrapViews.Any(wrapView => wrapView.IsTopLevelStructure && wrapView.CullMode != CullMode.None);
@@ -1356,7 +1416,7 @@ class BajajMultiAssignmentTest : IGraphicsTest, ITestLegend, ITestHotkeyHelp, IV
 
     Scene scene;
     Scene3D scene3D;
-    MonoTestbed _window;
+    IMeshDrawHost _window;
     readonly TestInputContext Input = new();
     /// <summary>
     /// World transform that reflects volume Z through the XY plane when <see cref="Program.CommandLineOptions.InvertZ"/> is set.
@@ -1388,8 +1448,6 @@ class BajajMultiAssignmentTest : IGraphicsTest, ITestLegend, ITestHotkeyHelp, IV
     //Polygon A;
     //Polygon B;
 
-    readonly PointSetViewCollection Points_A = new(Color.Blue, Color.BlueViolet, Color.PowderBlue);
-    readonly PointSetViewCollection Points_B = new(Color.Red, Color.Pink, Color.Plum);
     readonly Camera3DManipulator Camera3DManipulator = new();
     readonly List<BajajMultiOTVAssignmentView> _wrapViews = [];
 
@@ -2064,10 +2122,10 @@ class BajajMultiAssignmentTest : IGraphicsTest, ITestLegend, ITestHotkeyHelp, IV
         return text.ToString();
     }
 
-    public async Task Init(MonoTestbed window)
+    public async Task Init(IMeshDrawHost window)
     {
         _window = window;
-        this.scene = new Scene(window.GraphicsDevice.Viewport, window.Camera);
+        this.scene = new Scene(window.GraphicsDevice.Viewport, window.Scene.Camera);
 
         this.scene3D = new Scene3D(window.GraphicsDevice.Viewport, new Camera3D())
         {
@@ -2137,7 +2195,6 @@ class BajajMultiAssignmentTest : IGraphicsTest, ITestLegend, ITestHotkeyHelp, IV
         }
         */
 
-        if (window.Scene.RestoreCamera(TestMode.BAJAJMULTITEST) == false)
         {
             // 2D overlays use the same centered XY space as SliceGraph mesh geometry.
             window.Scene.Camera.LookAt = Vector2.Zero;
@@ -2191,11 +2248,6 @@ class BajajMultiAssignmentTest : IGraphicsTest, ITestLegend, ITestHotkeyHelp, IV
 
         Console.WriteLine($"All rendering complete");
         Console.WriteLine(MeshPhaseTimings.Report());
-
-        if (Program.options.Quiet)
-        {
-            window.Exit();
-        }
     }
 
     /// <summary>
@@ -2216,15 +2268,21 @@ class BajajMultiAssignmentTest : IGraphicsTest, ITestLegend, ITestHotkeyHelp, IV
         }
     }
 
-    private static Task GenerateMeshThrottled(BajajMultiOTVAssignmentView wrapView, SemaphoreSlim throttle) =>
-        wrapView.GenerateMesh(throttle);
-
-    public void Update()
+    private async Task GenerateMeshThrottled(BajajMultiOTVAssignmentView wrapView, SemaphoreSlim throttle)
     {
-        PlayerIndex? InputSource = GamePadStateTracker.GetFirstConnectedController() ?? PlayerIndex.One;
-        GamePadState gamePadState = GamePad.GetState(InputSource.Value);
-        KeyboardState keyboardState = Keyboard.GetState();
-        MouseState mouseState = Mouse.GetState();
+        try
+        {
+            await wrapView.GenerateMesh(throttle);
+        }
+        finally
+        {
+            Interlocked.Increment(ref _structuresDone);
+        }
+    }
+
+    /// <summary>One frame of input, polled by the host (<see cref="HamrSceneHost"/>).</summary>
+    public void Update(KeyboardState keyboardState, MouseState mouseState, GamePadState gamePadState)
+    {
 
         Input.Gamepad.Update(gamePadState);
         Input.Keyboard.Update(keyboardState);
@@ -2254,12 +2312,12 @@ class BajajMultiAssignmentTest : IGraphicsTest, ITestLegend, ITestHotkeyHelp, IV
         Hotkeys.Process(Input);
     }
 
-    public void Draw(MonoTestbed window)
+    public void Draw(IMeshDrawHost window)
     {
-        MonoTestbed.SyncViewport(scene, window.GraphicsDevice);
-        MonoTestbed.SyncViewport(scene3D, window.GraphicsDevice);
+        SyncViewport(scene, window.GraphicsDevice);
+        SyncViewport(scene3D, window.GraphicsDevice);
         scene3D.World = ViewZAxisWorld;
-        window.GraphicsDevice.Clear(ClearOptions.DepthBuffer | ClearOptions.Stencil | ClearOptions.Target, MonoTestbed.DefaultBackground, 1.0f, 0);
+        window.GraphicsDevice.Clear(ClearOptions.DepthBuffer | ClearOptions.Stencil | ClearOptions.Target, DefaultBackground, 1.0f, 0);
 
         if (Draw3D)
         {
@@ -2315,7 +2373,7 @@ class BajajMultiAssignmentTest : IGraphicsTest, ITestLegend, ITestHotkeyHelp, IV
     bool _hudShowBoxes;
     bool _hudDirty = true;
 
-    private void Draw3DDebugHud(MonoTestbed window)
+    private void Draw3DDebugHud(IMeshDrawHost window)
     {
         var cam = scene3D.Camera;
         bool invertZ = Program.options?.InvertZ == true;
@@ -2506,12 +2564,12 @@ class BajajMultiAssignmentTest : IGraphicsTest, ITestLegend, ITestHotkeyHelp, IV
     /// <summary>
     /// Aim the 3D camera at the centroid of the scene bounds and back it off far enough to frame them.
     /// </summary>
-    void FrameCameraOnRenderedMesh(MonoTestbed window)
+    void FrameCameraOnRenderedMesh(IMeshDrawHost window)
     {
         if (!TryGetSceneBounds(out Vector3 min, out Vector3 max))
             return;
 
-        MonoTestbed.SyncViewport(scene3D, window.GraphicsDevice);
+        SyncViewport(scene3D, window.GraphicsDevice);
 
         Vector3 worldMin = Vector3.Transform(min, ViewZAxisWorld);
         Vector3 worldMax = Vector3.Transform(max, ViewZAxisWorld);
@@ -2568,14 +2626,12 @@ class BajajMultiAssignmentTest : IGraphicsTest, ITestLegend, ITestHotkeyHelp, IV
         scene3D.Camera.LookAt = center;
     }
 
-    public void UnloadContent(MonoTestbed window)
+    public void UnloadContent()
     {
         foreach (var wrapView in WrapViews)
         {
             wrapView?.OnUnloadContent();
         }
-
-        window.Scene?.SaveCamera(TestMode.BAJAJMULTITEST);
     }
 
     public bool TrySaveMesh()

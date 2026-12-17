@@ -236,7 +236,7 @@ namespace MonogameTestbed
             PolyRingViews = [.. polyRingViews];
         }
 
-        public void Draw(MonoTestbed window, Scene scene)
+        public void Draw(IMeshDrawHost window, Scene scene)
         {
             if (PolyRingViews != null)
             {

@@ -1,0 +1,220 @@
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
+using MonogameTestbed;
+using RoundCurve;
+using RoundLineCode;
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using Viking.Rendering;
+using VikingXNA;
+using VikingXNAGraphics;
+
+namespace Hamr
+{
+    /// <summary>
+    /// The 3D view: a MonoGame (WindowsDX) device in a WPF HwndHost that draws the current
+    /// <see cref="BajajMultiAssignmentTest"/> every frame and feeds it XNA input states.
+    ///
+    /// The view was written for a MonoGame Game loop that polls <c>Keyboard.GetState</c> and <c>Mouse.GetState</c>.
+    /// Without a Game window those report nothing, so this host builds the same states from Win32: keys from
+    /// GetAsyncKeyState (XNA <see cref="Keys"/> values are Windows virtual-key codes), the cursor relative to this
+    /// control, and the wheel from WM_MOUSEWHEEL.
+    /// </summary>
+    internal sealed partial class HamrSceneHost : MonoGameHwndHost, IMeshDrawHost
+    {
+        const int WmMouseWheel = 0x020A;
+        const int VkLButton = 0x01;
+        const int VkRButton = 0x02;
+        const int VkMButton = 0x04;
+        const int VkXButton1 = 0x05;
+        const int VkXButton2 = 0x06;
+        const int VkCapital = 0x14;
+        const int VkNumLock = 0x90;
+
+        static readonly Keys[] AllKeys = Enum.GetValues<Keys>();
+
+        BajajMultiAssignmentTest _view;
+        bool _resourcesReady;
+        int _wheel;
+        readonly bool[] _buttonHeldFromInside = new bool[5];
+        readonly List<Keys> _keysDown = [];
+
+        public HamrSceneHost()
+        {
+            Drawing += OnDrawing;
+        }
+
+        /// <summary>The view drawn in this control; null shows an empty scene.</summary>
+        public BajajMultiAssignmentTest View
+        {
+            get => _view;
+            set
+            {
+                _view = value;
+                RequestRender();
+            }
+        }
+
+        /// <summary>Raised after each drawn frame, on the UI thread, so the window can refresh its status bar.</summary>
+        public event EventHandler FrameDrawn;
+
+        #region IMeshDrawHost
+
+        public GraphicsDevice GraphicsDevice => Device;
+
+        Scene IMeshDrawHost.Scene => Scene;
+
+        public BasicEffect basicEffect { get; private set; }
+
+        public RoundLineManager lineManager { get; } = new();
+
+        public CurveManager curveManager { get; } = new();
+
+        public SpriteBatch spriteBatch { get; private set; }
+
+        public SpriteFont fontArial { get; private set; }
+
+        public Texture2D WhitePixel { get; private set; }
+
+        public int MenuBarHeight => 0;
+
+        public bool IsActive => System.Windows.Application.Current?.MainWindow?.IsActive == true;
+
+        #endregion
+
+        void EnsureResources(GraphicsDevice device)
+        {
+            if (_resourcesReady)
+                return;
+
+            spriteBatch = new SpriteBatch(device);
+            WhitePixel = new Texture2D(device, 1, 1);
+            WhitePixel.SetData([Color.White]);
+            fontArial = Content.Load<SpriteFont>("Arial");
+            DeviceFontStore.GetOrCreateForDevice(device, Content);
+            lineManager.Init(device, Content);
+            curveManager.Init(device, Content);
+            basicEffect = new BasicEffect(device) { AmbientLightColor = new Vector3(1f, 1f, 1f) };
+            device.RasterizerState = new RasterizerState { CullMode = CullMode.None };
+            _resourcesReady = true;
+        }
+
+        void OnDrawing(object sender, DrawingEventArgs e)
+        {
+            EnsureResources(e.Device);
+
+            BajajMultiAssignmentTest view = _view;
+            if (view is not null && view.Initialized)
+            {
+                view.Update(PollKeyboard(), PollMouse(), GamePad.GetState(PlayerIndex.One));
+                view.Draw(this);
+            }
+
+            //Meshes arrive from worker threads and the camera follows held keys, so keep drawing.  The host caps
+            //presents at about 60 per second.
+            RequestRender();
+            FrameDrawn?.Invoke(this, EventArgs.Empty);
+        }
+
+        /// <summary>Keys held while the view itself has focus, so typing in the side panel does not fire hotkeys.</summary>
+        KeyboardState PollKeyboard()
+        {
+            if (!IsActive || Handle == IntPtr.Zero || GetFocus() != Handle)
+                return default;
+
+            _keysDown.Clear();
+            foreach (Keys key in AllKeys)
+            {
+                if (key != Keys.None && (GetAsyncKeyState((int)key) & 0x8000) != 0)
+                    _keysDown.Add(key);
+            }
+
+            bool capsLock = (GetKeyState(VkCapital) & 1) != 0;
+            bool numLock = (GetKeyState(VkNumLock) & 1) != 0;
+            return new KeyboardState([.. _keysDown], capsLock, numLock);
+        }
+
+        /// <summary>
+        /// Cursor in this control's pixels.  A button counts as pressed only when it went down over the view and the
+        /// app is active, so clicks on menus or other windows do not drag the camera; a drag that leaves the view
+        /// keeps going until the button is released.
+        /// </summary>
+        MouseState PollMouse()
+        {
+            GetCursorPos(out NativePoint screen);
+            NativePoint client = screen;
+            IntPtr hwnd = Handle;
+            if (hwnd != IntPtr.Zero)
+                ScreenToClient(hwnd, ref client);
+
+            GetClientRect(hwnd, out NativeRect rect);
+            bool inside = client.X >= rect.Left && client.X < rect.Right && client.Y >= rect.Top && client.Y < rect.Bottom;
+            bool active = IsActive;
+
+            ButtonState Button(int index, int vk)
+            {
+                bool down = active && (GetAsyncKeyState(vk) & 0x8000) != 0;
+                if (!down)
+                    _buttonHeldFromInside[index] = false;
+                else if (inside)
+                    _buttonHeldFromInside[index] = true;
+                return down && _buttonHeldFromInside[index] ? ButtonState.Pressed : ButtonState.Released;
+            }
+
+            return new MouseState(client.X, client.Y, _wheel,
+                Button(0, VkLButton), Button(1, VkMButton), Button(2, VkRButton), Button(3, VkXButton1), Button(4, VkXButton2));
+        }
+
+        protected override IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+        {
+            if (msg == WmMouseWheel)
+                _wheel += (short)((wParam.ToInt64() >> 16) & 0xFFFF);
+            else if (msg == 0x0201 || msg == 0x0204 || msg == 0x0207)
+                SetFocus(hwnd); //A click gives the view the wheel; a static control does not take focus by itself.
+
+            return base.WndProc(hwnd, msg, wParam, lParam, ref handled);
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct NativePoint
+        {
+            public int X;
+            public int Y;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct NativeRect
+        {
+            public int Left;
+            public int Top;
+            public int Right;
+            public int Bottom;
+        }
+
+        [LibraryImport("user32.dll")]
+        private static partial short GetAsyncKeyState(int vKey);
+
+        [LibraryImport("user32.dll")]
+        private static partial short GetKeyState(int vKey);
+
+        [LibraryImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool GetCursorPos(out NativePoint point);
+
+        [LibraryImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool ScreenToClient(IntPtr hwnd, ref NativePoint point);
+
+        [LibraryImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool GetClientRect(IntPtr hwnd, out NativeRect rect);
+
+        [LibraryImport("user32.dll")]
+        private static partial IntPtr SetFocus(IntPtr hwnd);
+
+        [LibraryImport("user32.dll")]
+        private static partial IntPtr GetFocus();
+    }
+}

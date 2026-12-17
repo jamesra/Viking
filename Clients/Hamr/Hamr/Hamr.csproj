@@ -1,0 +1,61 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Hamr (Viking Mesh): meshes Viking structures and exports COLLADA.  A WPF window over the Hamr.Core backend,
+       drawing with MonoGame (WindowsDX) through Viking.Scene's MonoGameHwndHost, as Jotunn does. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>Hamr</RootNamespace>
+    <AssemblyName>Hamr</AssemblyName>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <StartupObject>Hamr.Program</StartupObject>
+    <EnableDefaultApplicationDefinition>false</EnableDefaultApplicationDefinition>
+    <ApplicationIcon>..\..\MonogameTestbed\Icon.ico</ApplicationIcon>
+    <!-- Same GC choice as the MonogameTestbed BajajMultiTest it replaces: whole-cell meshing allocates per slice at a
+         high rate, and the parallel Server GC halved wall clock on RC1 410 and RPC1 2628. -->
+    <ServerGarbageCollection>true</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="HamrTests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MonoGame.Framework.WindowsDX" Version="3.8.5-preview.3" />
+    <PackageReference Include="CommandLineParser" Version="2.9.1" />
+    <PackageReference Include="Microsoft.SqlServer.Types" Version="160.1000.6" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Hamr.Core\Hamr.Core.csproj" />
+    <ProjectReference Include="..\..\Viking.Scene\Viking.Scene.csproj" />
+    <ProjectReference Include="..\..\Monographics\Monographics.csproj" />
+    <ProjectReference Include="..\..\Common\Common.csproj" />
+    <ProjectReference Include="..\..\MonogameMathNetExtensions.cs\MonogameMathNetExtensions.csproj" />
+    <ProjectReference Include="..\..\..\AnnotationVizLib\AnnotationVizLib.csproj" />
+    <ProjectReference Include="..\..\..\ColladaIO\ColladaIO.csproj" />
+    <ProjectReference Include="..\..\..\Geometry\Geometry.csproj" />
+    <ProjectReference Include="..\..\..\MorphologyMesh\MorphologyMesh.csproj" />
+    <ProjectReference Include="..\..\..\SqlServerTypesLoader\SqlServerTypesLoader.csproj" />
+    <ProjectReference Include="..\..\..\Triangle.NET\Triangle\Triangle.csproj" />
+    <ProjectReference Include="..\..\..\TriangleNetGeometryExtensions\TriangleNetGeometryExtensions.csproj" />
+  </ItemGroup>
+
+  <!-- Input, camera and 2D drawing helpers shared with MonogameTestbed's BajajTest, which stays in the testbed. -->
+  <ItemGroup>
+    <Compile Include="..\..\MonogameTestbed\Shared\**\*.cs" LinkBase="Shared" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\MonogameTestbed\SqlServerTypes\x64\*.dll" LinkBase="SqlServerTypes\x64" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

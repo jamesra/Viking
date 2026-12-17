@@ -1,7 +1,7 @@
 using System;
 using System.Diagnostics;
 
-namespace MonogameTestbed
+namespace Hamr.Core
 {
     /// <summary>
     /// Raised in place of process termination when a <see cref="Debug.Assert(bool)"/> fails.

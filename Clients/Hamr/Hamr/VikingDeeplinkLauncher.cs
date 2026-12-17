@@ -2,7 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Globalization;
 
-namespace MonogameTestbed
+namespace Hamr
 {
     /// <summary>
     /// Builds and launches <c>viking://open?volume=…&amp;location=…</c> URLs so the OS protocol
@@ -11,7 +11,7 @@ namespace MonogameTestbed
     static class VikingDeeplinkLauncher
     {
         /// <summary>
-        /// Maps a testbed OData endpoint (e.g. <c>…/RC1/OData</c>) to the volume directory URL Viking expects.
+        /// Maps an OData endpoint (e.g. <c>…/RC1/OData</c>) to the volume directory URL Viking expects.
         /// Viking appends <c>volume.vikingxml</c> when the path has no file name.
         /// </summary>
         public static bool TryGetVolumeUrlFromODataEndpoint(Uri endpointUri, out string volumeUrl)

@@ -1,9 +1,9 @@
 using Hamr.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using MonogameTestbed;
+using Hamr;
 using MorphologyMesh;
 
-namespace MonogameTestbedTests
+namespace HamrTests
 {
     /// <summary>
     /// Guards the visibility rule behind the slice-assembly bounding box overlay in BajajMultiTest.

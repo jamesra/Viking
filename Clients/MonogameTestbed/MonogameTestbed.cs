@@ -40,14 +40,13 @@ namespace MonogameTestbed
         DELAUNAY2D,
         DELAUNAY3D,
         BAJAJTEST,
-        BAJAJMULTITEST,
         CONSTRAINEDDELAUNAY2D
     };
 
     /// <summary>
     /// This is the main type for your game.
     /// </summary>
-    public partial class MonoTestbed : Game, IRenderInfo
+    public partial class MonoTestbed : Game, IRenderInfo, IMeshDrawHost
     {
         readonly GraphicsDeviceManager graphics;
         public SpriteBatch spriteBatch;
@@ -76,7 +75,6 @@ namespace MonogameTestbed
         readonly Delaunay2DTest delaunay2DTest = new();
         readonly Delaunay3DTest delaunay3DTest = new();
         readonly BajajAssignmentTest bajajTest = new();
-        readonly BajajMultiAssignmentTest bajajMultiTest = new();
         readonly VikingDelaunay2DTest constrainedDelaunay2DTest = new();
         readonly PolygonIntersectionTest polygonIntersectionTest = new();
         readonly LabeledRectangleTests labeledRectangleTests = new();
@@ -102,7 +100,7 @@ namespace MonogameTestbed
         /// </summary>
         bool HostOwnsScreenshots =>
             Program.options?.Screenshots == true
-            && Mode is not TestMode.BAJAJTEST and not TestMode.BAJAJMULTITEST;
+            && Mode is not TestMode.BAJAJTEST;
 
         int _hostScreenshotWarmupFrames;
         bool _hostScreenshotDone;
@@ -164,6 +162,15 @@ namespace MonogameTestbed
         SpriteBatch ILabelRenderInfo.spriteBatch => this.spriteBatch;
 
         SpriteFont ILabelRenderInfo.font => this.fontArial;
+
+        VikingXNA.Scene IMeshDrawHost.Scene => Scene;
+        BasicEffect IMeshDrawHost.basicEffect => basicEffect;
+        RoundLineManager IMeshDrawHost.lineManager => lineManager;
+        CurveManager IMeshDrawHost.curveManager => curveManager;
+        SpriteBatch IMeshDrawHost.spriteBatch => spriteBatch;
+        SpriteFont IMeshDrawHost.fontArial => fontArial;
+        int IMeshDrawHost.MenuBarHeight => MenuBarHeight;
+        Texture2D IMeshDrawHost.WhitePixel => WhitePixel;
 
         private const int desired_screen_width = 1600;
         private const int desired_screen_height = 1200;
@@ -256,7 +263,7 @@ namespace MonogameTestbed
         }
 
         /// <summary>
-        /// Window caption is the testbed name plus the active <see cref="TestMode"/> (BAJAJTEST, BAJAJMULTITEST, …),
+        /// Window caption is the testbed name plus the active <see cref="TestMode"/> (BAJAJTEST, …),
         /// not the IGraphicsTest class name. Called from Initialize and each Update so keyboard mode switches stay in sync.
         /// </summary>
         static string WindowTitleForMode(TestMode mode, string status = null)
@@ -318,7 +325,6 @@ namespace MonogameTestbed
             listTests.Add(TestMode.DELAUNAY2D, delaunay2DTest);
             listTests.Add(TestMode.DELAUNAY3D, delaunay3DTest);
             listTests.Add(TestMode.BAJAJTEST, bajajTest);
-            listTests.Add(TestMode.BAJAJMULTITEST, bajajMultiTest);
             listTests.Add(TestMode.CONSTRAINEDDELAUNAY2D, constrainedDelaunay2DTest);
             listTests.Add(TestMode.POLYGONINTERSECTION, polygonIntersectionTest);
 
@@ -443,8 +449,6 @@ namespace MonogameTestbed
                 requested = TestMode.DELAUNAY2D;
             if (keyboardState.IsKeyDown(Keys.NumPad6) || keyboardState.IsKeyDown(Keys.D6))
                 requested = TestMode.CURVE_SIMPLIFICATION;
-            if (keyboardState.IsKeyDown(Keys.NumPad7) || keyboardState.IsKeyDown(Keys.D7))
-                requested = TestMode.BAJAJMULTITEST;
             if (keyboardState.IsKeyDown(Keys.NumPad8) || keyboardState.IsKeyDown(Keys.D8))
                 requested = TestMode.CONSTRAINEDDELAUNAY2D;
             if (keyboardState.IsKeyDown(Keys.NumPad9) || keyboardState.IsKeyDown(Keys.D9))

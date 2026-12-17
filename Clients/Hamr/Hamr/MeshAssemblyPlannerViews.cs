@@ -13,7 +13,7 @@ using System.Threading.Tasks;
 using VikingXNAGraphics;
 using Vector3 = Microsoft.Xna.Framework.Vector3;
 
-namespace MonogameTestbed
+namespace Hamr
 {
     /// <summary>
     /// Base of the views that draw a <see cref="MeshAssemblyPlanner"/> while it assembles.  The planner itself lives

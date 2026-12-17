@@ -9,7 +9,7 @@ using System.Threading;
 using VikingXNAGraphics;
 using Vector3 = Microsoft.Xna.Framework.Vector3;
 
-namespace MonogameTestbed
+namespace Hamr
 {
     /// <summary>
     /// GPU side of a <see cref="CompositeMeshModel"/>: the assembly (merge, normals, winding) happens in the base

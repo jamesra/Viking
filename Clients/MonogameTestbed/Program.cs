@@ -410,7 +410,7 @@ namespace MonogameTestbed
                     Console.WriteLine(helpText);
 
 
-                InitializeMathnet();
+                MeshRuntime.InitializeNumerics();
 
                 using MonoTestbed game = new();
                 game.Run();
@@ -441,19 +441,6 @@ namespace MonogameTestbed
             System.Diagnostics.Debugger.Break();
 #endif
             Environment.Exit(1);
-        }
-
-        /// <summary>
-        /// Initialize the Mathnet Numerics lib
-        /// </summary>
-        private static void InitializeMathnet()
-        {
-            int numMathProcs = Environment.ProcessorCount - 1;
-            if (numMathProcs < 1)
-                numMathProcs = 1;
-
-            MathNet.Numerics.Control.MaxDegreeOfParallelism = numMathProcs;
-            Geometry.Global.TryUseNativeMKL();
         }
 
         /// <summary>
