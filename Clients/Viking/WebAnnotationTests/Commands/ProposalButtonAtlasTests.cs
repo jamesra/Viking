@@ -85,9 +85,11 @@ namespace WebAnnotationTests.Commands
         [TestMethod]
         public void PaintbrushIsAWhiteBrushInABlueTriangle_AndNeverShowsTheQuestionMark()
         {
-            AssertColor(ProposalButtonAtlas.PaintColor, At(ProposalButtonKind.Paint, ProposalButtonPhase.Idle, false, 0.45, -0.5), "blue fill");
-            AssertColor(Color.White, At(ProposalButtonKind.Paint, ProposalButtonPhase.Idle, false, 0.05, 0.16), "handle");
-            AssertColor(Color.White, At(ProposalButtonKind.Paint, ProposalButtonPhase.Idle, false, -0.22, -0.28), "bristles");
+            AssertColor(ProposalButtonAtlas.PaintColor, At(ProposalButtonKind.Paint, ProposalButtonPhase.Idle, false, -0.45, -0.1), "blue fill");
+            AssertColor(Color.White, At(ProposalButtonKind.Paint, ProposalButtonPhase.Idle, false, -0.02, 0.21), "handle");
+            AssertColor(Color.White, At(ProposalButtonKind.Paint, ProposalButtonPhase.Idle, false, 0.22, -0.61), "paint at the bristles' edge");
+            AssertColor(ProposalButtonAtlas.PaintColor, At(ProposalButtonKind.Paint, ProposalButtonPhase.Idle, false, 0.13, -0.30), "see-through bristles near the band");
+            AssertColor(Color.White, At(ProposalButtonKind.Paint, ProposalButtonPhase.Idle, false, -0.48, -0.5), "paint drop");
             AssertColor(Color.Black, At(ProposalButtonKind.Paint, ProposalButtonPhase.Idle, false, 0, -0.9), "outline along the base");
             Assert.AreEqual(0, At(ProposalButtonKind.Paint, ProposalButtonPhase.Idle, false, -0.6, 0.6).A, "clear outside the upper left side");
             Assert.AreEqual(255, At(ProposalButtonKind.Paint, ProposalButtonPhase.Idle, false, -0.85, -0.8).A, "a base corner");
