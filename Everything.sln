@@ -258,6 +258,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Viking.SectionCorrectionCli
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Viking.SectionCorrectionClient", "Clients\Viking.SectionCorrectionClient\Viking.SectionCorrectionClient.csproj", "{451A3B12-4DB8-4837-99D8-EB603AE1FEF4}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Hamr", "Hamr", "{66078494-DB70-C296-3A94-7137505DDC8C}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hamr.Core", "Clients\Hamr\Hamr.Core\Hamr.Core.csproj", "{62956E56-9E6D-4A7A-BBD8-B37FDB6F0EB7}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -2768,6 +2772,30 @@ Global
 		{451A3B12-4DB8-4837-99D8-EB603AE1FEF4}.ReleaseWithSymbols|x64.Build.0 = Debug|Any CPU
 		{451A3B12-4DB8-4837-99D8-EB603AE1FEF4}.ReleaseWithSymbols|x86.ActiveCfg = Debug|Any CPU
 		{451A3B12-4DB8-4837-99D8-EB603AE1FEF4}.ReleaseWithSymbols|x86.Build.0 = Debug|Any CPU
+		{62956E56-9E6D-4A7A-BBD8-B37FDB6F0EB7}.Debug|Any CPU.ActiveCfg = Debug|x64
+		{62956E56-9E6D-4A7A-BBD8-B37FDB6F0EB7}.Debug|Any CPU.Build.0 = Debug|x64
+		{62956E56-9E6D-4A7A-BBD8-B37FDB6F0EB7}.Debug|Mixed Platforms.ActiveCfg = Debug|x64
+		{62956E56-9E6D-4A7A-BBD8-B37FDB6F0EB7}.Debug|Mixed Platforms.Build.0 = Debug|x64
+		{62956E56-9E6D-4A7A-BBD8-B37FDB6F0EB7}.Debug|x64.ActiveCfg = Debug|x64
+		{62956E56-9E6D-4A7A-BBD8-B37FDB6F0EB7}.Debug|x64.Build.0 = Debug|x64
+		{62956E56-9E6D-4A7A-BBD8-B37FDB6F0EB7}.Debug|x86.ActiveCfg = Debug|x64
+		{62956E56-9E6D-4A7A-BBD8-B37FDB6F0EB7}.Debug|x86.Build.0 = Debug|x64
+		{62956E56-9E6D-4A7A-BBD8-B37FDB6F0EB7}.Release|Any CPU.ActiveCfg = Release|x64
+		{62956E56-9E6D-4A7A-BBD8-B37FDB6F0EB7}.Release|Any CPU.Build.0 = Release|x64
+		{62956E56-9E6D-4A7A-BBD8-B37FDB6F0EB7}.Release|Mixed Platforms.ActiveCfg = Release|x64
+		{62956E56-9E6D-4A7A-BBD8-B37FDB6F0EB7}.Release|Mixed Platforms.Build.0 = Release|x64
+		{62956E56-9E6D-4A7A-BBD8-B37FDB6F0EB7}.Release|x64.ActiveCfg = Release|x64
+		{62956E56-9E6D-4A7A-BBD8-B37FDB6F0EB7}.Release|x64.Build.0 = Release|x64
+		{62956E56-9E6D-4A7A-BBD8-B37FDB6F0EB7}.Release|x86.ActiveCfg = Release|x64
+		{62956E56-9E6D-4A7A-BBD8-B37FDB6F0EB7}.Release|x86.Build.0 = Release|x64
+		{62956E56-9E6D-4A7A-BBD8-B37FDB6F0EB7}.ReleaseWithSymbols|Any CPU.ActiveCfg = Debug|x64
+		{62956E56-9E6D-4A7A-BBD8-B37FDB6F0EB7}.ReleaseWithSymbols|Any CPU.Build.0 = Debug|x64
+		{62956E56-9E6D-4A7A-BBD8-B37FDB6F0EB7}.ReleaseWithSymbols|Mixed Platforms.ActiveCfg = Debug|x64
+		{62956E56-9E6D-4A7A-BBD8-B37FDB6F0EB7}.ReleaseWithSymbols|Mixed Platforms.Build.0 = Debug|x64
+		{62956E56-9E6D-4A7A-BBD8-B37FDB6F0EB7}.ReleaseWithSymbols|x64.ActiveCfg = Debug|x64
+		{62956E56-9E6D-4A7A-BBD8-B37FDB6F0EB7}.ReleaseWithSymbols|x64.Build.0 = Debug|x64
+		{62956E56-9E6D-4A7A-BBD8-B37FDB6F0EB7}.ReleaseWithSymbols|x86.ActiveCfg = Debug|x64
+		{62956E56-9E6D-4A7A-BBD8-B37FDB6F0EB7}.ReleaseWithSymbols|x86.Build.0 = Debug|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -2848,6 +2876,7 @@ Global
 		{98971FB6-0E94-4314-BDCF-1A68B5346262} = {155AD3E4-3129-491A-8416-F94DAE798A3D}
 		{C9FEC2EF-1A09-4996-ACF1-A6DD9F194EE4} = {155AD3E4-3129-491A-8416-F94DAE798A3D}
 		{451A3B12-4DB8-4837-99D8-EB603AE1FEF4} = {155AD3E4-3129-491A-8416-F94DAE798A3D}
+		{62956E56-9E6D-4A7A-BBD8-B37FDB6F0EB7} = {66078494-DB70-C296-3A94-7137505DDC8C}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {F9607612-2CF2-4BF6-BA54-42F646BAA65D}

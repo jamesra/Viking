@@ -1,3 +1,4 @@
+using Hamr.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using MonogameTestbed;
 using MorphologyMesh;

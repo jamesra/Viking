@@ -46,8 +46,7 @@ namespace MonogameTestbed
         /// <summary>
         /// Factory roots use StructureID 0; real parentless cells and cells whose only parent is that root are top-level.
         /// </summary>
-        internal static bool IsTopLevelMorphologyGraph(MorphologyGraph graph) =>
-            graph?.Parent is null || graph.Parent.StructureID == 0;
+        internal static bool IsTopLevelMorphologyGraph(MorphologyGraph graph) => MeshBatch.IsTopLevel(graph);
 
         /// <summary>
         /// Top-level meshes draw at half opacity so children inside the shell remain visible.
@@ -393,11 +392,11 @@ namespace MonogameTestbed
         {
         }
 
-        private void OnSliceCompleted(Slice slice, BajajGeneratorMesh mesh, bool Success) => this.AddMesh(slice, mesh, Success);
-
-        private void AddMesh(Slice slice, BajajGeneratorMesh mesh, bool Success) =>
-            meshAssemblyPlan?.OnMeshCompleted(slice, mesh, Success);
-          
+        /// <summary>
+        /// GPU model of the root composite: the planner's leaves are built by this view's
+        /// <see cref="MeshAssemblyPlanner.ModelFactory"/>, so they are <see cref="SliceGraphMeshModel"/>s.
+        /// </summary>
+        internal SliceGraphMeshModel RootDisplayModel => meshAssemblyPlan?.Root?.MeshModel as SliceGraphMeshModel;
 
         /// <summary>
         /// Called before GenerateMesh to reset the class views.
@@ -464,91 +463,54 @@ namespace MonogameTestbed
             if (MeshViews.Count > 0)
                 ResetMesh();
 
-            Trace.WriteLine("Begin Slice graph construction");
-                //Two-step creation: the plan and the in-progress overlay exist before any topology does, and the
-                //topology initializer feeds contours into the overlay as each slice finishes.  A large cell used to
-                //show nothing until every topology was done and then every contour at once.
-                SliceGraph sliceGraph = await SliceGraph.CreateWithoutTopology(Graph, Program.options?.ContourSimplify ?? ContourSimplifyOptions.Default, SliceOrigin);
-
-                if (!IsCurrent())
-                    return;
-
-            if (!sliceGraph.Nodes.Any())
-            {
-                    Trace.WriteLine($"No nodes in Slice graph {sliceGraph}");
-                return;
-            }
-
-                var plan = MeshAssemblyPlanner.Create(sliceGraph);
-                if (!IsCurrent())
-                    return;
-
-                plan.MeshColor = ColorForGraph(Graph);
-                if (FailedSliceLog is not null)
-                    plan.FailedSliceRecorded += FailedSliceLog.Record;
-                meshAssemblyPlan = plan;
-                _sliceGraph = sliceGraph;
-                meshIncompleteView?.CancelRebuild();
-                //Quiet/headless runs never draw the in-progress overlay; skip its rebuild traffic.
-                bool buildIncompleteOverlay = Program.options?.Quiet != true;
-                MeshAssemblyPlannerIncompleteView incompleteView = buildIncompleteOverlay
-                    ? new(plan, sliceGraph, deferLeafContours: true)
-                    : null;
-                meshIncompleteView = incompleteView;
-                if (incompleteView is not null)
-                {
-                    ApplySliceStatusFiltersToIncompleteView();
-                    plan.UntiledLinkedOverlay += incompleteView.ApplyUntiledLinkedOverlay;
-                }
-            meshCompletedView = new MeshAssemblyPlannerCompletedView(meshAssemblyPlan)
-            {
-                    Color = ColorForGraph(Graph)
-                };
-                //Overlays and completed models are created after the first Draw may already have cached
-                //placement as "applied". Force the next ApplySliceGraphPlacement to stamp ModelMatrix.
-                _lastAppliedPlacementOffset = new Vector3(float.NaN);
-
-                //The handler captures this generation's view rather than the field so a restart mid-topology
+                //The pipeline itself is Hamr.Core's; this view only supplies the overlays it draws while it runs.
+                //The handlers capture this generation's view rather than the field so a restart mid-topology
                 //cannot feed a replaced view's contours into the new one.
-                await sliceGraph.InitializeTopologyAsync((slice, topology) =>
+                MeshAssemblyPlannerIncompleteView incompleteView = null;
+                Color meshColor = ColorForGraph(Graph);
+                StructureMeshHooks hooks = new()
                 {
-                    if (!IsCurrent() || incompleteView is null)
-                        return;
-                    incompleteView.PublishLeafContour(slice.Key, topology);
-                }).ConfigureAwait(false);
-                Trace.WriteLine("End Slice graph construction");
-
-                if (!IsCurrent())
-                    return;
-
-                //Branch AABBs only draw once their leaves have meshed, so they need not delay the first faces.
-                Task branchOverlays = incompleteView is null
-                    ? Task.CompletedTask
-                    : Task.Run(() =>
+                    IsCurrent = IsCurrent,
+                    PlanCreated = (plan, sliceGraph) =>
                     {
-                        if (IsCurrent())
-                            incompleteView.CompleteBranchOverlays();
-                    });
+                        plan.ModelFactory = () => new SliceGraphMeshModel(meshColor);
+                        meshAssemblyPlan = plan;
+                        _sliceGraph = sliceGraph;
+                        meshIncompleteView?.CancelRebuild();
+                        //Quiet/headless runs never draw the in-progress overlay; skip its rebuild traffic.
+                        bool buildIncompleteOverlay = Program.options?.Quiet != true;
+                        incompleteView = buildIncompleteOverlay
+                            ? new(plan, sliceGraph, deferLeafContours: true)
+                            : null;
+                        meshIncompleteView = incompleteView;
+                        if (incompleteView is not null)
+                        {
+                            ApplySliceStatusFiltersToIncompleteView();
+                            plan.UntiledLinkedOverlay += incompleteView.ApplyUntiledLinkedOverlay;
+                        }
+                        meshCompletedView = new MeshAssemblyPlannerCompletedView(meshAssemblyPlan)
+                        {
+                            Color = meshColor
+                        };
+                        //Overlays and completed models are created after the first Draw may already have cached
+                        //placement as "applied". Force the next ApplySliceGraphPlacement to stamp ModelMatrix.
+                        _lastAppliedPlacementOffset = new Vector3(float.NaN);
+                    },
+                    TopologyReady = (slice, topology) => incompleteView?.PublishLeafContour(slice.Key, topology),
+                    //Branch AABBs only draw once their leaves have meshed, so they need not delay the first faces.
+                    AfterTopology = () => incompleteView is null
+                        ? Task.CompletedTask
+                        : Task.Run(() =>
+                        {
+                            if (IsCurrent())
+                                incompleteView.CompleteBranchOverlays();
+                        })
+                };
 
-                await BajajMeshGenerator.ConvertToMesh(sliceGraph, (slice, mesh, success) =>
-                {
-                    if (!IsCurrent())
-                        return;
-                    OnSliceCompleted(slice, mesh, success);
-                }, retainMeshes: false).ConfigureAwait(false);
+                MeshAssemblyPlanner finished = await StructureMesher.MeshAsync(
+                    Graph, SliceOrigin, Program.options?.ContourSimplify ?? ContourSimplifyOptions.Default, FailedSliceLog, hooks).ConfigureAwait(false);
 
-                await branchOverlays.ConfigureAwait(false);
-
-                if (!IsCurrent())
-                {
-                    plan.Abandon();
-                    return;
-                }
-
-                //Merges run on a dedicated consumer; wait until the root composite is final.
-                await plan.AssembledTask.ConfigureAwait(false);
-
-                if (!IsCurrent())
+                if (finished is null || !IsCurrent())
                     return;
 
                 ViewIndex.ClampOrClear(ref iShownRegion, RegionViews.Count);
@@ -576,8 +538,8 @@ namespace MonogameTestbed
                 && meshAssemblyPlan.Root?.MeshModel?.composite is { } composite
                 && composite.Faces.Count > 0)
             {
-                    Color meshColor = ColorForGraph(Graph);
-                    meshAssemblyPlan.Root.MeshModel.Color = meshColor;
+                    if (RootDisplayModel is { } rootDisplayModel)
+                        rootDisplayModel.Color = meshColor;
                     _assembledDisplayModel = BuildDisplayModelFromComposite(composite, meshColor);
                     InvalidateRenderedBoundsCache();
                     //New model has Identity ModelMatrix; force placement to re-apply next Draw.
@@ -807,7 +769,7 @@ namespace MonogameTestbed
         void DrawSolidCompositeMesh(MonoTestbed window, Scene3D scene, CullMode cull)
         {
                             bool drewSolidMesh = false;
-                            var rootMeshModel = meshAssemblyPlan?.Root?.MeshModel;
+                            var rootMeshModel = RootDisplayModel;
             if (rootMeshModel?.model?.Vertices?.Length > 0)
                             {
                 _solidDrawModels[0] = rootMeshModel.model;
@@ -849,7 +811,7 @@ namespace MonogameTestbed
             //Mesh models are born with Identity ModelMatrix as slices merge. A pure offset-equality early-out
             //left those new models in slice-local space while the camera framed volume bounds (children that
             //had already been stamped looked correct; parent progress sat in a cloud offset by SliceOrigin).
-            var root = meshAssemblyPlan?.Root?.MeshModel?.model;
+            var root = RootDisplayModel?.model;
             if (root != null && root.ModelMatrix.Translation != offset)
                 root.ModelMatrix = m;
             if (_assembledDisplayModel != null && _assembledDisplayModel.ModelMatrix.Translation != offset)
@@ -895,23 +857,10 @@ namespace MonogameTestbed
         /// It is deliberately not <see cref="SliceGraphToVolumeOffset"/>: that offset is the render-time inverse
         /// of the slice-graph frame, and for a child meshed in its parent's frame it is the parent's center.
         /// </summary>
-        internal Geometry.Vector3 VolumePlacementCenter
-        {
-            get
-            {
-                if (Graph.Nodes.Count > 0)
-                    return Graph.NodesBoundingBox.CenterPoint;
+        internal Geometry.Vector3 VolumePlacementCenter => ToMeshedStructure().VolumePlacementCenter;
 
-                var composite = meshAssemblyPlan?.Root?.MeshModel?.composite;
-                if (composite is not null && composite.Vertices.Count > 0)
-                {
-                    Geometry.Vector3 center = composite.BoundingBox.CenterPoint;
-                    return new Geometry.Vector3(center.X + SliceOrigin.X, center.Y + SliceOrigin.Y, center.Z);
-                }
-
-                return new Geometry.Vector3(SliceOrigin.X, SliceOrigin.Y, 0);
-            }
-        }
+        /// <summary>This structure as the exporter sees it.</summary>
+        internal MeshedStructure ToMeshedStructure() => new(Graph, meshAssemblyPlan, SliceOrigin);
 
         bool TryGetLocalMeshBounds(out Vector3 min, out Vector3 max)
         {
@@ -947,7 +896,7 @@ namespace MonogameTestbed
                     Include(v.Position);
             }
 
-            var rootModel = meshAssemblyPlan?.Root?.MeshModel?.model;
+            var rootModel = RootDisplayModel?.model;
             if (rootModel?.Vertices != null)
             {
                 foreach (var v in rootModel.Vertices)
@@ -1114,7 +1063,7 @@ namespace MonogameTestbed
             model = null;
             modelLock = null;
 
-            var rootMeshModel = meshAssemblyPlan?.Root?.MeshModel;
+            var rootMeshModel = RootDisplayModel;
             if (rootMeshModel?.model?.Vertices?.Length > 0)
             {
                 model = rootMeshModel.model;
@@ -1473,20 +1422,7 @@ class BajajMultiAssignmentTest : IGraphicsTest, ITestLegend, ITestHotkeyHelp, IV
     /// </summary>
     void PublishWrapViewsSnapshot()
     {
-        BajajMultiOTVAssignmentView[] ordered = new BajajMultiOTVAssignmentView[_wrapViews.Count];
-        int write = 0;
-        foreach (var view in _wrapViews)
-        {
-            if (!view.IsTopLevelStructure)
-                ordered[write++] = view;
-        }
-
-        foreach (var view in _wrapViews)
-        {
-            if (view.IsTopLevelStructure)
-                ordered[write++] = view;
-        }
-
+        BajajMultiOTVAssignmentView[] ordered = MeshBatch.ChildrenFirst(_wrapViews, view => view.Graph);
         Volatile.Write(ref _wrapViewsSnapshot, ordered);
     }
 
@@ -1712,7 +1648,7 @@ class BajajMultiAssignmentTest : IGraphicsTest, ITestLegend, ITestHotkeyHelp, IV
             return;
 
         int sliceZ = ResolveSelectedSliceZ(composite, iVerts);
-        var rootModel = view.meshAssemblyPlan?.Root?.MeshModel;
+        var rootModel = view.RootDisplayModel;
 
         if (rootModel != null)
         {
@@ -2151,53 +2087,10 @@ class BajajMultiAssignmentTest : IGraphicsTest, ITestLegend, ITestHotkeyHelp, IV
             await MeshPhaseTimings.RecordCpuSnapshotAsync("pre-OData");
         }
 
-        Task<MorphologyGraph> boundary_graph_task = null;
-        Task<MorphologyGraph> structure_graph_task = null;
-        using (MeshPhaseTimings.Measure(MeshPhase.ODataFetch))
-        {
-        if (Program.options.BoundaryIDs.Any() && Program.options.EndpointUri != null)
-        {
-            Uri endpoint = Program.options.EndpointUri;
-            boundary_graph_task = AnnotationVizLib.OData.ODataMorphologyFactory.FromODataByTypeIDsAsync(
-                [.. Program.options.BoundaryIDs.Select(id => (long)id)], endpoint, false);
-        }
-
-        if (Program.options.StructureIDs.Any() && Program.options.EndpointUri != null)
-        {
-            Console.WriteLine(" From command line parameters");
-
-            Uri endpoint = Program.options.EndpointUri;
-            structure_graph_task = Task.Run(() => AnnotationVizLib.OData.ODataMorphologyFactory.FromOData(
-                [.. Program.options.StructureIDs.Select(id => (long)id)], Program.options.IncludeChildren, endpoint));
-        }
-        else
-        {
-            Console.WriteLine("From hard coded test case (no command line paramters)");
-
-            //Endpoint.TEST (webdev.codepharm.net) has no DNS address record any more, so the previous default of
-            //structure 476 there could not load at all. Structure 180 on RC1 is the whole-cell case this mode is
-            //usually exercised against, and it is reachable.
-            structure_graph_task = Task.Run(() => AnnotationVizLib.OData.ODataMorphologyFactory.FromOData(
-                new long[] { 180 }, Program.options.IncludeChildren, DataSource.EndpointMap[Endpoint.RC1]));
-        }
-
-        //Overlap boundary and structure fetches when both are requested.
-        if (boundary_graph_task is not null)
-        {
-            await Task.WhenAll(boundary_graph_task, structure_graph_task);
-            MorphologyGraph boundary_graph = await boundary_graph_task;
-            this.boundaryViewModels = BoundarySurfaceViewModel.CreateBoundarySurfaces(boundary_graph);
-            this.boundaryView = CreateViewsForBoundaries(this.boundaryViewModels);
-            Console.WriteLine(" Boundary view created");
-            graph = await structure_graph_task;
-        }
-        else
-        {
-            graph = await structure_graph_task;
-        }
-
-        Console.WriteLine("End OData fetch");
-        }
+        LoadedStructures loaded = await StructureLoader.LoadAsync(Program.options);
+        graph = loaded.Graph;
+        this.boundaryViewModels = loaded.Boundaries;
+        this.boundaryView = CreateViewsForBoundaries(this.boundaryViewModels);
 
         if (Program.options.Timings)
         {
@@ -2205,7 +2098,7 @@ class BajajMultiAssignmentTest : IGraphicsTest, ITestLegend, ITestHotkeyHelp, IV
             MeshPhaseTimings.StartContinuousSampling();
         }
 
-        await MorphologyRegistration.ApplyAsync(graph, Program.options);
+        await Program.Registration.ApplyAsync(graph);
 
         //graph = graph.Subgraphs.Values.First();
 
@@ -2255,7 +2148,7 @@ class BajajMultiAssignmentTest : IGraphicsTest, ITestLegend, ITestHotkeyHelp, IV
                                                      graph.BoundingBox.Height / Math.Max(1, viewport.Height));
         }
 
-        _failedSliceLog = new FailedSliceReport(ResolveFailedSlicesReproDirectory(), Program.RunStamp, DescribeRunForReport(graph));
+        _failedSliceLog = new FailedSliceReport(ResolveFailedSlicesReproDirectory(), Program.RunStamp, MeshBatch.DescribeRunForReport(graph, Program.options));
         //Trace reaches the run's log file; without -v it does not reach the console, so say it there too.
         Trace.WriteLine($"Failed slices are appended to {_failedSliceLog.Path} as they occur");
         if (Program.options?.Verbose != true)
@@ -2287,28 +2180,7 @@ class BajajMultiAssignmentTest : IGraphicsTest, ITestLegend, ITestHotkeyHelp, IV
         {
             using (MeshPhaseTimings.Measure(MeshPhase.Export))
             {
-            try
-            {
-                SaveMeshes("BajajMultitest", Program.options.OutputPath);
-            }
-            catch (Exception e)
-            {
-                Console.WriteLine($"Could not save scene output mesh to {Program.options.OutputPath}.\nException:{e}");
-            }
-
-            foreach (var wrapView in WrapViews)
-            {
-                try
-            {
-                if (wrapView.meshAssemblyPlan != null && wrapView.meshAssemblyPlan.MeshAssembledEvent.IsSet)
-                        SaveMesh(wrapView.meshAssemblyPlan.Root.MeshModel.composite, PlacementTranslation(wrapView), wrapView.Graph, Program.options.OutputPath);
-                }
-                catch (Exception e)
-                {
-                    Console.WriteLine($"Could not save Structure #{wrapView?.Graph?.StructureID} output mesh to {Program.options.OutputPath}.\nException:{e}");
-
-                }
-            }
+                MeshExporter.SaveAll(Program.options.OutputPath, graph, MeshedStructures(), boundaryViewModels, ColladaColorForGraph);
             }
         }
 
@@ -2327,48 +2199,20 @@ class BajajMultiAssignmentTest : IGraphicsTest, ITestLegend, ITestHotkeyHelp, IV
     }
 
     /// <summary>
-    /// A whole cell can contain thousands of children, and each pipeline is itself internally parallel: it fans
-    /// slice topology and Bajaj generation out over the thread pool. Cap concurrent pipelines so the shared
-    /// <see cref="MeshParallelism.DegreeOfParallelism"/> budget is not multiplied by every child structure.
-    /// Releasing the throttle before face generation (WS2) was measured slower on RC1 410 — keep the full hold.
-    /// </summary>
-    private static int MaxConcurrentMeshPipelines => Math.Max(1, MeshParallelism.DegreeOfParallelism);
-
-    /// <summary>
-    /// Starts Bajaj generation for every nested subgraph. Children share the parent cell's XY origin so their
-    /// meshes sit on the cell instead of being recentered on each synapse bbox.
-    ///
-    /// Structures are queued largest-first (by location count) so the cell claims a pipeline and FaceSlots before
-    /// a flood of tiny children. Pipelines are independent, so the shared semaphore cannot deadlock: nothing a
-    /// holder waits on is itself queued behind the semaphore.
+    /// Starts Bajaj generation for every nested subgraph, in <see cref="MeshBatch.CollectStructures"/> order (largest
+    /// first, children in their parent cell's frame), at most <see cref="MeshBatch.MaxConcurrentMeshPipelines"/> at
+    /// once. Pipelines are independent, so the shared semaphore cannot deadlock: nothing a holder waits on is itself
+    /// queued behind the semaphore.
     /// </summary>
     private void QueueMeshViews(MorphologyGraph parent, List<Task> meshGenTasks, Geometry.Vector2? familyOrigin = null, SemaphoreSlim throttle = null)
     {
-        throttle ??= new SemaphoreSlim(MaxConcurrentMeshPipelines);
+        throttle ??= new SemaphoreSlim(MeshBatch.MaxConcurrentMeshPipelines);
 
-        List<(MorphologyGraph Graph, Geometry.Vector2? Origin)> work = [];
-        CollectMeshGraphs(parent, familyOrigin, work);
-
-        foreach ((MorphologyGraph graph, Geometry.Vector2? origin) in work.OrderByDescending(w => w.Graph.Nodes.Count))
+        foreach ((MorphologyGraph graph, Geometry.Vector2? origin) in MeshBatch.CollectStructures(parent, familyOrigin))
         {
             BajajMultiOTVAssignmentView wrapView = new(graph, origin) { FailedSliceLog = _failedSliceLog };
             AddWrapView(wrapView);
             meshGenTasks.Add(GenerateMeshThrottled(wrapView, throttle));
-        }
-    }
-
-    private static void CollectMeshGraphs(MorphologyGraph parent, Geometry.Vector2? familyOrigin, List<(MorphologyGraph Graph, Geometry.Vector2? Origin)> work)
-    {
-        foreach (var subgraph in parent.Subgraphs.Values)
-        {
-            Geometry.Vector2? origin = familyOrigin;
-            if (origin is null && subgraph.Nodes.Count > 0)
-                origin = subgraph.NodesBoundingBox.CenterPoint.XY();
-
-            if (subgraph.Nodes.Count > 0)
-                work.Add((subgraph, origin));
-
-            CollectMeshGraphs(subgraph, origin, work);
         }
     }
 
@@ -2619,27 +2463,6 @@ class BajajMultiAssignmentTest : IGraphicsTest, ITestLegend, ITestHotkeyHelp, IV
     /// </summary>
     FailedSliceReport _failedSliceLog;
 
-    /// <summary>
-    /// Header comments for <see cref="FailedSliceReport"/>: what was meshed and how, so two report files can be
-    /// compared knowing whether the inputs were the same.
-    /// </summary>
-    static IEnumerable<string> DescribeRunForReport(MorphologyGraph graph)
-    {
-        yield return $"Command line: {string.Join(' ', Environment.GetCommandLineArgs().Skip(1))}";
-        yield return $"Endpoint: {Program.options?.EndpointUri?.ToString() ?? "(hard coded test case)"}";
-
-        ulong[] roots = [.. graph.Subgraphs.Keys.OrderBy(id => id)];
-        yield return $"Structures: {string.Join(' ', roots)}" + (Program.options?.IncludeChildren == false ? " (children excluded)" : " (with children)");
-
-        int structureCount = CountStructures(graph);
-        yield return $"Structure count incl. children: {structureCount}";
-        ContourSimplifyOptions simplify = Program.options?.ContourSimplify ?? ContourSimplifyOptions.Default;
-        yield return $"Contour simplify: 1 vertex per {simplify.MinNmPerVertex} nm gate, tolerance {simplify.ToleranceNm} nm";
-    }
-
-    static int CountStructures(MorphologyGraph graph) =>
-        graph.Subgraphs.Values.Sum(sub => 1 + CountStructures(sub));
-
     static string ResolveFailedSlicesReproDirectory() =>
         string.IsNullOrWhiteSpace(Program.options?.OutputPath)
             ? Directory.GetCurrentDirectory()
@@ -2755,115 +2578,26 @@ class BajajMultiAssignmentTest : IGraphicsTest, ITestLegend, ITestHotkeyHelp, IV
         window.Scene?.SaveCamera(TestMode.BAJAJMULTITEST);
     }
 
-    private string CleanOutputPath(string outputPath) => throw new NotImplementedException();
-
-    private static string DefaultOutputPath => System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Morphology");
-
-    /// <summary>
-    /// Offset applied to boundary type IDs so they cannot collide with cell structure IDs on Collada export.
-    /// Two extra decimal digits past the largest structure ID.
-    /// </summary>
-    private static ulong StructureTypeIdOffset(ulong maxId)
-    {
-        if (maxId == 0)
-            return 100UL;
-
-        int digits = (int)Math.Floor(Math.Log10(maxId)) + 1;
-        return (ulong)Math.Pow(10, digits + 2);
-    }
-
     public bool TrySaveMesh()
     {
         if (!Initialized)
             return false;
 
-        SaveMeshes("BajajMultitest");
+        SaveMeshes(MeshExporter.SceneTitle);
         return true;
     }
 
-    public void SaveMeshes(string title, string outputDir = null)
-    {
-        outputDir = outputDir ?? DefaultOutputPath;
+    /// <summary>Every structure view as the exporter sees it, in draw order (children first).</summary>
+    List<MeshedStructure> MeshedStructures() => [.. WrapViews.Select(view => view.ToMeshedStructure())];
 
-        BasicColladaView ColladaView = new(graph.scale.X, null)
-        {
-            SceneTitle = title
-        };
-
-        ulong max_id = WrapViews.Count == 0 ? 0UL : WrapViews.Max(wv => wv.Graph.StructureID);
-        ulong structure_type_id_adjustment = StructureTypeIdOffset(max_id);
-
-        foreach (var boundary in boundaryViewModels)
-        {
-            RgbaColor color = RgbaColor.FromArgb(0x7F, 0x7F, 0x7F, 0x7F);
-            ulong structure_id = boundary.Type.ID + structure_type_id_adjustment;
-            StructureModel rootModel = new(structure_id, boundary.Mesh,
-                new MaterialLighting(MaterialLighting.CreateKey(COLORSOURCE.STRUCTURETYPE, structure_id), color))
-            {
-                Translation = boundary.Center * 0.001
-            };
-
-            ColladaView.Add(rootModel);
-        }
-
-        Dictionary<ulong, StructureModel> modelsById = [];
-
-        foreach (var view in WrapViews)
-        {
-            if (view.meshAssemblyPlan is null || view.Graph is null)
-                continue;
-
-            ulong structure_id = view.Graph.StructureID;
-            if (view.meshAssemblyPlan.Root.MeshModel != null)
-            {
-                var mesh = view.meshAssemblyPlan.Root.MeshModel.composite;
-                StructureModel rootModel = new(structure_id, mesh,
-                new MaterialLighting(MaterialKey(view.Graph), ColladaColorForGraph(view.Graph)),
-                StructureDisplayName(view.Graph))
-                {
-                    Translation = PlacementTranslation(view) * 0.001
-                };
-
-                modelsById[structure_id] = rootModel;
-            }
-        }
-
-        foreach (var view in WrapViews)
-        {
-            if (!modelsById.TryGetValue(view.Graph.StructureID, out StructureModel model))
-                continue;
-
-            MorphologyGraph parentGraph = view.Graph.Parent;
-            if (parentGraph != null && parentGraph.StructureID != 0 && modelsById.TryGetValue(parentGraph.StructureID, out StructureModel parentModel))
-                parentModel.AddChild(model);
-            else
-                ColladaView.Add(model);
-        }
-
-        DirectoryInfo fInfo = new(outputDir);
-        if (fInfo.Exists == false)
-            fInfo.Create();
-
-        var outputFile = System.IO.Path.Combine(outputDir, title + ".dae");
-        DynamicRenderMeshColladaSerializer.SerializeToFile(ColladaView, outputFile);
-    }
+    public void SaveMeshes(string title, string outputDir = null) =>
+        MeshExporter.SaveScene(title, outputDir, graph, MeshedStructures(), boundaryViewModels, ColladaColorForGraph);
 
     /// <summary>
     /// Collada node translation for a structure, in volume coordinates and before the micron scaling the
-    /// caller applies.
+    /// exporter applies.
     /// </summary>
     static Geometry.Vector3 PlacementTranslation(BajajMultiOTVAssignmentView view) => view.VolumePlacementCenter;
-
-    /// <summary>
-    /// Collada material key: one shared material per structure type so Blender can select-linked-by-material.
-    /// </summary>
-    static string MaterialKey(MorphologyGraph structureGraph)
-    {
-        var type = structureGraph?.structure?.Type;
-        if (type != null)
-            return MaterialLighting.CreateKey(COLORSOURCE.STRUCTURETYPE, type.ID);
-        return MaterialLighting.CreateKey(COLORSOURCE.STRUCTURE, structureGraph.StructureID);
-    }
 
     /// <summary>Diffuse color matching the live BajajMultiTest view (<see cref="BajajMultiOTVAssignmentView.ColorForGraph"/>).</summary>
     static RgbaColor ColladaColorForGraph(MorphologyGraph structureGraph)
@@ -2872,37 +2606,8 @@ class BajajMultiAssignmentTest : IGraphicsTest, ITestLegend, ITestHotkeyHelp, IV
         return RgbaColor.FromArgb(c.A, c.R, c.G, c.B);
     }
 
-    /// <summary>Outliner name: StructureID-TypeLabel so sibling synapses stay distinguishable.</summary>
-    static string StructureDisplayName(MorphologyGraph structureGraph) =>
-        StructureModel.CreateDisplayName(structureGraph.StructureID, structureGraph?.structure?.Type?.Name);
-
-    public void SaveMesh(IReadOnlyMesh3D<IVertex3D> mesh, Geometry.Vector3 Position, MorphologyGraph structureGraph, string outputDir = null)
-    {
-        outputDir = outputDir ?? DefaultOutputPath;
-        ulong structure_id = structureGraph.StructureID;
-
-        BasicColladaView ColladaView = new(graph.scale.X, null)
-        {
-            SceneTitle = $"Structure #{structure_id}"
-        };
-
-        StructureModel rootModel = new(structure_id, mesh,
-            new MaterialLighting(MaterialKey(structureGraph), ColladaColorForGraph(structureGraph)),
-            StructureDisplayName(structureGraph))
-        {
-            Translation = Position * 0.001
-        };
-
-        ColladaView.Add(rootModel);
-
-        DirectoryInfo fInfo = new(outputDir);
-        if (fInfo.Exists == false)
-            fInfo.Create();
-
-        var outputFile = System.IO.Path.Combine(outputDir ?? DefaultOutputPath, $"Morphology-{structure_id}.dae");
-
-        DynamicRenderMeshColladaSerializer.SerializeToFile(ColladaView, outputFile);
-    }
+    public void SaveMesh(IReadOnlyMesh3D<IVertex3D> mesh, Geometry.Vector3 Position, MorphologyGraph structureGraph, string outputDir = null) =>
+        MeshExporter.SaveStructure(mesh, Position, structureGraph, graph, ColladaColorForGraph, outputDir);
 
     private static MeshView<VertexPositionNormalColor> CreateViewsForBoundaries(List<BoundarySurfaceViewModel> boundary_models)
     {

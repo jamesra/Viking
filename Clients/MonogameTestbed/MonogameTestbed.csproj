@@ -104,6 +104,7 @@
 		<ProjectReference Include="..\..\ODataClient\ODataClient.csproj" />
 		<ProjectReference Include="..\..\Servers\SectionCorrection\SectionCorrection.csproj" />
 		<ProjectReference Include="..\Viking.SectionCorrectionClient\Viking.SectionCorrectionClient.csproj" />
+		<ProjectReference Include="..\Hamr\Hamr.Core\Hamr.Core.csproj" />
 	</ItemGroup>
 	<ItemGroup>
 		<Content Include="SqlServerTypes\x64\msvcr120.dll" CopyToOutputDirectory="Always" />

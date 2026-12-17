@@ -24,19 +24,20 @@ namespace MonogameTestbed
             if (window is null || scene is null || Program.options?.ShowCorrectionField != true)
                 return;
 
-            MorphologyRegistration.TryLoadPublishedOrServiceSetAsync(Program.options).GetAwaiter().GetResult();
+            MorphologyRegistration registration = Program.Registration;
+            registration.TryLoadPublishedOrServiceSetAsync().GetAwaiter().GetResult();
 
             if (!TrySectionZ(testCase, out int z))
                 return;
 
             List<LineView> lines = [];
-            if (MorphologyRegistration.LoadedServiceSet is DownloadedCorrectionSet service &&
+            if (registration.LoadedServiceSet is DownloadedCorrectionSet service &&
                 service.Sections.TryGetValue(z, out SectionLatticeField lattice))
             {
                 foreach ((double ox, double oy, double dx, double dy) in lattice.EnumerateTrustedDisplaySamples(DisplayPitchNm))
                     lines.Add(Arrow(new GVector2(ox, oy), new GVector2(dx, dy)));
             }
-            else if (MorphologyRegistration.LoadedPublishedSet is PublishedCorrectionSet disk &&
+            else if (registration.LoadedPublishedSet is PublishedCorrectionSet disk &&
                      disk.TryGetSection(z, out SectionVectorField field))
             {
                 foreach ((GVector2 origin, GVector2 offset) in field.EnumerateTrustedDisplaySamples(DisplayPitchNm))

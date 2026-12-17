@@ -1,0 +1,93 @@
+using AnnotationVizLib;
+using MorphologyMesh;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Viking.Common;
+
+namespace Hamr.Core
+{
+    /// <summary>
+    /// Structures loaded from OData for one mesh run: the requested structures (with their children unless
+    /// excluded) and, when -b gave boundary type IDs, the boundary surfaces.
+    /// </summary>
+    public sealed class LoadedStructures(MorphologyGraph graph, List<BoundarySurfaceViewModel> boundaries)
+    {
+        /// <summary>Root graph; each requested structure is a subgraph.</summary>
+        public MorphologyGraph Graph { get; } = graph;
+
+        /// <summary>One surface per boundary structure type; empty when none were requested.</summary>
+        public List<BoundarySurfaceViewModel> Boundaries { get; } = boundaries ?? [];
+    }
+
+    /// <summary>
+    /// Loads the structures named in <see cref="MeshingOptions"/> from OData.
+    /// </summary>
+    public static class StructureLoader
+    {
+        /// <summary>
+        /// Structure loaded when no -s/-e was given.  Endpoint.TEST (webdev.codepharm.net) has no DNS address record
+        /// any more, so the previous default of structure 476 there could not load at all. Structure 180 on RC1 is
+        /// the whole-cell case this mode is usually exercised against, and it is reachable.
+        /// </summary>
+        public const long DefaultStructureID = 180;
+
+        /// <summary>
+        /// Fetch the structures and the boundary surfaces, overlapping the two requests when both are wanted.
+        /// </summary>
+        public static async Task<LoadedStructures> LoadAsync(MeshingOptions options)
+        {
+            ArgumentNullException.ThrowIfNull(options);
+
+            Task<MorphologyGraph> boundary_graph_task = null;
+            Task<MorphologyGraph> structure_graph_task = null;
+            List<BoundarySurfaceViewModel> boundaries = [];
+            MorphologyGraph graph;
+
+            using (MeshPhaseTimings.Measure(MeshPhase.ODataFetch))
+            {
+                if ((options.BoundaryIDs ?? []).Any() && options.EndpointUri != null)
+                {
+                    Uri endpoint = options.EndpointUri;
+                    boundary_graph_task = AnnotationVizLib.OData.ODataMorphologyFactory.FromODataByTypeIDsAsync(
+                        [.. options.BoundaryIDs.Select(id => (long)id)], endpoint, false);
+                }
+
+                if (options.StructureIDs.Any() && options.EndpointUri != null)
+                {
+                    Console.WriteLine(" From command line parameters");
+
+                    Uri endpoint = options.EndpointUri;
+                    structure_graph_task = Task.Run(() => AnnotationVizLib.OData.ODataMorphologyFactory.FromOData(
+                        [.. options.StructureIDs.Select(id => (long)id)], options.IncludeChildren, endpoint));
+                }
+                else
+                {
+                    Console.WriteLine("From hard coded test case (no command line paramters)");
+
+                    structure_graph_task = Task.Run(() => AnnotationVizLib.OData.ODataMorphologyFactory.FromOData(
+                        new long[] { DefaultStructureID }, options.IncludeChildren, DataSource.EndpointMap[Endpoint.RC1]));
+                }
+
+                //Overlap boundary and structure fetches when both are requested.
+                if (boundary_graph_task is not null)
+                {
+                    await Task.WhenAll(boundary_graph_task, structure_graph_task);
+                    MorphologyGraph boundary_graph = await boundary_graph_task;
+                    boundaries = BoundarySurfaceViewModel.CreateBoundarySurfaces(boundary_graph);
+                    Console.WriteLine(" Boundary view created");
+                    graph = await structure_graph_task;
+                }
+                else
+                {
+                    graph = await structure_graph_task;
+                }
+
+                Console.WriteLine("End OData fetch");
+            }
+
+            return new LoadedStructures(graph, boundaries);
+        }
+    }
+}

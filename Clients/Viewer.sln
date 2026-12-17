@@ -72,6 +72,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GeometryTestSupport", "..\G
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Geometry.Core", "..\Geometry.Core\Geometry.Core.csproj", "{17FCCC1C-D4B9-4F91-A289-5EFADFF019BB}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Hamr", "Hamr", "{66078494-DB70-C296-3A94-7137505DDC8C}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hamr.Core", "Hamr\Hamr.Core\Hamr.Core.csproj", "{D4A32F96-DFF1-47A2-B89B-D3440588C168}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -680,9 +684,30 @@ Global
 		{17FCCC1C-D4B9-4F91-A289-5EFADFF019BB}.ReleaseWithSymbols|x64.Build.0 = Debug|Any CPU
 		{17FCCC1C-D4B9-4F91-A289-5EFADFF019BB}.ReleaseWithSymbols|x86.ActiveCfg = Debug|Any CPU
 		{17FCCC1C-D4B9-4F91-A289-5EFADFF019BB}.ReleaseWithSymbols|x86.Build.0 = Debug|Any CPU
+		{D4A32F96-DFF1-47A2-B89B-D3440588C168}.Debug|Any CPU.ActiveCfg = Debug|x64
+		{D4A32F96-DFF1-47A2-B89B-D3440588C168}.Debug|Any CPU.Build.0 = Debug|x64
+		{D4A32F96-DFF1-47A2-B89B-D3440588C168}.Debug|x64.ActiveCfg = Debug|x64
+		{D4A32F96-DFF1-47A2-B89B-D3440588C168}.Debug|x64.Build.0 = Debug|x64
+		{D4A32F96-DFF1-47A2-B89B-D3440588C168}.Debug|x86.ActiveCfg = Debug|x64
+		{D4A32F96-DFF1-47A2-B89B-D3440588C168}.Debug|x86.Build.0 = Debug|x64
+		{D4A32F96-DFF1-47A2-B89B-D3440588C168}.Release|Any CPU.ActiveCfg = Release|x64
+		{D4A32F96-DFF1-47A2-B89B-D3440588C168}.Release|Any CPU.Build.0 = Release|x64
+		{D4A32F96-DFF1-47A2-B89B-D3440588C168}.Release|x64.ActiveCfg = Release|x64
+		{D4A32F96-DFF1-47A2-B89B-D3440588C168}.Release|x64.Build.0 = Release|x64
+		{D4A32F96-DFF1-47A2-B89B-D3440588C168}.Release|x86.ActiveCfg = Release|x64
+		{D4A32F96-DFF1-47A2-B89B-D3440588C168}.Release|x86.Build.0 = Release|x64
+		{D4A32F96-DFF1-47A2-B89B-D3440588C168}.ReleaseWithSymbols|Any CPU.ActiveCfg = Debug|x64
+		{D4A32F96-DFF1-47A2-B89B-D3440588C168}.ReleaseWithSymbols|Any CPU.Build.0 = Debug|x64
+		{D4A32F96-DFF1-47A2-B89B-D3440588C168}.ReleaseWithSymbols|x64.ActiveCfg = Debug|x64
+		{D4A32F96-DFF1-47A2-B89B-D3440588C168}.ReleaseWithSymbols|x64.Build.0 = Debug|x64
+		{D4A32F96-DFF1-47A2-B89B-D3440588C168}.ReleaseWithSymbols|x86.ActiveCfg = Debug|x64
+		{D4A32F96-DFF1-47A2-B89B-D3440588C168}.ReleaseWithSymbols|x86.Build.0 = Debug|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{D4A32F96-DFF1-47A2-B89B-D3440588C168} = {66078494-DB70-C296-3A94-7137505DDC8C}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {F9607612-2CF2-4BF6-BA54-42F646BAA65D}

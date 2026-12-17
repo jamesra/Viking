@@ -15,7 +15,7 @@ using Viking.Common;
 using Viking.SectionCorrection;
 using Viking.SectionCorrectionClient;
 
-namespace MonogameTestbed
+namespace Hamr.Core
 {
     /// <summary>
     /// Runs the <see cref="CorrectionMode"/> flags on a morphology graph before SliceGraph.Create.
@@ -23,20 +23,33 @@ namespace MonogameTestbed
     /// applies. <see cref="CorrectionMode.CurveFit"/> is opt-in here only; the service dropped it on 2026-10-27.
     /// Residual fields prefer a live correction-service URL, then a local <c>--corrections-dir</c>, then OData neighbors.
     /// </summary>
-    static class MorphologyRegistration
+    /// <remarks>
+    /// One instance per set of <see cref="MeshingOptions"/>: the field it downloads or loads is kept on the instance,
+    /// so a caller that corrects several graphs (BajajTest's repro cases) fetches it once.
+    /// </remarks>
+    public sealed class MorphologyRegistration(MeshingOptions options)
     {
         static readonly ConcurrentDictionary<Uri, GrpcChannel> CorrectionChannels = new();
 
-        public static PublishedCorrectionSet LoadedPublishedSet { get; private set; }
+        /// <summary>The options this instance corrects with.</summary>
+        public MeshingOptions Options { get; } = options;
+
+        public PublishedCorrectionSet LoadedPublishedSet { get; private set; }
 
         /// <summary>Field downloaded from <c>--correction-url</c>, when that path was used.</summary>
-        public static DownloadedCorrectionSet LoadedServiceSet { get; private set; }
+        public DownloadedCorrectionSet LoadedServiceSet { get; private set; }
+
+        /// <inheritdoc cref="ApplyAsync(MorphologyGraph, MeshingOptions)"/>
+        public Task ApplyAsync(MorphologyGraph graph) => ApplyAsync(graph, Options);
+
+        /// <inheritdoc cref="TryLoadPublishedOrServiceSetAsync(MeshingOptions)"/>
+        public Task<bool> TryLoadPublishedOrServiceSetAsync() => TryLoadPublishedOrServiceSetAsync(Options);
 
         /// <summary>
         /// Apply enabled registration fixes. Neighbor is the spatial residual field; CurveFit is a later
         /// outlier pass for folds/tears the field cannot represent. They do not fill each other's holes.
         /// </summary>
-        public static async Task ApplyAsync(MorphologyGraph graph, Program.CommandLineOptions options)
+        async Task ApplyAsync(MorphologyGraph graph, MeshingOptions options)
         {
             if (graph is null || options is null)
                 return;
@@ -66,14 +79,14 @@ namespace MonogameTestbed
         /// <summary>
         /// Loads a published or service field for overlay / inspection without applying Neighbor correction.
         /// </summary>
-        public static async Task<bool> TryLoadPublishedOrServiceSetAsync(Program.CommandLineOptions options)
+        async Task<bool> TryLoadPublishedOrServiceSetAsync(MeshingOptions options)
         {
             if (await TryLoadServiceSetAsync(options).ConfigureAwait(false))
                 return true;
             return TryLoadPublishedSet(options);
         }
 
-        public static bool TryLoadPublishedSet(Program.CommandLineOptions options)
+        bool TryLoadPublishedSet(MeshingOptions options)
         {
             if (LoadedPublishedSet != null)
                 return true;
@@ -102,7 +115,7 @@ namespace MonogameTestbed
             return true;
         }
 
-        static async Task<bool> TryLoadServiceSetAsync(Program.CommandLineOptions options)
+        async Task<bool> TryLoadServiceSetAsync(MeshingOptions options)
         {
             if (LoadedServiceSet != null)
                 return true;
@@ -201,7 +214,7 @@ namespace MonogameTestbed
         /// Name hint for gRPC volume auto-resolve: explicit <c>--correction-volume</c>, else the -e Endpoint enum name
         /// (<c>RC1</c>, …). The real <c>volume_name</c> is confirmed against the service's <c>ListVolumes</c> catalog.
         /// </summary>
-        public static string VolumeNameHint(Program.CommandLineOptions options)
+        public static string VolumeNameHint(MeshingOptions options)
         {
             if (options is null)
                 return null;
@@ -242,7 +255,7 @@ namespace MonogameTestbed
         /// Corrects the smoothly varying leftover registration after Stos. Skipped when the neighbor
         /// corpus is too small; that is not a reason to run CurveFit unless that flag is also set.
         /// </summary>
-        static async Task ApplyResidualFieldAsync(MorphologyGraph graph, Program.CommandLineOptions options)
+        async Task ApplyResidualFieldAsync(MorphologyGraph graph, MeshingOptions options)
         {
             if (await TryLoadServiceSetAsync(options).ConfigureAwait(false) && LoadedServiceSet != null)
             {
@@ -295,7 +308,7 @@ namespace MonogameTestbed
         /// field is systematically wrong about (section fold, tear, a contour far from the local consensus).
         /// Always a full pass over movable locations — not a fallback for unsampled field points.
         /// </summary>
-        static void ApplyOutlierCurveFit(MorphologyGraph graph, Program.CommandLineOptions options)
+        void ApplyOutlierCurveFit(MorphologyGraph graph, MeshingOptions options)
         {
             int window = options.CorrectionCurveFitWindow > 0
                 ? options.CorrectionCurveFitWindow

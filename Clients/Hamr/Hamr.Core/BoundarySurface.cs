@@ -6,15 +6,16 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using Microsoft.Xna.Framework;
 using Viking.AnnotationServiceTypes.Interfaces;
 using Geometry.Meshing;
-using Vector2 = Microsoft.Xna.Framework.Vector2;
-using Vector3 = Microsoft.Xna.Framework.Vector3;
 
-namespace MonogameTestbed
+namespace Hamr.Core
 {
-    internal class BoundarySurfaceViewModel
+    /// <summary>
+    /// A surface through the centres of every location of one structure type (-b), triangulated in XY.  Drawn
+    /// with the meshed structures and exported to COLLADA with them.
+    /// </summary>
+    public class BoundarySurfaceViewModel
     {
         public readonly IStructureTypeReadOnly Type;
         public readonly Geometry.Vector3[] BoundaryMarkers;

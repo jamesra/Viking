@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<!-- Hamr (Viking Mesh) backend: load structures from OData, correct registration, mesh them with the Bajaj
+	     generator, assemble the slices and export COLLADA. No XNA, MonoGame or WPF types: the Hamr app and the
+	     MonogameTestbed's BajajTest draw on top of this. -->
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<LangVersion>latest</LangVersion>
+		<RootNamespace>Hamr.Core</RootNamespace>
+		<AssemblyName>Hamr.Core</AssemblyName>
+		<Platforms>x64</Platforms>
+		<PlatformTarget>x64</PlatformTarget>
+		<Nullable>disable</Nullable>
+	</PropertyGroup>
+	<ItemGroup>
+		<InternalsVisibleTo Include="HamrTests" />
+	</ItemGroup>
+	<ItemGroup>
+		<PackageReference Include="CommandLineParser" Version="2.9.1" />
+		<PackageReference Include="Grpc.Net.Client" Version="2.71.0" />
+	</ItemGroup>
+	<ItemGroup>
+		<ProjectReference Include="..\..\..\AnnotationInterfaces\AnnotationInterfaces.csproj" />
+		<ProjectReference Include="..\..\..\AnnotationVizLib\AnnotationVizLib.csproj" />
+		<ProjectReference Include="..\..\..\AnnotationVizLibODataClient\AnnotationVizLibODataClient.csproj" />
+		<ProjectReference Include="..\..\..\ColladaIO\ColladaIO.csproj" />
+		<ProjectReference Include="..\..\..\Geometry\Geometry.csproj" />
+		<ProjectReference Include="..\..\..\MorphologyMesh\MorphologyMesh.csproj" />
+		<ProjectReference Include="..\..\..\UnitsAndScale\UnitsAndScale.csproj" />
+		<ProjectReference Include="..\..\..\Servers\SectionCorrection\SectionCorrection.csproj" />
+		<ProjectReference Include="..\..\Common\Common.csproj" />
+		<ProjectReference Include="..\..\Viking.SectionCorrectionClient\Viking.SectionCorrectionClient.csproj" />
+	</ItemGroup>
+</Project>

@@ -1,7 +1,7 @@
 using System;
 using Viking.Common;
 
-namespace MonogameTestbed
+namespace Hamr.Core
 {
     public static class EnumExtensions
     {

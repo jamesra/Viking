@@ -4,22 +4,23 @@ using System.IO;
 using System.Linq;
 using System.Text;
 
-namespace MonogameTestbed;
+namespace Hamr.Core;
 
 /// <summary>
-/// Per-run log of BajajMultiTest slices that failed to mesh, in the <c>--repro-locations-file</c> format BajajTest
+/// Per-run log of slices that failed to mesh, in the <c>--repro-locations-file</c> format BajajTest
 /// reads.  Every failure is appended and flushed the moment it is recorded, so a debug session that is stopped
 /// mid-run still leaves a usable list; the report used to be written only after every structure finished, which
 /// for a whole cell meant it usually was not written at all.  The file name carries the run timestamp so runs can
 /// be diffed to see whether a change introduced new failures.  When the run does complete, a sorted copy is also
 /// written under the fixed <see cref="LatestFileName"/> for the launch configurations and skill docs that expect it.
 /// </summary>
-sealed class FailedSliceReport : IDisposable
+public sealed class FailedSliceReport : IDisposable
 {
     /// <summary>Fixed name of the sorted copy written when a run completes.</summary>
     public const string LatestFileName = "bajajmultitest_failed_slices.txt";
 
     private readonly object _lock = new();
+    private readonly string _runStamp;
     private readonly List<FailedSliceReproRecord> _records = [];
     private StreamWriter _writer;
 
@@ -44,7 +45,8 @@ sealed class FailedSliceReport : IDisposable
     public FailedSliceReport(string directory, string runStamp, IEnumerable<string> headerLines)
     {
         Directory = directory;
-        Path = System.IO.Path.Combine(directory, $"bajajmultitest_failed_slices_{runStamp.Replace(' ', '_')}.txt");
+        _runStamp = runStamp;
+        Path =System.IO.Path.Combine(directory, $"bajajmultitest_failed_slices_{runStamp.Replace(' ', '_')}.txt");
 
         try
         {
@@ -112,7 +114,7 @@ sealed class FailedSliceReport : IDisposable
             using StreamWriter writer = new(latest, append: false, Encoding.UTF8);
             writer.WriteLine("# BajajMultiTest failed slices — one LocationID list per line (sorted copy of the last completed run)");
             writer.WriteLine("# Feed to BajajTest: --mode BajajTest --repro-locations-file <this file>");
-            writer.WriteLine($"# Run started {Program.RunStamp}; per-run log: {System.IO.Path.GetFileName(Path)}");
+            writer.WriteLine($"# Run started {_runStamp}; per-run log: {System.IO.Path.GetFileName(Path)}");
             writer.WriteLine($"# {Summary(records)}");
             if (records.Length == 0)
                 writer.WriteLine("# (none)");

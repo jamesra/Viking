@@ -1781,7 +1781,7 @@ namespace MonogameTestbed
 
             if (Program.options is not null && correction != CorrectionMode.None)
             {
-                MorphologyRegistration.ApplyAsync(Morphology, Program.options).GetAwaiter().GetResult();
+                Program.Registration.ApplyAsync(Morphology).GetAwaiter().GetResult();
                 Trace.WriteLine($"Applied registration correction --correction {correction}.");
             }
 
