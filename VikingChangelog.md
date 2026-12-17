@@ -11,7 +11,7 @@ Notes for whoever updates this file. Comments like this one are not shown in Vik
   changes, rename the unreleased heading to the new version; when a version ships, replace "not yet released" with the date
   and channel, for example "2026-10-26 (Viking Test, unsigned)".
 
-Committed application version: 1.2.165.0. Last Viking Test build: 1.2.165 (2026-12-17).
+Committed application version: 1.2.166.0. Last Viking Test build: 1.2.166 (2026-12-17).
 Viking Test builds 1.2.153 to 1.2.157 and the 1.2.158 changes were folded into the 1.2.158 release on 2026-12-07, grouped
 by what an annotator does (### subheadings); none of their fixes was marked as a bug only those test builds had. The two
 Split bullets became one with the final behaviour; the 1.2.156 GrpcTrust bullet was dropped because that change was reverted.
@@ -33,7 +33,7 @@ version recorded in Clients/Viking/Viking/Viking.csproj when that work shipped. 
 Documentation/source/Client/versionhistory.rst.
 -->
 
-## 1.2.166 — not yet released
+## 1.2.166 — 2026-12-17 (Viking Test, unsigned)
 
 * **Paint mask button on auto-polygonize proposals.** A blue circle with a white paintbrush now sits with the proposal's buttons, above the checkmark; the eye moved above the red X, so the four make a square. One click opens the mask painter on that proposal, as **Paint mask** in its right double-click menu does; Esc puts the proposal back. <!-- Becca Pfeiffer, #ai-requests 2026-12-17; James "Go ahead" (review q002100). ProposalButtonKind.Paint, ProposalButtonLayout 2 x 2 block (TopToBottom no longer tried for proposals), atlas rows 6-7, PressButtonAt -> BeginPaintMask. -->
 
