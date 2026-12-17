@@ -28,6 +28,13 @@ How to add, review, test and deploy a migration:
 [Add an Identity migration](https://connectomes.pitt.edu/how-to/add-an-identity-migration.html). Every migration needs
 its `.Designer.cs` (it carries the `[Migration]` attribute); without it EF never sees the migration.
 
+`Test-Migration.ps1` (this folder) runs the how-to's test steps in one go on a throwaway SQL Server container: apply
+every migration, revert the newest, apply it again, then `has-pending-model-changes`. It removes the container
+afterwards. Needs Docker and `dotnet-ef`. A migration that moves data still needs rows to work on; test that by hand.
+
+Test a migration with `scripts/Test-Migration.ps1` (needs Docker): it applies the migration, reverts it and applies it
+again in a throwaway SQL Server container, with optional `-SeedSql` and `-CheckSql` files, then removes the container.
+
 ## Administrator Role Assignment
 
 **Important:** The first user created in the system automatically becomes the administrator.
