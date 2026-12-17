@@ -11,7 +11,7 @@ Notes for whoever updates this file. Comments like this one are not shown in Vik
   changes, rename the unreleased heading to the new version; when a version ships, replace "not yet released" with the date
   and channel, for example "2026-10-26 (Viking Test, unsigned)".
 
-Committed application version: 1.2.163.0. Last Viking Test build: 1.2.163 (2026-12-17).
+Committed application version: 1.2.164.0. Last Viking Test build: 1.2.164 (2026-12-17).
 Viking Test builds 1.2.153 to 1.2.157 and the 1.2.158 changes were folded into the 1.2.158 release on 2026-12-07, grouped
 by what an annotator does (### subheadings); none of their fixes was marked as a bug only those test builds had. The two
 Split bullets became one with the final behaviour; the 1.2.156 GrpcTrust bullet was dropped because that change was reverted.
@@ -33,7 +33,7 @@ version recorded in Clients/Viking/Viking/Viking.csproj when that work shipped. 
 Documentation/source/Client/versionhistory.rst.
 -->
 
-## 1.2.164 — not yet released
+## 1.2.164 — 2026-12-17 (Viking Test, unsigned)
 
 * **Fix: sections registered with a rigid transform from downsampled images were placed off.** In volumes whose slice-to-slice registrations are rigid (no warp) and were computed on downsampled images, Viking ignored the downsampling for those sections, so they appeared shifted, by about 16 µm in NasalMonkey sections 2353-2354. They now line up as the registration intended. <!-- Review q002095 (James, "A"); port of dev c41a79963. TransformFactory.ParseStos passes pixelSpacing to the Rigid2D, CenteredSimilarity2D and FixedCenterOfRotationAffine parsers (offset and centre scaled; angle, scale and matrix unchanged); mosaic tile transforms pass 1. StosRigidFamilyParseTests.PixelSpacingScalesTheRigidFamily. -->
 
