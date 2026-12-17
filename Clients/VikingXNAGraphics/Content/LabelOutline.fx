@@ -87,9 +87,21 @@ float4 Compose(VertexShaderOutput input, float withBorder, float withText)
 	return result;
 }
 
+// The checkered text (a missing section's number): screen-space squares of CheckerSize pixels, every other one drawn at CheckerOpacity,
+// so the cue is a texture rather than a colour.
+float CheckerSize = 2;
+float CheckerOpacity = 0.2;
+
 float4 AllPS(VertexShaderOutput input) : COLOR { return Compose(input, 1, 1); }
 float4 BorderPS(VertexShaderOutput input) : COLOR { return Compose(input, 1, 0); }
 float4 TextPS(VertexShaderOutput input) : COLOR { return Compose(input, 0, 1); }
+float4 TextCheckerPS(VertexShaderOutput input) : COLOR
+{
+	float2 cell = floor(input.Position.xy / max(CheckerSize, 1));
+	float faint = fmod(cell.x + cell.y, 2);
+	// Premultiplied, so scaling the whole colour scales its opacity.
+	return Compose(input, 0, 1) * lerp(1, CheckerOpacity, faint);
+}
 
 technique LabelOutlineDrawing
 {
@@ -112,5 +124,13 @@ technique LabelOutlineTextOnly
 	pass P0
 	{
 		PixelShader = compile PS_SHADERMODEL TextPS();
+	}
+};
+
+technique LabelOutlineTextChecker
+{
+	pass P0
+	{
+		PixelShader = compile PS_SHADERMODEL TextCheckerPS();
 	}
 };

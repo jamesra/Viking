@@ -80,7 +80,16 @@ namespace VikingXNAGraphics
 
             /// <summary>Only the text.</summary>
             TextOnly,
+
+            /// <summary>
+            /// Only the text, in a fine checkerboard of full and faint squares: a cue that does not rely on colour (a missing section's
+            /// number). See <see cref="HasChecker"/>.
+            /// </summary>
+            TextChecker,
         }
+
+        /// <summary>True when the compiled shader has the <see cref="Layer.TextChecker"/> technique; an older one draws it as <see cref="Layer.TextOnly"/>.</summary>
+        public bool HasChecker => Effect?.Techniques["LabelOutlineTextChecker"] is not null;
 
         /// <summary>
         /// Sets the shader's colors and the static settings for the next batch. <paramref name="outline"/> is the border's color and the
@@ -95,6 +104,8 @@ namespace VikingXNAGraphics
             {
                 Layer.BorderOnly => "LabelOutlineBorderOnly",
                 Layer.TextOnly => "LabelOutlineTextOnly",
+                Layer.TextChecker when HasChecker => "LabelOutlineTextChecker",
+                Layer.TextChecker => "LabelOutlineTextOnly",
                 _ => "LabelOutlineDrawing",
             }];
 
