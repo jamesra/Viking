@@ -19,12 +19,40 @@ namespace GeometryTests
     {
         private const double Tolerance = 1e-6;
 
-        private static async Task<ITransform> Parse(string transformLine)
+        private static async Task<ITransform> Parse(string transformLine, int pixelSpacing = 1)
         {
             string stos = string.Join("\n",
                 "0", "0", "control.png", "mapped.png", "0 0 4096 4096", "0 0 4096 4096", transformLine, "");
             using MemoryStream stream = new(Encoding.ASCII.GetBytes(stos));
-            return await TransformFactory.ParseStos(stream, new StosTransformInfo(1, 2), 1);
+            return await TransformFactory.ParseStos(stream, new StosTransformInfo(1, 2), pixelSpacing);
+        }
+
+        /// <summary>
+        /// A rigid-family stos registered on images downsampled by <c>pixelspacing</c> maps full-resolution points as
+        /// s * T(p / s): its offset and centre scale, its angle, scale and matrix do not (q002095; NasalMonkey 2353-2354
+        /// are Rigid2D at spacing 32). Grid and Mesh points already scale this way.
+        /// </summary>
+        [DataTestMethod]
+        [DataRow("Rigid2DTransform_double_2_2 vp 3 0.3 150.5 -75.25 fp 2 2048 1024")]
+        [DataRow("Rigid2DTransform_double_2_2 vp 3 0 150.5 -75.25 fp 2 2048 1024")]
+        [DataRow("CenteredSimilarity2DTransform_double_2_2 vp 6 1.25 0.3 2048 1024 150.5 -75.25 fp 0")]
+        [DataRow("FixedCenterOfRotationAffineTransform_double_2_2 vp 8 0.615661 -0.788011 0.788011 0.615661 -7.60573 -17.8375 0 0 fp 2 122 61")]
+        public async Task PixelSpacingScalesTheRigidFamily(string transformLine)
+        {
+            const int spacing = 32;
+            IContinuousTransform atOne = (IContinuousTransform)await Parse(transformLine);
+            IContinuousTransform atSpacing = (IContinuousTransform)await Parse(transformLine, spacing);
+            foreach (Vector2 p in new[] { new Vector2(0, 0), new Vector2(32015.5, -8008.25), new Vector2(-96000, 144000), new Vector2(395061.7, 316048) })
+            {
+                Vector2 small = atOne.Transform(new Vector2(p.X / spacing, p.Y / spacing));
+                Vector2 expected = new(small.X * spacing, small.Y * spacing);
+                Vector2 actual = atSpacing.Transform(p);
+                Assert.AreEqual(expected.X, actual.X, 1e-6 * spacing, $"X of {p}");
+                Assert.AreEqual(expected.Y, actual.Y, 1e-6 * spacing, $"Y of {p}");
+                Vector2 back = atSpacing.InverseTransform(actual);
+                Assert.AreEqual(p.X, back.X, 1e-6 * spacing, $"inverse X of {p}");
+                Assert.AreEqual(p.Y, back.Y, 1e-6 * spacing, $"inverse Y of {p}");
+            }
         }
 
         private static async Task AssertMapsAsNornir(string transformLine, (double X, double Y, double MX, double MY)[] expected)
