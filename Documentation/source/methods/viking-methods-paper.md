@@ -410,11 +410,16 @@ contours, builds a region graph, selects optimal tiling vertices, and generates
 validated "slice chords" that connect contour pairs while respecting branching
 and avoiding self-intersection [CITE: Bajaj contour tiling]. The resulting mesh
 can be exported to COLLADA via `MorphologyColladaView` for visualization and for
-import into 3D analysis tools. The interactive testbeds `BajajTest` and
-`BajajMultiTest`
+import into 3D analysis tools. Hamr ("Viking Mesh";
+[`Clients/Hamr`](../../../Clients/Hamr)) is the tool that does this for whole
+structures: it loads a cell and its child structures from the annotation
+database, applies the registration correction, meshes every structure, and
+exports the result as COLLADA, either in a window that shows the meshes as they
+assemble or from the command line without one. The interactive testbed
+`BajajTest`
 ([`Clients/MonogameTestbed/BajajTest.cs`](../../../Clients/MonogameTestbed/BajajTest.cs))
-visualize the reconstruction stage by stage and were used to validate the
-algorithm.
+visualizes the reconstruction of a single slice stage by stage and was used to
+validate the algorithm.
 
 ### 9.3 Network export for analysis
 

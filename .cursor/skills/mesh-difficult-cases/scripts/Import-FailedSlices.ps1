@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Append BajajMultiTest failed-slice lines into MorphologyMeshTest/DifficultCases/difficult-cases.json as open cases.
+Append Hamr failed-slice lines into MorphologyMeshTest/DifficultCases/difficult-cases.json as open cases.
 
 .DESCRIPTION
 Parses bajajmultitest_failed_slices*.txt (FailedSliceReport format: a "# structure=… — [Kind] reason"

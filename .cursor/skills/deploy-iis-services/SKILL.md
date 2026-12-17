@@ -138,7 +138,7 @@ Check after a deploy: a bad `$filter` on `/RC1/OData/Structures` answers 400 wit
 ## 5. Verify
 
 - `curl` each service's check URL from the table (expect 200 and a sane body).
-- Then run a real client against it (for OData, the MonogameTestbed launch config the user uses, or a small
+- Then run a real client against it (for OData, the Hamr launch config the user uses, or a small
   probe over `AnnotationVizLibODataClient`), because a hand-typed curl can pass where the client's query fails.
   Print the inner `DataServiceClientException` message: the outer one only says "An error occurred while
   processing this request".

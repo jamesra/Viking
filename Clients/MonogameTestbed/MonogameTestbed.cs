@@ -30,9 +30,7 @@ namespace MonogameTestbed
         CLOSEDCURVE,
         POLYGON2D,
         POLYGONINTERSECTION,
-        MESH,
         GEOMETRY,
-        MORPHOLOGY,
         TRIANGLEALGORITHM,
         BRANCHPORT,
         POLYWRAPPING,
@@ -66,9 +64,7 @@ namespace MonogameTestbed
         readonly CurveSimplificationTest curveSimplificationTest = new();
         readonly ClosedCurveViewTest closedCurveTest = new();
         readonly Polygon2DTest polygon2DTest = new();
-        readonly MeshTest meshTest = new MeshTest();
         readonly GeometryTest geometryTest = new();
-        readonly MorphologyTest morphologyTest = new MorphologyTest();
         readonly TriangleAlgorithmTest triangleTest = new TriangleAlgorithmTest();
         readonly BranchPointTest branchTest = new();
         readonly BranchAssignmentTest brachAssignmentTest = new();
@@ -315,10 +311,8 @@ namespace MonogameTestbed
             listTests.Add(TestMode.CURVESTYLES, curveStyleTest);
             listTests.Add(TestMode.CLOSEDCURVE, closedCurveTest);
             listTests.Add(TestMode.POLYGON2D, polygon2DTest);
-            listTests.Add(TestMode.MESH, meshTest);
             listTests.Add(TestMode.POLYWRAPPING, polywrappingTest);
             listTests.Add(TestMode.GEOMETRY, geometryTest);
-            listTests.Add(TestMode.MORPHOLOGY, morphologyTest);
             listTests.Add(TestMode.TRIANGLEALGORITHM, triangleTest);
             listTests.Add(TestMode.BRANCHPORT, branchTest);
             listTests.Add(TestMode.BRANCHASSIGNMENT, brachAssignmentTest);
@@ -427,12 +421,8 @@ namespace MonogameTestbed
                 requested = TestMode.CLOSEDCURVE;
             if (keyboardState.IsKeyDown(Keys.F7))
                 requested = TestMode.POLYGON2D;
-            if (keyboardState.IsKeyDown(Keys.F8))
-                requested = TestMode.MESH;
             if (keyboardState.IsKeyDown(Keys.F9))
                 requested = TestMode.GEOMETRY;
-            if (keyboardState.IsKeyDown(Keys.F10))
-                requested = TestMode.MORPHOLOGY;
             if (keyboardState.IsKeyDown(Keys.F11))
                 requested = TestMode.TRIANGLEALGORITHM;
             if (keyboardState.IsKeyDown(Keys.F12))

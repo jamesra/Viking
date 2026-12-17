@@ -11,6 +11,7 @@ alwaysApply: true
 - **Viking** (`Clients/Viking/`) — current production WinForms client. Keep working until Jotunn covers daily tracing.
 - **VikingAU** (`Clients/VikingAU/`) — Same stack as Viking; auto-adjusts annotation positions in the DB.
 - **MonogameTestbed** (`Clients/MonogameTestbed/`) — keep in sync with Viking where they share code.
+- **Hamr** (`Clients/Hamr/`) — "Viking Mesh": WPF app that meshes whole cells from annotations (Bajaj contour tiling) and exports COLLADA; backend `Hamr.Core`.
 - **Jotunn** (`Clients/Jotunn/`) — Active WPF client and intended Viking successor. Shares `Viking.Scene` / `WebAnnotation` / MonoGame `SectionSceneRenderer` with Viking; do not add a second annotation renderer.
 
 **Servers**
@@ -22,4 +23,4 @@ alwaysApply: true
 - **IdentityServer.WebApi** — Query service for Identity Server users and rights.
 - **IdentityServer.Management** — Site for creating accounts, assigning rights, and managing volumes.
 
-**Constraint:** All of the above must remain buildable and working. When changing shared code (especially between MonogameTestbed and Viking, e.g. in `Clients/MonogameXNAGraphicsShared/`), ensure both solutions still build and that changes in one do not introduce errors in the other.
+**Constraint:** All of the above must remain buildable and working. When changing shared code (especially between MonogameTestbed, Hamr and Viking, e.g. in `Clients/MonogameXNAGraphicsShared/`), ensure both solutions still build and that changes in one do not introduce errors in the other.

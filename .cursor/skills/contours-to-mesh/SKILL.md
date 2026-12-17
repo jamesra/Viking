@@ -1,6 +1,6 @@
 ---
 name: contours-to-mesh
-description: Guides contour-to-3D-mesh work using the Bajaj algorithm and Viking MorphologyMesh implementation. Use when editing MonogameTestbed mesh tests, MorphologyMesh generators, slice graphs, region closing, slice chords, medial-axis untiled regions, or debugging BajajTest / BajajMultiTest mesh failures.
+description: Guides contour-to-3D-mesh work using the Bajaj algorithm and Viking MorphologyMesh implementation. Use when editing Hamr or MonogameTestbed mesh code, MorphologyMesh generators, slice graphs, region closing, slice chords, medial-axis untiled regions, or debugging BajajTest (testbed) or Hamr whole-cell mesh failures.
 ---
 
 # Contours to 3D Mesh
@@ -43,7 +43,7 @@ MorphologyGraph (annotations + LocationLinks)
   → SliceGraph + SliceTopology (corresponding vertices at intersections)
   → BajajMeshGenerator per slice (parallel)
   → MeshAssemblyPlanner binary-tree composite
-  → Collada export / MonogameTestbed visualization
+  → Collada export / Hamr visualization
 ```
 
 Per-slice `GenerateFaces` order (see `BajajMeshGenerator.GenerateFaces`):
@@ -87,7 +87,7 @@ Per-slice `GenerateFaces` order (see `BajajMeshGenerator.GenerateFaces`):
 
 ## Debugging workflow
 
-1. For a **single slice pair**, dump BAJAJTEST screenshots with the CLI (see [bajajtest-cli](../bajajtest-cli/SKILL.md)). For a whole cell, use `BajajMultiTest` or `MeshTest` and check Trace for `Exception building mesh U: … D: …`.
+1. For a **single slice pair**, dump BAJAJTEST screenshots with the CLI (see [bajajtest-cli](../bajajtest-cli/SKILL.md)). For a whole cell, run Hamr (`Hamr.exe -s <ids> -e <volume> -o <dir> -q`, `Clients/Hamr/Hamr/bin/x64/<Config>/net10.0-windows/`) and check Trace for `Exception building mesh U: … D: …`.
 2. Identify stage: step through every stage view in order, 2D line views first, and blame the first stage where the defect appears (see [bajaj-stage-walkthrough](../bajaj-stage-walkthrough/SKILL.md)); correspondence warnings in slice-graph build vs pass-2 untiled triangulation vs slice-chord failure.
 3. For one failing region, breakpoint `TryClosingUntiledRegion` or `SecondPassRegionDetection`; dump perimeter + medial-axis points before `Triangulate`.
 4. Fix upstream (correspondence) before downstream (Delaunay) when both fail.
@@ -98,8 +98,7 @@ Per-slice `GenerateFaces` order (see `BajajMeshGenerator.GenerateFaces`):
 
 - `GeometryTests` — Delaunay, polygon intersection, transforms
 - `Clients/MonogameTestbed/BajajTest.cs` — single-slice ReproSet visual debugger (`--mode BajajTest --screenshots`)
-- `Clients/MonogameTestbed/BajajMultiTest.cs` — whole-cell multi-slice runs
-- `Clients/MonogameTestbed/MeshTest.cs` — parameterized repro cases
+- `Clients/Hamr/Hamr/BajajMultiTest.cs` and `Clients/Hamr/Hamr.Core/` — whole-cell multi-slice runs (`HamrTests` for its unit tests)
 - `AnnotationVizLibTests/MorphologyGraphTest.cs` — graph loading
 
 ## Future direction (from overview.rst)

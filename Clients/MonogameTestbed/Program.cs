@@ -94,7 +94,7 @@ namespace MonogameTestbed
             [Option('h', "help", Required = false, HelpText = "Show help", Separator = ' ', Default = false)]
             public bool ShowHelp { get; set; }
 
-            [Option("mode", Required = false, HelpText = "Startup test mode, e.g. BajajTest or BajajMultiTest")]
+            [Option("mode", Required = false, HelpText = "Startup test mode, e.g. BajajTest")]
             public string ModeParam { get; set; }
 
             internal TestMode? StartupTestMode { get; private set; }
@@ -115,11 +115,11 @@ namespace MonogameTestbed
             public List<ulong> ReproLocations { get; private set; }
 
             /// <summary>
-            /// Text file with one failed slice per line (LocationIDs), typically written by BajajMultiTest as
+            /// Text file with one failed slice per line (LocationIDs), typically written by Hamr as
             /// <c>bajajmultitest_failed_slices.txt</c>. Each non-comment line becomes an ad-hoc BajajTest case.
             /// </summary>
             [Option("repro-locations-file", Required = false,
-                HelpText = "BAJAJTEST: text file with one slice per line of LocationIDs (from BajajMultiTest failed-slice report)")]
+                HelpText = "BAJAJTEST: text file with one slice per line of LocationIDs (from Hamr's failed-slice report)")]
             public string ReproLocationsFile { get; set; }
 
             /// <summary>Parsed slices from <see cref="ReproLocationsFile"/>; a one-ID entry is an isolated annotation.</summary>
@@ -127,10 +127,10 @@ namespace MonogameTestbed
 
             /// <summary>
             /// Null (the default) builds ad-hoc repro slices with the same density-gated <see cref="ContourSimplify"/>
-            /// BajajMultiTest uses, so a slice from its failed-slice list reproduces with the same vertices.  A value
+            /// Hamr uses, so a slice from its failed-slice list reproduces with the same vertices.  A value
             /// forces the legacy always-simplify path at that tolerance.
             /// </summary>
-            [Option("repro-tolerance", Required = false, HelpText = "Always simplify --repro-locations polygons at this tolerance (nm). Default: the density-gated --contour-simplify-* settings BajajMultiTest uses.")]
+            [Option("repro-tolerance", Required = false, HelpText = "Always simplify --repro-locations polygons at this tolerance (nm). Default: the density-gated --contour-simplify-* settings Hamr uses.")]
             public double? ReproTolerance { get; set; }
 
             [Option("capture-request", Required = false, HelpText = "JSON file listing extra or replacement screenshot shots")]
@@ -181,7 +181,7 @@ namespace MonogameTestbed
                     return;
                 }
 
-                throw new ArgumentException($"Unknown test mode '{ModeParam}'. Use a TestMode name such as BajajTest or BajajMultiTest.");
+                throw new ArgumentException($"Unknown test mode '{ModeParam}'. Use a TestMode name such as BajajTest.");
             }
 
             private void ParseReproParam()
@@ -317,7 +317,7 @@ namespace MonogameTestbed
         static string LogPath;
 
         /// <summary>
-        /// Process start time.  The trace log and the BajajMultiTest failed-slice report both name their files
+        /// Process start time.  The trace log and Hamr's failed-slice report both name their files
         /// with this stamp so the two can be matched up afterwards.
         /// </summary>
         public static readonly DateTime RunStarted = DateTime.Now;

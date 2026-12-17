@@ -8,4 +8,5 @@ Viking Client Usage
     
    useage
    versionhistory
+   hamr
    installationerror

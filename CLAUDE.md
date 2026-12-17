@@ -31,16 +31,16 @@ same way.
 | `.cursor/rules/annotation-volume-geometry.mdc` | How annotations are drawn, hit-tested and mapped between mosaic and volume: mosaic is the truth, the stored volume columns are a cache, every view draws from `LocationVolumeGeometry` (`Clients/Viking/WebAnnotation`, `Clients/VolumeModel`, `SqlGeometryAnnotationExtensions`, `Clients/WebAnnotationModel*`) |
 | `.cursor/rules/cell-boundaries-never-overlap.mdc` | Cell outlines of different structures never overlap on a section: every path that creates, proposes or edits an outline clips against the other cells and re-clips pending proposals when one changes (`Clients/Viking/WebAnnotation`, `VikingAU`, `WebAnnotationModel*`, `VolumeModel`) |
 | `.cursor/rules/circle-mapping-scale.mdc` | Circle annotations: centre from `X,Y`/`VolumeX,VolumeY`; radius across mosaic/volume by five-point mean scale (`Clients/VolumeModel`, mapping/annotation geometry, `WebAnnotation`, annotation servers) |
-| `.cursor/rules/contours-to-mesh.mdc` | `MorphologyMesh/**`, Bajaj/Mesh tests in MonogameTestbed, `Geometry/**/Meshing/**` |
+| `.cursor/rules/contours-to-mesh.mdc` | `MorphologyMesh/**`, Hamr (`Clients/Hamr/**`), BajajTest files in MonogameTestbed, `Geometry/**/Meshing/**` |
 | `.cursor/rules/coordinate-precision.mdc` | `Geometry/Transforms`, `Primitives`, `CurveFitting`, `Meshing`, `Clients/VolumeModel` |
 | `.cursor/rules/coordinate-spaces.mdc` | `Geometry`, `Annotation*`, `WebAnnotation`, `Morphology*`, views/viewmodels (mosaic vs volume vs screen) |
 | `.cursor/rules/curve-fit-link-length.mdc` | `MorphologyAlgorithms.cs`, CurveFit tests, FsCheck tests |
-| `.cursor/rules/difficult-cases.mdc` | `MorphologyMesh/**`, `MorphologyMeshTest/DifficultCases/**`, Bajaj testbed files |
+| `.cursor/rules/difficult-cases.mdc` | `MorphologyMesh/**`, `MorphologyMeshTest/DifficultCases/**`, `Clients/Hamr/**`, Bajaj testbed files |
 | `.cursor/rules/deploy-hosts.mdc` | Which host runs which stack (HypV1 web, build2 compute, IIS, workstation), that the dev box has no SSH to them (ask the host's session via the dispatcher), where image tags are pinned (`deploy/**`, `Servers/proxy`, `Servers/certbot`, compose files) |
 | `.cursor/rules/docker-exec-from-git-bash.mdc` | Git Bash rewrites in-container paths in `docker exec`/`run`; use PowerShell or `MSYS_NO_PATHCONV=1` (compose files, Dockerfiles, `*.ps1`, `*.sh`, server scripts) |
 | `.cursor/rules/docker-config-and-builds-location.mdc` | `docker-compose*.yml`, `Dockerfile*`, `config-template/**` (config/builds live in `D:\Docker`) |
-| `.cursor/rules/geometry-placement.mdc` | `MorphologyMesh/**`, `Clients/MonogameTestbed/**`, `ColladaIO/**` |
-| `.cursor/rules/graphics-library-choice.mdc` | MonogameTestbed, Clients/Viking, MonogameXNAGraphicsShared (XNA/Monogame) |
+| `.cursor/rules/geometry-placement.mdc` | `MorphologyMesh/**`, `Clients/MonogameTestbed/**`, `Clients/Hamr/**`, `ColladaIO/**` |
+| `.cursor/rules/graphics-library-choice.mdc` | MonogameTestbed, Hamr, Clients/Viking, MonogameXNAGraphicsShared (XNA/Monogame) |
 | `.cursor/rules/grpc-protos-folder.mdc` | `*.proto` (must live in gRPC_Protos) |
 | `.cursor/rules/identity-list-order.mdc` | Identity management site lists: every list ordered through `ListOrder` (organization tree, natural names, people by family name, permissions in declaration order); permission grid columns and cells share one order |
 | `.cursor/rules/editing-hand-formatted-files.mdc` | Editing JSON, scripts and config that hold Windows paths: Edit tool or line edits, never re-serialize or shell-escape through Python; keep line endings |
@@ -55,7 +55,7 @@ Same `SKILL.md` format as Claude skills. Read the SKILL.md when the task matches
 
 | Skill | Use for |
 |-------|---------|
-| `bajaj-stage-walkthrough` | Diagnosing a bad Bajaj slice mesh stage by stage (BajajTest/BajajMultiTest) |
+| `bajaj-stage-walkthrough` | Diagnosing a bad Bajaj slice mesh stage by stage (BajajTest in MonogameTestbed, whole-cell runs in Hamr) |
 | `bajajtest-cli` | Dumping/reviewing MonogameTestbed BAJAJTEST screenshots via CLI |
 | `contours-to-mesh` | Contour-to-3D-mesh work with MorphologyMesh |
 | `mesh-difficult-cases` | Maintaining and re-checking the DifficultCases regression list |

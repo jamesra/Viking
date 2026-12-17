@@ -18,6 +18,12 @@ papers: citations, formulas, algorithmic decisions and the reasoning behind them
   segmented nearest the cursor first, with requests pipelined and the tiles they need prefetched.
 - **Contour stacks to 3D meshes** (`MorphologyMesh`): the Bajaj et al. (1996) cross-section reconstruction applied to
   annotated cell profiles.
+- **Hamr ("Viking Mesh"): whole-structure contour-to-mesh reconstruction and COLLADA export** (`Clients/Hamr`,
+  2026-12-17; the name for the tool that was the BajajMultiTest mode of MonogameTestbed). Hamr loads a cell and its
+  child structures from the annotation database, applies registration correction, meshes each structure with Bajaj
+  contour tiling (`MorphologyMesh`), assembles the slice meshes into one composite per structure, and exports COLLADA.
+  `BajajTest` in MonogameTestbed is the single-slice stage debugger used for validation. Methods text:
+  `Documentation/source/methods/viking-methods-paper.md`, section 9.2.
 - **Depth-relative seed trust** (served by `Servers/SegmentationServer`; defined in Sam2Trainer
   `docs/depth_relative_trust.md`): the planned v7 prompt encoding for circle and carried-polygon seeds; Viking's part is
   the proto field for circle seeds and the server encoder.

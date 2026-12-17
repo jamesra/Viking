@@ -108,6 +108,38 @@
       "presentation": { "reveal": "silent" }
     },
     {
+      "label": "build-hamr",
+      "command": "dotnet",
+      "type": "process",
+      "args": [
+        "build",
+        "${workspaceFolder}/Clients/Hamr/Hamr/Hamr.csproj",
+        "/p:Configuration=Debug",
+        "/p:Platform=x64",
+        "/property:GenerateFullPaths=true",
+        "/consoleloggerparameters:NoSummary;ForceNoAlign"
+      ],
+      "problemMatcher": "$msCompile",
+      "group": { "kind": "build", "isDefault": false },
+      "presentation": { "reveal": "silent" }
+    },
+    {
+      "label": "build-hamr-release",
+      "command": "dotnet",
+      "type": "process",
+      "args": [
+        "build",
+        "${workspaceFolder}/Clients/Hamr/Hamr/Hamr.csproj",
+        "/p:Configuration=Release",
+        "/p:Platform=x64",
+        "/property:GenerateFullPaths=true",
+        "/consoleloggerparameters:NoSummary;ForceNoAlign"
+      ],
+      "problemMatcher": "$msCompile",
+      "group": { "kind": "build", "isDefault": false },
+      "presentation": { "reveal": "silent" }
+    },
+    {
       "label": "build-grpc-section-correction-service",
       "command": "dotnet",
       "type": "process",

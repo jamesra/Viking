@@ -19,7 +19,7 @@ Solution                                          Builds
 ================================================  ==================================================================
 ``Everything.sln``                                Every maintained project, clients, servers, libraries and tests.
 ``Clients/Viking.sln``                            The Viking client and its libraries.
-``Clients/Viewer.sln``                            MonogameTestbed, the mesh and geometry libraries, and Bifrost.
+``Clients/Viewer.sln``                            MonogameTestbed, Hamr, the mesh and geometry libraries, and Bifrost.
 ``Servers/GrpcAnnotationService.sln``             The gRPC annotation service and what it references.
 ``Servers/IdentityServer/IdentityServer.sln``     The Identity issuer, Web API and management site.
 ``Servers/Connectome Project.sln``                The IIS services (OData, DataExport), Neo4j and shared libraries.
@@ -45,7 +45,10 @@ over gRPC (``WebAnnotationModel.gRPC``). It is built in layers:
 ``JotunnUIControls``, ``VolumeView`` and ``VolumeViewModel``.
 
 **MonogameTestbed:** A WPF and MonoGame test bed (net10.0-windows) for the geometry and mesh code: it exercises 
-``MorphologyMesh``, ``Geometry`` and ``ColladaIO`` on annotation contours, with tests in ``MonogameTestbedTests``.
+``MorphologyMesh``, ``Geometry`` and ``ColladaIO`` on annotation contours (BajajTest steps through one slice at a time), with tests in ``MonogameTestbedTests``.
+
+**Hamr:** A WPF app (net10.0-windows) that hosts MonoGame, meshes structures from the annotation database and exports
+COLLADA. The backend is ``Hamr.Core`` (UI-free, also used for headless runs), with tests in ``HamrTests``.
 
 **Bifrost:** ``BifrostWpfControlLibrary`` (WPF controls, net48) is in ``Everything.sln``; ``EKUserInterface`` and 
 ``EKUserInterfaceLibrary`` (net48) build only from ``Clients/Viewer.sln``.

@@ -10,8 +10,8 @@ Protected areas are in [protected.md](protected.md).
 - **Semantics traps.** Records gain value equality (check dictionary keys, `HashSet`, `==`, reference identity). A
   class becoming a struct changes copy and null behavior. `in` on a non-readonly struct adds defensive copies. LINQ is
   lazy where a loop was eager. Async changes timing and thread. `var` or style changes alone are cosmetic.
-- **Builds everywhere it is used.** Shared-library edits build Viking (.NET Framework 4.8) and MonogameTestbed
-  (.NET 9). Server and gRPC-client edits build every solution that references the project (`gRPC.sln`,
+- **Builds everywhere it is used.** Shared-library edits build Viking (.NET Framework 4.8), MonogameTestbed
+  and Hamr (.NET 9). Server and gRPC-client edits build every solution that references the project (`gRPC.sln`,
   `Servers/GrpcAnnotationService.sln`, `Clients/Viking.sln`), for every target framework each project declares (a
   net48 target catches APIs only modern .NET has, such as `MinBy` or index-from-end). `Span<T>` and `ArrayPool<T>` on
   .NET 4.8 need `System.Memory`/`System.Buffers`; do not add a package only to save a few allocations.

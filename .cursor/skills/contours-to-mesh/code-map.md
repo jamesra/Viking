@@ -6,7 +6,8 @@
 |---------|------|
 | `MorphologyMesh/` | Core Bajaj generator, slice graph, region graph, Collada serialization |
 | `Geometry/` | Primitives, Delaunay, medial axis, meshing helpers |
-| `Clients/MonogameTestbed/` | Visual testbed, BajajMultiTest, MeshTest, MeshAssemblyPlanner UI |
+| `Clients/MonogameTestbed/` | Visual testbed: BajajTest (single-slice stage debugger) and graphics tests |
+| `Clients/Hamr/` | Hamr (Viking Mesh): whole-cell meshing app (`Hamr/` WPF, `Hamr.Core/` backend, `HamrTests/`), COLLADA export |
 | `AnnotationVizLib*` | Load morphology graphs from OData |
 | `Clients/VolumeModel/` | Volume transforms (mesh coords tie to volume space) |
 
@@ -28,15 +29,20 @@
 | `MorphMeshOutwardOrientation.cs` | Outward normal / winding checks |
 | `Serialization/MorphologyColladaView.cs` | Export |
 
-## MonogameTestbed — entry points
+## Hamr — entry points (`Clients/Hamr/`)
 
 | File | Role |
 |------|------|
-| `BajajMultiTest.cs` | Full-cell mesh from OData graph; `SliceGraph.Create` → `BajajMeshGenerator.ConvertToMesh` |
-| `MeshTest.cs` | Single-case / repro mesh tests |
-| `MeshAssemblyPlanner.cs` | Binary-tree parallel compositing |
-| `Views/SliceGraphMeshModel.cs` | Merge slice meshes via `ShapeIndex` / `PointIndex` |
-| `BoundaryFinder.cs` | Boundary surface helpers |
+| `Clients/Hamr/Hamr/BajajMultiTest.cs` | Full-cell mesh views in the Hamr window (`BajajMultiAssignmentTest`, `BajajMultiOTVAssignmentView`) |
+| `Clients/Hamr/Hamr.Core/StructureMesher.cs`, `MeshRun.cs` | `SliceGraph.Create` → `BajajMeshGenerator.ConvertToMesh` per structure; headless run (`-q`) |
+| `Clients/Hamr/Hamr.Core/MeshAssemblyPlanner.cs` | Binary-tree parallel compositing |
+| `Clients/Hamr/Hamr/MeshAssemblyPlannerViews.cs` | Planner views in the window |
+| `Clients/Hamr/Hamr/SliceGraphMeshModel.cs` | Merge slice meshes via `ShapeIndex` / `PointIndex` |
+| `Clients/Hamr/Hamr.Core/BoundarySurface.cs` | Boundary surface helpers |
+| `Clients/Hamr/Hamr.Core/MorphologyRegistration.cs`, `DataSources.cs` | Registration correction, volume / endpoint lookup |
+| `Clients/Hamr/Hamr.Core/FailedSliceReport.cs` | Failed-slice report files (`bajajmultitest_failed_slices*.txt`) |
+| `Clients/Hamr/Hamr.Core/MeshExporter.cs` | COLLADA export |
+| `Clients/Hamr/Hamr/SliceContextMenu.cs`, `VikingDeeplinkLauncher.cs` | Right-click a slice: copy LocationId / open in Viking |
 
 ## Geometry dependencies
 

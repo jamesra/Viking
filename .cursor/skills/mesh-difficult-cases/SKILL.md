@@ -1,6 +1,6 @@
 ---
 name: mesh-difficult-cases
-description: Maintains the running list of difficult slices the Bajaj mesh generator once got wrong (MorphologyMeshTest/DifficultCases/difficult-cases.json) and re-checks every past case, by unit test and by baseline-image comparison, whenever a mesh case is fixed or geometry code changes. Use after fixing a BajajTest / BajajMultiTest failure, after editing MorphologyMesh, Geometry, SliceGraph, SliceTopology, contour simplification, or smoothing code, and when asked whether a mesh change regressed anything.
+description: Maintains the running list of difficult slices the Bajaj mesh generator once got wrong (MorphologyMeshTest/DifficultCases/difficult-cases.json) and re-checks every past case, by unit test and by baseline-image comparison, whenever a mesh case is fixed or geometry code changes. Use after fixing a BajajTest or Hamr failure, after editing MorphologyMesh, Geometry, SliceGraph, SliceTopology, contour simplification, or smoothing code, and when asked whether a mesh change regressed anything.
 ---
 
 # Difficult mesh cases: keep the list, re-check every case
@@ -36,7 +36,7 @@ surface?) and as a picture (does it still look right?).
 - `shots2D` (optional) are extra 2D zooms for the case.
 - `open` (optional, default false): when `true`, the case is **tracked but not regression-gated**.
   `DifficultCaseRegressionTests` and `Compare-DifficultCases.ps1` skip it. Use this for unfixed
-  BajajMultiTest failures you want on the list before a fix lands.
+  Hamr failures you want on the list before a fix lands.
 - `failureKind` (optional): `SliceFailureKind` name from the failed-slices header
   (`Topology`, `FaceGenerationException`, `InvalidSurface`, `UntiledLinkedPair`). Set by
   `Import-FailedSlices.ps1`; ignored by tests.
@@ -59,7 +59,7 @@ When recording `problem`, keep the `[Kind]` from the failed_slices comment so im
 
 ## Tracking failures (open) vs regressions (closed)
 
-- `open: true` → tracked from BajajMultiTest; unit tests + Compare skip it; no baselines required yet.
+- `open: true` → tracked from Hamr; unit tests + Compare skip it; no baselines required yet.
 - omit `open` / `open: false` → must mesh complete (raw + curvefit) and have baselines under `baselines/`.
 
 ### Promote failed_slices → difficult-cases (open)
@@ -82,7 +82,7 @@ Dedupe is by case key (`VOLUME-id-id-…`). Do **not** run Compare/`-Accept` on 
 
 Baselines for each case live in `MorphologyMeshTest/DifficultCases/baselines/<VOLUME>-<ids>/`: `Final-mesh-2d.png`,
 one `Final-mesh-3d-<camera>.png` per listed camera, and `manifold.txt` (the `MeshManifoldReport` of the accepted
-mesh). They are captured **with** BajajMultiTest's process smoothing, at 1280 px width.
+mesh). They are captured **with** Hamr's process smoothing, at 1280 px width.
 
 After a mesh-pipeline performance change, also run RC1 structure **410** in Release with `--timings` (see
 [bajajtest-cli](../bajajtest-cli/SKILL.md) "Whole-cell performance benchmark") and confirm DifficultCases still pass

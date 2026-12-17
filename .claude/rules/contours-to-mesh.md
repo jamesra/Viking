@@ -6,6 +6,7 @@ paths:
   - "Clients/MonogameTestbed/**/Boundary*.cs"
   - "Clients/MonogameTestbed/**/SliceGraph*.cs"
   - "Clients/MonogameTestbed/**/MeshAssembly*.cs"
+  - "Clients/Hamr/**"
   - "Geometry/**/MedialAxis*.cs"
   - "Geometry/**/Meshing/**"
   - "Documentation/source/developerdocs/mesh/**"
@@ -32,6 +33,6 @@ Per slice: Delaunay + edge classify → remove invalid → corresponding faces �
 - Slice-chord tests use progressively loosened `SliceChordTestType` passes — do not delete tests to “fix” one case.
 - Preserve volume-coordinate placement; mesh vertices are not mosaic-space.
 
-## Test in MonogameTestbed
+## Test in Hamr and MonogameTestbed
 
-`BajajMultiTest` (whole cell), `MeshTest` (repro cases). Log lines `Exception building mesh U: …` come from pass-2 catch in `GenerateFaces`.
+Hamr (`Clients/Hamr`, `Hamr.exe`) meshes the whole cell; `BajajTest` in MonogameTestbed debugs single slices (`MeshTest` is gone). Log lines `Exception building mesh U: …` come from pass-2 catch in `GenerateFaces`.

@@ -22,7 +22,7 @@ After comparing, copy the new PNGs and manifold.txt over the baselines for the s
 Reuse the PNGs already in -OutputRoot instead of running BajajTest.
 
 .PARAMETER NoCorrection
-Capture the raw annotations (passes --correction none). Baselines are captured with default correction (`all`), as BajajMultiTest runs.
+Capture the raw annotations (passes --correction none). Baselines are captured with default correction (`all`), as Hamr runs.
 
 .PARAMETER Threshold
 Percentage of changed pixels above which a shot is reported as changed (default 0.02).
@@ -82,7 +82,7 @@ function Read-Cases {
     $cases = @()
     foreach ($c in $file.cases) {
         if (-not $c.volume -or -not $c.locations) { continue }
-        # Open = tracked BajajMultiTest failure not yet fixed; no accepted baseline to compare against.
+        # Open = tracked Hamr failure not yet fixed; no accepted baseline to compare against.
         if ($c.open -eq $true) { continue }
         $ids = @($c.locations | ForEach-Object { [string]$_ })
         $cams = if ($c.cameras) { @($c.cameras) } else { $defaultCameras }

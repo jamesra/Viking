@@ -177,7 +177,7 @@ Answer requests about Viking **servers and backend**.
 
 **In scope:** Annotation service (gRPC, and the production WCF one, whose source is in Viking-Net4.8), Export, OData, IdentityServer (Standalone, Web API, Management) including Docker, TLS, and certificates, section-correction service and builder, SQL backing those servers, and the segmentation service when the question is about the service rather than a client UI. Its code is in Sam2Trainer (`SegmentationServer/`), so segmentation server fixes are committed there on `master`, not in Viking.
 
-**Out of scope:** Viking WinForms, VikingAU, Jotunn, MonogameTestbed UI, and Geometry or MorphologyMesh client/mesh work. Do not answer these.
+**Out of scope:** Viking WinForms, VikingAU, Jotunn, MonogameTestbed UI, Hamr (whole-cell meshing app), and Geometry or MorphologyMesh client/mesh work. Do not answer these.
 
 Also:
 

@@ -9,23 +9,23 @@ description: Dump and review MonogameTestbed BAJAJTEST screenshots via CLI to de
 
 For algorithm/paper context see [contours-to-mesh](../contours-to-mesh/SKILL.md). For legend colors, gamepad, and stage names see [reference.md](reference.md).
 
-**Not this skill:** whole-cell export is `BAJAJMULTITEST` (`-s` structure IDs, `-e` endpoint, `-o` DAE folder). Child structures are included by default; pass `--xc` / `--exclude-children` to mesh only the IDs on `-s`.
+**Not this skill:** whole-cell export is Hamr (`Clients/Hamr/Hamr`, `Hamr.exe`: `-s` structure IDs, `-e` endpoint, `-o` DAE folder, `-q` headless). Child structures are included by default; pass `--xc` / `--exclude-children` to mesh only the IDs on `-s`.
 
-### Whole-cell performance benchmark (BAJAJMULTITEST)
+### Whole-cell performance benchmark (Hamr)
 
-Prefer a **Release** x64 build for timing (`bin/x64/Release/net10.0-windows`). Structure **410** on RC1 (GAC Aii, ~3000 locations with polygons) is the standard benchmark; 476 is mostly circles and is a poor mesh-load stand-in. The `MonogameTestbed` project uses **Server GC** (`ServerGarbageCollection=true`); that setting is part of the measured configuration, not an optional extra. `--timings` **aborts** if `GCSettings.IsServerGC` is false so Workstation GC runs cannot be mistaken for parallelism bugs (on RC1 410, Workstation GC roughly doubles wall clock and collapses avg `coresUsed`).
+Prefer a **Release** x64 build for timing (`bin/x64/Release/net10.0-windows`). Structure **410** on RC1 (GAC Aii, ~3000 locations with polygons) is the standard benchmark; 476 is mostly circles and is a poor mesh-load stand-in. The `Hamr` project uses **Server GC** (`ServerGarbageCollection=true`); that setting is part of the measured configuration, not an optional extra. `--timings` **aborts** if `GCSettings.IsServerGC` is false so Workstation GC runs cannot be mistaken for parallelism bugs (on RC1 410, Workstation GC roughly doubles wall clock and collapses avg `coresUsed`).
 
 **Comparable runs only when:** same GC mode (Server), similar free RAM at start (see report `system RAM` line), and Release without `-v`. Do not compare a memory-starved or Workstation-GC run to a clean Server GC baseline.
 
 Neighbor discover (`--correction neighbor|all`) fail-fasts after repeated section-query failures (default 3 with no successes) and logs one summary line instead of per-Z spam. OData concurrency defaults to 4; override with `--odata-concurrent N` or env `VIKING_ODATA_MAX_CONCURRENT` only when the host can take it.
 
 ```text
-dotnet build Clients\MonogameTestbed\MonogameTestbed.csproj -c Release -p:Platform=x64
-cd Clients\MonogameTestbed\bin\x64\Release\net10.0-windows
-dotnet exec .\MonogameTestbed.dll --mode BajajMultiTest -s 410 -e http://websvc.codepharm.net/RC1/OData -o C:\Temp\Perf\RC1_410 -q -l --invert-z --timings
+dotnet build Clients\Hamr\Hamr\Hamr.csproj -c Release -p:Platform=x64
+cd Clients\Hamr\Hamr\bin\x64\Release\net10.0-windows
+.\Hamr.exe -s 410 -e http://websvc.codepharm.net/RC1/OData -o C:\Temp\Perf\RC1_410 -q -l --invert-z --timings
 ```
 
-Launch config: **MonogameTestbed (RC1 Poly AII) Release timings** in `.vscode/launch.json` (Release preLaunchTask + `--timings`).
+Launch config: **Hamr: (RC1 Poly AII) Release timings** in `.vscode/launch.json` (Release preLaunchTask + `--timings`).
 
 `--timings` prints:
 
@@ -57,7 +57,7 @@ cwd: that same folder.
 | `--screenshots` | Fullscreen at native monitor resolution, then dump PNGs + `manifest.json` |
 | `--repro N` | `ReproSet` index; also `0-3`, `1,5,7`, or `all` |
 | `--repro-locations A[,B,C…]` | Mesh the slice spanning these **LocationIDs** without touching `ReproSet`. Needs `-e`. Appended after the repro set and auto-selected when `--repro` is absent. A single ID is an isolated annotation: its slice holds that one contour and only the cap stage runs (shown as the upward cap) |
-| `--repro-locations-file path` | One slice per line (`A,B[,C…]` or space separated); every line becomes an ad-hoc case. This is how a BAJAJMULTITEST failure list is replayed in batch |
+| `--repro-locations-file path` | One slice per line (`A,B[,C…]` or space separated); every line becomes an ad-hoc case. This is how a Hamr failure list is replayed in batch |
 | `--repro-tolerance T` | Simplification tolerance for `--repro-locations` (default 1.0) |
 | `--3d` | Also capture the shaded 3D mesh renders. Off by default: they are the slowest captures to learn with and carry no chord information. Add it only for final verification of a fixed slice. A capture request that names a `"view": "3d"` shot explicitly is always honoured |
 | `--capture-request path.json` | Replace the default shot list and/or override `--repro` |

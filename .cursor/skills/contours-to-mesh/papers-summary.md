@@ -60,7 +60,7 @@ Sources: `MorphologyMesh/Papers/Bajaj96.pdf`, `MorphologyMesh/Papers/edwards2011
 
 - Core Bajaj pipeline is in `MorphologyMesh`; Edwards chord degeneracy checks appear in `Theorem4` / `IsSliceChordValid`.
 - Untiled closing uses `MedialAxisFinder.ApproximateMedialAxis` + triangulation in `TryClosingUntiledRegion`; Z is currently often `mesh.SliceCenterZ` (Edwards interpolation is a TODO/improvement area).
-- Full **intersection removal across multiple structures** may not be wired into MonogameTestbed; paper is context for multi-object compositing goals.
+- Full **intersection removal across multiple structures** may not be wired into Hamr; paper is context for multi-object compositing goals.
 
 ---
 

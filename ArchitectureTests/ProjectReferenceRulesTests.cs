@@ -41,6 +41,8 @@ public sealed class ProjectReferenceRulesTests
             // A library on purpose (decision 0007): a test framework reference would turn it into a test project.
             ("GeometryTestSupport/GeometryTestSupport.csproj", false, false, false),
             ("Clients/MonogameTestbed/MonogameTestbed.csproj", false, true, false),
+            ("Clients/Hamr/Hamr/Hamr.csproj", false, true, false),
+            ("Clients/Hamr/Hamr.Core/Hamr.Core.csproj", false, false, false),
             ("Clients/Viking/Viking/Viking.csproj", false, true, false),
             ("Servers/GrpcAnnotationService/GrpcAnnotationService.csproj", false, false, true),
         ];

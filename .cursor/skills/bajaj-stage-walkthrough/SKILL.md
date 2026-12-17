@@ -1,6 +1,6 @@
 ---
 name: bajaj-stage-walkthrough
-description: Diagnose a bad Bajaj slice mesh by stepping through every BajajTest stage view in order, 2D line views with edge-type labels first, and attributing the defect to the first stage where it appears. Use whenever debugging BajajTest / BajajMultiTest output, a failed slice, a hole, fold, sliver, missing faces, or wrong chords in MorphologyMesh; do not judge from the Final mesh view alone.
+description: Diagnose a bad Bajaj slice mesh by stepping through every BajajTest stage view in order, 2D line views with edge-type labels first, and attributing the defect to the first stage where it appears. Use whenever debugging BajajTest output (MonogameTestbed) or Hamr whole-cell output, a failed slice, a hole, fold, sliver, missing faces, or wrong chords in MorphologyMesh; do not judge from the Final mesh view alone.
 ---
 
 # Bajaj stage walkthrough
@@ -131,8 +131,8 @@ load the slice, `BajajMeshGenerator.GenerateFaces(mesh)`, then print `mesh.Manif
 `dotnet test MorphologyMeshTest --filter "FullyQualifiedName~<Class>" --logger "console;verbosity=detailed"`.
 Mark live-data diagnostics `[TestCategory("LiveData")]`.
 
-Run the slice the way BajajMultiTest does: ad-hoc repros apply process smoothing by default. If the failure only
-appears in the multi test, do not pass `--correction none`. When `manifold.txt` carries a
+Run the slice the way Hamr does: ad-hoc repros apply process smoothing by default. If the failure only
+appears in a Hamr run, do not pass `--correction none`. When `manifold.txt` carries a
 `notes: same-section shapes a and b intersect` line, run the slice a second time **with** `--correction none`:
 if the note disappears the overlap was created by registration correction (fix belongs in `MorphologyAlgorithms`, see
 `LimitOffsetToAvoidSameSectionOverlap`); if it stays, the annotations overlap and the mesher cannot fix it.

@@ -16,9 +16,7 @@ namespace MonogameTestbed
             new("F5", "Switch to Curve Styles test"),
             new("F6", "Switch to Closed Curve test"),
             new("F7", "Switch to Polygon 2D test"),
-            new("F8", "Switch to Mesh test"),
             new("F9", "Switch to Geometry test"),
-            new("F10", "Switch to Morphology test"),
             new("F11", "Switch to Triangle Algorithm test"),
             new("F12", "Switch to Branch Port test"),
             new("1 / Numpad1", "Switch to Polywrapping test"),
@@ -27,14 +25,11 @@ namespace MonogameTestbed
             new("4 / Numpad4", "Switch to Bajaj Test"),
             new("5 / Numpad5", "Switch to Delaunay 2D test"),
             new("6 / Numpad6", "Switch to Curve Simplification test"),
-            new("7 / Numpad7", "Switch to Bajaj Multi Test"),
             new("8 / Numpad8", "Switch to Constrained Delaunay 2D test"),
             new("9 / Numpad9", "Switch to Polygon Intersection test"),
             new("0 / Numpad0", "Switch to Labeled Rectangles test"),
             new("Esc", "Exit testbed"),
             new("? / Shift+F1", "Open this Help dialog (when menu is available)"),
-            new("View menu", "Slice Status overlays (Bajaj Multi)"),
-            new("Left click", "Select mesh slice under cursor (Bajaj Multi); empty click clears"),
         ];
 
         /// <summary>
