@@ -11,7 +11,7 @@ Notes for whoever updates this file. Comments like this one are not shown in Vik
   changes, rename the unreleased heading to the new version; when a version ships, replace "not yet released" with the date
   and channel, for example "2026-10-26 (Viking Test, unsigned)".
 
-Committed application version: 1.2.164.0. Last Viking Test build: 1.2.164 (2026-12-17).
+Committed application version: 1.2.165.0. Last Viking Test build: 1.2.165 (2026-12-17).
 Viking Test builds 1.2.153 to 1.2.157 and the 1.2.158 changes were folded into the 1.2.158 release on 2026-12-07, grouped
 by what an annotator does (### subheadings); none of their fixes was marked as a bug only those test builds had. The two
 Split bullets became one with the final behaviour; the 1.2.156 GrpcTrust bullet was dropped because that change was reverted.
@@ -33,7 +33,7 @@ version recorded in Clients/Viking/Viking/Viking.csproj when that work shipped. 
 Documentation/source/Client/versionhistory.rst.
 -->
 
-## 1.2.165 — not yet released
+## 1.2.165 — 2026-12-17 (Viking Test, unsigned)
 
 * **Quicker accept on auto-polygonize proposals.** **Delay before ? (ms)** (Annotation Preferences > Segmentation) now goes down to 0. At 0 the checkmark shows "?" as soon as you release the first click, so an ordinary quick double-click accepts. The default stays 300 ms. <!-- Becca Pfeiffer, #ai-requests 2026-12-17: 100 ms was still slow. MIN_AUTOPOLYGONIZE_BUTTON_CONFIRM_DELAY_MS and the dialog's minimum 100 -> 0; ProposalButtonStateTests.ZeroDelay_AQuickDoubleClickExecutes. -->
 
