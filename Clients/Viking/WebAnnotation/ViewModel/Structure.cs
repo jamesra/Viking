@@ -344,9 +344,10 @@ namespace WebAnnotation.ViewModel
 
         /// <summary>
         /// Deletes this structure on the server now, from the context menu's Delete (D-StructureDeleteSave, port of Net4.8
-        /// c901c89a/044d94a9). The server also deletes every location of the structure, so the user confirms a question naming
-        /// the structure and its location count, and a user who is not the structure's user also needs Review access
-        /// (<see cref="StructureDeletePrompt"/>). Nothing is sent when the location count cannot be read. A failed save shows
+        /// c901c89a/044d94a9). The server also deletes every location of the structure, and every structure under it at all
+        /// levels with their locations, so the user confirms a question naming the structure, its location count and its
+        /// child structure count (D-DeepDeleteScope), and a user who is not the structure's user also needs Review access
+        /// (<see cref="StructureDeletePrompt"/>). Nothing is sent when either count cannot be read. A failed save shows
         /// the server's fault and leaves no delete pending; before, Remove only queued the delete for the next structure save.
         /// </summary>
         public override void Delete() => _ = DeleteAsync();
@@ -354,9 +355,11 @@ namespace WebAnnotation.ViewModel
         async Task DeleteAsync()
         {
             long locationCount;
+            long childStructureCount;
             try
             {
                 locationCount = await Store.Structures.NumberOfLocations(ID);
+                childStructureCount = await Store.Structures.NumberOfDescendantStructures(ID);
             }
             catch (Exception e)
             {
@@ -371,7 +374,7 @@ namespace WebAnnotation.ViewModel
                 return;
             }
 
-            if (MessageBox.Show(StructureDeletePrompt.Question(name, locationCount), "Delete structure",
+            if (MessageBox.Show(StructureDeletePrompt.Question(name, locationCount, childStructureCount), "Delete structure",
                     MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
             {
                 return;

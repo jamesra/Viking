@@ -103,6 +103,49 @@ namespace WebAnnotationModel.gRPC
         /// <inheritdoc/>
         public async Task<long> NumberOfLocations(long ID) => await StructureClientFactory.GetOrCreate().NumberOfLocations(ID);
 
+        /// <summary>Most GetChildStructures calls <see cref="NumberOfDescendantStructures"/> keeps in flight at once.</summary>
+        internal const int MaxConcurrentChildQueries = 8;
+
+        /// <inheritdoc/>
+        public Task<long> NumberOfDescendantStructures(long ID)
+        {
+            var client = StructureClientFactory.GetOrCreate();
+            return CountDescendantsAsync(ID, async parent => (await client.GetChildStructures(parent)).Select(s => s.ID));
+        }
+
+        /// <summary>
+        /// Counts the structures under <paramref name="rootId"/> level by level, asking <paramref name="childIds"/> for the
+        /// children of every structure found, at most <see cref="MaxConcurrentChildQueries"/> at a time. Each structure is
+        /// counted and asked about once, so a repeated child or a cycle in bad data cannot loop or double-count; the root
+        /// itself is never counted.
+        /// </summary>
+        internal static async Task<long> CountDescendantsAsync(long rootId, Func<long, Task<IEnumerable<long>>> childIds)
+        {
+            var seen = new HashSet<long> { rootId };
+            List<long> level = new List<long> { rootId };
+            // Not disposed: its wait handle is never created, so there is nothing to release.
+            var gate = new SemaphoreSlim(MaxConcurrentChildQueries);
+            while (level.Count > 0)
+            {
+                IEnumerable<long>[] children = await Task.WhenAll(level.Select(async id =>
+                {
+                    await gate.WaitAsync().ConfigureAwait(false);
+                    try
+                    {
+                        return await childIds(id).ConfigureAwait(false);
+                    }
+                    finally
+                    {
+                        gate.Release();
+                    }
+                })).ConfigureAwait(false);
+
+                level = children.SelectMany(c => c).Where(seen.Add).ToList();
+            }
+
+            return seen.Count - 1;
+        }
+
         /// <summary>
         /// Asks the server how many locations the structure has and, when there are none, deletes the structure on the server.
         /// Does not touch the local cache. Server errors propagate, including a failed delete. A structure with child structures

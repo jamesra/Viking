@@ -55,11 +55,32 @@ namespace WebAnnotationTests
         [DataRow(123456L, "Delete Cell #180 and its 123456 locations?")]
         public void Question_NamesStructureAndLocationCount(long count, string firstLine)
         {
-            string question = StructureDeletePrompt.Question("Cell #180", count);
+            string question = StructureDeletePrompt.Question("Cell #180", count, 0);
 
             StringAssert.StartsWith(question, firstLine + "\n\n");
             StringAssert.Contains(question, "cannot be undone");
         }
+
+        /// <summary>
+        /// A structure with child structures is asked about with their count (all levels), because the server deletes them
+        /// and their locations too (D-DeepDeleteScope); no child structures keeps the plain question.
+        /// </summary>
+        [DataTestMethod]
+        [DataRow(3L, 1L, "Delete Cell #180, its 3 locations and its 1 child structure (all levels)?")]
+        [DataRow(1L, 2L, "Delete Cell #180, its 1 location and its 2 child structures (all levels)?")]
+        [DataRow(0L, 4000L, "Delete Cell #180, its 0 locations and its 4000 child structures (all levels)?")]
+        public void Question_NamesChildStructureCountWhenThereAreAny(long locations, long children, string firstLine)
+        {
+            string question = StructureDeletePrompt.Question("Cell #180", locations, children);
+
+            StringAssert.StartsWith(question, firstLine + "\n\n");
+            StringAssert.Contains(question, "every structure under it");
+            StringAssert.Contains(question, "cannot be undone");
+        }
+
+        [TestMethod]
+        public void Question_WithoutChildStructuresDoesNotMentionThem() =>
+            Assert.IsFalse(StructureDeletePrompt.Question("Cell #180", 5, 0).Contains("child structure"));
 
         [TestMethod]
         public void RefusalMessage_NamesOwnerAndReviewAccess()

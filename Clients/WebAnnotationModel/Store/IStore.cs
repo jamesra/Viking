@@ -397,6 +397,14 @@ namespace WebAnnotationModel
         Task<long> NumberOfLocations(long ID);
 
         /// <summary>
+        /// How many structures lie under structure <paramref name="ID"/> on the server, at every level (children, their
+        /// children, ...). The server's structure delete removes all of them with their locations, so the Delete
+        /// confirmation names this count (decision D-DeepDeleteScope). Read-only: the cache is not changed. Server errors
+        /// propagate.
+        /// </summary>
+        Task<long> NumberOfDescendantStructures(long ID);
+
+        /// <summary>
         /// Location IDs for incomplete branches, loaded from the server.
         /// </summary>
         Task<long[]> GetUnfinishedBranches(long structureID);
