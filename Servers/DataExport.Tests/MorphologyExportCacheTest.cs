@@ -206,6 +206,88 @@ public class MorphologyExportCacheTest
         Assert.AreEqual(2, loads);
     }
 
+    [TestMethod]
+    public async Task Scale_IsReusedWithinLifetimeAndReloadedAfterIt()
+    {
+        ManualClock clock = new();
+        MorphologyExportCache cache = new(clock);
+        UnitsAndScale.Scale first = CreateScale();
+        UnitsAndScale.Scale second = CreateScale();
+
+        Assert.AreSame(first, await cache.GetOrLoadScaleAsync(() => Task.FromResult(first)));
+        clock.Advance(MorphologyExportCache.Lifetime - TimeSpan.FromTicks(1));
+        Assert.AreSame(first, await cache.GetOrLoadScaleAsync(() => Task.FromResult(second)));
+        clock.Advance(TimeSpan.FromTicks(1));
+        Assert.AreSame(second, await cache.GetOrLoadScaleAsync(() => Task.FromResult(second)));
+    }
+
+    /// <summary>
+    /// "No field available" (a correction service that was down, or no set published yet) is cached only for
+    /// <see cref="MorphologyExportCache.Lifetime"/>: the next request after it loads again and sees a newly published set.
+    /// </summary>
+    [TestMethod]
+    public async Task ResidualField_NoFieldIsReloadedAfterLifetime()
+    {
+        ManualClock clock = new();
+        MorphologyExportCache cache = new(clock);
+        AnnotationVizLib.NeighborResidualField published = CreateField();
+        int loads = 0;
+        Task<AnnotationVizLib.NeighborResidualField?> Load(CancellationToken _) =>
+            Task.FromResult(++loads == 1 ? null : published);
+
+        Assert.IsNull(await cache.GetOrLoadResidualFieldAsync(Load, CancellationToken.None));
+        clock.Advance(MorphologyExportCache.Lifetime - TimeSpan.FromTicks(1));
+        Assert.IsNull(await cache.GetOrLoadResidualFieldAsync(Load, CancellationToken.None));
+        Assert.AreEqual(1, loads);
+
+        clock.Advance(TimeSpan.FromTicks(1));
+        Assert.AreSame(published, await cache.GetOrLoadResidualFieldAsync(Load, CancellationToken.None));
+        Assert.AreSame(published, await cache.GetOrLoadResidualFieldAsync(Load, CancellationToken.None));
+        Assert.AreEqual(2, loads);
+    }
+
+    /// <summary>An expired field whose reload fails is not served stale; the failure is not cached either.</summary>
+    [TestMethod]
+    public async Task ResidualField_FailedReloadAfterLifetimeIsRetried()
+    {
+        ManualClock clock = new();
+        MorphologyExportCache cache = new(clock);
+        AnnotationVizLib.NeighborResidualField published = CreateField();
+        int loads = 0;
+        Task<AnnotationVizLib.NeighborResidualField?> Load(CancellationToken _) => ++loads == 2
+            ? throw new InvalidOperationException("No published correction set")
+            : Task.FromResult<AnnotationVizLib.NeighborResidualField?>(published);
+
+        Assert.AreSame(published, await cache.GetOrLoadResidualFieldAsync(Load, CancellationToken.None));
+        clock.Advance(MorphologyExportCache.Lifetime);
+        await Assert.ThrowsExceptionAsync<InvalidOperationException>(
+            () => cache.GetOrLoadResidualFieldAsync(Load, CancellationToken.None));
+        Assert.AreSame(published, await cache.GetOrLoadResidualFieldAsync(Load, CancellationToken.None));
+        Assert.AreEqual(3, loads);
+    }
+
+    [TestMethod]
+    public void Lifetime_IsPositive()
+    {
+        Assert.IsTrue(MorphologyExportCache.Lifetime > TimeSpan.Zero);
+    }
+
+    private static AnnotationVizLib.NeighborResidualField CreateField() =>
+        AnnotationVizLib.NeighborResidualField.FromLattice(
+            Array.Empty<(int Z, int Gx, int Gy, Geometry.Vector2 Offset, int Votes)>(),
+            AnnotationVizLib.NeighborResidualField.GridSizeNm,
+            AnnotationVizLib.NeighborResidualField.KernelRadiusNm);
+
+    /// <summary>A clock the test moves by hand.</summary>
+    private sealed class ManualClock : TimeProvider
+    {
+        private DateTimeOffset _now = new(2026, 12, 16, 0, 0, 0, TimeSpan.Zero);
+
+        public void Advance(TimeSpan by) => _now += by;
+
+        public override DateTimeOffset GetUtcNow() => _now;
+    }
+
     private static UnitsAndScale.Scale CreateScale()
     {
         return new UnitsAndScale.Scale(new UnitsAndScale.AxisUnits(2.18, "nm"), new UnitsAndScale.AxisUnits(2.18, "nm"),

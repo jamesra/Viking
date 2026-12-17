@@ -142,10 +142,12 @@ uncorrected.
 The log states which source supplied the field.
 
 #### Caching
-The volume Scale and the residual field are each loaded once per process, on the first morphology export, and shared by
-every later request. Changing the OData volume, `Corrections:*` settings, or the published corrections does not take
-effect until the service restarts. A Scale load that fails is retried on the next request. For the residual field, a load
-that completes with no field available (no source configured or found) is cached as "no field" until restart as well.
+The volume Scale and the residual field are each loaded on the first morphology export and shared by every request for
+10 minutes (`MorphologyExportCache.Lifetime`); the first export after that loads them again. So a correction set
+published, or a correction service that comes back, after DataExport started is used within 10 minutes, without a
+restart. A load that completes with no field available (no source configured or found, or the service unreachable) is
+cached as "no field" for the same 10 minutes. A load that fails (Scale, or a missing set under `RootDirectory`) is not
+cached; the next request retries it.
 
 ### appsettings.Development.json
 Development-specific overrides:

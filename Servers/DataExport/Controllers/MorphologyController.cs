@@ -310,7 +310,7 @@ public class MorphologyController(IWebHostEnvironment env, IConfiguration config
         // A correction set is built for one StosGroup, and the stored positions are cached under the volume's
         // default transform. Picking a set by name order when none is configured could apply another group's
         // correction, which shifts positions instead of correcting them. So no group means no correction. The
-        // result (null) is cached per application, so this is logged once per volume.
+        // result (null) is cached for MorphologyExportCache.Lifetime, so this is logged once per lifetime.
         if (string.IsNullOrWhiteSpace(_configuration["Corrections:StosGroup"]))
         {
             _logger.LogWarning(
