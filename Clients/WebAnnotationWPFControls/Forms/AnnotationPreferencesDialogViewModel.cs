@@ -968,8 +968,8 @@ namespace WebAnnotation.WPF.Forms
         /// <summary>Starting <see cref="AutoPolygonizeButtonConfirmDelayMs"/>; matches WebAnnotation's stored default.</summary>
         public const int DefaultAutoPolygonizeButtonConfirmDelayMs = 300;
 
-        /// <summary>Shortest allowed <see cref="AutoPolygonizeButtonConfirmDelayMs"/>.</summary>
-        public const int MinAutoPolygonizeButtonConfirmDelayMs = 100;
+        /// <summary>Shortest allowed <see cref="AutoPolygonizeButtonConfirmDelayMs"/>: 0, so a quick double-click accepts.</summary>
+        public const int MinAutoPolygonizeButtonConfirmDelayMs = 0;
 
         /// <summary>Longest allowed <see cref="AutoPolygonizeButtonConfirmDelayMs"/>.</summary>
         public const int MaxAutoPolygonizeButtonConfirmDelayMs = 2000;

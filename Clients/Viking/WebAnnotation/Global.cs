@@ -1118,8 +1118,11 @@ namespace WebAnnotation
             /// <summary>Starting <see cref="AutoPolygonizeButtonOpacity"/>. Must match the DefaultSettingValue in Settings.Segmentation.cs.</summary>
             public const double DEFAULT_AUTOPOLYGONIZE_BUTTON_OPACITY = 0.75;
 
-            /// <summary>Shortest accepted <see cref="AutoPolygonizeButtonConfirmDelayMs"/>.</summary>
-            public const int MIN_AUTOPOLYGONIZE_BUTTON_CONFIRM_DELAY_MS = 100;
+            /// <summary>
+            /// Shortest accepted <see cref="AutoPolygonizeButtonConfirmDelayMs"/>. Zero: the "?" shows as soon as the first click
+            /// is released, so a quick double-click accepts (Becca Pfeiffer, #ai-requests 2026-12-17: 100 ms was still slow).
+            /// </summary>
+            public const int MIN_AUTOPOLYGONIZE_BUTTON_CONFIRM_DELAY_MS = 0;
 
             /// <summary>Longest accepted <see cref="AutoPolygonizeButtonConfirmDelayMs"/>.</summary>
             public const int MAX_AUTOPOLYGONIZE_BUTTON_CONFIRM_DELAY_MS = 2000;

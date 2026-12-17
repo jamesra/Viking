@@ -33,6 +33,10 @@ version recorded in Clients/Viking/Viking/Viking.csproj when that work shipped. 
 Documentation/source/Client/versionhistory.rst.
 -->
 
+## 1.2.165 — not yet released
+
+* **Quicker accept on auto-polygonize proposals.** **Delay before ? (ms)** (Annotation Preferences > Segmentation) now goes down to 0. At 0 the checkmark shows "?" as soon as you release the first click, so an ordinary quick double-click accepts. The default stays 300 ms. <!-- Becca Pfeiffer, #ai-requests 2026-12-17: 100 ms was still slow. MIN_AUTOPOLYGONIZE_BUTTON_CONFIRM_DELAY_MS and the dialog's minimum 100 -> 0; ProposalButtonStateTests.ZeroDelay_AQuickDoubleClickExecutes. -->
+
 ## 1.2.164 — 2026-12-17 (Viking Test, unsigned)
 
 * **Fix: sections registered with a rigid transform from downsampled images were placed off.** In volumes whose slice-to-slice registrations are rigid (no warp) and were computed on downsampled images, Viking ignored the downsampling for those sections, so they appeared shifted, by about 16 µm in NasalMonkey sections 2353-2354. They now line up as the registration intended. <!-- Review q002095 (James, "A"); port of dev c41a79963. TransformFactory.ParseStos passes pixelSpacing to the Rigid2D, CenteredSimilarity2D and FixedCenterOfRotationAffine parsers (offset and centre scaled; angle, scale and matrix unchanged); mosaic tile transforms pass 1. StosRigidFamilyParseTests.PixelSpacingScalesTheRigidFamily. -->

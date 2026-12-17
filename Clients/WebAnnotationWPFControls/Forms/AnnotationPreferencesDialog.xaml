@@ -1153,11 +1153,11 @@
                                 Value="{Binding AutoPolygonizeButtonOpacity, Mode=TwoWay}"/>
 
                             <Label Grid.Row="3" Grid.Column="0" Content="Delay before ? (ms):"
-                                   ToolTip="After the first click is released the button ignores clicks this long, then shows ? for the second click."/>
+                                   ToolTip="After the first click is released the button ignores clicks this long, then shows ? for the second click. At 0 a quick double-click accepts."/>
                             <vc:SliderWithValueBox
                                 Grid.Row="3"
                                 Grid.Column="1" Grid.ColumnSpan="3"
-                                Minimum="100"
+                                Minimum="0"
                                 Maximum="2000"
                                 TickFrequency="50"
                                 IsSnapToTickEnabled="True"

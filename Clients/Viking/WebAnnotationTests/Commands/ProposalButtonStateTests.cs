@@ -59,6 +59,16 @@ namespace WebAnnotationTests.Commands
         }
 
         [TestMethod]
+        public void ZeroDelay_AQuickDoubleClickExecutes()
+        {
+            // The preference allows 0 ms (Becca, 2026-12-17): the "?" shows as soon as the first click is released.
+            Assert.AreEqual(ProposalButtonClick.None, state.Press(proposal, ProposalButtonKind.Accept, TimeSpan.Zero, Timeout));
+            state.Release();
+            Assert.AreEqual(ProposalButtonPhase.Armed, Phase());
+            Assert.AreEqual(ProposalButtonClick.Execute, state.Press(proposal, ProposalButtonKind.Accept, TimeSpan.Zero, Timeout));
+        }
+
+        [TestMethod]
         public void ClickDuringTheDelay_IsIgnored()
         {
             Press();
