@@ -42,7 +42,6 @@ namespace WebAnnotationTests.Commands
                 "a mosaic cell is a different tile from the volume cell with the same row and column");
         }
 
-        [TestMethod]
         private static SegmentationViewportSession.TileSignature View(string channel, bool drawsViewedSectionOnly = true) =>
             new("RC1", 250, channel, "SliceToVolume1|Grid", 1, CoordinateSpace.Volume, drawsViewedSectionOnly);
 
