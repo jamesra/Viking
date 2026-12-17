@@ -11,7 +11,7 @@ Notes for whoever updates this file. Comments like this one are not shown in Vik
   changes, rename the unreleased heading to the new version; when a version ships, replace "not yet released" with the date
   and channel, for example "2026-10-26 (Viking Test, unsigned)".
 
-Committed application version: 1.2.162.0. Last Viking Test build: 1.2.162 (2026-12-10).
+Committed application version: 1.2.163.0. Last Viking Test build: 1.2.163 (2026-12-17).
 Viking Test builds 1.2.153 to 1.2.157 and the 1.2.158 changes were folded into the 1.2.158 release on 2026-12-07, grouped
 by what an annotator does (### subheadings); none of their fixes was marked as a bug only those test builds had. The two
 Split bullets became one with the final behaviour; the 1.2.156 GrpcTrust bullet was dropped because that change was reverted.
@@ -33,7 +33,7 @@ version recorded in Clients/Viking/Viking/Viking.csproj when that work shipped. 
 Documentation/source/Client/versionhistory.rst.
 -->
 
-## 1.2.163 — not yet released
+## 1.2.163 — 2026-12-17 (Viking Test, unsigned)
 
 * **Auto-polygonize one cell.** **Annotation > Auto Polygonize One Cell…** asks for a cell number and turns auto-polygonize on for that cell's circles only, on every section you visit, so the other cells in view are left alone (handy with a pen, and with many Muller cells on screen). The status chip shows the cell (for example **AutoPoly C 8892**) while it applies. Leave the number empty, or turn Auto Polygonize Circles off, to go back to every cell. <!-- Becca Pfeiffer, #ai-requests 2026-12-16; James approved (review q002067). AutoPolygonizeSelection.TargetCellId (session only) filtered in AutoCirclePolygonizeController.IsEligibleCircleInView. -->
 * **Unsaved changes show a banner, not a box.** When the server does not confirm an annotation change, a yellow **Change not saved** banner appears above the view instead of a message box for every failed edit. Viking keeps sending unsaved changes with each later save; **Retry** tries again now, **Details** shows the error to copy for the Viking developers, and **Dismiss** hides it. While saves keep failing the banner comes back at most every 2.5 minutes, and it goes away once everything is saved. <!-- Decision record 0015 (D-SaveFailureNotice): AnnotationOverlay.SaveWithMessageBoxOnError -> ShowSaveFailureNotice, throttled by UnsavedChanges.SaveFailureReminder; SectionViewerControl.ShowNoticeBanner hosted on the viewer form. Rollbacks from 6d3f00401 and other ShowFaultExceptionMsgBox callers (creates, undo) unchanged. -->
