@@ -36,10 +36,11 @@ secret was added (e.g. `VIKING_REVIEW_CLIENT_SECRET`, `VIKING_REVIEW_AGENT_WORKS
 `VIKING_REVIEW_AGENT_BUILD2_CLIENT_SECRET`), check the file has the line.
 
 A new EF migration in `Identity.DataContext` applies at startup. Test it first, never against the live DB:
-`pwsh Servers/Identity.DataContext/scripts/Test-Migration.ps1 [-Migration <name>] -SeedSql <files> -CheckSql <files>`
-runs it up, down and up again in a throwaway SQL Server container on a free loopback port and removes the container.
-Put seed rows in separate files: sqlcmd `-b` aborts a file on its first error, so a failed insert hides the rest.
-AspNetUsers rows need `RegistrationDate`, `GivenName` and `FamilyName`.
+`pwsh Servers/Identity.DataContext/Test-Migration.ps1` runs the newest one up, down and up again in a throwaway SQL
+Server container on a free loopback port, checks the model snapshot, and removes the container. A migration that moves
+data needs seeded rows; do that by hand in a throwaway container. Seed in separate `sqlcmd` batches: `-b` aborts the
+whole batch on the first error, so a failed insert hides the rest. AspNetUsers rows need `RegistrationDate`,
+`GivenName` and `FamilyName`.
 
 ## Check
 
