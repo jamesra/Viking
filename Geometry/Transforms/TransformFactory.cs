@@ -286,13 +286,13 @@ namespace Geometry.Transforms
                     //return ParseGridTransform(parts, info, (float)pixelSpacing, iFixedParameters, iVariableParameters, ControlBounds, MappedBounds);
                     return ParseGridTransform(transform_parts, pixelSpacing, info);
                 case "fixedcenterofrotationaffinetransform_double_2_2":
-                    return ParseFixedCenterOfRotationAffineTransform(transform_parts, info);
+                    return ParseFixedCenterOfRotationAffineTransform(transform_parts, info, pixelSpacing);
                 case "centeredsimilarity2dtransform_double_2_2":
-                    return ParseCenteredSimilarityTransform(transform_parts, info);
+                    return ParseCenteredSimilarityTransform(transform_parts, info, pixelSpacing);
                 case "meshtransform_double_2_2":
                     return ParseMeshTransform(transform_parts, info, pixelSpacing);
                 case "rigid2dtransform_double_2_2":
-                    return ParseRigidTransform(transform_parts, info);
+                    return ParseRigidTransform(transform_parts, info, pixelSpacing);
                 default:
                     // Includes LegendrePolynomialTransform_double_2_2_1: its old reader (ParsePolyTransform) is single precision,
                     // overwrites the stored centre and has no test, so it stays unsupported (q000969).
@@ -741,13 +741,13 @@ namespace Geometry.Transforms
                     return ParseMeshTransform(transform, info);
 
                 case "Rigid2DTransform_double_2_2":
-                    return ParseRigidTransform(transform, info);
+                    return ParseRigidTransform(transform, info, 1);
 
                 case "CenteredSimilarity2DTransform_double_2_2":
-                    return ParseCenteredSimilarityTransform(transform, info);
+                    return ParseCenteredSimilarityTransform(transform, info, 1);
 
                 case "FixedCenterOfRotationAffineTransform_double_2_2":
-                    return ParseFixedCenterOfRotationAffineTransform(transform, info);
+                    return ParseFixedCenterOfRotationAffineTransform(transform, info, 1);
 
                 default:
                     Trace.TraceError(UnsupportedStosMessage(transform.TransformName, info));
@@ -833,40 +833,53 @@ namespace Geometry.Transforms
                 : $"Viking cannot read the transform type {transformName} in the registration {info?.ToString() ?? "(unknown sections)"}; that section is not aligned. ") +
             "Viking reads Grid, Mesh, Rigid2D, CenteredSimilarity2D and FixedCenterOfRotationAffine transforms.";
 
-        /// <summary><c>CenteredSimilarity2DTransform_double_2_2 vp 6 scale angle cx cy tx ty fp 0</c> (Nornir's rigid with a scale).</summary>
-        private static ITransform ParseCenteredSimilarityTransform(TransformParameters transform, TransformBasicInfo info)
+        /// <summary>
+        /// <c>CenteredSimilarity2DTransform_double_2_2 vp 6 scale angle cx cy tx ty fp 0</c> (Nornir's rigid with a scale).
+        /// The centre and offset are in the registration's downsampled pixels, so they are multiplied by
+        /// <paramref name="pixelSpacing"/>, as Grid and Mesh points are; scale and angle do not depend on it (q002095).
+        /// </summary>
+        private static ITransform ParseCenteredSimilarityTransform(TransformParameters transform, TransformBasicInfo info, double pixelSpacing)
         {
             double[] vp = transform.VariableParameters;
             if (vp.Length < 6)
                 throw new ArgumentException($"CenteredSimilarity2DTransform needs 6 variable parameters, found {vp.Length} ({info})");
 
-            return CenteredAffineTransform.FromCenteredSimilarity(vp[0], vp[1], new Vector2(vp[2], vp[3]), new Vector2(vp[4], vp[5]), info);
+            return CenteredAffineTransform.FromCenteredSimilarity(vp[0], vp[1],
+                new Vector2(vp[2] * pixelSpacing, vp[3] * pixelSpacing), new Vector2(vp[4] * pixelSpacing, vp[5] * pixelSpacing), info);
         }
 
-        /// <summary><c>FixedCenterOfRotationAffineTransform_double_2_2 vp 8 ... fp 2 cx cy</c> (Nornir's flipped rigid).</summary>
-        private static ITransform ParseFixedCenterOfRotationAffineTransform(TransformParameters transform, TransformBasicInfo info)
+        /// <summary>
+        /// <c>FixedCenterOfRotationAffineTransform_double_2_2 vp 8 a11 a12 a21 a22 tx ty ... fp 2 cx cy</c> (Nornir's flipped
+        /// rigid). The offset and centre are multiplied by <paramref name="pixelSpacing"/>; the matrix does not depend on it.
+        /// </summary>
+        private static ITransform ParseFixedCenterOfRotationAffineTransform(TransformParameters transform, TransformBasicInfo info, double pixelSpacing)
         {
             double[] vp = transform.VariableParameters;
             double[] fp = transform.FixedParameters;
             if (vp.Length < 6 || fp.Length < 2)
                 throw new ArgumentException($"FixedCenterOfRotationAffineTransform needs 8 variable and 2 fixed parameters, found {vp.Length} and {fp.Length} ({info})");
 
-            return CenteredAffineTransform.FromFixedCenterOfRotationAffine(vp, new Vector2(fp[0], fp[1]), info);
+            double[] scaled = (double[])vp.Clone();
+            scaled[4] *= pixelSpacing;
+            scaled[5] *= pixelSpacing;
+            return CenteredAffineTransform.FromFixedCenterOfRotationAffine(scaled, new Vector2(fp[0] * pixelSpacing, fp[1] * pixelSpacing), info);
         }
 
-        private static ITransform ParseRigidTransform(TransformParameters transform, TransformBasicInfo info)
+        /// <summary>
+        /// <c>Rigid2DTransform_double_2_2 vp 3 angle tx ty fp 2 cx cy</c>. The offset and centre are in the registration's
+        /// downsampled pixels, so they are multiplied by <paramref name="pixelSpacing"/>, as Grid and Mesh points are; the
+        /// angle does not depend on it (q002095: NasalMonkey 2353-2354 are rigid at spacing 32).
+        /// </summary>
+        private static ITransform ParseRigidTransform(TransformParameters transform, TransformBasicInfo info, double pixelSpacing)
         {
-            //string filename = System.IO.Path.GetFileName(parts[1]);
             var angle = transform.VariableParameters[0];
             Vector2 sourceToTargetOffset =
-                new(transform.VariableParameters[1], transform.VariableParameters[2]);
+                new(transform.VariableParameters[1] * pixelSpacing, transform.VariableParameters[2] * pixelSpacing);
 
             if (angle != 0)
             {
-                Vector2 sourceSpaceCenterOfRotation = new(transform.FixedParameters[0], transform.FixedParameters[1]);
-                Vector2 source_to_target_offset = new(transform.VariableParameters[1], transform.VariableParameters[2]);
-
-                return new RigidTransform(source_to_target_offset, sourceSpaceCenterOfRotation, angle, info);
+                Vector2 sourceSpaceCenterOfRotation = new(transform.FixedParameters[0] * pixelSpacing, transform.FixedParameters[1] * pixelSpacing);
+                return new RigidTransform(sourceToTargetOffset, sourceSpaceCenterOfRotation, angle, info);
             }
 
             return new RigidNoRotationTransform(sourceToTargetOffset, info);

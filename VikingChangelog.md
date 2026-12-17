@@ -33,6 +33,10 @@ version recorded in Clients/Viking/Viking/Viking.csproj when that work shipped. 
 Documentation/source/Client/versionhistory.rst.
 -->
 
+## 1.2.164 — not yet released
+
+* **Fix: sections registered with a rigid transform from downsampled images were placed off.** In volumes whose slice-to-slice registrations are rigid (no warp) and were computed on downsampled images, Viking ignored the downsampling for those sections, so they appeared shifted, by about 16 µm in NasalMonkey sections 2353-2354. They now line up as the registration intended. <!-- Review q002095 (James, "A"); port of dev c41a79963. TransformFactory.ParseStos passes pixelSpacing to the Rigid2D, CenteredSimilarity2D and FixedCenterOfRotationAffine parsers (offset and centre scaled; angle, scale and matrix unchanged); mosaic tile transforms pass 1. StosRigidFamilyParseTests.PixelSpacingScalesTheRigidFamily. -->
+
 ## 1.2.163 — 2026-12-17 (Viking Test, unsigned)
 
 * **Auto-polygonize one cell.** **Annotation > Auto Polygonize One Cell…** asks for a cell number and turns auto-polygonize on for that cell's circles only, on every section you visit, so the other cells in view are left alone (handy with a pen, and with many Muller cells on screen). The status chip shows the cell (for example **AutoPoly C 8892**) while it applies. Leave the number empty, or turn Auto Polygonize Circles off, to go back to every cell. <!-- Becca Pfeiffer, #ai-requests 2026-12-16; James approved (review q002067). AutoPolygonizeSelection.TargetCellId (session only) filtered in AutoCirclePolygonizeController.IsEligibleCircleInView. -->
