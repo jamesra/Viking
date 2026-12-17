@@ -39,7 +39,7 @@ namespace WebAnnotationTests.Commands
         public void EveryLookHasItsOwnCell()
         {
             HashSet<(int, int)> cells = [];
-            foreach (ProposalButtonKind kind in new[] { ProposalButtonKind.Accept, ProposalButtonKind.Hide })
+            foreach (ProposalButtonKind kind in new[] { ProposalButtonKind.Accept, ProposalButtonKind.Hide, ProposalButtonKind.Eye, ProposalButtonKind.Paint })
                 foreach (ProposalButtonPhase phase in new[] { ProposalButtonPhase.Idle, ProposalButtonPhase.Pressed, ProposalButtonPhase.Waiting, ProposalButtonPhase.Armed })
                     foreach (bool hovered in new[] { false, true })
                     {
@@ -80,6 +80,19 @@ namespace WebAnnotationTests.Commands
 
             Color armedFill = ProposalButtonAtlas.FillColor(ProposalButtonKind.Hide, ProposalButtonPhase.Armed, false);
             AssertColor(PenButtonStyle.LabelColorFor(armedFill), At(ProposalButtonKind.Hide, ProposalButtonPhase.Armed, false, 0, -0.42), "the dot of the ?");
+        }
+
+        [TestMethod]
+        public void PaintbrushIsWhiteOnBlue_AndNeverShowsTheQuestionMark()
+        {
+            AssertColor(ProposalButtonAtlas.PaintColor, At(ProposalButtonKind.Paint, ProposalButtonPhase.Idle, false, -0.5, 0.5), "blue fill");
+            AssertColor(Color.White, At(ProposalButtonKind.Paint, ProposalButtonPhase.Idle, false, 0.3, 0.3), "handle");
+            AssertColor(Color.White, At(ProposalButtonKind.Paint, ProposalButtonPhase.Idle, false, -0.15, -0.15), "bristles");
+            AssertColor(Color.Black, At(ProposalButtonKind.Paint, ProposalButtonPhase.Idle, false, 0, 0.95), "outline");
+
+            // One click opens the painter, so the armed cell shows the paintbrush too, never the "?".
+            AssertColor(ProposalButtonAtlas.PaintColor, At(ProposalButtonKind.Paint, ProposalButtonPhase.Armed, false, 0, -0.42), "no dot of a ?");
+            AssertColor(Color.White, At(ProposalButtonKind.Paint, ProposalButtonPhase.Armed, false, 0.3, 0.3), "handle when armed");
         }
 
         [TestMethod]

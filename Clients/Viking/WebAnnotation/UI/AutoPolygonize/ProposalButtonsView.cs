@@ -18,7 +18,7 @@ namespace WebAnnotation.UI.AutoPolygonize
     internal sealed class ProposalButtonsView
     {
         /// <summary>A proposal's buttons.</summary>
-        internal static readonly ProposalButtonKind[] AllKinds = [ProposalButtonKind.Accept, ProposalButtonKind.Hide, ProposalButtonKind.Eye];
+        internal static readonly ProposalButtonKind[] AllKinds = [ProposalButtonKind.Accept, ProposalButtonKind.Hide, ProposalButtonKind.Eye, ProposalButtonKind.Paint];
 
         /// <summary>Just accept and hide (cancel), for chrome that borrows their look, such as the mask edit's.</summary>
         internal static readonly ProposalButtonKind[] AcceptAndHide = [ProposalButtonKind.Accept, ProposalButtonKind.Hide];
@@ -37,7 +37,7 @@ namespace WebAnnotation.UI.AutoPolygonize
         private BasicEffect? effect;
 
         /// <summary>
-        /// Queues the buttons of <paramref name="placement"/>: <paramref name="kinds"/>, or all three when null.
+        /// Queues the buttons of <paramref name="placement"/>: <paramref name="kinds"/>, or all four when null.
         /// <paramref name="phaseOf"/> gives each button's phase, <paramref name="hovered"/> the one under the cursor, and
         /// <paramref name="alpha"/> the overall opacity.
         /// </summary>

@@ -6,9 +6,8 @@ using WebAnnotation.UI.AutoPolygonize;
 namespace WebAnnotationTests.Commands
 {
     /// <summary>
-    /// <see cref="ProposalButtonLayout"/>: the accept and hide buttons share one rectangle inside the proposal and outside
-    /// its circle, side by side when that fits and stacked (accept on top) when it does not, inside the circle's lower right
-    /// otherwise. The size is in the image (at 1x) and the layout does not change with the zoom; only the fade does.
+    /// <see cref="ProposalButtonLayout"/>: the four buttons share one 2 x 2 block inside the proposal and outside its circle,
+    /// accept and hide at the bottom, or just outside the circle's lower right when there is no room. The size is in the image (at 1x) and the layout does not change with the zoom; only the fade does.
     /// </summary>
     [TestClass]
     public class ProposalButtonLayoutTests
@@ -64,29 +63,23 @@ namespace WebAnnotationTests.Commands
         }
 
         [TestMethod]
-        public void EyeIsCentredAboveAcceptAndHide_AnEquilateralTriangle()
+        public void PaintbrushAboveAccept_EyeAboveHide_ATwoByTwoBlock()
         {
-            foreach (Polygon polygon in new[] { Square(0, 0, 200), Rectangle(0, 0, 15, 200) })
+            foreach (Polygon polygon in new[] { Square(0, 0, 200), Rectangle(0, 0, 30, 200) })
             {
                 ProposalButtonPlacement placement = ProposalButtonLayout.Place(polygon, seed: null, downsample: 1, Options);
                 double side = ProposalButtonLayout.Spacing(placement.Radius);
 
-                Assert.AreEqual(side, Vector2.Distance(placement.Accept, placement.Hide), 1e-9);
-                Assert.AreEqual(side, Vector2.Distance(placement.Accept, placement.Eye), 1e-9);
-                Assert.AreEqual(side, Vector2.Distance(placement.Hide, placement.Eye), 1e-9);
-                if (placement.Arrangement == ProposalButtonArrangement.LeftToRight)
-                {
-                    Assert.AreEqual((placement.Accept.X + placement.Hide.X) / 2, placement.Eye.X, 1e-9, "centred");
-                    Assert.IsTrue(placement.Eye.Y > placement.Accept.Y, "above (world y is up)");
-                }
-                else
-                {
-                    Assert.AreEqual((placement.Accept.Y + placement.Hide.Y) / 2, placement.Eye.Y, 1e-9, "centred");
-                    Assert.IsTrue(placement.Eye.X < placement.Accept.X, "to the left");
-                }
+                Assert.AreEqual(side, placement.Hide.X - placement.Accept.X, 1e-9, "accept left of hide");
+                Assert.AreEqual(side, placement.Eye.X - placement.Paint.X, 1e-9, "paintbrush left of the eye");
+                Assert.AreEqual(side, placement.Paint.Y - placement.Accept.Y, 1e-9, "paintbrush above accept (world y is up)");
+                Assert.AreEqual(side, placement.Eye.Y - placement.Hide.Y, 1e-9, "eye above hide");
+                Assert.AreEqual(placement.Accept.X, placement.Paint.X, 1e-9);
+                Assert.AreEqual(placement.Hide.X, placement.Eye.X, 1e-9);
 
-                if (placement.IsClickable)
-                    Assert.AreEqual(ProposalButtonKind.Eye, placement.HitTest(placement.Eye));
+                Assert.IsTrue(placement.IsClickable);
+                foreach (ProposalButtonKind kind in ProposalButtonsView.AllKinds)
+                    Assert.AreEqual(kind, placement.HitTest(placement.CenterOf(kind)));
                 AssertRectangleFits(placement, polygon, null);
             }
         }
@@ -108,30 +101,15 @@ namespace WebAnnotationTests.Commands
         }
 
         [TestMethod]
-        public void NarrowRoom_StacksWithAcceptOnTop()
+        public void NarrowRoom_TheBlockShrinksToTheWidth()
         {
-            // 30 wide: side by side (4.3 radii across) the buttons would be under 12 px across; stacked (4.0 radii) they are 12.
-            Polygon polygon = Rectangle(0, 0, 15, 200);
-
-            ProposalButtonPlacement placement = ProposalButtonLayout.Place(polygon, seed: null, downsample: 1, Options);
-
-            Assert.IsNotNull(placement);
-            Assert.AreEqual(ProposalButtonArrangement.TopToBottom, placement.Arrangement);
-            Assert.AreEqual(placement.Accept.X, placement.Hide.X, 1e-9, "one above the other");
-            Assert.IsTrue(placement.Accept.Y > placement.Hide.Y, "accept on top (world y is up)");
-            Assert.IsTrue(placement.Radius >= Options.MinDiameterPixels / 2);
-            AssertRectangleFits(placement, polygon, null);
-        }
-
-        [TestMethod]
-        public void SideBySideWhenItFits_EvenIfStackingWouldBeLarger()
-        {
-            // 60 wide: stacked would be larger, but side by side is clickable, so it wins.
+            // 60 wide: the block (4.3 radii across) shrinks below the full 28 to fit, and is still clickable.
             Polygon polygon = Rectangle(0, 0, 30, 200);
 
             ProposalButtonPlacement placement = ProposalButtonLayout.Place(polygon, seed: null, downsample: 1, Options);
 
             Assert.AreEqual(ProposalButtonArrangement.LeftToRight, placement.Arrangement);
+            Assert.IsTrue(placement.Radius < 28 && placement.Radius >= Options.MinDiameterPixels / 2);
             AssertRectangleFits(placement, polygon, null);
         }
 
@@ -248,12 +226,14 @@ namespace WebAnnotationTests.Commands
         [TestMethod]
         public void FadedButtonsTakeNoClicks()
         {
-            ProposalButtonPlacement faint = new(new Vector2(0, 0), new Vector2(10, 0), new Vector2(5, 8.66), Radius: 4, Fade: 0.4, BesideCircle: false);
+            ProposalButtonPlacement faint = new(new Vector2(0, 0), new Vector2(10, 0), new Vector2(10, 10), new Vector2(0, 10), Radius: 4, Fade: 0.4, BesideCircle: false);
             ProposalButtonPlacement clear = faint with { Fade = 0.6 };
 
             Assert.IsNull(faint.HitTest(new Vector2(0, 0)));
+            Assert.IsNull(faint.HitTest(new Vector2(0, 10)), "nor the paintbrush");
             Assert.AreEqual(ProposalButtonKind.Accept, clear.HitTest(new Vector2(1, 1)));
             Assert.AreEqual(ProposalButtonKind.Hide, clear.HitTest(new Vector2(11, 0)));
+            Assert.AreEqual(ProposalButtonKind.Paint, clear.HitTest(new Vector2(1, 9)));
             Assert.IsNull(clear.HitTest(new Vector2(5, 0)), "between the buttons");
         }
 

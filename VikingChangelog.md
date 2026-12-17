@@ -33,6 +33,10 @@ version recorded in Clients/Viking/Viking/Viking.csproj when that work shipped. 
 Documentation/source/Client/versionhistory.rst.
 -->
 
+## 1.2.166 — not yet released
+
+* **Paint mask button on auto-polygonize proposals.** A blue circle with a white paintbrush now sits with the proposal's buttons, above the checkmark; the eye moved above the red X, so the four make a square. One click opens the mask painter on that proposal, as **Paint mask** in its right double-click menu does; Esc puts the proposal back. <!-- Becca Pfeiffer, #ai-requests 2026-12-17; James "Go ahead" (review q002100). ProposalButtonKind.Paint, ProposalButtonLayout 2 x 2 block (TopToBottom no longer tried for proposals), atlas rows 6-7, PressButtonAt -> BeginPaintMask. -->
+
 ## 1.2.165 — 2026-12-17 (Viking Test, unsigned)
 
 * **Quicker accept on auto-polygonize proposals.** **Delay before ? (ms)** (Annotation Preferences > Segmentation) now goes down to 0. At 0 the checkmark shows "?" as soon as you release the first click, so an ordinary quick double-click accepts. The default stays 300 ms. <!-- Becca Pfeiffer, #ai-requests 2026-12-17: 100 ms was still slow. MIN_AUTOPOLYGONIZE_BUTTON_CONFIRM_DELAY_MS and the dialog's minimum 100 -> 0; ProposalButtonStateTests.ZeroDelay_AQuickDoubleClickExecutes. -->

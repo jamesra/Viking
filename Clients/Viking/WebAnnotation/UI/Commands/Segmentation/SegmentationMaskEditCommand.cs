@@ -432,11 +432,12 @@ namespace WebAnnotation.UI.Commands.Segmentation
                 accept,
                 Parent.ScreenToWorld(chrome.Cancel.X, chrome.Cancel.Y),
                 Eye: accept,
+                Paint: accept,
                 chrome.ButtonRadius * downsample,
                 Fade: 1,
                 BesideCircle: false,
                 ProposalButtonArrangement.TopToBottom);
-            // Accept and cancel only: the chrome has no eye.
+            // Accept and cancel only: the chrome has no eye or paintbrush.
             besideButtons.Add(placement, _ => ProposalButtonPhase.Idle, hoveredButton, 1f, ProposalButtonsView.AcceptAndHide);
             besideButtons.Flush(graphicsDevice, scene);
 

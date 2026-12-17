@@ -6,7 +6,7 @@ using Geometry;
 
 namespace WebAnnotation.UI.AutoPolygonize
 {
-    /// <summary>The three buttons drawn inside an auto-segmentation proposal.</summary>
+    /// <summary>The four buttons drawn inside an auto-segmentation proposal.</summary>
     internal enum ProposalButtonKind
     {
         /// <summary>Green circle with a white check: saves the proposal as the cell's outline.</summary>
@@ -20,15 +20,25 @@ namespace WebAnnotation.UI.AutoPolygonize
         /// (Insert brings it back). One click, since it undoes itself.
         /// </summary>
         Eye,
+
+        /// <summary>
+        /// Blue circle with a white paintbrush: opens the mask painter on the proposal, as the menu's Paint mask does (Becca,
+        /// 2026-12-17). One click, with no "?": painting changes nothing until it is accepted, and Esc puts the proposal back.
+        /// </summary>
+        Paint,
     }
 
-    /// <summary>How the buttons sit relative to each other. The three centres always make an equilateral triangle.</summary>
+    /// <summary>
+    /// How the buttons sit relative to each other: always a 2 x 2 block, with accept and hide in one line and the paintbrush
+    /// and eye beside them, the paintbrush next to accept and the eye next to hide.
+    /// </summary>
     internal enum ProposalButtonArrangement
     {
-        /// <summary>Accept and hide side by side (accept on the left), the eye centred above them. Used whenever it fits.</summary>
+        /// <summary>Accept and hide side by side (accept on the left) at the bottom, the paintbrush and eye above them.</summary>
         LeftToRight,
 
-        /// <summary>Accept above hide, the eye centred to their left. Used when side by side does not fit.</summary>
+        /// <summary>Accept above hide on the right, the paintbrush and eye to their left. The proposals no longer use it (the block
+        /// is square); the mask edit's chrome does.</summary>
         TopToBottom,
     }
 
@@ -46,37 +56,38 @@ namespace WebAnnotation.UI.AutoPolygonize
     /// <param name="MinDiameterPixels">Smallest button that can be clicked, on screen; smaller buttons fade out.</param>
     internal readonly record struct ProposalButtonOptions(double SizePixels, double MinDiameterPixels);
 
-    /// <summary>Where a proposal's three buttons go, in volume (world) space, and how visible they are.</summary>
+    /// <summary>Where a proposal's four buttons go, in volume (world) space, and how visible they are.</summary>
     /// <param name="Accept">Centre of the accept button.</param>
     /// <param name="Hide">Centre of the hide button.</param>
-    /// <param name="Eye">Centre of the eye button: the third corner of the equilateral triangle on accept and hide.</param>
+    /// <param name="Eye">Centre of the eye button, beside hide.</param>
+    /// <param name="Paint">Centre of the paint mask button, beside accept.</param>
     /// <param name="Radius">Radius of every button, in world units.</param>
     /// <param name="Fade">0 to 1 at the current zoom: 1 at or above an easily clickable size, falling to 0 just below the smallest clickable size.</param>
     /// <param name="BesideCircle">True when the proposal had no room for the buttons, so they sit just outside the seed
     /// circle at its lower right. Never inside it: the circle holds the structure's labels and link markers.</param>
     /// <param name="Arrangement">Side by side or one above the other.</param>
-    internal sealed record ProposalButtonPlacement(Vector2 Accept, Vector2 Hide, Vector2 Eye, double Radius, double Fade, bool BesideCircle,
+    internal sealed record ProposalButtonPlacement(Vector2 Accept, Vector2 Hide, Vector2 Eye, Vector2 Paint, double Radius, double Fade, bool BesideCircle,
         ProposalButtonArrangement Arrangement = ProposalButtonArrangement.LeftToRight)
     {
         /// <summary>
-        /// The placement for the centre of the buttons' bounding rectangle (<see cref="ProposalButtonLayout.HalfSize"/>):
-        /// accept and hide on one side of it, the eye on the other, all <see cref="ProposalButtonLayout.Spacing"/> apart.
+        /// The placement for the centre of the buttons' 2 x 2 block (<see cref="ProposalButtonLayout.HalfSize"/>), the
+        /// neighbouring centres <see cref="ProposalButtonLayout.Spacing"/> apart.
         /// </summary>
         internal static ProposalButtonPlacement Around(Vector2 middle, double radius, ProposalButtonArrangement arrangement, bool besideCircle)
         {
             double half = ProposalButtonLayout.Spacing(radius) / 2;
-            double depth = half * Math.Sqrt(3) / 2;
+            double left = middle.X - half, right = middle.X + half, bottom = middle.Y - half, top = middle.Y + half;
 
             // World y points up: "above" is the larger y.
             return arrangement == ProposalButtonArrangement.LeftToRight
-                ? new(new Vector2(middle.X - half, middle.Y - depth), new Vector2(middle.X + half, middle.Y - depth), new Vector2(middle.X, middle.Y + depth),
+                ? new(Accept: new Vector2(left, bottom), Hide: new Vector2(right, bottom), Eye: new Vector2(right, top), Paint: new Vector2(left, top),
                       radius, Fade: 1, besideCircle, arrangement)
-                : new(new Vector2(middle.X + depth, middle.Y + half), new Vector2(middle.X + depth, middle.Y - half), new Vector2(middle.X - depth, middle.Y),
+                : new(Accept: new Vector2(right, top), Hide: new Vector2(right, bottom), Eye: new Vector2(left, bottom), Paint: new Vector2(left, top),
                       radius, Fade: 1, besideCircle, arrangement);
         }
 
-        /// <summary>Centre of the buttons' bounding rectangle.</summary>
-        public Vector2 Middle => new(((Accept.X + Hide.X) / 2 + Eye.X) / 2, ((Accept.Y + Hide.Y) / 2 + Eye.Y) / 2);
+        /// <summary>Centre of the buttons' block.</summary>
+        public Vector2 Middle => new((Accept.X + Hide.X + Eye.X + Paint.X) / 4, (Accept.Y + Hide.Y + Eye.Y + Paint.Y) / 4);
 
         /// <summary>Below this fade the buttons are too faint to click: a click passes through to what is under them.</summary>
         internal const double ClickableFade = 0.5;
@@ -89,6 +100,7 @@ namespace WebAnnotation.UI.AutoPolygonize
         {
             ProposalButtonKind.Accept => Accept,
             ProposalButtonKind.Hide => Hide,
+            ProposalButtonKind.Paint => Paint,
             _ => Eye,
         };
 
@@ -104,6 +116,8 @@ namespace WebAnnotation.UI.AutoPolygonize
                 return ProposalButtonKind.Hide;
             if (Vector2.Distance(worldPosition, Eye) <= Radius)
                 return ProposalButtonKind.Eye;
+            if (Vector2.Distance(worldPosition, Paint) <= Radius)
+                return ProposalButtonKind.Paint;
             return null;
         }
     }
@@ -113,13 +127,13 @@ namespace WebAnnotation.UI.AutoPolygonize
     /// depend on the zoom, so the buttons never move and keep their size in the image.
     /// </summary>
     /// <remarks>
-    /// The three buttons go in one rectangle, their centres an equilateral triangle (user, 2026-12-04): accept and hide
-    /// side by side (accept on the left) with the eye centred above, when that fits inside the proposed polygon and
-    /// outside the circle it grew from, otherwise accept above hide with the eye centred to their left. The rectangle goes where the
+    /// The four buttons go in one 2 x 2 block (user, 2026-12-04 for the eye; the paintbrush, Becca and James, 2026-12-17):
+    /// accept and hide side by side (accept on the left) with the paintbrush above accept and the eye above hide, inside
+    /// the proposed polygon and outside the circle it grew from. The block goes where the
     /// largest one of its shape fits (<see cref="PoleOfInaccessibility.MaximumClearCircle"/> with a rectangle-shaped
     /// clearance), and the buttons take <see cref="RoomFill"/> of that room, up to
     /// <see cref="ProposalButtonOptions.SizePixels"/>. If neither arrangement leaves a button of
-    /// <see cref="ProposalButtonOptions.MinDiameterPixels"/> (at 1x), the buttons go, as a triangle with the eye above, just outside the circle's
+    /// <see cref="ProposalButtonOptions.MinDiameterPixels"/> (at 1x), the block goes just outside the circle's
     /// lower right, never over its labels. Only the fade follows the zoom (<see cref="FadeFor"/>).
     /// </remarks>
     internal static class ProposalButtonLayout
@@ -130,16 +144,10 @@ namespace WebAnnotation.UI.AutoPolygonize
         /// <summary>Gap between two buttons, as a fraction of the button radius.</summary>
         internal const double GapFraction = 0.3;
 
-        /// <summary>Half the long side of the buttons' rectangle, in button radii: two buttons and the gap.</summary>
+        /// <summary>Half the side of the buttons' 2 x 2 block, in button radii: two buttons and the gap.</summary>
         internal const double PairHalfLength = 2 + GapFraction / 2;
 
-        /// <summary>
-        /// Half the short side of the buttons' rectangle, in button radii: a button on each side of the triangle's height,
-        /// which is <see cref="Spacing"/> x √3/2.
-        /// </summary>
-        internal static readonly double TriangleHalfDepth = 1 + (1 + GapFraction / 2) * Math.Sqrt(3) / 2;
-
-        /// <summary>Distance between any two button centres: the side of the triangle.</summary>
+        /// <summary>Distance between the centres of two neighbouring buttons in the block.</summary>
         internal static double Spacing(double radius) => 2 * radius * (1 + GapFraction / 2);
 
         /// <summary>The fade runs from the smallest clickable size up to this many times that size.</summary>
@@ -172,16 +180,10 @@ namespace WebAnnotation.UI.AutoPolygonize
             double maxRadius = options.SizePixels / 2.0;
             double minRadius = options.MinDiameterPixels / 2.0;
 
-            ProposalButtonPlacement? best = null;
-            foreach (ProposalButtonArrangement arrangement in new[] { ProposalButtonArrangement.LeftToRight, ProposalButtonArrangement.TopToBottom })
-            {
-                ProposalButtonPlacement? outside = PlaceOutsideSeed(polygon, seed, maxRadius, arrangement, obstacles);
-                if (outside is not null && outside.Radius >= minRadius)
-                    return outside with { Fade = FadeFor(outside.Radius, downsample, options) };
-
-                if (outside is not null && (best is null || outside.Radius > best.Radius))
-                    best = outside;
-            }
+            // The block is square, so turning it (TopToBottom) never fits where side by side does not; only one is tried.
+            ProposalButtonPlacement? outside = PlaceOutsideSeed(polygon, seed, maxRadius, ProposalButtonArrangement.LeftToRight, obstacles);
+            if (outside is not null && outside.Radius >= minRadius)
+                return outside with { Fade = FadeFor(outside.Radius, downsample, options) };
 
             if (seed is Circle circle && circle.Radius > 0)
             {
@@ -189,7 +191,7 @@ namespace WebAnnotation.UI.AutoPolygonize
                 return beside with { Fade = FadeFor(beside.Radius, downsample, options) };
             }
 
-            return best is null ? null : best with { Fade = FadeFor(best.Radius, downsample, options) };
+            return outside is null ? null : outside with { Fade = FadeFor(outside.Radius, downsample, options) };
         }
 
         /// <summary>Screen fade for buttons of world <paramref name="radius"/>; see <see cref="ProposalButtonPlacement.Fade"/>.</summary>
@@ -205,9 +207,8 @@ namespace WebAnnotation.UI.AutoPolygonize
             return (diameterPixels - start) / (full - start);
         }
 
-        /// <summary>The buttons' rectangle half sizes, in button radii, for <paramref name="arrangement"/>.</summary>
-        internal static (double X, double Y) HalfSize(ProposalButtonArrangement arrangement) =>
-            arrangement == ProposalButtonArrangement.LeftToRight ? (PairHalfLength, TriangleHalfDepth) : (TriangleHalfDepth, PairHalfLength);
+        /// <summary>The buttons' block half sizes, in button radii; both arrangements are the same square.</summary>
+        internal static (double X, double Y) HalfSize(ProposalButtonArrangement arrangement) => (PairHalfLength, PairHalfLength);
 
         private static ProposalButtonPlacement? PlaceOutsideSeed(Polygon polygon, Circle? seed, double maxRadius, ProposalButtonArrangement arrangement,
                                                                  IReadOnlyList<Circle> obstacles)

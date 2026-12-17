@@ -56,6 +56,9 @@ namespace WebAnnotation.UI.AutoPolygonize
         internal static readonly Color AcceptColor = new(20, 170, 60);
         internal static readonly Color HideColor = new(225, 35, 35);
 
+        /// <summary>The paint mask button's fill: blue, with a white paintbrush (Becca, 2026-12-17).</summary>
+        internal static readonly Color PaintColor = new(30, 100, 220);
+
         /// <summary>The eye button's fill: gray and see-through, so it stays quieter than accept and hide.</summary>
         internal static readonly Color EyeColor = new(128, 128, 128, 115);
 
@@ -92,6 +95,7 @@ namespace WebAnnotation.UI.AutoPolygonize
             {
                 ProposalButtonKind.Accept => AcceptColor,
                 ProposalButtonKind.Hide => HideColor,
+                ProposalButtonKind.Paint => PaintColor,
                 _ => EyeColor,
             };
             if (phase == ProposalButtonPhase.Pressed)
@@ -109,9 +113,38 @@ namespace WebAnnotation.UI.AutoPolygonize
         {
             ProposalButtonKind.Accept => [[new(-0.43, 0), new(-0.13, -0.33), new(0.43, 0.37)]],
             ProposalButtonKind.Hide => [[new(-0.42, -0.42), new(0.42, 0.42)], [new(-0.42, 0.42), new(0.42, -0.42)]],
+            // The paintbrush's handle; its bristles are a wider shape (PaintbrushDistance).
+            ProposalButtonKind.Paint => [[PaintbrushHandleEnd, PaintbrushHandleStart]],
             // The eye button's eye is drawn live over its oval (EyeGlyphRadius).
             _ => [],
         };
+
+        /// <summary>The paintbrush, in button radii, world y up: a thin handle from the upper right down to a wider metal
+        /// band (the ferrule), then bristles that swell and taper to a point at the lower left.</summary>
+        internal static readonly GeometryVector2 PaintbrushHandleEnd = new(0.52, 0.52), PaintbrushHandleStart = new(0.12, 0.12);
+
+        /// <summary>Where the ferrule ends and the bristles start, and the bristles' tip, in button radii.</summary>
+        internal static readonly GeometryVector2 PaintbrushBristles = new(-0.04, -0.04), PaintbrushTip = new(-0.54, -0.54);
+
+        /// <summary>Half widths of the ferrule and of the bristles at their widest, in button radii.</summary>
+        private const double FerruleHalfWidth = 0.12, BristleHalfWidth = 0.2;
+
+        /// <summary>
+        /// Signed distance to the paintbrush's ferrule and bristles, all scaled by <paramref name="scale"/>. The bristles'
+        /// half width runs as √(1 - t) along them, so they are full near the ferrule and come to a point at the tip.
+        /// </summary>
+        private static double BristlesDistance(GeometryVector2 p, double scale)
+        {
+            double ferrule = SegmentDistance(p, PaintbrushHandleStart * scale, PaintbrushBristles * scale) - FerruleHalfWidth * scale;
+
+            GeometryVector2 a = PaintbrushBristles * scale, b = PaintbrushTip * scale;
+            GeometryVector2 ab = b - a;
+            double lengthSquared = ab.X * ab.X + ab.Y * ab.Y;
+            double t = Math.Max(0, Math.Min(1, ((p.X - a.X) * ab.X + (p.Y - a.Y) * ab.Y) / lengthSquared));
+            double halfWidth = BristleHalfWidth * scale * Math.Sqrt(1 - t);
+            double bristles = GeometryVector2.Distance(p, new GeometryVector2(a.X + ab.X * t, a.Y + ab.Y * t)) - halfWidth;
+            return Math.Min(ferrule, bristles);
+        }
 
         /// <summary>The "?" as strokes in button radii, world y up: a hook, a short stem, and a dot (<see cref="QuestionDot"/>).</summary>
         internal static GeometryVector2[][] QuestionMark { get; } = BuildQuestionMark();
@@ -157,7 +190,7 @@ namespace WebAnnotation.UI.AutoPolygonize
         private static Vector4[] RasterizeLevelZero()
         {
             Vector4[] texels = new Vector4[Width * Height];
-            foreach (ProposalButtonKind kind in new[] { ProposalButtonKind.Accept, ProposalButtonKind.Hide, ProposalButtonKind.Eye })
+            foreach (ProposalButtonKind kind in new[] { ProposalButtonKind.Accept, ProposalButtonKind.Hide, ProposalButtonKind.Eye, ProposalButtonKind.Paint })
             {
                 foreach (ProposalButtonPhase phase in new[] { ProposalButtonPhase.Idle, ProposalButtonPhase.Pressed, ProposalButtonPhase.Waiting, ProposalButtonPhase.Armed })
                 {
@@ -180,11 +213,12 @@ namespace WebAnnotation.UI.AutoPolygonize
             Color outline = hovered && kind != ProposalButtonKind.Eye ? Color.White : Color.Black;
             Color glyph = phase == ProposalButtonPhase.Armed
                 ? PenButtonStyle.LabelColorFor(fill)
-                : kind == ProposalButtonKind.Accept ? Color.White : Color.Black;
-            if (kind == ProposalButtonKind.Eye)
+                : kind is ProposalButtonKind.Accept or ProposalButtonKind.Paint ? Color.White : Color.Black;
+            if (kind is ProposalButtonKind.Eye or ProposalButtonKind.Paint)
             {
-                // One click hides it, so it has no "?": every phase shows the plain oval, which the live eye is drawn on.
-                glyph = Color.Black;
+                // One click acts, so they have no "?": every phase shows the plain look (the eye's oval, which the live eye
+                // is drawn on; the paintbrush).
+                glyph = kind == ProposalButtonKind.Eye ? Color.Black : Color.White;
                 phase = phase == ProposalButtonPhase.Pressed ? phase : ProposalButtonPhase.Idle;
             }
 
@@ -206,7 +240,7 @@ namespace WebAnnotation.UI.AutoPolygonize
 
                     double shape = kind switch
                     {
-                        ProposalButtonKind.Accept => Math.Sqrt(p.X * p.X + p.Y * p.Y) - scale,
+                        ProposalButtonKind.Accept or ProposalButtonKind.Paint => Math.Sqrt(p.X * p.X + p.Y * p.Y) - scale,
                         ProposalButtonKind.Hide => RoundedSquareDistance(p, SquareHalfSide * scale, SquareHalfSide * scale * SquareCornerFraction),
                         _ => EllipseDistance(p, EyeOvalHalfWidth * scale, EyeOvalHalfHeight * scale),
                     };
@@ -222,6 +256,8 @@ namespace WebAnnotation.UI.AutoPolygonize
                         double symbol = StrokesDistance(p, strokes, scale);
                         if (phase == ProposalButtonPhase.Armed)
                             symbol = Math.Min(symbol, GeometryVector2.Distance(p, QuestionDot.Center * scale) - QuestionDot.Radius * scale);
+                        else if (kind == ProposalButtonKind.Paint)
+                            symbol = Math.Min(symbol, BristlesDistance(p, scale));
                         color = Vector4.Lerp(color, glyph.ToVector4(), Coverage(symbol, texel));
                     }
 

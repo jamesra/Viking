@@ -400,6 +400,18 @@ namespace WebAnnotation.UI.AutoPolygonize
                 return true;
             }
 
+            // The paintbrush opens the mask painter in one click: painting changes nothing until it is accepted, and Esc
+            // puts the proposal back.
+            if (kind == ProposalButtonKind.Paint)
+            {
+                buttonState.Reset();
+                hoveredButton = null;
+                hoveredButtonProposal = null;
+                BeginPaintMask(proposal);
+                parent.Invalidate();
+                return true;
+            }
+
             ProposalButtonClick click = buttonState.Press(
                 proposal,
                 kind,
