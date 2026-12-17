@@ -16,6 +16,8 @@ When to write:
 
 An interim (`daily` or `requested`) report covers the period since `lastReportAt`. A `final` report covers the whole run. After writing, set `lastReportAt`, append the path to `reports`, and post the path and a two-line summary in chat.
 
+Post every report to the review site too (James, 2026-12-16): run `python D:\src\git\agent-hub\review-kit\client\review_client.py self-update`, then `types`, and submit the report file as an `info` question (owner `Viking Server`, project `server-improve-loop`) so James can acknowledge it with an optional comment. Each open decision in the report also gets its own question (by the type's `use_when`, with a `## Background` section) unless one is already posted; put the question ids in the report and on the ledger decision. When James answers, record it in the ledger (`answerSource`: `review site <id>`) and mark the question applied once acted on.
+
 Keep each report reviewable in a few minutes:
 
 1. **Totals:** period covered, wakes, commits (also per track), total production line delta, total test line delta, commit count per category, and any model substitutions.
