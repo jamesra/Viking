@@ -33,6 +33,10 @@ version recorded in Clients/Viking/Viking/Viking.csproj when that work shipped. 
 Documentation/source/Client/versionhistory.rst.
 -->
 
+## Not yet released
+
+* **The paint mask button is now a blue triangle**, so each proposal button has its own shape (circle, square, oval, triangle) as well as its own colour. <!-- James, #ai-requests 2026-12-17. ProposalButtonAtlas.RoundedTriangleDistance; the brush redrawn upright to fit. -->
+
 ## 1.2.166 — 2026-12-17 (Viking Test, unsigned)
 
 * **Paint mask button on auto-polygonize proposals.** A blue circle with a white paintbrush now sits with the proposal's buttons, above the checkmark; the eye moved above the red X, so the four make a square. One click opens the mask painter on that proposal, as **Paint mask** in its right double-click menu does; Esc puts the proposal back. <!-- Becca Pfeiffer, #ai-requests 2026-12-17; James "Go ahead" (review q002100). ProposalButtonKind.Paint, ProposalButtonLayout 2 x 2 block (TopToBottom no longer tried for proposals), atlas rows 6-7, PressButtonAt -> BeginPaintMask. -->

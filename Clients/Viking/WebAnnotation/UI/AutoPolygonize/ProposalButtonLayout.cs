@@ -22,7 +22,7 @@ namespace WebAnnotation.UI.AutoPolygonize
         Eye,
 
         /// <summary>
-        /// Blue circle with a white paintbrush: opens the mask painter on the proposal, as the menu's Paint mask does (Becca,
+        /// Blue triangle with a white paintbrush: opens the mask painter on the proposal, as the menu's Paint mask does (Becca,
         /// 2026-12-17). One click, with no "?": painting changes nothing until it is accepted, and Esc puts the proposal back.
         /// </summary>
         Paint,

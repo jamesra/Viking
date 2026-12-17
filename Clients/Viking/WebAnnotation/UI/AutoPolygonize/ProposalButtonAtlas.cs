@@ -56,7 +56,7 @@ namespace WebAnnotation.UI.AutoPolygonize
         internal static readonly Color AcceptColor = new(20, 170, 60);
         internal static readonly Color HideColor = new(225, 35, 35);
 
-        /// <summary>The paint mask button's fill: blue, with a white paintbrush (Becca, 2026-12-17).</summary>
+        /// <summary>The paint mask button's fill: a blue triangle with a white paintbrush (Becca, 2026-12-17).</summary>
         internal static readonly Color PaintColor = new(30, 100, 220);
 
         /// <summary>The eye button's fill: gray and see-through, so it stays quieter than accept and hide.</summary>
@@ -119,15 +119,24 @@ namespace WebAnnotation.UI.AutoPolygonize
             _ => [],
         };
 
+        /// <summary>
+        /// Circumradius of the paint button's triangle before its corners are rounded, in button radii: each button has its
+        /// own shape (circle, square, oval, triangle; James, 2026-12-17), and this one fills about as much of its cell.
+        /// </summary>
+        internal const double TriangleCircumradius = 1.15;
+
+        /// <summary>Corner radius of the paint button's triangle, in button radii.</summary>
+        internal const double TriangleCornerRadius = 0.08;
+
         /// <summary>The paintbrush, in button radii, world y up: a thin handle from the upper right down to a wider metal
-        /// band (the ferrule), then bristles that swell and taper to a point at the lower left.</summary>
-        internal static readonly GeometryVector2 PaintbrushHandleEnd = new(0.52, 0.52), PaintbrushHandleStart = new(0.12, 0.12);
+        /// band (the ferrule), then bristles that swell and taper to a point at the lower left, where the triangle is wide.</summary>
+        internal static readonly GeometryVector2 PaintbrushHandleEnd = new(0.15, 0.32), PaintbrushHandleStart = new(-0.07, -0.02);
 
         /// <summary>Where the ferrule ends and the bristles start, and the bristles' tip, in button radii.</summary>
-        internal static readonly GeometryVector2 PaintbrushBristles = new(-0.04, -0.04), PaintbrushTip = new(-0.54, -0.54);
+        internal static readonly GeometryVector2 PaintbrushBristles = new(-0.14, -0.13), PaintbrushTip = new(-0.38, -0.58);
 
         /// <summary>Half widths of the ferrule and of the bristles at their widest, in button radii.</summary>
-        private const double FerruleHalfWidth = 0.12, BristleHalfWidth = 0.2;
+        private const double FerruleHalfWidth = 0.1, BristleHalfWidth = 0.16;
 
         /// <summary>
         /// Signed distance to the paintbrush's ferrule and bristles, all scaled by <paramref name="scale"/>. The bristles'
@@ -240,7 +249,8 @@ namespace WebAnnotation.UI.AutoPolygonize
 
                     double shape = kind switch
                     {
-                        ProposalButtonKind.Accept or ProposalButtonKind.Paint => Math.Sqrt(p.X * p.X + p.Y * p.Y) - scale,
+                        ProposalButtonKind.Accept => Math.Sqrt(p.X * p.X + p.Y * p.Y) - scale,
+                        ProposalButtonKind.Paint => RoundedTriangleDistance(p, TriangleCircumradius * scale, TriangleCornerRadius * scale),
                         ProposalButtonKind.Hide => RoundedSquareDistance(p, SquareHalfSide * scale, SquareHalfSide * scale * SquareCornerFraction),
                         _ => EllipseDistance(p, EyeOvalHalfWidth * scale, EyeOvalHalfHeight * scale),
                     };
@@ -277,6 +287,23 @@ namespace WebAnnotation.UI.AutoPolygonize
                 return -Math.Min(halfWidth, halfHeight);
             double k1 = Math.Sqrt(p.X * p.X / Math.Pow(halfWidth, 4) + p.Y * p.Y / Math.Pow(halfHeight, 4));
             return k0 * (k0 - 1) / k1;
+        }
+
+        /// <summary>
+        /// Signed distance to an upward equilateral triangle of circumradius <paramref name="circumradius"/> (before rounding),
+        /// centred on its bounding box rather than its centroid, with corners rounded by <paramref name="cornerRadius"/>.
+        /// </summary>
+        internal static double RoundedTriangleDistance(GeometryVector2 p, double circumradius, double cornerRadius)
+        {
+            // Inigo Quilez's equilateral triangle about its centroid (vertices (±h, -h/√3) and (0, 2h/√3), h = half the
+            // side); the centroid is circumradius / 4 below the box centre.
+            double k = Math.Sqrt(3);
+            double h = circumradius * k / 2;
+            double x = Math.Abs(p.X) - h, y = p.Y + circumradius / 4 + h / k;
+            if (x + k * y > 0)
+                (x, y) = ((x - k * y) / 2, (-k * x - y) / 2);
+            x -= Math.Max(-2 * h, Math.Min(0, x));
+            return -Math.Sqrt(x * x + y * y) * Math.Sign(y) - cornerRadius;
         }
 
         private static double RoundedSquareDistance(GeometryVector2 p, double halfSide, double cornerRadius)

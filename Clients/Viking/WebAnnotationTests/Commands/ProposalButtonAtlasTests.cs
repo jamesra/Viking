@@ -83,16 +83,21 @@ namespace WebAnnotationTests.Commands
         }
 
         [TestMethod]
-        public void PaintbrushIsWhiteOnBlue_AndNeverShowsTheQuestionMark()
+        public void PaintbrushIsAWhiteBrushInABlueTriangle_AndNeverShowsTheQuestionMark()
         {
-            AssertColor(ProposalButtonAtlas.PaintColor, At(ProposalButtonKind.Paint, ProposalButtonPhase.Idle, false, -0.5, 0.5), "blue fill");
-            AssertColor(Color.White, At(ProposalButtonKind.Paint, ProposalButtonPhase.Idle, false, 0.3, 0.3), "handle");
-            AssertColor(Color.White, At(ProposalButtonKind.Paint, ProposalButtonPhase.Idle, false, -0.15, -0.15), "bristles");
-            AssertColor(Color.Black, At(ProposalButtonKind.Paint, ProposalButtonPhase.Idle, false, 0, 0.95), "outline");
+            AssertColor(ProposalButtonAtlas.PaintColor, At(ProposalButtonKind.Paint, ProposalButtonPhase.Idle, false, 0.45, -0.5), "blue fill");
+            AssertColor(Color.White, At(ProposalButtonKind.Paint, ProposalButtonPhase.Idle, false, 0.05, 0.16), "handle");
+            AssertColor(Color.White, At(ProposalButtonKind.Paint, ProposalButtonPhase.Idle, false, -0.22, -0.28), "bristles");
+            AssertColor(Color.Black, At(ProposalButtonKind.Paint, ProposalButtonPhase.Idle, false, 0, -0.9), "outline along the base");
+            Assert.AreEqual(0, At(ProposalButtonKind.Paint, ProposalButtonPhase.Idle, false, -0.6, 0.6).A, "clear outside the upper left side");
+            Assert.AreEqual(255, At(ProposalButtonKind.Paint, ProposalButtonPhase.Idle, false, -0.85, -0.8).A, "a base corner");
 
-            // One click opens the painter, so the armed cell shows the paintbrush too, never the "?".
-            AssertColor(ProposalButtonAtlas.PaintColor, At(ProposalButtonKind.Paint, ProposalButtonPhase.Armed, false, 0, -0.42), "no dot of a ?");
-            AssertColor(Color.White, At(ProposalButtonKind.Paint, ProposalButtonPhase.Armed, false, 0.3, 0.3), "handle when armed");
+            // One click opens the painter, so the armed cell is the idle look, never the "?".
+            // Whole steps of 0.1, so both cells sample the same texel.
+            for (int i = -10; i <= 10; i++)
+                for (int j = -10; j <= 10; j++)
+                    Assert.AreEqual(At(ProposalButtonKind.Paint, ProposalButtonPhase.Idle, false, i / 10.0, j / 10.0),
+                                    At(ProposalButtonKind.Paint, ProposalButtonPhase.Armed, false, i / 10.0, j / 10.0), $"armed = idle at ({i / 10.0}, {j / 10.0})");
         }
 
         [TestMethod]
