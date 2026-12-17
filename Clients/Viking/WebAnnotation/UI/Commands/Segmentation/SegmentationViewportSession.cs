@@ -623,18 +623,35 @@ namespace WebAnnotation.UI.Commands.Segmentation
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                (int downsample, TileSignature signature, List<TileCell> visible, bool grayscale) =
+                (int downsample, TileSignature viewSignature, List<TileCell> visible, bool grayscale) =
                     await ReadViewTilesAsync().ConfigureAwait(false);
                 mosaicDownsample = downsample;
+
+                // A request stays on one section, so it goes in the section's own mosaic whenever the prompt maps there: the
+                // server reads plain mosaic cells from the tileset itself, and the answer is drawn on the volume grid below.
+                // A painted bitmap, a blended channel or a prompt the transform does not cover goes in the view's space.
+                IVolumeToSectionTransform? viewTransform = ViewTransformFor(viewSignature);
+                SegmentationMosaicPrompt.Mapped? mosaicPrompt =
+                    viewTransform is not null && SegmentationMosaicPrompt.CanMap(viewSignature, foregroundBoxes, backgroundBitmap)
+                        ? SegmentationMosaicPrompt.TryMap(foregroundPoints, backgroundPoints, foregroundBoxes, backgroundShapes, viewTransform)
+                        : null;
+
+                TileSignature signature = mosaicPrompt is null ? viewSignature : MosaicSignatureOf(viewSignature);
+                IReadOnlyList<Geometry.Vector2> requestForeground = mosaicPrompt?.ForegroundPoints ?? foregroundPoints ?? [];
+                IReadOnlyList<Geometry.Vector2> requestBackground = mosaicPrompt?.BackgroundPoints ?? backgroundPoints ?? [];
+                IReadOnlyList<SegmentationSeed>? requestSeeds = mosaicPrompt is null ? foregroundBoxes : mosaicPrompt.Seeds;
+                SegmentationBackgroundShapes? requestShapes = mosaicPrompt is null ? backgroundShapes : mosaicPrompt.BackgroundShapes;
+
                 // The cells under the clicks, and under each seed's center: the seed says where the object is,
                 // so its center cell is the best first tile to have ready.
-                List<Geometry.Vector2> tilePoints = [.. foregroundPoints ?? []];
-                foreach (SegmentationSeed seed in foregroundBoxes ?? [])
+                List<Geometry.Vector2> tilePoints = [.. requestForeground];
+                foreach (SegmentationSeed seed in requestSeeds ?? [])
                     tilePoints.Add(seed.Center);
                 List<TileCell> needed = SegmentationTileGrid.CellsContainingPoints(tilePoints, downsample);
                 SegmentationDiag.Log(
                     $"SegmentAsync req={requestId} ds={downsample} visible={visible.Count} promptTiles={needed.Count} " +
-                    $"vol={signature.Volume} sec={signature.Section}");
+                    $"vol={signature.Volume} sec={signature.Section} space={signature.Space}" +
+                    (mosaicPrompt is null && viewTransform is not null ? " (prompt kept in volume space)" : string.Empty));
                 if (needed.Count == 0)
                 {
                     SegmentationDiag.Log("SegmentAsync: no tile cells for prompts");
@@ -647,18 +664,27 @@ namespace WebAnnotation.UI.Commands.Segmentation
                 SegmentationResponse response = await SegmentTilesStreamAsync(
                     signature,
                     needed,
-                    foregroundPoints,
-                    backgroundPoints,
+                    requestForeground,
+                    requestBackground,
                     grayscale,
                     cancellationToken,
-                    foregroundBoxes,
-                    backgroundShapes,
+                    requestSeeds,
+                    requestShapes,
                     requestId,
                     backgroundBitmap).ConfigureAwait(false);
 
+                // A mosaic answer is redrawn on the volume grid the viewer, the overlay and the polygonizer work in.
+                if (mosaicPrompt is not null)
+                {
+                    response = await Task.Run(
+                        () => SegmentationFieldResampler.ToVolume(response, viewTransform!, downsample),
+                        cancellationToken).ConfigureAwait(false);
+                }
+
+                // The edge snap samples the view's own images, so they are captured in the view's space.
                 resultContexts.Record(response, downsample);
-                await CaptureMissingTileImagesAsync(response, signature, downsample, grayscale, cancellationToken).ConfigureAwait(false);
-                AttachTileImages(response, signature, downsample);
+                await CaptureMissingTileImagesAsync(response, viewSignature, downsample, grayscale, cancellationToken).ConfigureAwait(false);
+                AttachTileImages(response, viewSignature, downsample);
                 if (ResponseWorldBounds(response, downsample) is Geometry.Rectangle bounds)
                 {
                     uploadedImageBounds = bounds;

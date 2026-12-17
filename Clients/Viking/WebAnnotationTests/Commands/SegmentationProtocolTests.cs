@@ -62,8 +62,12 @@ namespace WebAnnotationTests.Commands
             public string Channel => "TEM";
             public bool IsGrayscale => true;
 
+            public bool CaptureDrawsViewedSectionOnly => true;
+
+            public IVolumeToSectionTransform? SectionToVolumeTransform(int sectionNumber) => null;
+
             public Task<RenderTarget2D> RenderSceneToTexture(VikingXNA.Scene tileScene, float centerX, float centerY, int sectionNumber,
-                bool showOverlays, bool asyncTextureLoad, CancellationToken token) => Task.FromResult<RenderTarget2D>(null!);
+                bool showOverlays, bool asyncTextureLoad, CancellationToken token, bool mosaicSpace = false) => Task.FromResult<RenderTarget2D>(null!);
         }
 
         private static SegmentationViewportSession.TileSignature Signature(int downsample, CoordinateSpace space = CoordinateSpace.Volume) =>

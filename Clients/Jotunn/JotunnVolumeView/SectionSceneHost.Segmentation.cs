@@ -151,6 +151,13 @@ namespace Viking.VolumeView
         /// <summary>Jotunn draws one channel per cell.</summary>
         bool ISegmentationViewport.IsGrayscale => true;
 
+        /// <summary>
+        /// Jotunn draws no mosaic-space capture, so its requests stay in the view's space: false here, and no transform below.
+        /// </summary>
+        bool ISegmentationViewport.CaptureDrawsViewedSectionOnly => false;
+
+        Viking.VolumeModel.IVolumeToSectionTransform ISegmentationViewport.SectionToVolumeTransform(int sectionNumber) => null;
+
         VolumeVM ActiveVolumeVm() => Grid?.DataContext as VolumeVM ?? DataContext as VolumeVM;
 
         JotunnSectionVM SectionVmFor(int sectionNumber)
@@ -178,8 +185,13 @@ namespace Viking.VolumeView
         /// the device. Annotations are never drawn into a capture.
         /// </summary>
         public async Task<RenderTarget2D> RenderSceneToTexture(VikingXNA.Scene tileScene, float centerX, float centerY, int sectionNumber,
-            bool showOverlays, bool asyncTextureLoad, CancellationToken token)
+            bool showOverlays, bool asyncTextureLoad, CancellationToken token, bool mosaicSpace = false)
         {
+            // A mosaic-space capture is asked of a view in volume space only after a request was mapped to the mosaic, which
+            // CaptureDrawsViewedSectionOnly (false) rules out; a view already in mosaic space draws the mosaic anyway.
+            if (mosaicSpace && ((ISegmentationViewport)this).InVolumeSpace)
+                throw new NotSupportedException("Jotunn draws segmentation captures in the view's space only.");
+
             if (!Dispatcher.CheckAccess())
             {
                 return await Dispatcher.InvokeAsync(() =>

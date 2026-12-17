@@ -48,12 +48,27 @@ namespace WebAnnotation.UI.Commands.Segmentation
         bool IsGrayscale { get; }
 
         /// <summary>
+        /// True when a capture draws only the viewed section's own image, the plain channel <see cref="Channel"/> names (no
+        /// channel from the section above, below or a fixed section). Only then is the section's mosaic tileset the same
+        /// picture, so a segmentation request may go in mosaic space.
+        /// </summary>
+        bool CaptureDrawsViewedSectionOnly { get; }
+
+        /// <summary>
+        /// The transform the view draws <paramref name="sectionNumber"/> into the volume with; null when there is none or
+        /// requests on this view stay in its own space.
+        /// </summary>
+        Viking.VolumeModel.IVolumeToSectionTransform? SectionToVolumeTransform(int sectionNumber);
+
+        /// <summary>
         /// Renders <paramref name="tileScene"/> (its viewport is the tile size) centered on the given volume point of
         /// <paramref name="sectionNumber"/> to a new render target the caller disposes; null when cancelled or not possible.
-        /// With <paramref name="asyncTextureLoad"/> false the tile textures are loaded before rendering.
+        /// With <paramref name="asyncTextureLoad"/> false the tile textures are loaded before rendering. With
+        /// <paramref name="mosaicSpace"/> the section is drawn in its own mosaic, whatever volume transform the view uses, and
+        /// the center is a mosaic point; only a view whose <see cref="CaptureDrawsViewedSectionOnly"/> is true is asked for it.
         /// </summary>
         Task<RenderTarget2D> RenderSceneToTexture(VikingXNA.Scene tileScene, float centerX, float centerY, int sectionNumber,
-            bool showOverlays, bool asyncTextureLoad, CancellationToken token);
+            bool showOverlays, bool asyncTextureLoad, CancellationToken token, bool mosaicSpace = false);
     }
 
     /// <summary>Viking's section viewer as a <see cref="ISegmentationViewport"/>.</summary>
@@ -85,8 +100,14 @@ namespace WebAnnotation.UI.Commands.Segmentation
 
         public bool IsGrayscale => viewer.CurrentChannelset.Length == 1;
 
+        public bool CaptureDrawsViewedSectionOnly => viewer.CaptureDrawsViewedSectionOnly;
+
+        public Viking.VolumeModel.IVolumeToSectionTransform? SectionToVolumeTransform(int sectionNumber) =>
+            viewer.Section?.VolumeViewModel?.GetSectionToVolumeTransform(sectionNumber);
+
         public Task<RenderTarget2D> RenderSceneToTexture(VikingXNA.Scene tileScene, float centerX, float centerY, int sectionNumber,
-            bool showOverlays, bool asyncTextureLoad, CancellationToken token) =>
-            viewer.RenderSceneToTexture(tileScene, centerX, centerY, sectionNumber, showOverlays, asyncTextureLoad, token);
+            bool showOverlays, bool asyncTextureLoad, CancellationToken token, bool mosaicSpace = false) =>
+            viewer.RenderSceneToTexture(tileScene, centerX, centerY, sectionNumber, showOverlays, asyncTextureLoad, token,
+                mosaicSpace: mosaicSpace);
     }
 }

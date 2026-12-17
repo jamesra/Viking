@@ -31,9 +31,14 @@ namespace WebAnnotation.UI.Commands.Segmentation
         /// A copy of <paramref name="mosaic"/> with every island's logits on the volume grid. An island whose footprint does not
         /// map is left out, as an island that found nothing is.
         /// </summary>
+        /// <param name="downsample">
+        /// The grid's downsample: logits origins are pixel indices at it, in the mosaic answer and in the volume copy alike
+        /// (1 for <c>SegmentLocation</c>, the view's tile level for <c>SegmentTilesStream</c>).
+        /// </param>
         public static SegmentationServiceTypes.SegmentationResponse ToVolume(
             SegmentationServiceTypes.SegmentationResponse mosaic,
-            IVolumeToSectionTransform transform)
+            IVolumeToSectionTransform transform,
+            int downsample = 1)
         {
             if (mosaic is null)
                 throw new ArgumentNullException(nameof(mosaic));
@@ -44,7 +49,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
             volume.Segments.Clear();
             foreach (SegmentationServiceTypes.SegmentResult segment in mosaic.Segments)
             {
-                if (TryResample(segment, transform) is SegmentationServiceTypes.SegmentResult resampled)
+                if (TryResample(segment, transform, downsample) is SegmentationServiceTypes.SegmentResult resampled)
                     volume.Segments.Add(resampled);
             }
 
@@ -54,21 +59,26 @@ namespace WebAnnotation.UI.Commands.Segmentation
         /// <summary>One island's logits on the volume grid; null when it has none or its footprint does not map.</summary>
         internal static SegmentationServiceTypes.SegmentResult? TryResample(
             SegmentationServiceTypes.SegmentResult segment,
-            IVolumeToSectionTransform transform)
+            IVolumeToSectionTransform transform,
+            int downsample = 1)
         {
             if (!SegmentationLogitField.HasLogits(segment))
                 return null;
 
             int scale = SegmentationLogitField.PixelScale(segment);
+            double ds = Math.Max(1, downsample);
+            // World units (full-resolution mosaic or volume pixels) per logit sample.
+            double sampleWorld = scale * ds;
             int width = segment.LogitsSize.Width;
             int height = segment.LogitsSize.Height;
             float[] logits = Decode(segment.Logits, width * height);
 
-            // The footprint in mosaic pixels: origin is the top-left pixel, and pixel (x, y) covers [x, x + 1) x [y, y + 1).
-            double left = segment.LogitsOrigin.X;
-            double top = segment.LogitsOrigin.Y + 1.0;
-            double right = left + ((double)width * scale);
-            double bottom = top - ((double)height * scale);
+            // The footprint in mosaic world units: origin is the top-left grid pixel, and grid pixel (x, y) covers
+            // [x, x + 1) x [y, y + 1) times the downsample.
+            double left = segment.LogitsOrigin.X * ds;
+            double top = (segment.LogitsOrigin.Y + 1.0) * ds;
+            double right = left + (width * sampleWorld);
+            double bottom = top - (height * sampleWorld);
 
             List<Vector2> outline = [];
             for (int step = 0; step < EdgeSteps; step++)
@@ -85,10 +95,11 @@ namespace WebAnnotation.UI.Commands.Segmentation
             if (mapped.Length < 2)
                 return null;
 
-            int outLeft = (int)Math.Floor(mapped.Min(point => point.X));
-            int outTop = (int)Math.Ceiling(mapped.Max(point => point.Y));
-            int outWidth = Math.Max(1, (int)Math.Ceiling((mapped.Max(point => point.X) - outLeft) / scale));
-            int outHeight = Math.Max(1, (int)Math.Ceiling((outTop - mapped.Min(point => point.Y)) / scale));
+            // The volume footprint in grid pixels at the downsample, the frame the copy's origin is given in.
+            int outLeft = (int)Math.Floor(mapped.Min(point => point.X) / ds);
+            int outTop = (int)Math.Ceiling(mapped.Max(point => point.Y) / ds);
+            int outWidth = Math.Max(1, (int)Math.Ceiling(((mapped.Max(point => point.X) / ds) - outLeft) / scale));
+            int outHeight = Math.Max(1, (int)Math.Ceiling((outTop - (mapped.Min(point => point.Y) / ds)) / scale));
             if (outWidth > MaxSide || outHeight > MaxSide)
                 return null;
 
@@ -96,7 +107,11 @@ namespace WebAnnotation.UI.Commands.Segmentation
             for (int row = 0; row < outHeight; row++)
             {
                 for (int column = 0; column < outWidth; column++)
-                    centres[(row * outWidth) + column] = new Vector2(outLeft + ((column + 0.5) * scale), outTop - ((row + 0.5) * scale));
+                {
+                    centres[(row * outWidth) + column] = new Vector2(
+                        (outLeft + ((column + 0.5) * scale)) * ds,
+                        (outTop - ((row + 0.5) * scale)) * ds);
+                }
             }
 
             bool[] centreMapped = LocationVolumeGeometry.TryMapEachPointToMosaic(centres, transform, out Vector2[] mosaicCentres);
@@ -105,7 +120,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
             for (int i = 0; i < resampled.Length; i++)
             {
                 resampled[i] = centreMapped[i]
-                    ? Sample(logits, width, height, ((mosaicCentres[i].X - left) / scale) - 0.5, ((top - mosaicCentres[i].Y) / scale) - 0.5, outside)
+                    ? Sample(logits, width, height, ((mosaicCentres[i].X - left) / sampleWorld) - 0.5, ((top - mosaicCentres[i].Y) / sampleWorld) - 0.5, outside)
                     : outside;
             }
 

@@ -12,6 +12,7 @@ using Viking.gRPC.SegmentationServiceTypes.V1;
 using VikingXNA;
 using CoordinateSpace = Viking.gRPC.Geometry.V1.CoordinateSpace;
 using GridCell = Viking.gRPC.Geometry.V1.GridCell;
+using IVolumeToSectionTransform = Viking.VolumeModel.IVolumeToSectionTransform;
 using SegmentationServiceTypes = Viking.gRPC.SegmentationServiceTypes.V1;
 using TileGrid = Viking.gRPC.Geometry.V1.TileGrid;
 
@@ -25,7 +26,8 @@ namespace WebAnnotation.UI.Commands.Segmentation
     {
         internal readonly struct TileSignature
         {
-            public TileSignature(string volume, int section, string channel, string transform, int downsample, CoordinateSpace space)
+            public TileSignature(string volume, int section, string channel, string transform, int downsample, CoordinateSpace space,
+                bool drawsViewedSectionOnly = true, bool isViewSpace = true)
             {
                 Volume = volume;
                 Section = section;
@@ -33,7 +35,21 @@ namespace WebAnnotation.UI.Commands.Segmentation
                 Transform = transform;
                 Downsample = downsample;
                 Space = space;
+                DrawsViewedSectionOnly = drawsViewedSectionOnly;
+                IsViewSpace = isViewSpace;
             }
+
+            /// <summary>
+            /// True when the tiles are in the space the viewer draws: false for the mosaic signature of a volume view
+            /// (<see cref="MosaicSignatureOf"/>), whose images the edge snap never samples. Not part of the tile key.
+            /// </summary>
+            public bool IsViewSpace { get; }
+
+            /// <summary>
+            /// True when a capture draws only this section's own <see cref="Channel"/>
+            /// (<c>SectionViewerControl.CaptureDrawsViewedSectionOnly</c>); not part of the tile key.
+            /// </summary>
+            public bool DrawsViewedSectionOnly { get; }
 
             public string Volume { get; }
             public int Section { get; }
@@ -55,7 +71,8 @@ namespace WebAnnotation.UI.Commands.Segmentation
                     viewport.Channel ?? string.Empty,
                     volumeTransform + "|" + sectionTransform,
                     downsample,
-                    viewport.InVolumeSpace ? CoordinateSpace.Volume : CoordinateSpace.Mosaic);
+                    viewport.InVolumeSpace ? CoordinateSpace.Volume : CoordinateSpace.Mosaic,
+                    viewport.CaptureDrawsViewedSectionOnly);
             }
         }
 
@@ -82,6 +99,26 @@ namespace WebAnnotation.UI.Commands.Segmentation
         }
 
         private TileSignature CurrentTileSignature(int downsample) => TileSignature.Of(parent, downsample);
+
+        /// <summary>
+        /// <paramref name="view"/>'s section in its own mosaic: the same volume, section, channel and level, mosaic space, and
+        /// only the section-transform part of the transform (the volume-transform part is empty, as for a section the volume
+        /// transform does not place).
+        /// </summary>
+        internal static TileSignature MosaicSignatureOf(TileSignature view)
+        {
+            int bar = view.Transform.IndexOf('|');
+            string sectionTransform = bar < 0 ? view.Transform : view.Transform.Substring(bar + 1);
+            return new TileSignature(view.Volume, view.Section, view.Channel, "|" + sectionTransform, view.Downsample, CoordinateSpace.Mosaic,
+                view.DrawsViewedSectionOnly, isViewSpace: view.Space == CoordinateSpace.Mosaic);
+        }
+
+        /// <summary>
+        /// The section-to-volume transform the view draws <paramref name="view"/>'s section with, when the view is in volume
+        /// space; null when it already shows the section's own mosaic.
+        /// </summary>
+        private IVolumeToSectionTransform? ViewTransformFor(TileSignature view) =>
+            view.Space == CoordinateSpace.Volume ? parent.SectionToVolumeTransform(view.Section) : null;
 
         internal static string TileKey(TileSignature signature, int row, int col) =>
             $"{signature.Volume}\n{signature.Section}\n{signature.Channel}\n{signature.Transform}\n{signature.Space}\n{signature.Downsample}\n{row}\n{col}";
@@ -279,10 +316,11 @@ namespace WebAnnotation.UI.Commands.Segmentation
 
             var (png, width, height) = await CaptureTileImage(
                 cell,
-                signature.Downsample,
+                signature,
                 grayscale,
                 token,
-                gray => tileImages.Store(key, gray)).ConfigureAwait(false);
+                // The edge snap samples images in the view's space only; a mosaic cell of a volume view would only take room.
+                signature.IsViewSpace ? gray => tileImages.Store(key, gray) : null).ConfigureAwait(false);
             if (png is null || png.Length == 0)
             {
                 token.ThrowIfCancellationRequested();
@@ -344,6 +382,18 @@ namespace WebAnnotation.UI.Commands.Segmentation
             try
             {
                 (int downsample, TileSignature signature, bool grayscale) = await ReadPrefetchSignatureAsync().ConfigureAwait(false);
+
+                // Requests on a volume view go in the section's mosaic (SegmentAsync), so the tiles they will name are mosaic
+                // cells: prefetch those, under each region's mapped box. A region that does not map is left to its request.
+                if (ViewTransformFor(signature) is IVolumeToSectionTransform viewTransform &&
+                    SegmentationMosaicPrompt.CanMap(signature, null, null))
+                {
+                    signature = MosaicSignatureOf(signature);
+                    regions = [.. regions
+                        .Select(region => SegmentationMosaicPrompt.TryMapBox(region, viewTransform))
+                        .Where(box => box is not null)
+                        .Select(box => box!.Value)];
+                }
 
                 List<TileCell> cells = [];
                 HashSet<TileCell> seen = [];
@@ -863,14 +913,15 @@ namespace WebAnnotation.UI.Commands.Segmentation
         /// </summary>
         private async Task<(byte[]? data, int width, int height)> CaptureTileImage(
             TileCell cell,
-            int downsample,
+            TileSignature signature,
             bool grayscale,
             CancellationToken cancellationToken,
             Action<byte[]>? onGray = null)
         {
+            int downsample = signature.Downsample;
             try
             {
-                Color[]? pixels = await RenderTilePixelsAsync(cell, downsample, cancellationToken).ConfigureAwait(false);
+                Color[]? pixels = await RenderTilePixelsAsync(cell, signature, cancellationToken).ConfigureAwait(false);
                 if (pixels is null)
                 {
                     SegmentationDiag.Log(
@@ -960,7 +1011,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
                 captured++;
                 try
                 {
-                    Color[]? pixels = await RenderTilePixelsAsync(cell, downsample, token).ConfigureAwait(false);
+                    Color[]? pixels = await RenderTilePixelsAsync(cell, signature, token).ConfigureAwait(false);
                     if (pixels is not null)
                         tileImages.Store(key, await Task.Run(() => GrayFor(pixels, grayscale), token).ConfigureAwait(false));
                 }
@@ -984,10 +1035,13 @@ namespace WebAnnotation.UI.Commands.Segmentation
 
         /// <summary>
         /// Renders one cell of the current view and reads back its pixels; null when the render was cancelled or did
-        /// not come back at the tile size.
+        /// not come back at the tile size. A mosaic-space <paramref name="signature"/> draws the section's own mosaic, whatever
+        /// volume transform the view uses, so the cell is in the space the server reads tiles in.
         /// </summary>
-        private async Task<Color[]?> RenderTilePixelsAsync(TileCell cell, int downsample, CancellationToken cancellationToken)
+        private async Task<Color[]?> RenderTilePixelsAsync(TileCell cell, TileSignature signature, CancellationToken cancellationToken)
         {
+            int downsample = signature.Downsample;
+            bool mosaicSpace = signature.Space == CoordinateSpace.Mosaic;
             using CancellationTokenSource renderCancellation = CreateRenderCancellation(cancellationToken);
             CancellationToken renderToken = renderCancellation.Token;
             double cellWorld = SegmentationTileGrid.TileSize * (double)downsample;
@@ -999,7 +1053,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
                 camera);
             Geometry.Rectangle worldBounds = tileScene.VisibleWorldBounds;
             SegmentationDiag.Log(
-                $"CaptureTile start row={cell.Row} col={cell.Col} center=({centerX},{centerY}) ds={downsample} " +
+                $"CaptureTile start row={cell.Row} col={cell.Col} center=({centerX},{centerY}) ds={downsample} space={signature.Space} " +
                 $"viewport={tileScene.Viewport.Width}x{tileScene.Viewport.Height} " +
                 $"world=({worldBounds.Left},{worldBounds.Bottom})-({worldBounds.Right},{worldBounds.Top}) " +
                 $"worldSize={worldBounds.Width}x{worldBounds.Height}");
@@ -1010,7 +1064,8 @@ namespace WebAnnotation.UI.Commands.Segmentation
                 parent.SectionNumber,
                 showOverlays: false,
                 asyncTextureLoad: false,
-                renderToken).ConfigureAwait(false);
+                renderToken,
+                mosaicSpace: mosaicSpace).ConfigureAwait(false);
             if (renderTarget is null)
                 return null;
 

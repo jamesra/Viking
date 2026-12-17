@@ -18,7 +18,7 @@ namespace WebAnnotationTests.Commands
     [TestClass]
     public class SegmentationViewportInterfaceTests
     {
-        sealed class FakeViewport(bool inVolumeSpace = true) : ISegmentationViewport
+        sealed class FakeViewport(bool inVolumeSpace = true, bool drawsViewedSectionOnly = true) : ISegmentationViewport
         {
             public double CameraDownsample => 2;
             public int ViewportWidth => 100;
@@ -31,9 +31,22 @@ namespace WebAnnotationTests.Commands
             public string SectionTransform => "Grid";
             public string Channel => "TEM";
             public bool IsGrayscale => true;
+            public bool CaptureDrawsViewedSectionOnly => drawsViewedSectionOnly;
+            public Viking.VolumeModel.IVolumeToSectionTransform? SectionToVolumeTransform(int sectionNumber) => null;
 
             public Task<RenderTarget2D> RenderSceneToTexture(VikingXNA.Scene tileScene, float centerX, float centerY, int sectionNumber,
-                bool showOverlays, bool asyncTextureLoad, CancellationToken token) => Task.FromResult<RenderTarget2D>(null);
+                bool showOverlays, bool asyncTextureLoad, CancellationToken token, bool mosaicSpace = false) => Task.FromResult<RenderTarget2D>(null);
+        }
+
+        [DataTestMethod]
+        [DataRow(true)]
+        [DataRow(false)]
+        public void TheSignatureSaysWhetherACaptureDrawsOnlyTheViewedSection(bool drawsViewedSectionOnly)
+        {
+            var signature = SegmentationViewportSession.TileSignature.Of(new FakeViewport(true, drawsViewedSectionOnly), 1);
+
+            Assert.AreEqual(drawsViewedSectionOnly, signature.DrawsViewedSectionOnly);
+            Assert.AreEqual(drawsViewedSectionOnly, SegmentationMosaicPrompt.CanMap(signature, null, null));
         }
 
         [TestMethod]

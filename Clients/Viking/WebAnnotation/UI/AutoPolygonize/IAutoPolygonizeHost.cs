@@ -98,9 +98,13 @@ namespace WebAnnotation.UI.AutoPolygonize
 
         public bool IsGrayscale => _viewport.IsGrayscale;
 
+        public bool CaptureDrawsViewedSectionOnly => _viewport.CaptureDrawsViewedSectionOnly;
+
+        public IVolumeToSectionTransform? SectionToVolumeTransform(int sectionNumber) => _viewport.SectionToVolumeTransform(sectionNumber);
+
         public System.Threading.Tasks.Task<RenderTarget2D> RenderSceneToTexture(VikingXNA.Scene tileScene, float centerX, float centerY,
-            int sectionNumber, bool showOverlays, bool asyncTextureLoad, System.Threading.CancellationToken token) =>
-            _viewport.RenderSceneToTexture(tileScene, centerX, centerY, sectionNumber, showOverlays, asyncTextureLoad, token);
+            int sectionNumber, bool showOverlays, bool asyncTextureLoad, System.Threading.CancellationToken token, bool mosaicSpace = false) =>
+            _viewport.RenderSceneToTexture(tileScene, centerX, centerY, sectionNumber, showOverlays, asyncTextureLoad, token, mosaicSpace);
 
         public bool HasSection => viewer.Section is not null;
 
