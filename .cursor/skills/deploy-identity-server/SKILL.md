@@ -54,4 +54,7 @@ whole batch on the first error, so a failed insert hides the rest. AspNetUsers r
   `docker logs --tail 15 identityserver-identity-all-services-1` shows `[MGMT]` requests and no exceptions.
 - It won't start: Identity needs SQL at startup. First check that no Docker network took a LAN subnet
   (`docker network inspect` for 192.168.x; deploy-hosts rule).
-- Leave the `identity-certbot-renewer` container alone.
+- TLS comes from the host's `viking-certs` renewer (`docker-letsencrypt-sidecar` skill; the certificate name and folder
+  are in the environment map). Identity's management process reads its certificate path from the mounted
+  `secrets.json` (`SSL` section), not from the compose environment, so a certificate path change goes in both. After a
+  change, check that 5001, 6001 and 4001 all serve the new certificate.
