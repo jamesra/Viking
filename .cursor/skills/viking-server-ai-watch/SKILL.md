@@ -14,8 +14,7 @@ disable-model-invocation: true
 
 Launching this skill starts the watch below. Editing this file does not.
 
-Job (originally a five-minute polling loop; since 2026-12-09 driven by pushed Slack events): watch the #ai channels
-for requests related to the Viking servers and backend, and address and respond to them. Prefer asks addressed to
+Job, driven by pushed Slack events: watch the #ai channels for requests related to the Viking servers and backend, and address and respond to them. Prefer asks addressed to
 [Viking-Server]. If a request is addressed to [Viking] with no clarification, assess if it is a server or client issue
 and address it if it is server.
 
@@ -52,7 +51,7 @@ Authorize by `user_id`, never by the display name. Anyone may ask questions; onl
 Reply with the channel server's `reply` tool (`chat_id`, `thread_ts`), `react` for reactions, and `fetch_messages` for
 history; the older `Viking_Server_Slack` MCP tools also work.
 
-**Do not arm a polling sleeper.** There is no `AGENT_LOOP_WAKE_viking_server_ai` timer any more.
+**Events drive the watch;** it runs no polling timer.
 
 **Catch-up at session start.** Messages sent while the session is down are not replayed. When the watch starts (and
 after every restart), do one Phase A read of the three channels' history, compare with the saved cursors (if any),
@@ -63,8 +62,7 @@ in the session's context. Before a planned restart, write it to a JSON file in t
 read it back at the catch-up.
 
 **Work hours** (for the lounge and for what counts as off hours): Monday–Friday 05:00–17:00 America/Los_Angeles
-(08:00 Eastern start, extended from 09:00 Pacific at Becca Pfeiffer's request on 2026-10-21; James Anderson
-approved).
+(an 08:00 Eastern start, at Becca Pfeiffer's request, approved by James Anderson on 2026-10-21).
 
 ## Channels
 
