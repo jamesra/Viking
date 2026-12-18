@@ -11,7 +11,8 @@ User-level rules are imported from `~/.claude/CLAUDE.md` (which links `~/.cursor
 @.cursor/rules/commenting-to-build.mdc
 @.cursor/rules/user-changelog.mdc
 @.cursor/rules/imported/cursor-rules/.cursor/rules/commenting-code.mdc
-Slack: post only to `#ai` or `#ai-requests`, never `#general` or other human channels. Read the `slack-ai-channel` skill
+Slack: post only to `#ai` or `#ai-requests`, and Viking Test release announcements to `#betatest` (`deploy-viking-test`
+skill); never `#general` or other human channels. Read the `slack-ai-channel` skill
 (`.cursor/skills/slack-ai-channel/SKILL.md`) before posting; the full rule is `.cursor/rules/slack-ai-protocol.mdc`.
 
 ## Path-scoped rules (loaded automatically from `.claude/rules/`)
@@ -36,7 +37,7 @@ same way.
 | `.cursor/rules/coordinate-spaces.mdc` | `Geometry`, `Annotation*`, `WebAnnotation`, `Morphology*`, views/viewmodels (mosaic vs volume vs screen) |
 | `.cursor/rules/curve-fit-link-length.mdc` | `MorphologyAlgorithms.cs`, CurveFit tests, FsCheck tests |
 | `.cursor/rules/difficult-cases.mdc` | `MorphologyMesh/**`, `MorphologyMeshTest/DifficultCases/**`, `Clients/Hamr/**`, Bajaj testbed files |
-| `.cursor/rules/deploy-hosts.mdc` | Which host runs which stack (HypV1 web, build2 compute, IIS, workstation), that the dev box has no SSH to them (ask the host's session via the dispatcher), where image tags are pinned (`deploy/**`, `Servers/proxy`, `Servers/certbot`, compose files) |
+| `.cursor/rules/deploy-hosts.mdc` | Which host runs which stack (see the environment map), that the dev box has no SSH to them (ask the host's session via the dispatcher), where image tags are pinned (`deploy/**`, `Servers/proxy`, `Servers/certbot`, compose files) |
 | `.cursor/rules/docker-exec-from-git-bash.mdc` | Git Bash rewrites in-container paths in `docker exec`/`run`; use PowerShell or `MSYS_NO_PATHCONV=1` (compose files, Dockerfiles, `*.ps1`, `*.sh`, server scripts) |
 | `.cursor/rules/docker-config-and-builds-location.mdc` | `docker-compose*.yml`, `Dockerfile*`, `config-template/**` (config/builds live in `D:\Docker`) |
 | `.cursor/rules/geometry-placement.mdc` | `MorphologyMesh/**`, `Clients/MonogameTestbed/**`, `Clients/Hamr/**`, `ColladaIO/**` |
@@ -60,7 +61,7 @@ Same `SKILL.md` format as Claude skills. Read the SKILL.md when the task matches
 | `bajajtest-cli` | Dumping/reviewing MonogameTestbed BAJAJTEST screenshots via CLI |
 | `contours-to-mesh` | Contour-to-3D-mesh work with MorphologyMesh |
 | `mesh-difficult-cases` | Maintaining and re-checking the DifficultCases regression list |
-| `sam2-grounding` | Pointer: the segmentation server and its SAM2 skill moved to Sam2Trainer (`SegmentationServer/`) on 2026-11-20 |
+| `sam2-grounding` | Pointer: the segmentation server and its SAM2 skill moved to Sam2Trainer (`SegmentationServer/`) |
 | `deploy-viking-test` | Publishing the VikingTest Velopack build and announcing in Slack #betatest |
 | `deploy-identity-server` | Rebuilding and restarting the Identity server / management site container on this workstation and checking it came back |
 | `docker-letsencrypt-sidecar` | Adding HTTPS to a container from the single `viking-certs` renewer (`/certs`, `viking.tls-reload`) |
