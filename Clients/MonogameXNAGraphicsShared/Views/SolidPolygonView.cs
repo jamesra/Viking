@@ -322,6 +322,13 @@ namespace VikingXNAGraphics
                 if (Mesh is null)
                     throw;
             }
+            catch (ArgumentException)
+            {
+                // The triangulator's edge flip also rejects a ring whose smoothed edges nearly touch (RC1 c8892 z312).
+                Mesh = TrySimplifyPolygon(centered_poly) ?? TryMergeNearDuplicateVertices(centered_poly);
+                if (Mesh is null)
+                    throw;
+            }
 
             var mesh_model = Mesh.ToVertexPositionColorMeshModel(InputColor);
             mesh_model.ModelMatrix = Matrix.CreateTranslation((float)_Position.X, (float)_Position.Y, 0);
@@ -357,7 +364,7 @@ namespace VikingXNAGraphics
             {
                 return simpler_centered_poly.Triangulate();
             }
-            catch (Exception ex) when (ex is EdgesIntersectTriangulationException or NonconformingTriangulationException)
+            catch (Exception ex) when (ex is EdgesIntersectTriangulationException or NonconformingTriangulationException or ArgumentException)
             {
                 Trace.WriteLine($"Simplification failed using {simpler_centered_poly}.");
                 return null;
@@ -366,8 +373,11 @@ namespace VikingXNAGraphics
 
         /// <summary>
         /// Merge distances, in volume px, tried in order by <see cref="TryMergeNearDuplicateVertices"/>.
+        /// Pen edits can leave a fold a few px across (RC1 c8892 z313: smoothed edges crossing 1 to 3 px apart), so the
+        /// list goes up to 8 px; at that size the fill differs from the drawn outline by less than its line width at
+        /// annotation zoom levels.
         /// </summary>
-        internal static readonly double[] NearDuplicateTolerances = [0.05, 0.1, 0.25, 0.5, 1.0];
+        internal static readonly double[] NearDuplicateTolerances = [0.05, 0.1, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0];
 
         /// <summary>
         /// Last fill fallback, for display only (hit tests keep the full ring). An outline can hold two vertices a few

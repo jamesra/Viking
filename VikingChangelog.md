@@ -11,7 +11,7 @@ Notes for whoever updates this file. Comments like this one are not shown in Vik
   changes, rename the unreleased heading to the new version; when a version ships, replace "not yet released" with the date
   and channel, for example "2026-10-26 (Viking Test, unsigned)".
 
-Committed application version: 1.2.172.0. Last Viking Test build: 1.2.172 (2026-12-18).
+Committed application version: 1.2.173.0. Last Viking Test build: 1.2.173 (2026-12-18).
 Viking Test builds 1.2.153 to 1.2.157 and the 1.2.158 changes were folded into the 1.2.158 release on 2026-12-07, grouped
 by what an annotator does (### subheadings); none of their fixes was marked as a bug only those test builds had. The two
 Split bullets became one with the final behaviour; the 1.2.156 GrpcTrust bullet was dropped because that change was reverted.
@@ -32,6 +32,10 @@ Some Velopack builds skipped patch numbers in a single bump (for example 1.2.48 
 version recorded in Clients/Viking/Viking/Viking.csproj when that work shipped. Older 1.1.x notes live in
 Documentation/source/Client/versionhistory.rst.
 -->
+
+## 1.2.173 — 2026-12-18 (Viking Test, unsigned)
+
+* **Fix: more cells keep their fill after a pen edit.** Some outlines edited with the pen still drew with no fill, only their labels; they now fill. <!-- Becca 2026-12-18, RC1 c8892 z312/z313/z317/1581706 z314. SolidPolygonView: ArgumentException from the triangulator's edge flip now runs the fallbacks too, and near-duplicate merge tolerances go up to 8 px (folds 1-3 px across). Not covered: 1569534 (z314), whose stored mosaic ring revisits a vertex, so no Polygon is built. -->
 
 ## 1.2.172 — 2026-12-18 (Viking Test, unsigned)
 

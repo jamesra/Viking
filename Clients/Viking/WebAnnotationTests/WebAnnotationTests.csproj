@@ -229,6 +229,7 @@
   <ItemGroup>
     <None Include="app.config" />
     <Content Include="TestData\RC1_c8892_z334_volume_ring.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="TestData\RC1_c8892_z312_volume_ring.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="FsCheck" Version="2.16.3" />
