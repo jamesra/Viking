@@ -3,6 +3,18 @@ description: Project layout, client/server roles, and cross-project build constr
 alwaysApply: true
 ---
 
+**Scale.** This is one lab's installation: a handful of annotators, one Identity server, one annotation database per
+volume, and a few volumes, potentially with automated segmentation updating the databases. Build for what happens
+here, not for what might happen at a larger site. Before adding an option, a fallback, a second code path, an extra
+account or a test harness, name the real case that needs it. If no case exists, don't add it. Examples James
+rejected:
+
+- Extra modes for `Test-Migration.ps1` (`-Migration`, `-SeedSql`, `-CheckSql`), for migration checks no one ran
+  (reverted 2026-12-16).
+- An agent account that annotates, made only to smoke-test the gRPC servers after a deploy (dropped, review q002098).
+
+In short, be practical: solve the problem we face today without precluding a more robust, scalable solution later.
+
 **Project:** Image viewing, annotation, and analysis suite — Viking client plus servers that serve images and annotations from SQL. Client projects live under `Clients/`, server projects under `Servers/`.
 
 **Where to edit:** Server and container work, `gRPC_Protos` and the gRPC clients (gRPC Viking, Jotunn) belong in this repo. WCF client work belongs in Viking-Net4.8, mirrored into this repo's `Clients/` tree where the code matches. See the repo-roles rule.
