@@ -5,8 +5,8 @@
     <LangVersion>latest</LangVersion>
     <RootNamespace>Viking.GrpcSectionCorrectionService</RootNamespace>
     <AssemblyName>GrpcSectionCorrectionService</AssemblyName>
-    <Version>1.8.0</Version>
-    <InformationalVersion>1.8.0</InformationalVersion>
+    <Version>1.9.0</Version>
+    <InformationalVersion>1.9.0</InformationalVersion>
     <DockerfileContext>..\..</DockerfileContext>
   </PropertyGroup>
 

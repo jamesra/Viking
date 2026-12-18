@@ -59,7 +59,17 @@ namespace Viking.GrpcSectionCorrectionService
 
         public sealed record VolumeEntry(string Name, string VikingXmlEndpoint, string AnnotationEndpoint);
 
-        public sealed record CorrectedLocationData(long LocationId, long StructureId, long Z, Vector2 Position, Vector2 Offset);
+        /// <param name="UnresolvedJump">Every link of the location is still a jump after correction (<see cref="MorphologyGraph.IsJumped"/>).</param>
+        public sealed record CorrectedLocationData(long LocationId, long StructureId, long Z, Vector2 Position, Vector2 Offset,
+            bool UnresolvedJump = false);
+
+        static void RecordCentres(MorphologyGraph graph, Dictionary<ulong, Vector2> centres)
+        {
+            foreach (MorphologyNode node in graph.Nodes.Values)
+                centres[node.Key] = new Vector2(node.Center.X, node.Center.Y);
+            foreach (MorphologyGraph sub in graph.Subgraphs.Values)
+                RecordCentres(sub, centres);
+        }
 
         /// <summary>
         /// A CorrectStructures answer.  <see cref="FieldBuiltUtc"/> is the sampled set's build time, or null when the
@@ -245,10 +255,11 @@ namespace Viking.GrpcSectionCorrectionService
             NeighborResidualField field = published is null ? null : ToNeighborField(published);
             ISet<int> damaged = published?.Provenance?.DamagedSections is { Count: > 0 } list ? new HashSet<int>(list) : null;
 
-            List<CorrectedLocationData> locations = [];
+            bool damagedFit = !mode.HasFlag(FitMode.CurveFit) && mode.HasFlag(FitMode.Neighbor) && damaged is not null;
+            Dictionary<ulong, Vector2> before = [];
+            Dictionary<ulong, Vector2> preFit = [];
             foreach (MorphologyGraph cell in loaded.Cells)
             {
-                Dictionary<ulong, Vector2> before = [];
                 foreach (MorphologyNode node in cell.Nodes.Values)
                     before[node.Key] = new Vector2(node.Center.X, node.Center.Y);
 
@@ -259,19 +270,30 @@ namespace Viking.GrpcSectionCorrectionService
                     MorphologyGraph.CurveFitProcesses(cell, new MorphologyGraph.CurveFitOptions(
                         MorphologyGraph.DefaultCurveFitHalfWindow, null, null));
                 }
-                else if (mode.HasFlag(FitMode.Neighbor) && damaged is not null)
+                else if (damagedFit)
                 {
+                    RecordCentres(cell, preFit);
                     // The field is smooth and cannot follow a tear or fold, so on damaged sections the fit finishes the
                     // job (1.7.0): there it raised linked-outline overlap from 0.649 to 0.728 on 48 cells.
                     MorphologyGraph.CurveFitProcesses(cell, new MorphologyGraph.CurveFitOptions(
                         MorphologyGraph.DefaultCurveFitHalfWindow, null, null, damaged));
                 }
+            }
 
+            // Jumps the fit cannot reach (short chains, tips, branches) are bridged or shifted with their section (1.9.0).
+            if (damagedFit)
+                MorphologyGraph.RepairDamagedSectionJumps(loaded.Cells, damaged, preFit);
+
+            List<CorrectedLocationData> locations = [];
+            foreach (MorphologyGraph cell in loaded.Cells)
+            {
+                ISet<ulong> jumped = MorphologyGraph.FindJumpedLocations(cell);
                 foreach (MorphologyNode node in cell.Nodes.Values)
                 {
                     Vector2 corrected = new(node.Center.X, node.Center.Y);
                     locations.Add(new CorrectedLocationData(
-                        (long)node.Key, (long)cell.StructureID, node.Location.UnscaledZ, corrected, corrected - before[node.Key]));
+                        (long)node.Key, (long)cell.StructureID, node.Location.UnscaledZ, corrected, corrected - before[node.Key],
+                        jumped.Contains(node.Key)));
                 }
             }
 

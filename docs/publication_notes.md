@@ -336,6 +336,25 @@ trust for $\rho \le 0.5$, a cosine fall to 0 at $\rho = 0.95$ (`circle_diameter_
   - Where: `CorrectionServiceCore.CorrectStructuresAsync`, `MorphologyGraph.CurveFitOptions.DamagedSections`,
     `EvaluateLeaveOneOutCentroid(windowCountsControls)`; tests in `JointRegistrationTests` (`DamagedOnlyFit_*`).
 
+- **2026-12-18 Jumps the damaged-section fit cannot reach (service 1.9.0).** After the 1.7.0 fit, a location on a
+  damaged section that is still *jumped* (every link longer than 5 µm and 5 radii) is bridged, then shifted with its
+  section; any location still jumped is answered with `CorrectedLocation.unresolved_jump`.
+  - **Why:** the fit needs two fitting points. It leaves a three-location chain whose far end is also damaged, a tip
+    and a branch in place, with no flag. RC1 cell 284, location 72834 on section 108 sat 121 µm off its process; the
+    gap dates from 1.7.0. The jump itself is in the stored volume positions: section 108's slice-to-volume
+    registration misplaces one region (72834, 208946 and 58616 show the same ~121 µm shift).
+  - **Bridge:** linear in Z between the nearest reference locations above and below (a linked location that is not
+    jumped, or one on an undamaged section); each side's references must lie within 5 µm of each other.
+  - **Section shift:** the median offset of locations on the same section within 20 µm, across the request's cells,
+    that were jumped and no longer are; at least three must agree within max(1 µm, 10% of the median).
+  - **Guards:** the fit's same-section overlap and link-length gates; the sum of LocationLink lengths never grows
+    (FsCheck `DamagedSectionJumpSpec`).
+  - **Measured** 2026-12-18 on RC1 (stored volume positions, no field, one cell at a time, so the section shift saw
+    fewer neighbours than a service request would): of 200 locations on damaged sections more than 10 µm from every
+    linked neighbour (167 cells), the fit pulled 176 back by at least half, the new steps 8 more (72834 by 121 µm),
+    and 16 stayed, 14 of them flagged.
+  - Where: `AnnotationVizLib/Graph/Morphology/DamagedSectionJumps.cs`, `CorrectionServiceCore.CorrectStructuresAsync`.
+
 - **2026-10-27 Damaged sections correct no other section (builder 3).**
   - **What is damaged:** each block's `NonStosSectionNumbers` (in `VolumeData.xml` next to the VikingXML) lists the
     sections the slice-to-volume registration was built without: torn, folded or otherwise damaged.

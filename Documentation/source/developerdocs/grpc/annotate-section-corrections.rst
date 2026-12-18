@@ -64,7 +64,7 @@ Calls
    * - ``CorrectPoints``
      - Samples the field at points the caller holds. One ``SectionOffsets`` per request section, in request order, with one ``PointOffset`` per point. ``found`` false means that Z has no map: offsets are zero and untrusted. ``trusted`` means the point was on measured support.
    * - ``CorrectStructures``
-     - Loads the locations of ``structure_ids`` (and child structures when ``include_children`` is set), maps them through the StosGroup, then applies ``correction``. Each ``CorrectedLocation`` carries the corrected ``position`` and the ``offset`` from the uncorrected one. The response carries an ``AnswerStamp``.
+     - Loads the locations of ``structure_ids`` (and child structures when ``include_children`` is set), maps them through the StosGroup, then applies ``correction``. Each ``CorrectedLocation`` carries the corrected ``position`` and the ``offset`` from the uncorrected one. ``unresolved_jump`` (from 1.9.0) is true when every link of the location is still longer than 5 µm and 5 radii after correction; see `Damaged sections`_. The response carries an ``AnswerStamp``.
    * - ``GetAnswerStamp``
      - Takes the same request as ``CorrectStructures`` and returns the stamp its answer would carry now, from SQL aggregates and the set catalog alone (no volume load, no fit): well under a second.
 
@@ -81,6 +81,13 @@ The field is built in two passes, so that a tear or fold cannot pull good sectio
 If ``<VikingXML folder>/VolumeData.xml`` does not exist, the builder looks in ``<parent folder>/<volume name>/``: RC1's VikingXML is under ``RABBIT/`` and its volume files are under ``RC1/``. If the volume files cannot be read, every section is built alike, as before builder 3, and ``damaged_z`` is empty.
 
 The field is smooth, so it cannot follow a tear or fold. From service 1.7.0, ``CorrectStructures`` in the default mode finishes the job on damaged sections. It runs the leave-one-out Catmull-Rom fit on locations on damaged sections only, using only locations on undamaged sections as fitting points. The window reaches out to seven of those on each side, so a run of damaged sections is bridged. The guards against lengthening a location's links and against overlapping its own section's neighbours still apply. Locations on undamaged sections get the field alone. On 48 cells the fit raised the mean overlap of links touching a damaged section from 0.649 to 0.728 (``docs/publication_notes.md``). The fit corrects annotation positions, for consumers that measure annotations. Viking and Jotunn shift the image by the field (``GetSectionCorrection``, ``CorrectPoints``) and do not move annotations, so this step does not apply to them.
+
+The fit needs two fitting points, so it leaves in place a location whose chain is too short (three locations with the far end also damaged), a tip, and a branch. From service 1.9.0 (``MorphologyGraph.RepairDamagedSectionJumps``), a location on a damaged section that is still *jumped*, every link longer than 5 µm and 5 radii, is moved in two more steps, under the same guards:
+
+1. **Bridge:** it is placed between its nearest reference locations above and below, linear in Z. A reference is a linked location that is not jumped itself, or lies on an undamaged section. The references on each side must lie within 5 µm of each other.
+2. **Section shift:** a location still jumped (usually a tip) takes the median offset of other locations on its section within 20 µm, across all cells in the request, that were jumped and are no longer. At least three must agree (within a tenth of the median offset, and at least 1 µm). A misregistered region of a section moves every location on it by about the same amount.
+
+Any location still jumped after that, on any section, is answered with ``unresolved_jump`` set. A location with one link counts as jumped only when the location at the other end has a link that is not a jump; two lone linked locations are never flagged, because nothing says which one is off.
 
 Caching
 =======

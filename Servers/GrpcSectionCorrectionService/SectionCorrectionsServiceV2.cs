@@ -132,7 +132,8 @@ namespace Viking.GrpcSectionCorrectionService
                     StructureId = l.StructureId,
                     Z = l.Z,
                     Position = ToProto(l.Position),
-                    Offset = ToProto(l.Offset)
+                    Offset = ToProto(l.Offset),
+                    UnresolvedJump = l.UnresolvedJump
                 });
             }
 
