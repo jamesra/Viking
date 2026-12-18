@@ -1,0 +1,52 @@
+---
+description: Request coordinate space - mosaic is the truth for storage and for every server request that stays on one section; the viewer's volume space is for drawing only and is mapped to mosaic at the request boundary; volume space only for requests that cross sections.
+globs: Clients/Viking/WebAnnotation/**,Clients/VolumeModel/**,Clients/Viking/NGVV/**,**/SqlGeometryAnnotationExtensions/**
+alwaysApply: false
+---
+# Request coordinate space
+
+Companion to `annotation-volume-geometry.mdc` (how annotations are stored, drawn and edited) and
+`circle-mapping-scale.mdc` (how a circle crosses spaces). This rule covers what a client **sends to a server**.
+
+## The rule
+- **Mosaic is the truth**, for storage and for requests. A section's mosaic is the space its images were captured
+  and tiled in. It is the same pixels for every client and every volume transform.
+- **Volume space is for drawing and 3D rendering.** The viewer shows sections through a slice-to-volume transform (e.g. RC1
+  `SliceToVolume1`), so what the user clicks and sees is in volume space. That is a view, not a request space.
+- **Map at the boundary.** A request that stays on one section maps its prompt (clicks, seed shapes, neighbouring
+  annotations, a chosen window) into the section's mosaic with the checked inverse of `LocationVolumeGeometry`.
+  It sends the request in mosaic space and redraws the answer on the volume grid for the view.
+  - Segmentation: `SegmentationMosaicPrompt`, `SegmentationViewportSession.SegmentAsync` and `SegmentationFieldResampler`.
+  - Edits: `LocationVolumeGeometry.ToMosaic`.
+- **Volume space only for requests that cross sections.** Its tiles exist only as the client renders them, so the
+  client must upload every cell, and the server cannot read them itself.
+
+## Why it matters
+- A segmentation server reads a cell itself only for MOSAIC space, a plain channel (no bracketed suffix), a
+  downsample the tileset has, an annotation context it is local to, and a volume and channel name matching its
+  VikingXML. Anything else it asks the client for.
+- A VOLUME request makes the client render, encode and upload every cell: GPU time on the client, upload bandwidth to
+  the server, and slower answers. This happened from 7ee9f2ea (2026-10-25) to the fix: every request on an aligned
+  section was sent in VOLUME space, and the Pitt server read no tile itself (Build2 audit, 2026-12-17).
+- The tile key the client builds includes the space, so mosaic and volume cells never share a cache entry.
+
+## Still sent in volume space (known exceptions)
+- **Painted bitmaps:** the paint command's foreground mask and a painted background mask are volume rasters, not
+  mapped yet.
+- **Bracketed channels:** blend, colour, colorize, meshes. The server cannot read them, and a blend may draw other
+  sections.
+- **Unmapped prompts:** a prompt any of whose points the section transform does not map. It is sent as drawn rather
+  than refused.
+- Each such request logs `space=Volume` on its `SegmentAsync` line in `viking-seg-diag.log`.
+
+## Checklist when adding a server request
+- Does it stay on one section? Then send mosaic. Map the prompt with the checked inverse and redraw the answer
+  with the forward owner.
+- Does a cache key or log line say which space it is in?
+- Does a server read for it depend on the space? Say so in the request's proto comment.
+
+## Cross-section segmentation (planned)
+James, 2026-12-17: "There is no set date for cross-z segmentation. The plan is to use SAM2's video segmentation
+feature and train on "movies" of frames at sequential Z levels in both directions. I hope to do this in the next three
+months." Keep the volume request path for it: it is the space frames from neighbouring sections share. Until then no
+client sends a cross-section request, and volume space is reached only by the exceptions above.
