@@ -11,7 +11,7 @@ Notes for whoever updates this file. Comments like this one are not shown in Vik
   changes, rename the unreleased heading to the new version; when a version ships, replace "not yet released" with the date
   and channel, for example "2026-10-26 (Viking Test, unsigned)".
 
-Committed application version: 1.2.170.0. Last Viking Test build: 1.2.170 (2026-12-17).
+Committed application version: 1.2.171.0. Last Viking Test build: 1.2.171 (2026-12-18).
 Viking Test builds 1.2.153 to 1.2.157 and the 1.2.158 changes were folded into the 1.2.158 release on 2026-12-07, grouped
 by what an annotator does (### subheadings); none of their fixes was marked as a bug only those test builds had. The two
 Split bullets became one with the final behaviour; the 1.2.156 GrpcTrust bullet was dropped because that change was reverted.
@@ -33,8 +33,9 @@ version recorded in Clients/Viking/Viking/Viking.csproj when that work shipped. 
 Documentation/source/Client/versionhistory.rst.
 -->
 
-## not yet released
+## 1.2.171 — 2026-12-18 (Viking Test, unsigned)
 
+* **Volumes may load faster on slow connections.** Viking now accepts a compressed volume description from the server; this helps once the server compresses it. <!-- ca28fc68e: AutomaticDecompression on the VikingXML download; storage2 nginx gzip is Viking-Server's change, pending James. 7e23602d5 (auto-polygonize diagnostics log lines) has no user-visible change. -->
 * **Fix: dragging an outline or hole point to where the shape would cross itself no longer shows an error report.** Viking says the move isn't possible and the annotation keeps its shape; drag the point to a spot where the lines don't cross. <!-- Becca 2026-12-18, RC1 cell 8891 z 207: AdjustPolygonVertexCommand.OnMouseUp let Polygon.SetVertex's ArgumentException escape. The drag now tracks the cursor in DraggedPosition and refuses with ShowRefusedEdit. -->
 
 ## 1.2.170 — 2026-12-17 (Viking Test, unsigned)
