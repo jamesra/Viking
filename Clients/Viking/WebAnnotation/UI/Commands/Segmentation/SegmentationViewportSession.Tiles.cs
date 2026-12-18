@@ -100,6 +100,38 @@ namespace WebAnnotation.UI.Commands.Segmentation
         }
 
         /// <summary>
+        /// The grid <see cref="CellPrefetch"/> asks the server to warm: what a click on the current section would send in
+        /// mosaic space, at downsample 1. Null when the view draws more than the section's own plain channel (a blend, a
+        /// colour, a mesh), which the server cannot read itself.
+        /// </summary>
+        internal TileGrid? CellPrefetchGrid()
+        {
+            TileSignature view = CurrentTileSignature(1);
+            if (!view.DrawsViewedSectionOnly || view.Channel.Length == 0 || view.Channel.IndexOf('[') >= 0)
+                return null;
+
+            return ToGrid(MosaicSignatureOf(view));
+        }
+
+        /// <summary>
+        /// Starts <see cref="CellPrefetch.Shared"/> on <paramref name="structureId"/> from the current section. Does nothing
+        /// without a client, an annotation context or a grid the server can read.
+        /// </summary>
+        internal void BeginCellPrefetch(long structureId)
+        {
+            SegmentationServiceTypes.SegmentationService.SegmentationServiceClient? client = grpcClient;
+            TileGrid? grid = client is null ? null : CellPrefetchGrid();
+            if (client is null || grid is null || parent.Section is null)
+            {
+                SegmentationDiag.Log($"PrefetchCell structure={structureId} skipped: {(client is null ? "no client" : "view is not a plain mosaic channel")}");
+                return;
+            }
+
+            _ = CellPrefetch.Shared.Begin(CellPrefetch.SenderFor(client), Viking.Common.AccessibleVolumeSession.AnnotationContextId,
+                structureId, grid, parent.Section.Number);
+        }
+
+        /// <summary>
         /// <paramref name="view"/>'s section in its own mosaic: the same volume, section, channel and level, mosaic space, and
         /// only the section-transform part of the transform (the volume-transform part is empty, as for a section the volume
         /// transform does not place).

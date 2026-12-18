@@ -788,7 +788,8 @@ namespace WebAnnotation.ViewModel
                 }
 
                 var channelManager = ServiceLocator.GetRequiredService<IGrpcChannelManager>();
-                parent.CurrentCommand = new SegmentationPaintCommand(parent, callback, channelManager, seedRings: [volumeRing]);
+                parent.CurrentCommand = new SegmentationPaintCommand(parent, callback, channelManager, seedRings: [volumeRing],
+                    cellStructureId: ParentID);
             }
             catch (Exception ex)
             {
@@ -934,7 +935,7 @@ namespace WebAnnotation.ViewModel
                 var channelManager = ServiceLocator.GetRequiredService<IGrpcChannelManager>();
                 parent.CurrentCommand = new SegmentationPaintCommand(
                     parent, polygon => UpdateLocationShapeFromVolumePolygon(polygon, "Resegment"), channelManager, seedMask: edited,
-                    pendingPreview: new ResegmentPendingView(edited, originalRings));
+                    pendingPreview: new ResegmentPendingView(edited, originalRings), cellStructureId: ParentID);
             }
             catch (Exception ex)
             {

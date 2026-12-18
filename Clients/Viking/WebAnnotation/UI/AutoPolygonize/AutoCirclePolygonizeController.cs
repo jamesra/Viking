@@ -1311,7 +1311,8 @@ namespace WebAnnotation.UI.AutoPolygonize
             {
                 IGrpcChannelManager channelManager = ServiceLocator.GetRequiredService<IGrpcChannelManager>();
                 parent.CurrentCommand = new SegmentationPaintCommand(
-                    parent, onSuccess, channelManager, seedRings: rings, onAbandoned: RestoreParkedProposal);
+                    parent, onSuccess, channelManager, seedRings: rings, onAbandoned: RestoreParkedProposal,
+                    cellStructureId: proposal.ParentID);
             }
             catch (Exception ex)
             {
