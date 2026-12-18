@@ -7,7 +7,7 @@
     Start-AnnotationTestStack.ps1 runs this before every test run, so each run starts from the same data and from the
     schema deployed databases have. Steps:
       1. Drop AnnotationTest and the container's VikingShared catalog, then create an empty VikingShared with
-         AnnotationTest as its only member (Servers/SQL/SharedCatalog/CreateUpdateSharedCatalog.sql), so the structure
+         AnnotationTest as its only member (Servers/SQL/DatabaseCreateUpdate/CreateUpdateSharedCatalog.sql), so the structure
          type IDs start at 1.
       2. Build it with Servers/SQL/DatabaseCreateUpdate/CreateUpdateDatabase.sql, the script that creates and upgrades
          every real annotation database. The template database name and Windows data folder are replaced with
@@ -37,7 +37,7 @@ $ErrorActionPreference = "Stop"
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..\..")).Path
 $createUpdate = Join-Path $repoRoot "Servers\SQL\DatabaseCreateUpdate\CreateUpdateDatabase.sql"
-$sharedCatalog = Join-Path $repoRoot "Servers\SQL\SharedCatalog\CreateUpdateSharedCatalog.sql"
+$sharedCatalog = Join-Path $repoRoot "Servers\SQL\DatabaseCreateUpdate\CreateUpdateSharedCatalog.sql"
 $seed = Join-Path $PSScriptRoot "test-seed.sql"
 
 if (-not (Test-Path $EnvFile)) {

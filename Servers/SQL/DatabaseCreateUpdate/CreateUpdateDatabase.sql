@@ -11236,7 +11236,7 @@ END
 
 	 /*James, 2026-12-15 (review q002045, q002048): one structure type ID means one type in every annotation database,
 	   and the permitted structure links and structure templates are shared too. The VikingShared catalog
-	   (Servers/SQL/SharedCatalog/CreateUpdateSharedCatalog.sql, run first) allocates the IDs; this step makes the local
+	   (CreateUpdateSharedCatalog.sql in this folder, run first) allocates the IDs; this step makes the local
 	   tables copies of it:
 	   - The table is rebuilt without IDENTITY, with the new column Obsolete (types are never deleted, review
 	     q002050). Its foreign keys, defaults and permissions are saved and put back under their own names.
@@ -11254,7 +11254,7 @@ END
 	     (dbo.SharedCatalog_*), so a renamed catalog is one synonym change.
 	   Without the catalog on this server the step waits, recording nothing, and runs when the script runs again.*/
 	 IF DB_ID(N'VikingShared') IS NULL
-		print N'DBVersion 112 waits: the VikingShared catalog does not exist on this server. Run Servers/SQL/SharedCatalog/CreateUpdateSharedCatalog.sql, then this script again.'
+		print N'DBVersion 112 waits: the VikingShared catalog does not exist on this server. Run Servers/SQL/DatabaseCreateUpdate/CreateUpdateSharedCatalog.sql, then this script again.'
 	 ELSE
 	 BEGIN
 	 BEGIN TRANSACTION onehundredtwelve
