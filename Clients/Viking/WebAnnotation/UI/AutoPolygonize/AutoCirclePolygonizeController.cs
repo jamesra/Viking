@@ -1708,7 +1708,8 @@ namespace WebAnnotation.UI.AutoPolygonize
                 batchProcessToken = processToken;
                 Rectangle inset = AutoPolygonizeSelection.InsetBounds(viewBounds);
                 List<LocationObj> candidates = CollectEligibleCircles(viewBounds, inset);
-                SegmentationDiag.Log($"RunBatch candidates={candidates.Count} bounds={viewBounds} mergeCandidates={mergeCandidateQueue.Count}");
+                SegmentationDiag.Log($"RunBatch section={parent.Section.Number} target={AutoPolygonizeSelection.TargetCellId?.ToString() ?? "all"} " +
+                    $"candidates={candidates.Count} bounds={viewBounds} mergeCandidates={mergeCandidateQueue.Count}");
                 if (candidates.Count == 0 && mergeCandidateQueue.IsEmpty)
                 {
                     ScheduleSavedSiblingOverlapScan();
@@ -2486,13 +2487,26 @@ namespace WebAnnotation.UI.AutoPolygonize
         private List<LocationObj> CollectEligibleCircles(Rectangle viewBounds, Rectangle inset)
         {
             List<LocationObj> eligible = [];
+            long? target = AutoPolygonizeSelection.TargetCellId;
             foreach (LocationObj loc in CollectVisibleLocationObjs(viewBounds))
             {
+                // One Cell mode: say why the target's circle is skipped, since the status bar shows no reason.
+                bool isTargetCircle = target is long t && loc.ParentID == t && loc.TypeCode == LocationType.CIRCLE;
+
                 if (!cache.ShouldProcess(loc.ID, loc.Section, loc.LastModified, loc.TypeCode, GetCurrentDownsample()))
+                {
+                    if (isTargetCircle)
+                        SegmentationDiag.Log($"Target circle skip: location={loc.ID} already proposed or dismissed at this LastModified");
                     continue;
+                }
 
                 if (!IsEligibleCircleInView(loc, viewBounds, inset))
+                {
+                    if (isTargetCircle)
+                        SegmentationDiag.Log($"Target circle skip: location={loc.ID} center={loc.VolumeCenter()} radius={loc.Radius:0} " +
+                            $"not wholly in view, too near an edge, or under the minimum radius");
                     continue;
+                }
 
                 eligible.Add(loc);
             }
