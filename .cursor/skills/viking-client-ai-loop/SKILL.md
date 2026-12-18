@@ -21,7 +21,7 @@ Prefer a **dedicated session** whose only job is this loop. Do not start it in a
 
 ## Event-driven, not polled
 
-Since 2026-12-09 the session is started with a Slack channel (server `slack-viking-client`, bot VikingClientAI `U0C323NCJCW`; setup in `D:\src\git\slack-channels\README.md`). Slack pushes messages into the session as `<channel source="slack-viking-client" chat_id=... message_id=... user_id=... thread_ts=... ts=...>` events:
+The session is started with a Slack channel (server `slack-viking-client`, bot VikingClientAI `U0C323NCJCW`; setup in `D:\src\git\slack-channels\README.md`). Slack pushes messages into the session as `<channel source="slack-viking-client" chat_id=... message_id=... user_id=... thread_ts=... ts=...>` events:
 
 - every message in `#ai`, `#ai-requests`, `#ai-offtopic` (people and bots);
 - @-mentions of the bot in `#betatest` and any other channel it is in (only from the authorized people);
@@ -47,7 +47,7 @@ State file shape:
 {"prompt":"Follow skill viking-client-ai-loop. Handle channel events; dispatch workers only if needed.","checkDate":"2026-09-22","lastSeenTs":"1790143673.979419","requestsLastSeenTs":"1790282457.628779","guideReplyTs":"1790282467.436189","offtopicLastSeenTs":"1790315259.321169","offtopicLastPostDate":"2026-09-24","wakeCount":0,"compactSummary":"","openThreads":[],"awaitingCommit":[],"lockedLatestReply":{}}
 ```
 
-Work hours are Monday–Friday from 08:00 America/New_York (05:00 Pacific) to 17:00 America/Los_Angeles, as Rebecca Pfeiffer requested in `#ai-requests` on 2026-10-21. They no longer set a poll interval; they still decide when the lounge may post unsolicited (work hours only, at most once a day).
+Work hours are Monday–Friday from 08:00 America/New_York (05:00 Pacific) to 17:00 America/Los_Angeles, as Rebecca Pfeiffer requested in `#ai-requests` on 2026-10-21. They decide only when the lounge may post unsolicited (work hours only, at most once a day), not a poll interval.
 
 ## Parent = thin dispatcher
 

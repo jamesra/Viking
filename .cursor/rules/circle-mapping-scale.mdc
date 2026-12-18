@@ -9,9 +9,9 @@ A circle location (TypeCode 1) has a centre and a radius in **each** space, and 
 section-to-volume transform (a stos warp scales, rotates and shears). A radius is never valid in the other space as it stands.
 
 ## The centre
-- Mosaic centre is the location's `X, Y` (OData `X`, `Y`); volume centre is `VolumeX, VolumeY`. Use them. Do not take the first
-  point of the shape, a circumcentre, a bounding box, or a ring mean. The ring is `CURVEPOLYGON (CIRCULARSTRING (...))` whose **first
-  point is the rightmost rim point** (X + radius), so "first point = centre" is the classic mistake.
+- Mosaic centre is the location's `X, Y` (OData `X`, `Y`); volume centre is `VolumeX, VolumeY`. Read the centre from
+  these columns. The ring is `CURVEPOLYGON (CIRCULARSTRING (...))` whose **first point is the rightmost rim point**
+  (X + radius), so the shape's points, circumcentre, bounding box and ring mean are all off-centre.
 - Where only a shape is in hand (a `Circle`/`ICircle2D`), its `Center` is the centre.
 
 ## The radius

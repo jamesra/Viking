@@ -42,17 +42,9 @@ managed by nornir-docker's `stack.ps1` / `Initialize-DockerHost.ps1`:
 - Put a new container's settings and secrets in `Run/<stack>/`, not in a `D:\Docker\Builds\<Service>` env file or a new
   `D:\Docker\mounted-configs\<Service>` mount.
 
-## This workstation today (checked 2026-10-26)
+## Each host's current layout
 
-- `Run/_host`, `Data/`, `Certs/` and `Logs/` do not exist on `D:\Docker` yet; the stack layout is in use on the
-  connectomes hosts.
-- `D:\Docker\Builds\<Service>` rebuild/restart scripts (AnnotationGallery, IdentityServer, ReverseProxy,
-  SectionCorrectionService, the segmentation server and sam2-trainer (both in the Sam2Trainer checkout), nornir) are live and build from the live checkouts. They
-  are edited in place, with dated `.bak-*` copies.
-- `D:\Docker\mounted-configs` is still mounted by IdentityServer (`restart_omni*.cmd`, `.env.All.Docker`), ReverseProxy
-  (`docker-compose.yml`), SectionCorrectionService (`docker-compose.legacy.yml`), sam2-trainer / sam2-trainer-sem
-  (Sam2Trainer `docker/compose.cursor-dev.yaml`, `Run/sam2-dev/*.env`) and nornir-cursor-worker. Retiring it means
-  moving each of these to `Run/<stack>/` first. Its `nornir-build-*` folders are per-run leftovers of
-  `start-nornir-build.ps1`.
+Which of these folders a host has, which rebuild scripts are live and what still mounts `mounted-configs` are in that
+host's environment map (connectomes-deploy `docs/environments/<env>.md`).
 
 Docs: `Documentation/source/deployment/` and https://nornir.github.io/deployment/ (host layout, stack.ps1).
