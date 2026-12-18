@@ -635,14 +635,18 @@ namespace Viking.VolumeModel
                 }
 
                 // New handler per attempt: disposing HttpClient also disposes its handler by default.
+                // AutomaticDecompression asks for gzip: a volume's VikingXML (RC1 2.1 MB) compresses about 10x,
+                // which matters on slow links once the server compresses it; a plain answer reads as before.
                 using HttpClientHandler handler = pathURI.Scheme.ToLower() == "https" && userCredentials != null
                     ? new HttpClientHandler
                     {
-                        Credentials = userCredentials
+                        Credentials = userCredentials,
+                        AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate
                     }
                     : new HttpClientHandler
                     {
-                        UseDefaultCredentials = true
+                        UseDefaultCredentials = true,
+                        AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate
                     };
                 using HttpClient httpClient = new(handler);
                 httpClient.Timeout = TimeSpan.FromSeconds(VolumeXmlRequestTimeoutSeconds);
