@@ -73,6 +73,8 @@ namespace WebAnnotation.UI.Actions
             catch (ArgumentException e)
             {
                 System.Diagnostics.Trace.WriteLine($"CutHoleAction: location {Location.ID} unchanged: {e.Message}", "WebAnnotation");
+                if (AnnotationOverlay.CurrentOverlay?.Parent is { } parent)
+                    LocationActions.ShowUnmappedEdit(parent, "That hole would cross the outline or make it invalid.", "Could not cut hole");
                 return;
             }
 

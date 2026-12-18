@@ -971,14 +971,58 @@ namespace SqlGeometryUtils
             return polygon.MaximumInscribedCircle();
         }
 
+        /// <summary>
+        /// Adds a hole to the polygon. Existing holes the new ring overlaps, touches or encloses are merged with it into one
+        /// hole, because two rings of one polygon may not overlap: a hole drawn around an existing hole (for example the one
+        /// clipped around another cell's circle) widens that hole.
+        /// </summary>
         public static SqlGeometry AddInteriorPolygon(this SqlGeometry shape, Vector2[] NewInteriorRing)
         {
             List<Vector2[]> inner_rings = shape.InteriorRingPoints();
-            inner_rings.Add(NewInteriorRing);
+            Vector2[] newRing = MergeOverlappingHoles(NewInteriorRing, inner_rings);
+            inner_rings.Add(newRing);
 
             Vector2[] exteriorRing = shape.ToPoints();
 
             return exteriorRing.ToPolygon(inner_rings.AsReadOnly());
+        }
+
+        /// <summary>
+        /// Unions <paramref name="newRing"/> with every ring in <paramref name="holes"/> it intersects, removing those from the
+        /// list, and returns the merged ring. Repeats until no remaining hole meets the merged one, since a merge can grow
+        /// into a further hole. Returns <paramref name="newRing"/> unchanged when it meets no hole.
+        /// </summary>
+        private static Vector2[] MergeOverlappingHoles(Vector2[] newRing, List<Vector2[]> holes)
+        {
+            if (holes.Count == 0)
+                return newRing;
+
+            SqlGeometry merged = newRing.EnsureClosedRing().ToPolygon().MakeValid();
+            bool mergedAny = false;
+            bool changed = true;
+            while (changed)
+            {
+                changed = false;
+                for (int i = holes.Count - 1; i >= 0; i--)
+                {
+                    SqlGeometry hole = holes[i].EnsureClosedRing().ToPolygon().MakeValid();
+                    if (!merged.STIntersects(hole).IsTrue)
+                        continue;
+
+                    merged = merged.STUnion(hole);
+                    holes.RemoveAt(i);
+                    mergedAny = changed = true;
+                }
+            }
+
+            if (!mergedAny)
+                return newRing;
+
+            //A union of rings that meet is one polygon; its outer boundary is the new hole (any gap it encloses is filled).
+            if (merged.STGeometryType().Value != "Polygon")
+                throw new ArgumentException("The new hole and the holes it meets did not merge into one hole.");
+
+            return merged.STExteriorRing().ToPoints();
         }
     }
 }

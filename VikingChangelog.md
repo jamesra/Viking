@@ -11,7 +11,7 @@ Notes for whoever updates this file. Comments like this one are not shown in Vik
   changes, rename the unreleased heading to the new version; when a version ships, replace "not yet released" with the date
   and channel, for example "2026-10-26 (Viking Test, unsigned)".
 
-Committed application version: 1.2.171.0. Last Viking Test build: 1.2.171 (2026-12-18).
+Committed application version: 1.2.172.0. Last Viking Test build: 1.2.172 (2026-12-18).
 Viking Test builds 1.2.153 to 1.2.157 and the 1.2.158 changes were folded into the 1.2.158 release on 2026-12-07, grouped
 by what an annotator does (### subheadings); none of their fixes was marked as a bug only those test builds had. The two
 Split bullets became one with the final behaviour; the 1.2.156 GrpcTrust bullet was dropped because that change was reverted.
@@ -32,6 +32,10 @@ Some Velopack builds skipped patch numbers in a single bump (for example 1.2.48 
 version recorded in Clients/Viking/Viking/Viking.csproj when that work shipped. Older 1.1.x notes live in
 Documentation/source/Client/versionhistory.rst.
 -->
+
+## 1.2.172 — 2026-12-18 (Viking Test, unsigned)
+
+* **Fix: Cut hole is offered for a loop around an existing hole.** In Pen Mode, a loop drawn around a hole, such as the one Viking leaves around another cell's circle, offered a second **Replace boundary** button instead of **Cut hole**. That button is now labelled **Cut hole**; it makes the loop the hole. A hole drawn over existing holes merges with them, and a hole that can't be cut now says so instead of doing nothing. <!-- Becca 2026-12-18, RC1 8891 z 207 around 61108's circle 796679. LabelFor: Change2DContourAction REPLACE_INTERIOR_RING = "Cut hole". SqlGeometryUtils AddInteriorPolygon merges overlapping holes (MergeOverlappingHoles). CutHoleAction shows ShowUnmappedEdit on an invalid shape. -->
 
 ## 1.2.171 — 2026-12-18 (Viking Test, unsigned)
 

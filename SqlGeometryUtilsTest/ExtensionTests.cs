@@ -23,6 +23,46 @@ namespace SqlGeometryUtilsTest
             TestTranslateMoveGeometry(circle);
         }
 
+        private static Vector2[] Square(double cx, double cy, double half) =>
+        [
+            new(cx - half, cy - half), new(cx + half, cy - half), new(cx + half, cy + half), new(cx - half, cy + half), new(cx - half, cy - half)
+        ];
+
+        [TestMethod]
+        public void AddInteriorPolygon_HoleAroundExistingHole_MergesIntoOneHole()
+        {
+            SqlGeometry shape = Square(0, 0, 100).ToPolygon([Square(10, 10, 5), Square(-50, -50, 5)]);
+
+            SqlGeometry result = shape.AddInteriorPolygon(Square(10, 10, 20));
+
+            Assert.IsTrue(result.STIsValid().IsTrue);
+            Assert.AreEqual(2, result.STNumInteriorRing().Value, "the enclosed hole is replaced, the far hole kept");
+            Assert.AreEqual(100 * 100 * 4 - 40 * 40 - 10 * 10, result.STArea().Value, 1e-6);
+        }
+
+        [TestMethod]
+        public void AddInteriorPolygon_HoleOverlappingExistingHole_MergesTheirUnion()
+        {
+            SqlGeometry shape = Square(0, 0, 100).ToPolygon([Square(0, 0, 10)]);
+
+            SqlGeometry result = shape.AddInteriorPolygon(Square(10, 0, 10));
+
+            Assert.IsTrue(result.STIsValid().IsTrue);
+            Assert.AreEqual(1, result.STNumInteriorRing().Value);
+            Assert.AreEqual(200 * 200 - (20 * 20 * 2 - 10 * 20), result.STArea().Value, 1e-6);
+        }
+
+        [TestMethod]
+        public void AddInteriorPolygon_SeparateHole_IsAdded()
+        {
+            SqlGeometry shape = Square(0, 0, 100).ToPolygon([Square(-50, -50, 5)]);
+
+            SqlGeometry result = shape.AddInteriorPolygon(Square(50, 50, 5));
+
+            Assert.AreEqual(2, result.STNumInteriorRing().Value);
+            Assert.AreEqual(200 * 200 - 2 * 10 * 10, result.STArea().Value, 1e-6);
+        }
+
         [TestMethod]
         public void IShape2D_LineSegment_ToSqlGeometryAndToPoints()
         {

@@ -303,6 +303,10 @@ namespace WebAnnotation.UI.Commands
                     return "Cut hole";
                 case Change2DContourAction { FilledHolePart: not null } fillHole:
                     return fillHole.FillsSmallerHolePart ? "Fill smaller part of hole" : "Fill larger part of hole";
+                // A loop that meets an existing hole (often one clipped around another cell's circle) makes the loop the
+                // hole: to the user it is cutting a hole, not replacing the outline.
+                case Change2DContourAction { RetraceType: RetraceCommandAction.REPLACE_INTERIOR_RING }:
+                    return "Cut hole";
                 case Change2DContourAction:
                     return "Replace boundary";
                 case Change1DContourAction:
