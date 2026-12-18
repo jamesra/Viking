@@ -11,7 +11,7 @@ Notes for whoever updates this file. Comments like this one are not shown in Vik
   changes, rename the unreleased heading to the new version; when a version ships, replace "not yet released" with the date
   and channel, for example "2026-10-26 (Viking Test, unsigned)".
 
-Committed application version: 1.2.175.0. Last Viking Test build: 1.2.175 (2026-12-18).
+Committed application version: 1.2.176.0. Last Viking Test build: 1.2.175 (2026-12-18).
 Viking Test builds 1.2.153 to 1.2.157 and the 1.2.158 changes were folded into the 1.2.158 release on 2026-12-07, grouped
 by what an annotator does (### subheadings); none of their fixes was marked as a bug only those test builds had. The two
 Split bullets became one with the final behaviour; the 1.2.156 GrpcTrust bullet was dropped because that change was reverted.
@@ -32,6 +32,14 @@ Some Velopack builds skipped patch numbers in a single bump (for example 1.2.48 
 version recorded in Clients/Viking/Viking/Viking.csproj when that work shipped. Older 1.1.x notes live in
 Documentation/source/Client/versionhistory.rst.
 -->
+
+## 1.2.176 — not yet released
+
+- Smallest Rendered Size (Annotation Preferences) now counts on-screen pixels for circles, lines and curves, as it already
+  did for polygons. Small circles and thin lines show when you zoom in and hide when you zoom out, instead of staying hidden
+  at every zoom.
+- New defaults: Smallest Rendered Size 8 pixels, polygon control point radius 8. Reset to Defaults in Annotation
+  Preferences gives these values.
 
 ## 1.2.175 — 2026-12-18 (Viking Test, unsigned)
 

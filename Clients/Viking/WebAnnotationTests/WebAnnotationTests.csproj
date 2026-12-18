@@ -27,6 +27,7 @@
   <ItemGroup>
         <Compile Include="View\LocationShapeChangeEventTests.cs" />
         <Compile Include="MergeSharedLinkTests.cs" />
+        <Compile Include="SmallestRenderedSizeTests.cs" />
         <Compile Include="StructureLinksPageTests.cs" />
         <Compile Include="RecordingWritesTests.cs" />
         <Compile Include="LastEditedJumpTests.cs" />

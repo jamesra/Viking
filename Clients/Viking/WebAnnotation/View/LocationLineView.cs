@@ -154,7 +154,10 @@ namespace WebAnnotation.View
 
     internal abstract class LocationLineViewBase(LocationObj obj, LocationVolumeGeometry geometry) : MultipleControlPointLocationCanvasViewBase(obj, geometry)
     {
-        public override bool IsVisible(VikingXNA.Scene scene) => LocationCanvasView.IsPolygonVisible(BoundingBox, scene) && this.LineWidth >= SmallestRenderedSizeAccessor();
+        /// <summary>The line's on-screen width must reach Smallest Rendered Size (on-screen pixels, as for polygons and circles).</summary>
+        public override bool IsVisible(VikingXNA.Scene scene) =>
+            LocationCanvasView.IsPolygonVisible(BoundingBox, scene)
+            && (SmallestRenderedSizeAccessor is null || this.LineWidth / scene.Camera.Downsample >= SmallestRenderedSizeAccessor());
 
         public virtual bool IsLabelVisible(Scene scene) => IsVisible(scene);
 

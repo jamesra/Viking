@@ -30,7 +30,7 @@ namespace WebAnnotationTests
             nameof(AnnotationPreferencesDialogViewModel.NumClosedCurveInterpolationPointsForDisplay),
             nameof(AnnotationPreferencesDialogViewModel.PenSimplifyThreshold),
             nameof(AnnotationPreferencesDialogViewModel.AutoPolygonizeMaxDownsample),
-            // D-PrefDesignerDefaults, resolved 2026-12-06: the Settings.Designer.cs values a new install gets (8, 10, 1.0).
+            // D-PrefDesignerDefaults and D-SmallestRenderedSizeUnit (James, 2026-12-18): 8, 8 and 8 on-screen pixels.
             nameof(AnnotationPreferencesDialogViewModel.SegmentationPointRadius),
             nameof(AnnotationPreferencesDialogViewModel.PolygonPointRadius),
             nameof(AnnotationPreferencesDialogViewModel.SmallestRenderedSize),

@@ -527,12 +527,12 @@ namespace VikingXNAGraphics
             if (LocToScreenRatio > InvisibleCutoff)
                 return false;
 
-            // Check smallest rendered size if accessor is provided
+            // Smallest rendered size is in on-screen pixels, as for polygons (LocationCanvasView.IsPolygonVisible).
             if (SmallestRenderedSizeAccessor != null)
             {
                 double smallestRenderedSize = SmallestRenderedSizeAccessor();
-                // Calculate circle diameter in pixels 
-                if (radius * 2.0 < smallestRenderedSize)
+                double screenDiameter = radius * 2.0 / scene.Camera.Downsample;
+                if (screenDiameter < smallestRenderedSize)
                     return false;
             }
 

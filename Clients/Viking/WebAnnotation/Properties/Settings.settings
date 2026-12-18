@@ -93,7 +93,7 @@
       <Value Profile="(Default)">False</Value>
     </Setting>
     <Setting Name="PolygonPointRadius" Type="System.Double" Scope="User">
-      <Value Profile="(Default)">10</Value>
+      <Value Profile="(Default)">8</Value>
     </Setting>
     <Setting Name="PolygonPointOpacity" Type="System.Double" Scope="User">
       <Value Profile="(Default)">0.75</Value>
@@ -111,7 +111,7 @@
       <Value Profile="(Default)">False</Value>
     </Setting>
     <Setting Name="SmallestRenderedSize" Type="System.Double" Scope="User">
-      <Value Profile="(Default)">1.0</Value>
+      <Value Profile="(Default)">8</Value>
     </Setting>
     <Setting Name="AutoPolygonizeMinRadiusNanometers" Type="System.Double" Scope="User">
       <Value Profile="(Default)">40</Value>

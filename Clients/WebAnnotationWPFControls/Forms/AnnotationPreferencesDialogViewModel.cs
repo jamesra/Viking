@@ -1723,11 +1723,11 @@ namespace WebAnnotation.WPF.Forms
             _correctionShimShowOffset = false;
             _correctionShimFadeStartDownsample = 8;
             _correctionShimFadeEndDownsample = 4;
-            _polygonPointRadius = 10.0;
+            _polygonPointRadius = 8.0;
             _polygonPointOpacity = 0.75;
             _hidePolygonPointsInPenMode = true;
             _barrelButton = DefaultBarrelButton;
-            _smallestRenderedSize = 1.0;
+            _smallestRenderedSize = 8.0;
 
             OnPropertyChanged(string.Empty); // Notify all properties changed
         }
