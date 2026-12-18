@@ -12,6 +12,9 @@ changes there go through HypV1's session, not this skill.
 Ask James before deploying unless he asked for it. The build uses the live `D:\src\git\Viking\Servers` tree, so other
 sessions' uncommitted edits there go live too: check `git status -- Servers` first.
 
+Which programs read each volume through Identity (contexts, endpoints, service assignments), and what to check before
+changing a context: the `volume-consumers` rule (`.cursor/rules/volume-consumers.mdc`).
+
 ## Steps
 
 `D:\Docker\Builds\IdentityServer\restart_omni.cmd` runs `up --build` attached (it blocks the shell), so run its

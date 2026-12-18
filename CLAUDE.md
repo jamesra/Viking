@@ -47,6 +47,7 @@ same way.
 | `.cursor/rules/https-only-servers.mdc` | Servers that can write (annotation, section correction, Identity, ...) are HTTPS only: compose files publish only the TLS port, test stacks use the container's self-signed certificate and clients trust it explicitly (`docker-compose*.yml`, `Dockerfile*`, `Servers/**/Program.cs`, `Servers/**/scripts`, `deploy/**`) |
 | `.cursor/rules/net48-language-features.mdc` | C# in net48/netstandard2.0 projects: no `init`/`record` (CS0518 IsExternalInit); build every target |
 | `.cursor/rules/odata-conventions.mdc` | `*OData*`, `*OpenData*` projects |
+| `.cursor/rules/volume-consumers.mdc` | How a volume reaches each program through Identity (contexts, endpoints, service assignments) and what to check before changing a context (Identity, section correction and gRPC annotation servers, `WebAnnotationModel.gRPC`) |
 
 ## Skills (`.cursor/skills/<name>/SKILL.md`)
 
