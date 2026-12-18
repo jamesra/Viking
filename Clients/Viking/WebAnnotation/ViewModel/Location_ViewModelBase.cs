@@ -726,7 +726,8 @@ namespace WebAnnotation.ViewModel
                 }
 
                 var channelManager = ServiceLocator.GetRequiredService<IGrpcChannelManager>();
-                parent.CurrentCommand = new SegmentationPaintCommand(parent, callback, channelManager, seedRings: [volumeRing]);
+                parent.CurrentCommand = new SegmentationPaintCommand(parent, callback, channelManager, seedRings: [volumeRing],
+                    cellStructureId: ParentID);
             }
             catch (Exception ex)
             {
@@ -851,7 +852,7 @@ namespace WebAnnotation.ViewModel
                 // The bitmap itself is the foreground mask, painted onto the canvas and segmented at once.
                 var channelManager = ServiceLocator.GetRequiredService<IGrpcChannelManager>();
                 parent.CurrentCommand = new SegmentationPaintCommand(
-                    parent, UpdateLocationShapeFromVolumePolygon, channelManager, seedMask: edited);
+                    parent, UpdateLocationShapeFromVolumePolygon, channelManager, seedMask: edited, cellStructureId: ParentID);
             }
             catch (Exception ex)
             {

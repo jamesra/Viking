@@ -519,7 +519,8 @@ namespace WebAnnotation
                                     },
                                     channelManager,
                                     seedRings,
-                                    onAbandoned: () => PlaceLinkedMosaicPolygon(polygon))
+                                    onAbandoned: () => PlaceLinkedMosaicPolygon(polygon),
+                                    cellStructureId: loc.ParentID)
                                 {
                                     ShowPenButtons = true
                                 });

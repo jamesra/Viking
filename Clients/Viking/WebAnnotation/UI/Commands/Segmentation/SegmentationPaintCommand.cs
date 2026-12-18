@@ -98,21 +98,28 @@ namespace WebAnnotation.UI.Commands.Segmentation
         /// An existing mask to start from as a raster in volume space (an edited bitmap, which polygon rings cannot describe). It is painted
         /// as foreground and segmented at once, like <paramref name="seedRings"/>; both may be given. Null starts empty.
         /// </param>
+        /// <param name="cellStructureId">
+        /// The existing structure (cell) being segmented. When set, the server is asked to warm that cell's other sections
+        /// (<see cref="CellPrefetch"/>) when the command starts. Null for a new structure.
+        /// </param>
         public SegmentationPaintCommand(
             SectionViewerControl parent,
             OnCommandSuccess? success_callback = null,
             IGrpcChannelManager? grpcChannelManager = null,
             System.Collections.Generic.IReadOnlyList<GVector2[]>? seedRings = null,
             Action? onAbandoned = null,
-            RasterMask? seedMask = null)
+            RasterMask? seedMask = null,
+            long? cellStructureId = null)
             : base(parent, success_callback, grpcChannelManager, onAbandoned: onAbandoned)
         {
             paintCancelButton = new PenCancelButton(parent);
             ShowPenButtons = Global.ShowPenActionButtons;
             this.seedRings = seedRings;
             this.seedMask = seedMask;
+            this.cellStructureId = cellStructureId;
         }
 
+        private readonly long? cellStructureId;
         private readonly System.Collections.Generic.IReadOnlyList<GVector2[]>? seedRings;
         private readonly RasterMask? seedMask;
 
@@ -157,6 +164,9 @@ namespace WebAnnotation.UI.Commands.Segmentation
         public override void OnActivate()
         {
             base.OnActivate();
+
+            if (cellStructureId is long cell && cell > 0)
+                ViewportSession.BeginCellPrefetch(cell);
 
             int downsample = Math.Max(1, (int)Math.Ceiling(Parent.Camera?.Downsample ?? Parent.Downsample));
             int maxSide = Math.Min(Parent.MaxTextureSide, MaxCanvasSide);

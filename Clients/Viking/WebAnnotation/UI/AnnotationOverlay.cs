@@ -1194,6 +1194,7 @@ namespace WebAnnotation
             StopSectionLocationPollTimer();
             cacheSectionAnnotations.EntryEvicted -= OnSectionAnnotationsViewEvicted;
             autoPolygonizeController?.Stop();
+            _ = CellPrefetch.Shared.Cancel();
             try
             {
                 _annotationLoadWorkerCts.Cancel();
@@ -2710,6 +2711,8 @@ break;
             int B = current?.Number ?? 0;
             _currentSectionNumber = B;
             autoPolygonizeController?.OnSectionChanged();
+            if (B > 0)
+                CellPrefetch.Shared.OnSectionChanged(B);
 
             if (!_Parent.ShowOverlays || B <= 0)
                 return;
