@@ -53,7 +53,7 @@ Work in the **VikingClient** checkout on the Net4.8 / Viking-Net4.8 line (`Clien
    - **Notify James** (developer on this computer: Windows user `jande`, git identity James Anderson; Slack user id `UCSNFCCAV`):
      - Tell the user, and
      - Post a short Slack note (prefer `#betatest` or the requesting `#ai-requests` thread) that tags `<@UCSNFCCAV>`, states that Viking Test was released **without** the latest remote commits, and lists the conflict / incompatibility in one or two sentences (branch, conflicting paths, or build error).
-5. Never force-push, never rewrite published history, and never discard uncommitted Viking Test work just to finish a pull. Stash or commit local test-channel work first if needed to attempt the pull cleanly.
+5. Never force-push, never rewrite published history, and never discard uncommitted Viking Test work just to finish a pull. Commit local test-channel work first if needed to attempt the pull cleanly.
 
 ## Client publish (unsigned)
 

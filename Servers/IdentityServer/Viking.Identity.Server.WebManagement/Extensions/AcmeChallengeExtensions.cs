@@ -17,8 +17,7 @@ namespace Viking.Identity.Server.WebManagement.Extensions
 
         public static IApplicationBuilder UseAcmeChallenge(this IApplicationBuilder app, IConfiguration configuration)
         {
-            var challengePath = configuration["ACME_CHALLENGE_PATH"]
-                ?? configuration.GetValue<string>("Acme:ChallengePath", "/app/acme-challenge");
+            var challengePath = configuration.GetValue<string>("Acme:ChallengePath", "/app/acme-challenge");
             return app.UseMiddleware<AcmeChallengeMiddleware>(challengePath);
         }
     }

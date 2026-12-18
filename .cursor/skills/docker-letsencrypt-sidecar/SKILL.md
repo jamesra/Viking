@@ -30,8 +30,7 @@ files up to `<name>/previous-<stamp>/`, publishes, reloads, then revokes the old
 logged, not fatal); ignored outside `--once`, refused in `manual`. `stack certs reissue`
 takes the host's `TLS_MODE`, runs that one-shot, then `up -d`; follow it with
 `certs push` to hosts that copy the certificate. It needs a viking-certs image that supports reissue on the
-issuing host (check `renew-loop.sh --help`). Old
-`LETSENCRYPT_*` / `CERTBOT_*` / `ACME_*` names still work with a deprecation warning.
+issuing host (check `renew-loop.sh --help`). The renewer reads only the `TLS_*` names.
 
 ## Add TLS to a service
 

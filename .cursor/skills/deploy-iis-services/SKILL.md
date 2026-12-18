@@ -19,8 +19,9 @@ updates **every volume at once**. Docker services are not deployed this way (see
 A fix that is only in a working tree, or only on a side branch, is not deployed and will regress, so commit and
 merge first. Before deploying:
 
-- Commit the change on `dev` in `D:\src\git\Viking` (Annotation: on `Net4.8` in `D:\src\git\Viking-Net4.8`).- Build from the main checkout as it stands. Uncommitted edits from other sessions are included; that is expected.
-- Commit locally only; push only when the user asks.
+- Commit the change on `dev` in `D:\src\git\Viking` (Annotation: on `Net4.8` in `D:\src\git\Viking-Net4.8`).
+- Build from the main checkout as it stands. Uncommitted edits from other sessions are included; that is expected.
+- Push finished commits without asking (workspace map).
 
 ## 1. Where things are
 
