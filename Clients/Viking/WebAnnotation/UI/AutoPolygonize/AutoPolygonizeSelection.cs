@@ -966,6 +966,15 @@ namespace WebAnnotation.UI.AutoPolygonize
                     }
 
                     Polygon? converted = TrySelectPolygonPart(difference, keepPoint);
+                    // A remainder with area that Polygon cannot hold (a hole pinched at a vertex) is a failed subtraction, not a
+                    // covered proposal: skip this one, as other STDifference failures are skipped, so the edit is not refused as
+                    // lying inside the other cell.
+                    if (converted is null && difference.STArea().Value > MinOverlapArea)
+                    {
+                        Debug.WriteLine("Auto polygonize subtract skipped: the remainder is not a Polygon (pinched ring)");
+                        continue;
+                    }
+
                     if (!KeepsCoveredPoints(lastGood, converted, mustContain))
                         continue;
                     if (converted is null)

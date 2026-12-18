@@ -1389,6 +1389,25 @@ namespace WebAnnotationTests.Commands
             Assert.AreSame(proposed, result);
         }
 
+        /// <summary>
+        /// A subtraction that leaves a hole pinched at a vertex, which <see cref="Polygon"/> cannot hold, is skipped. It does not
+        /// count as the outline being covered, which refused an edit as "entirely inside" a cell whose only annotation on the
+        /// section was a small circle in one of the outline's holes (Becca, RC1 cell 8891 z 204).
+        /// </summary>
+        [TestMethod]
+        public void SubtractLeavingAPinchedHoleIsSkippedNotCovered()
+        {
+            Polygon proposed = Square(0, 0, 100);
+            Polygon left = new([new Vector2(20, 20), new Vector2(50, 50), new Vector2(20, 80), new Vector2(20, 20)]);
+            Polygon right = new([new Vector2(80, 20), new Vector2(80, 80), new Vector2(50, 50), new Vector2(80, 20)]);
+
+            Polygon result = AutoPolygonizeSelection.SubtractOverlappingPolygons(proposed, [left, right]);
+
+            Assert.IsNotNull(result, "the outline is not covered");
+            Assert.AreEqual(1, result.InteriorRings.Count, "the first cut is kept; the one that would pinch the hole is skipped");
+            Assert.IsTrue(result.Contains(new Vector2(70, 50)));
+        }
+
         [TestMethod]
         public void SubtractIgnoresBoundaryOnlyTouch()
         {

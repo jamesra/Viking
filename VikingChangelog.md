@@ -11,7 +11,7 @@ Notes for whoever updates this file. Comments like this one are not shown in Vik
   changes, rename the unreleased heading to the new version; when a version ships, replace "not yet released" with the date
   and channel, for example "2026-10-26 (Viking Test, unsigned)".
 
-Committed application version: 1.2.173.0. Last Viking Test build: 1.2.173 (2026-12-18).
+Committed application version: 1.2.174.0. Last Viking Test build: 1.2.174 (2026-12-18).
 Viking Test builds 1.2.153 to 1.2.157 and the 1.2.158 changes were folded into the 1.2.158 release on 2026-12-07, grouped
 by what an annotator does (### subheadings); none of their fixes was marked as a bug only those test builds had. The two
 Split bullets became one with the final behaviour; the 1.2.156 GrpcTrust bullet was dropped because that change was reverted.
@@ -32,6 +32,10 @@ Some Velopack builds skipped patch numbers in a single bump (for example 1.2.48 
 version recorded in Clients/Viking/Viking/Viking.csproj when that work shipped. Older 1.1.x notes live in
 Documentation/source/Client/versionhistory.rst.
 -->
+
+## 1.2.174 — 2026-12-18 (Viking Test, unsigned)
+
+* **Fix: pen edits no longer refused as lying inside a cell they don't touch.** Extending or reshaping an outline could fail with "The outline lies entirely inside Cell …", naming a cell whose only annotation was a small circle in one of the outline's holes. The edit now saves. <!-- Becca 2026-12-18, RC1 8891 location 1569167 z 204, named AC 169751 (circle 1437238 inside a hole). AutoPolygonizeSelection.SubtractOverlappingPolygons: a difference with area whose parts Polygon rejects (hole pinched at a vertex) skipped that subtraction but returned null, read by OutlineOverlapClip as covered; it now skips that piece, as other STDifference failures do. -->
 
 ## 1.2.173 — 2026-12-18 (Viking Test, unsigned)
 
