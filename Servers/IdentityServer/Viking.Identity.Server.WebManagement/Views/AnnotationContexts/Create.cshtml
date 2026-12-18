@@ -1,4 +1,5 @@
 @model Viking.Identity.Server.WebManagement.Models.UserViewModels.CreateAnnotationContextViewModel
+@using Viking.Identity.Models
 
 @{
     ViewData["Title"] = "Create Volume";
@@ -33,6 +34,22 @@
                 <input asp-for="URL" class="form-control" placeholder="https://example.com/volume" />
                 <span asp-validation-for="URL" class="text-danger"></span>
                 <small class="form-text text-muted">Enter the endpoint URL for this volume</small>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="AnnotationServerId" class="form-label"></label>
+                <select asp-for="AnnotationServerId" class="form-select">
+                    <option value="">Use VikingXML</option>
+                    @foreach (var server in ((IEnumerable<AnnotationServer>)(ViewBag.AvailableAnnotationServers ?? Array.Empty<AnnotationServer>())).ByName(s => s.Name))
+                    {
+                        <option value="@server.Id" selected="@(Model.AnnotationServerId == server.Id)">@server.Name - @server.BaseUrl</option>
+                    }
+                </select>
+                <span asp-validation-for="AnnotationServerId" class="text-danger"></span>
+                <small class="form-text text-muted">
+                    Choose a server to override the one named by <code>VolumeToEndpoint</code> in the VikingXML. The choice is
+                    kept when the catalog syncs.
+                </small>
             </div>
 
             <div class="form-group mt-4">

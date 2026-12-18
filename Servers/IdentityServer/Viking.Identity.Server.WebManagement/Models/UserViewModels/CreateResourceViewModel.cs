@@ -57,6 +57,14 @@ namespace Viking.Identity.Server.WebManagement.Models.UserViewModels
 
         [Display(Name = "URL of volume")]
         public virtual Uri URL { get; set; }
+
+        /// <summary>
+        /// The annotation server chosen on the form, kept when the catalog syncs; null uses the one the VikingXML's
+        /// VolumeToEndpoint names.
+        /// </summary>
+        [Display(Name = "Annotation Server")]
+        public long? AnnotationServerId { get; set; }
+
         public CreateAnnotationContextViewModel() : base() { }
         public CreateAnnotationContextViewModel(CreateResourceViewModel template) : base(template) { }
     }

@@ -87,9 +87,10 @@ namespace Viking.Identity.Server.WebManagement.Controllers
         }
 
         // GET: Volumes/Create
-        public IActionResult Create(long? parentOrgId = null)
+        public async Task<IActionResult> Create(long? parentOrgId = null)
         {
             ViewBag.AvailableParents = OrgUnitSelectListHelper.AvailableParents(_context, parentOrgId);
+            await LoadAnnotationServerChoicesAsync();
             var viewModel = new CreateAnnotationContextViewModel();
             if (parentOrgId.HasValue && parentOrgId.Value > 0)
             {
@@ -99,11 +100,12 @@ namespace Viking.Identity.Server.WebManagement.Controllers
         }
 
         [HttpGet]
-        public IActionResult CreateContinue([Bind("Id,Name,Description,ParentId")] CreateResourceViewModel model)
+        public async Task<IActionResult> CreateContinue([Bind("Id,Name,Description,ParentId")] CreateResourceViewModel model)
         {
             //Continues creation after user selects a resource type
             model.ResourceTypeId = nameof(AnnotationContext);
             ViewBag.AvailableParents = OrgUnitSelectListHelper.AvailableParents(_context, model.ParentId);
+            await LoadAnnotationServerChoicesAsync();
             return View(nameof(Create), new CreateAnnotationContextViewModel(model));
         }
 
@@ -112,11 +114,17 @@ namespace Viking.Identity.Server.WebManagement.Controllers
         // For more details, see http://go.microsoft.com/fwlink/?LinkId=317598.
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create([Bind("Endpoint,Name,Description,ParentId,URL")] CreateAnnotationContextViewModel model)
+        public async Task<IActionResult> Create([Bind("Endpoint,Name,Description,ParentId,URL,AnnotationServerId")] CreateAnnotationContextViewModel model)
         {
             if (_context.IsResourceNameTaken(model.Name, nameof(AnnotationContext)))
             {
                 ModelState.AddModelError(nameof(model.Name), $"A volume named {model.Name} already exists");
+            }
+
+            if (model.AnnotationServerId.HasValue
+                && !await _context.AnnotationServers.AnyAsync(s => s.Id == model.AnnotationServerId.Value))
+            {
+                ModelState.AddModelError(nameof(model.AnnotationServerId), "The selected annotation server does not exist");
             }
 
             if (ModelState.IsValid)
@@ -135,12 +143,26 @@ namespace Viking.Identity.Server.WebManagement.Controllers
                 }
 
                 var volume = await _provisioning.CreateAnnotationContextAsync(model.Name, model.Description, model.ParentId, model.URL);
+                if (model.AnnotationServerId.HasValue)
+                {
+                    // Pinned before the first sync, so the sync keeps the chosen server instead of VolumeToEndpoint's.
+                    var created = await _context.WithCatalog().FirstAsync(v => v.Id == volume.Id);
+                    created.AnnotationServerPinned = true;
+                    await AnnotationContextServerLinks.ReplaceLinksAsync(
+                        _context,
+                        created,
+                        new[] { model.AnnotationServerId.Value },
+                        model.AnnotationServerId,
+                        HttpContext.RequestAborted);
+                    await _context.SaveChangesAsync();
+                }
                 var sync = await _catalogSync.SyncVolumeAsync(volume.Id, HttpContext.RequestAborted);
                 TempData["SuccessMessage"] = $"Created volume {volume.Name}. {sync.Message}";
                 return RedirectToAction(nameof(Details), new { id = volume.Id });
             }
 
             ViewBag.AvailableParents = OrgUnitSelectListHelper.AvailableParents(_context, model.ParentId);
+            await LoadAnnotationServerChoicesAsync();
             return View(model);
         }
 

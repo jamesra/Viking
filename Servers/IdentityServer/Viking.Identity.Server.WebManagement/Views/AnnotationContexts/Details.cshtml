@@ -97,7 +97,13 @@
             </div>
             <div class="card-body">
                 <dl class="row">
-                    <dt class="col-sm-3">Annotation Servers</dt>
+                    <dt class="col-sm-3">
+                        Annotation Servers
+                        @if (await AuthorizationService.IsParentOrgUnitAdminAsync(User, Model))
+                        {
+                            <a asp-action="Edit" asp-route-id="@Model.Id" class="small ms-1" title="Choose the annotation server">Change</a>
+                        }
+                    </dt>
                     <dd class="col-sm-9">
                         @{
                             var links = (Model.AnnotationServerLinks ?? new List<Viking.Identity.Models.AnnotationContextServer>())
