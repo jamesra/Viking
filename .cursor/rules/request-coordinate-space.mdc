@@ -26,8 +26,7 @@ Companion to `annotation-volume-geometry.mdc` (how annotations are stored, drawn
   downsample the tileset has, an annotation context it is local to, and a volume and channel name matching its
   VikingXML. Anything else it asks the client for.
 - A VOLUME request makes the client render, encode and upload every cell: GPU time on the client, upload bandwidth to
-  the server, and slower answers. This happened from 7ee9f2ea (2026-10-25) to the fix: every request on an aligned
-  section was sent in VOLUME space, and the Pitt server read no tile itself (Build2 audit, 2026-12-17).
+  the server, and slower answers. A MOSAIC request lets the server read the cell from its own tileset.
 - The tile key the client builds includes the space, so mosaic and volume cells never share a cache entry.
 
 ## Still sent in volume space (known exceptions)
