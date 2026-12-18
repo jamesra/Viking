@@ -74,6 +74,8 @@ namespace WebAnnotationTests.Commands
             Assert.AreEqual(1234L, sent[1].StructureId);
             Assert.AreEqual(252, sent[1].StartSection);
             Assert.IsTrue(sent[1].Generation > sent[0].Generation);
+            Assert.IsFalse(string.IsNullOrEmpty(sent[0].ClientId));
+            Assert.AreEqual(sent[0].ClientId, sent[1].ClientId, "one client id for the viewer's lifetime");
         }
 
         [TestMethod]
@@ -120,6 +122,7 @@ namespace WebAnnotationTests.Commands
             Assert.AreEqual(2, sent.Count);
             Assert.AreEqual(0L, sent[1].StructureId);
             Assert.AreEqual(7L, sent[1].AnnotationContextId);
+            Assert.AreEqual(sent[0].ClientId, sent[1].ClientId, "the cancel names the same client");
             Assert.IsTrue(sent[1].Generation > sent[0].Generation);
         }
 

@@ -41,6 +41,13 @@ namespace WebAnnotation.UI.Commands.Segmentation
         public static CellPrefetch Shared { get; } = new(SectionDebounceMs, () => DateTime.UtcNow);
 
         private readonly object gate = new();
+
+        /// <summary>
+        /// Names this viewer to the server (<c>client_id</c>), picked once for the instance's lifetime. The server keeps one
+        /// queue and one generation per client id, since every user behind the proxy shares one peer address.
+        /// </summary>
+        public string ClientId { get; } = Guid.NewGuid().ToString("N");
+
         private readonly int debounceMs;
         private readonly Func<DateTime> utcNow;
         private Func<PrefetchCellRequest, Task<PrefetchCellResponse>>? send;
@@ -166,6 +173,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
                     AnnotationContextId = annotationContextId,
                     StructureId = 0,
                     Generation = ++generation,
+                    ClientId = ClientId,
                 };
                 structureId = 0;
                 grid = null;
@@ -184,6 +192,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
             Grid = grid!.Clone(),
             StartSection = section,
             Generation = ++generation,
+            ClientId = ClientId,
         };
 
         private async Task SendAsync(Func<PrefetchCellRequest, Task<PrefetchCellResponse>> sender, PrefetchCellRequest request)
