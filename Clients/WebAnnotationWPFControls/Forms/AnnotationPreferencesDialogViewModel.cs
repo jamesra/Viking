@@ -1570,7 +1570,7 @@ namespace WebAnnotation.WPF.Forms
             _polygonPointOpacity = 0.75;
             _hidePolygonPointsInPenMode = true;
             _barrelButton = DefaultBarrelButton;
-            _smallestRenderedSize = 10.0;
+            _smallestRenderedSize = 8.0;
             _polygonVertexPointsVisibleAtWidthFraction = 0.0025;
             _polygonVertexPointsHiddenAtWidthFraction = 0.002;
 

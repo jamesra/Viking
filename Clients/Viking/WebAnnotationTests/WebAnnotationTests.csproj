@@ -182,6 +182,7 @@
     <Compile Include="LocationActionTests.cs" />
     <Compile Include="MouseActionSupportTests.cs" />
     <Compile Include="MergeSharedLinkTests.cs" />
+    <Compile Include="SmallestRenderedSizeTests.cs" />
     <Compile Include="LastEditedJumpTests.cs" />
     <Compile Include="ShortcutAnnotationTypeTests.cs" />
     <Compile Include="SplitSidesTests.cs" />
