@@ -33,6 +33,10 @@ version recorded in Clients/Viking/Viking/Viking.csproj when that work shipped. 
 Documentation/source/Client/versionhistory.rst.
 -->
 
+## not yet released
+
+* **Fix: dragging an outline or hole point to where the shape would cross itself no longer shows an error report.** Viking says the move isn't possible and the annotation keeps its shape; drag the point to a spot where the lines don't cross. <!-- Becca 2026-12-18, RC1 cell 8891 z 207: AdjustPolygonVertexCommand.OnMouseUp let Polygon.SetVertex's ArgumentException escape. The drag now tracks the cursor in DraggedPosition and refuses with ShowRefusedEdit. -->
+
 ## 1.2.170 — 2026-12-17 (Viking Test, unsigned)
 
 * **New paint mask button.** Auto-polygonize proposals' paint button is a rounder blue triangle with a wider, angled paintbrush: paint on the tip of its bristles and a drop beside it. <!-- James, chosen from mock-ups 2026-12-17. ProposalButtonAtlas.PaintbrushCoverage; triangle circumradius 0.97, corner 0.26. -->

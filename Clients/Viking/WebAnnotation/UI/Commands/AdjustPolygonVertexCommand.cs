@@ -28,7 +28,13 @@ namespace WebAnnotation.UI.Commands
         private Polygon? AdjustedPolygon = null; //The polygon we are adjusting.  This can be an interior polygon.
         private bool ControlPointSelected = false;
         private PolygonIndex iOriginalVolumePolyControlPoint;
-        private PolygonIndex iAdjustedControlPoint; //The index of the vertex in the exterior ring to adjust. 
+        private PolygonIndex iAdjustedControlPoint; //The index of the vertex in the exterior ring to adjust.
+
+        /// <summary>
+        /// Where the dragged vertex is now. Kept apart from <see cref="AdjustedPolygon"/> because a position that makes the
+        /// ring cross itself is refused by the polygon, and the vertex must still follow the cursor back out of it.
+        /// </summary>
+        private Geometry.Vector2 DraggedPosition;
 
         private Color _color;
 
@@ -74,6 +80,7 @@ namespace WebAnnotation.UI.Commands
                 iAdjustedControlPoint = iOriginalVolumePolyControlPoint.IsInner
                     ? iOriginalVolumePolyControlPoint.ReindexToOuter()
                     : iOriginalVolumePolyControlPoint;
+                DraggedPosition = AdjustedPolygon[iAdjustedControlPoint];
             }
         }
 
@@ -81,11 +88,21 @@ namespace WebAnnotation.UI.Commands
 
         protected virtual async Task UpdatePosition(Geometry.Vector2 PositionDelta)
         {
-            AdjustedPolygon[iAdjustedControlPoint] = AdjustedPolygon[iAdjustedControlPoint] + PositionDelta;
+            DraggedPosition += PositionDelta;
 
             //If we haven't moved a significant distance, don't update the view
             if (PositionDelta.Round(0) == Geometry.Vector2.Zero)
             {
+                return;
+            }
+
+            try
+            {
+                AdjustedPolygon[iAdjustedControlPoint] = DraggedPosition;
+            }
+            catch (ArgumentException)
+            {
+                //The ring would cross itself here: the preview keeps its last valid shape until the cursor leaves the crossing.
                 return;
             }
 
@@ -129,7 +146,21 @@ namespace WebAnnotation.UI.Commands
                 if (AdjustedPolygon != null)
                 {
                     OutputVolumePolygon = (Polygon)OriginalVolumePolygon.Clone();
-                    OutputVolumePolygon[iOriginalVolumePolyControlPoint] = AdjustedPolygon[iAdjustedControlPoint];
+                    try
+                    {
+                        OutputVolumePolygon[iOriginalVolumePolyControlPoint] = DraggedPosition;
+                    }
+                    catch (ArgumentException ex)
+                    {
+                        //The polygon restores itself before throwing, so the location is unchanged.
+                        Trace.WriteLine($"AdjustPolygonVertexCommand: refused vertex move: {ex.Message}", "Command");
+                        ShowRefusedEdit(iOriginalVolumePolyControlPoint.IsInner
+                            ? "Moving that point there would make the hole cross itself, the outline, or another hole."
+                            : "Moving that point there would make the outline cross itself or one of its holes.");
+                        CommandActive = false;
+                        base.OnMouseUp(sender, e);
+                        return;
+                    }
                     Execute();
                 }
                 else
