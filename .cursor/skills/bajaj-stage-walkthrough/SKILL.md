@@ -101,9 +101,8 @@ it is taken straight down and shows the same thing as 2D. Give the shot a camera
 `--cameras oblique,side` on the command line; one PNG per camera, `distance` below 1 for a close-up around a
 `lookAt`). See "3D cameras" in [bajajtest-cli](../bajajtest-cli/SKILL.md).
 
-Reading only the mesh renders (or only `Final mesh`) is the mistake this skill exists to prevent: the render
-tells you a face is missing, the line view for the same stage tells you which chord was classified wrong or
-which vertex was left incomplete, and that is where the fix goes.
+Read the line view of each stage: the mesh render shows that a face is missing, and the line view for the same
+stage shows which chord was classified wrong or which vertex was left incomplete, which is where the fix goes.
 
 Zoom request (coordinates come from the vertex labels or the numeric dump; `lookAt` is in the slice's XY frame):
 

@@ -10,7 +10,7 @@ paths:
 
 # Geometry placement
 
-There are three coordinate frames. Every placement bug in this codebase has been a value used in the wrong one, and none of them throw — the geometry is simply somewhere else.
+There are three coordinate frames. A value used in the wrong frame does not throw; the geometry lands somewhere else.
 
 | Frame | Definition | Who lives here |
 |---|---|---|

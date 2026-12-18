@@ -15,8 +15,7 @@ For algorithm/paper context see [contours-to-mesh](../contours-to-mesh/SKILL.md)
 
 Prefer a **Release** x64 build for timing (`bin/x64/Release/net10.0-windows`). Structure **410** on RC1 (GAC Aii, ~3000 locations with polygons) is the standard benchmark; 476 is mostly circles and is a poor mesh-load stand-in. The `Hamr` project uses **Server GC** (`ServerGarbageCollection=true`); that setting is part of the measured configuration, not an optional extra. `--timings` **aborts** if `GCSettings.IsServerGC` is false so Workstation GC runs cannot be mistaken for parallelism bugs (on RC1 410, Workstation GC roughly doubles wall clock and collapses avg `coresUsed`).
 
-**Comparable runs only when:** same GC mode (Server), similar free RAM at start (see report `system RAM` line), and Release without `-v`. Do not compare a memory-starved or Workstation-GC run to a clean Server GC baseline.
-
+**Comparable runs only when:** same GC mode (Server), similar free RAM at start (see report `system RAM` line), and Release without `-v`.
 Neighbor discover (`--correction neighbor|all`) fail-fasts after repeated section-query failures (default 3 with no successes) and logs one summary line instead of per-Z spam. OData concurrency defaults to 4; override with `--odata-concurrent N` or env `VIKING_ODATA_MAX_CONCURRENT` only when the host can take it.
 
 ```text
@@ -104,7 +103,7 @@ Polyline-only slices (gap junctions, adherens, rafts) run the `PolylineRibbonMes
 
 **Debug one slice per BajajTest run.** `--repro-locations-file` exists to replay a whole failure list for a count, not for diagnosis: a batch shares one process, one output folder, and one set of stage views per case, and a fault in one case can abort the rest. When walking a failure list, take the next line, run it alone with `--repro-locations A,B`, read its stage views, resolve it, then take the next line.
 
-**Do not narrow the shot list while diagnosing.** A capture request such as `{ "shots": [ { "stage": "Final mesh", "view": "3d" } ] }` produces no 2D line views, so the edge-type labels (chord classification) are never captured and the walkthrough cannot be done. Omit `--capture-request` (or use `shots: []`) to get the default set, and read the `-2d` line views first. 3D views should only be used as a final verification, if at all.  They may also be used to check normals.  When 3D is needed, give the shot a camera list (`cameras3D` / `--cameras`, see "3D cameras" below) rather than reading the default straight-down render.
+**Use the default shot list when diagnosing.** 2D line views carry the edge-type labels (chord classification) that a 3D-only list such as `{ "shots": [ { "stage": "Final mesh", "view": "3d" } ] }` lacks, and the walkthrough needs them. Omit `--capture-request` (or use `shots: []`) to get the default set, and read the `-2d` line views first. 3D views should only be used as a final verification, if at all.  They may also be used to check normals.  When 3D is needed, give the shot a camera list (`cameras3D` / `--cameras`, see "3D cameras" below) rather than reading the default straight-down render.
 
 ### Verdicts: `manifold.txt`
 

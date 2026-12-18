@@ -6,7 +6,7 @@ description: Rebuild and restart the Identity server container (IdentityServer, 
 # Deploy the Identity server
 
 This is the working Identity (identity.codepharm.net), deployed from `D:\Docker\Builds\IdentityServer`. The web host's
-`stack.ps1 viking-identity` (identity.connectomes.pitt.edu) is a placeholder for network tests only (2026-12-04);
+`stack.ps1 viking-identity` (identity.connectomes.pitt.edu) is a placeholder for network tests only;
 changes there go through HypV1's session, not this skill.
 
 Ask James before deploying unless he asked for it. The build uses the live `D:\src\git\Viking\Servers` tree, so other
@@ -53,5 +53,5 @@ whole batch on the first error, so a failed insert hides the rest. AspNetUsers r
   Identity and fails TLS) and `https://identity.codepharm.net:4001/` (management) answer 200, and
   `docker logs --tail 15 identityserver-identity-all-services-1` shows `[MGMT]` requests and no exceptions.
 - It won't start: Identity needs SQL at startup. First check that no Docker network took a LAN subnet
-  (`docker network inspect` for 192.168.x; deploy-hosts rule): that was the 2026-12-07 outage.
+  (`docker network inspect` for 192.168.x; deploy-hosts rule).
 - Leave the `identity-certbot-renewer` container alone.

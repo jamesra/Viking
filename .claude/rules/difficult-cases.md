@@ -13,7 +13,7 @@ paths:
 
 Follow [.cursor/skills/mesh-difficult-cases/SKILL.md](../../.cursor/skills/mesh-difficult-cases/SKILL.md).
 
-- **Never delete** a case because it started failing again.
+- Keep every case; a case that fails again is a regression to fix.
 - Unfixed Hamr failures → `Import-FailedSlices.ps1` with `open: true` (skipped by regression until closed).
 - After a fix → clear `open`, rewrite `problem`/`fix`, run DifficultCases tests + Compare, `-Accept` baselines, commit json + baselines + code together.
 - Failure kinds in failed_slices / `problem`: `Topology`, `FaceGenerationException`, `InvalidSurface`, `UntiledLinkedPair`.

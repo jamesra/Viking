@@ -7,7 +7,7 @@ alwaysApply: false
 # Editing files that hold Windows paths or hand formatting
 
 - Change a hand-formatted JSON file (e.g. `sessions.json`, `.mcp.json`) with the Edit tool or a targeted line edit.
-  Never `json.load` + `json.dump` it: that reflows every inline array and the diff hides the real change.
+  `json.dump` reflows every inline array and the diff hides the real change.
 - Don't write Windows paths (`D:\src\...`) through a bash heredoc into Python or sed: the backslash escaping goes
   wrong in different ways each layer (`\s` warnings, single backslashes written into JSON). Use the Edit tool, or
   build the string with forward slashes / `chr(92)`.

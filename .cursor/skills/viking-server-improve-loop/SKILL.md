@@ -14,7 +14,7 @@ disable-model-invocation: true
 
 # Viking server improvement loop
 
-The server half of the former `viking-improve-loop`. The WCF client and the Viking Test publish moved to `viking-client-improve-loop` in `d:\src\git\Viking-Net4.8`; the two loops run independently, each with its own ledger and steering file. When this skill is launched by the user, start the loop. Do not start it because this file was opened for another task. If the ledger's `nextWakeAt` is in the future and a wake is already scheduled in this session, do not start a second copy.
+The WCF client loop and the Viking Test publish are `viking-client-improve-loop` in `d:\src\git\Viking-Net4.8`; the two loops run independently, each with its own ledger and steering file. When this skill is launched by the user, start the loop. Do not start it because this file was opened for another task. If the ledger's `nextWakeAt` is in the future and a wake is already scheduled in this session, do not start a second copy.
 
 The loop covers three things: the **gRPC client** (migration target), the **Server** (gRPC services), and **SQL** (annotation database). Three cross-cutting goals run beside them: **parity** (gRPC client matches the WCF client in features and speed), **deploy** (one command deploys the gRPC server per annotation database), **docs** (consistent code docs and solid, short user docs that teach as well as correct), and **architecture** (the dependency graph, its rules, and the architecture page).
 

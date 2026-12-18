@@ -15,8 +15,7 @@ There are two coordinate spaces commonly used. The first is "mosaic space" (also
 - **Volume space** — that section after a slice-to-slice (stos) warp into the volume. When the volume transform is `None` or missing, mosaic == volume (identity).
 - **Screen space** — pixels in the viewer. Camera / downsample convert volume ↔ screen.
 
-`IVolumeToSectionTransform.SectionToVolume` is mosaic → volume. `VolumeToSection` is volume → mosaic. The copy-pasted comments that said both methods map "volume to section" were wrong.
-
+`IVolumeToSectionTransform.SectionToVolume` is mosaic → volume. `VolumeToSection` is volume → mosaic.
 On a stos `ITransform`, `Transform` is section → volume (mapped → control). `ControlBounds` is volume; `MappedBounds` is mosaic.
 
 # Tileset vs pyramid

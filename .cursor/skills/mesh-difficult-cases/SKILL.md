@@ -5,7 +5,7 @@ description: Maintains the running list of difficult slices the Bajaj mesh gener
 
 # Difficult mesh cases: keep the list, re-check every case
 
-Fixes to the mesh generator have repeatedly broken slices that were fixed earlier. Every difficult slice that was
+A mesh change can alter slices fixed earlier. Every difficult slice that was
 made to work is therefore kept in one list and re-checked, both as a unit test (does it still mesh to a complete
 surface?) and as a picture (does it still look right?).
 

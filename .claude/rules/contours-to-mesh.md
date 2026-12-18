@@ -35,4 +35,4 @@ Per slice: Delaunay + edge classify → remove invalid → corresponding faces �
 
 ## Test in Hamr and MonogameTestbed
 
-Hamr (`Clients/Hamr`, `Hamr.exe`) meshes the whole cell; `BajajTest` in MonogameTestbed debugs single slices (`MeshTest` is gone). Log lines `Exception building mesh U: …` come from pass-2 catch in `GenerateFaces`.
+Hamr (`Clients/Hamr`, `Hamr.exe`) meshes the whole cell; `BajajTest` in MonogameTestbed debugs single slices. Log lines `Exception building mesh U: …` come from pass-2 catch in `GenerateFaces`.

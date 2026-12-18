@@ -10,7 +10,7 @@ description: >-
 
 # Moving annotations to a rebuilt mosaic
 
-Annotations are stored in mosaic space (`project_mosaic-authoritative-volume-cache`): a rebuilt `.mosaic` moves the
+Annotations are stored in mosaic space (`.cursor/rules/annotation-volume-geometry.mdc`): a rebuilt `.mosaic` moves the
 tiles under them, so every vertex must follow the tile it was drawn on. The tile images do not change between the
 two mosaics, only where they sit, so the mapping is exact:
 
@@ -19,13 +19,13 @@ two mosaics, only where they sit, so the mapping is exact:
 Code: `Geometry/Transforms/MosaicTileLocator.cs`, `Geometry/Transforms/TileRemap.cs`,
 `Clients/VikingAU/MosaicRemap.cs`; tests `GeometryTests/MosaicTileLocatorTests.cs`. Python twin (same rule, for
 cross-checks before any annotation export): nornir `nornir_imageregistration/mosaic_remap.py`
-(`MosaicPointRemapper`) and `scripts/remap_mosaic_points.py`. The method and the 1240 measurements are in
+(`MosaicPointRemapper`) and `scripts/remap_mosaic_points.py`. The method is in
 `docs/publication_notes.md` ("Moving annotations to a rebuilt mosaic through tile coordinates").
 
 ## How it decides (know this before reading a report)
 - **Tile choice:** among tiles whose image holds the point, the one whose mapped image centre is nearest (nornir
   Assemble composites the same way, so a point follows the tile the annotator saw). Ties within a pixel are
-  possible (1240: tiles 947/973 at 2333.0 vs 2333.1 px); either is a valid answer.
+  possible; either is a valid answer.
 - **Status per vertex:** Mapped; Extrapolated (inside a tile's outline, off its image: warp edge, still mapped);
   NoTile (no old tile covers it).
 - **Kept tiles only.** A location that cannot move whole through the new mosaic (a vertex on an old tile the new
@@ -50,11 +50,11 @@ cross-checks before any annotation export): nornir `nornir_imageregistration/mos
   so it can be recreated. A
   group whose replacement link fails keeps its locations. The dry run writes the same file with outcome
   "planned".
-- **No estimates.** Locations past the edge of every old tile (RC1 section 4 had 16 edge circles) are clipped to
-  the tiles or deleted like the rest; the nearest-tile shift estimate was removed (James Anderson, 2026-11-20).
+- **No estimates.** Locations past the edge of every old tile are clipped to
+  the tiles or deleted like the rest.
 - **Circles map their centre and keep their radius.** Old and new mosaic are both mosaic space at tile-pixel
-  scale, so the five-point scale rule (`.cursor/rules/circle-mapping-scale.mdc`) does not apply. Never reintroduce
-  rim samples: on 1240 they landed on neighbouring tiles moved 40-54k px and gave radii of 10,000+ px.
+  scale, so the five-point scale rule (`.cursor/rules/circle-mapping-scale.mdc`) does not apply. Rim samples
+  land on neighbouring tiles that a repair may have moved by tens of thousands of pixels, so they give wrong radii.
 - **Line widths** are unchanged (same pixel scale).
 - **Saves** go through `SetShapeFromGeometryInSection` / `SetShapeFromCircleInSection`, which write the mosaic
   shape and refresh the volume cache under the section's current default volume transform. Never write
@@ -75,8 +75,8 @@ cross-checks before any annotation export): nornir `nornir_imageregistration/mos
    - Both must carry the same tile numbers for the tiles the annotations sit on. Tile ids come from the tile file
      names, so a renumbered rebuild cannot be remapped this way.
 2. **Make sure the annotations have not already been moved.** Remapping twice moves them twice. Check:
-   - the newest `LastModified` of the section's locations against the install time of the new mosaic (RC2 1240:
-     all 116 at 2026-11-04 04:23, install 11:33 the same day: a bulk update, so ask what it was);
+   - the newest `LastModified` of the section's locations against the install time of the new mosaic (all
+     locations stamped within one minute, shortly before the install, indicate a bulk update: ask what it was);
    - in Viking, a few annotations against the tissue: still sitting where the *old* mosaic had the tissue (off the
      cells on the new mosaic) means not yet moved;
    - the publication/repair notes and the nornir section repair notes for an earlier remap or a rigid
@@ -111,7 +111,7 @@ in place of `VikingAU` below). Keep every output file in a dated folder with the
    VikingAU remap-from-tiles -v <url> -u <user> -p <password> -s <N> --mosaic <new.mosaic> -i tiles.json --dry-run
    ```
    - *Vertex shift median/p95/max*: should match how the rebuild moved the tiles. A repaired tear gives one
-     cluster per piece (1240: about (+200, -3540) and (+190, +3660), max 3669 px). A shift far outside the
+     cluster per piece. A shift far outside the
      clusters is a wrong tile choice or a bad old registration: look at that location.
    - *Overlap disagreements > 5 px*: vertices drawn where two old tiles overlapped and the new mosaic now puts
      the two tiles' versions far apart (the old mosaic was misregistered there, or the overlap straddles the
@@ -123,8 +123,8 @@ in place of `VikingAU` below). Keep every output file in a dated folder with the
      location, and show both to the user with the report.
    - Optional cross-check before the first real run on a volume: map the same vertices with nornir
      `MosaicPointRemapper` (CPU: set `NORNIR_COMPUTATIONAL_LIBRARY=numpy`; venv
-     `D:\src\git\nornir\venv\pyre314\Scripts\python.exe`). On 1240 the two agreed to 0.09 px median, 1.45 px max
-     on the same tile.
+     `D:\src\git\nornir\venv\pyre314\Scripts\python.exe`). The two should agree to
+     a pixel or so on the same tile.
 4. **Show the user the report and get a yes for the section.** Then the real run: step 3 without `--dry-run`. The
    report then says "(saved)". On "(SAVE FAILED)" some locations may already be saved: read the console error,
    fix the cause, and rerun **this step with the same `tiles.json`** (saved ones are skipped as changed since

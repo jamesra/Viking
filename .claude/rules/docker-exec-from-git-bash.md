@@ -12,8 +12,7 @@ paths:
 
 # docker exec from Git Bash
 
-- Git Bash (MSYS) turns an argument that looks like a Linux path into a Windows one:
-  `docker exec c /opt/mssql-tools18/bin/sqlcmd` runs `C:/Program Files/Git/opt/...` and fails with "no such file".
+- Git Bash (MSYS) converts arguments that look like Linux paths, so in-container paths such as
+  `/opt/mssql-tools18/bin/sqlcmd` are rewritten to Windows paths.
 - Run `docker exec` / `docker run` with in-container paths from the PowerShell tool, or prefix the bash command with
   `MSYS_NO_PATHCONV=1`. Volume specs (`-v D:/x:/data`) are affected the same way.
-- Why: it cost a debugging round each time (2026-11-19, the AnnotationTest reset).

@@ -27,17 +27,16 @@ paths:
   correction (41443), segmentation models (latest, v3, sem-v1), the annotation gallery and the DAB database readers
   (3001-3007). Tests use only the annotation test stack on 5019.
 - **Workstation Docker networks: pin a subnet.** Docker's default pools 172.17-31 are used up there, so the next new
-  network gets 192.168.0.0/20, which captures the LAN (SQL Server 192.168.0.110) for every container. On 2026-12-07 a
-  renamed test-stack project did exactly that and took the live Identity down. Any new compose project or network
+  network gets 192.168.0.0/20, which captures the LAN (SQL Server 192.168.0.110) for every container; pin a subnet.
+  Any new compose project or network
   name on the workstation (including renaming a project) gives its network an explicit `ipam` subnet in 10.x that no
   other network uses (`docker network ls` + inspect first); the test stack has 10.213.0.0/24. Never let a test
   create a network with a default subnet there. Since 2026-12-07 the daemon's `default-address-pools` is
   10.200.0.0/16 in /24s (`%USERPROFILE%\.docker\daemon.json`); keep pinned subnets outside that range.
-- The dev box usually has **no SSH route** to HypV1 or build2 (off campus network). Don't spend time probing: each
-  host has its own Claude session (HypV1's session, `Build2 RC`); ask through Dispatcher RC and let it act there.
+- The dev box has **no SSH route** to HypV1 or build2 (off campus network). Each host has its own Claude session
+  (HypV1's session, `Build2 RC`); ask it through Dispatcher RC and let it act there.
 - Image tags: compose files use floating tags (`nginx:${PROXY_NGINX_TAG:-stable}`); a host's
   `/srv/docker/Run/<stack>/<stack>.run.env` may pin one. connectomes-deploy `release/images.psd1` records digests
   but `stack.ps1` does not enforce them.
 - Update a third-party image: `stack <stack> pull`, `stack <stack> up` (recreates), `docker exec <c> nginx -v` (or
   the image's version command) before and after, the stack's HealthUrl, then `stack doctor`.
-- Why: locating the proxy's host and pin took a dozen lookups on 2026-11-21.

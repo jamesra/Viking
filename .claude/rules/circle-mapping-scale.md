@@ -24,7 +24,7 @@ section-to-volume transform (a stos warp scales, rotates and shears). A radius i
 ## The centre
 - Mosaic centre is the location's `X, Y` (OData `X`, `Y`); volume centre is `VolumeX, VolumeY`. Use them. Do not take the first
   point of the shape, a circumcentre, a bounding box, or a ring mean. The ring is `CURVEPOLYGON (CIRCULARSTRING (...))` whose **first
-  point is the rightmost rim point** (X + radius), so "first point = centre" is the classic mistake.
+  point is the rightmost rim point** (X + radius), so the first point is the rim, not the centre.
 - Where only a shape is in hand (a `Circle`/`ICircle2D`), its `Center` is the centre.
 
 ## The radius
@@ -45,7 +45,7 @@ ring and rebuild the circle from its bounding box (a rotated ring's box shrinks)
 **Old mosaic to new mosaic is not crossing spaces.** Moving a section's annotations to a rebuilt `.mosaic` (VikingAU
 `remap-to-tiles` / `remap-from-tiles`, `TileRemap`) maps the centre through its tile and keeps the radius: both mosaics
 place the same tile images at full resolution, so the radius is valid in both. Rim samples there would land on neighbouring
-tiles that a repair may have moved thousands of pixels (RC2 1240: radii of 10,000+ px).
+tiles that a repair may have moved by thousands of pixels, so keep the radius.
 
 ## Editing a circle in the viewer
 The user draws in volume space (what is on screen), so a volume circle is the edit, and mosaic is what is saved

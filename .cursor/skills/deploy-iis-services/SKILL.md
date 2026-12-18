@@ -16,18 +16,16 @@ updates **every volume at once**. Docker services are not deployed this way (see
 
 ## 0. Commit and merge first
 
-A fix that is only in a working tree, or only on a side branch, is not deployed and will regress: RC1 served
-`Scale()` HTTP 500 for a day because its fix sat uncommitted. Before deploying:
+A fix that is only in a working tree, or only on a side branch, is not deployed and will regress, so commit and
+merge first. Before deploying:
 
-- Commit the change on `dev` in `D:\src\git\Viking` (Annotation: on `Net4.8` in `D:\src\git\Viking-Net4.8`). If the work was done on a worktree branch, merge `dev`
-  into it, then fast-forward `dev` (`git merge --ff-only <branch>` in the main checkout). No feature branches.
-- Build from the main checkout as it stands. Uncommitted edits from other sessions are included; that is expected.
+- Commit the change on `dev` in `D:\src\git\Viking` (Annotation: on `Net4.8` in `D:\src\git\Viking-Net4.8`).- Build from the main checkout as it stands. Uncommitted edits from other sessions are included; that is expected.
 - Commit locally only; push only when the user asks.
 
 ## 1. Where things are
 
 Share `\\OPR-MARC-WEBSV2\Services` (= `C:\Services` on the host; `\\OpR-Marc-WebSv2\C$\Services` also works).
-`OpR-Marc-WebSvc` does **not** resolve from the build machine; use `OPR-MARC-WEBSV2`.
+The IIS host name is `OPR-MARC-WEBSV2`.
 Use PowerShell for the UNC paths (Git Bash `ls //host/share` fails).
 
 ```
@@ -45,9 +43,8 @@ Who runs Debug (applicationHost.config, 2026-12-07): OData `/RC1Test/OData`; Exp
 `/Neitz*/Annotation2` apps. Everything else, including all of `/RC2Test`, runs Release. To re-check, read
 `\\OPR-MARC-WEBSV2\C$\Windows\System32\inetsrv\config\applicationHost.config` (readable over the share).
 
-**Disk space.** The host's C: was down to 80 MB free on 2026-12-07 and robocopy failed with ERROR 112. Check
-`cmd /c dir \\OPR-MARC-WEBSV2\C$\` before backing up: one round of backups takes about 3 GB (Export Release alone
-1.2 GB). If space is short, move this deploy's Export backups to `D:\Backups\OPR-MARC-WEBSV2` and say so.
+**Disk space.** Check free space with `cmd /c dir \\OPR-MARC-WEBSV2\C$\` before backing up (robocopy fails with
+ERROR 112 when C: is full): one round of backups takes about 3 GB (Export Release alone 1.2 GB). If space is short, move this deploy's Export backups to `D:\Backups\OPR-MARC-WEBSV2` and say so.
 
 | Service | Project | Build | Output to copy | Target | Keep on target (never overwrite) | Check |
 |---|---|---|---|---|---|---|
@@ -71,8 +68,7 @@ dotnet build Servers/ConnectomeODataV4/ConnectomeODataV4.csproj -c Release -nolo
 dotnet build Servers/ConnectomeODataV4/ConnectomeODataV4.csproj -c Debug -nologo -v q
 ```
 
-In Git Bash write MSBuild switches as `-p:Name=Value`; `/p:` is rewritten as a path and the build fails
-("Only one project can be specified"). Confirm the fix is in the output when it matters (for example list the
+In Git Bash write MSBuild switches as `-p:Name=Value`; MSYS rewrites `/p:` as a path. Confirm the fix is in the output when it matters (for example list the
 assembly's types with `System.Reflection.Metadata`) rather than trusting a timestamp.
 
 ## 3. Compare before copying

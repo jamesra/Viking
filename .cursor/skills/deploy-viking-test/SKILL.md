@@ -51,7 +51,7 @@ Work in the **VikingClient** checkout on the Net4.8 / Viking-Net4.8 line (`Clien
    - **Abort the merge/rebase** and restore a buildable tree (e.g. `git merge --abort` / `git rebase --abort`, or return to the last known-good local commit that includes the Viking Test pathway).
    - **Still release** the best Viking Test build you can from that local tree — do not block the test feed on an unresolved upstream merge.
    - **Notify James** (developer on this computer: Windows user `jande`, git identity James Anderson; Slack user id `UCSNFCCAV`):
-     - Tell him in the **Cursor chat** on this host, and
+     - Tell the user, and
      - Post a short Slack note (prefer `#betatest` or the requesting `#ai-requests` thread) that tags `<@UCSNFCCAV>`, states that Viking Test was released **without** the latest remote commits, and lists the conflict / incompatibility in one or two sentences (branch, conflicting paths, or build error).
 5. Never force-push, never rewrite published history, and never discard uncommitted Viking Test work just to finish a pull. Stash or commit local test-channel work first if needed to attempt the pull cleanly.
 
@@ -113,7 +113,7 @@ Prefix: `[Viking-Client]`.
    - Prefer bullets. Lead with behavior they can see or use.
    - Call out **new or changed** hotkeys, menu paths, toolbar/button labels, dialogs, defaults, and other UX when they exist.
    - For a new/changed hotkey, name the action and the key (e.g. `Ctrl+Shift+P` — open …).
-   - Do **not** add a “No new hotkeys” (or similar) line when nothing changed — omit hotkeys entirely unless there is something to report.
+   - Mention hotkeys only when one is new or changed.
    - Skip internal refactors, build-script churn, and pure plumbing unless it changes what users do.
    - If there is no prior test release to diff, say so and summarize the user-visible delta from the current signed production build instead.
 5. If this release skipped incompatible remote commits, say so in one line and that James was notified.

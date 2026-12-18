@@ -26,7 +26,7 @@ procedure's body (even `SET NOCOUNT ON` or a one-line fix).
   - an `@@error` check that rolls back and returns;
   - `INSERT INTO DBVersion values (N, N'<what changed>', getDate(), User_ID())`;
   - `COMMIT TRANSACTION`.
-- Never edit an earlier step. Databases that already ran it will not run it again. Fix a past mistake with a new step.
+- Never edit an earlier step. Databases that already ran it will not run it again. Correct an earlier step with a new step.
 - Change a procedure with `ALTER PROCEDURE` (or drop and recreate) in the new step, starting from its latest definition
   in the script. That is the last step that defines it, not the first one, and not the `.sqlproj` copy.
 - A step must be safe on every database the script upgrades: guard object creation with an existence check where an
@@ -40,9 +40,8 @@ procedure's body (even `SET NOCOUNT ON` or a one-line fix).
 schema for the throwaway test container) and the EF model in `Servers/ConnectomeDataModelCore` are copies for tests and
 code. Mirror each `CreateUpdateDatabase.sql` change into whichever of them holds that object, in the same commit, so
 tests see what deployed databases will have. A change made only in a copy is not deployed, so never add or change an object in a
-copy without the matching `CreateUpdateDatabase.sql` step. (`dbo.DeletedStructures` shows what goes wrong: added only to
-`minimal-schema.sql` and the EF model, it let the gRPC structure sync depend on a table no deployed database had until
-DBVersion 88.)
+copy without the matching `CreateUpdateDatabase.sql` step: a copy-only object makes code depend on a table or procedure
+that deployed databases lack.
 
 ## Before committing
 
