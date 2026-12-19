@@ -57,13 +57,6 @@ namespace Viking.Common
     }
 
 
-    /// <summary>
-    /// Primary interface for extensions to listen in on User interface commands and react accordingly
-    /// </summary>
-    public interface ICommands
-    {
-    }
-
     public interface IMenuFactory
     {
         /// <summary>
@@ -83,13 +76,6 @@ namespace Viking.Common
         /// Returns a single menu item to add under Preferences (e.g. "Annotation...").
         /// </summary>
         System.Windows.Forms.ToolStripMenuItem GetPreferencesMenuItem();
-    }
-
-    /// <summary>
-    /// </summary>
-    public interface IToolBarButtons
-    {
-        void AddButtons(System.Windows.Forms.Control ToolBar);
     }
 
     /// <summary>

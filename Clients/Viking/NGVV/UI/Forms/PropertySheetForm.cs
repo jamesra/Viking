@@ -172,12 +172,6 @@ namespace Viking.UI.Forms
                 }
 
                 this.ClientSize = new System.Drawing.Size(targetClientWidth, targetClientHeight);
-
-                foreach (IPropertyPage IPage in TabsProperty.IPropertyPages)
-                {
-                    IToolBarButtons? IButtons = IPage as IToolBarButtons;
-                    IButtons?.AddButtons(this.Tools);
-                }
             }
         }
 
