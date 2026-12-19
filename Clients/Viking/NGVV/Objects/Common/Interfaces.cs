@@ -55,13 +55,6 @@ namespace Viking.Common
     }
 
 
-    /// <summary>
-    /// Primary interface for extensions to listen in on User interface commands and react accordingly
-    /// </summary>
-    public interface ICommands
-    {
-    }
-
     public interface IMenuFactory
     {
         /// <summary>
