@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using Viking.UI.Controls;
 
 namespace WebAnnotation.UI
 {
@@ -10,37 +11,16 @@ namespace WebAnnotation.UI
     /// </summary>
     internal static class AnnotationModeToolbarIcons
     {
-        private const float DesignSize = 16f;
-
         private static readonly Dictionary<int, Image> PenModeBySize = [];
         private static readonly Dictionary<int, Image> AutoPolygonizeBySize = [];
 
         /// <summary>Stylus / pen tip for Pen Mode at <paramref name="pixelSize"/> square.</summary>
         public static Image PenMode(int pixelSize) =>
-            GetOrCreate(PenModeBySize, pixelSize, DrawPenMode);
+            ToolbarIconCache.GetOrCreate(PenModeBySize, pixelSize, DrawPenMode);
 
         /// <summary>Circle with a polygon ring for Auto Polygonize at <paramref name="pixelSize"/> square.</summary>
         public static Image AutoPolygonize(int pixelSize) =>
-            GetOrCreate(AutoPolygonizeBySize, pixelSize, DrawAutoPolygonize);
-
-        private static Image GetOrCreate(Dictionary<int, Image> cache, int pixelSize, System.Action<Graphics> draw)
-        {
-            pixelSize = System.Math.Max(16, pixelSize);
-            if (cache.TryGetValue(pixelSize, out Image? existing))
-                return existing;
-
-            Bitmap bmp = new(pixelSize, pixelSize);
-            using (Graphics g = Graphics.FromImage(bmp))
-            {
-                g.SmoothingMode = SmoothingMode.AntiAlias;
-                g.Clear(Color.Transparent);
-                g.ScaleTransform(pixelSize / DesignSize, pixelSize / DesignSize);
-                draw(g);
-            }
-
-            cache[pixelSize] = bmp;
-            return bmp;
-        }
+            ToolbarIconCache.GetOrCreate(AutoPolygonizeBySize, pixelSize, DrawAutoPolygonize);
 
         private static void DrawPenMode(Graphics g)
         {

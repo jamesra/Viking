@@ -10,42 +10,21 @@ namespace Viking.UI.Controls
     /// </summary>
     internal static class ZoomToolbarIcons
     {
-        private const float DesignSize = 16f;
-
         private static readonly Dictionary<int, Image> ZoomInBySize = [];
         private static readonly Dictionary<int, Image> ZoomOutBySize = [];
         private static readonly Dictionary<int, Image> HomeBySize = [];
 
         /// <summary>Magnifier with a plus for Zoom In at <paramref name="pixelSize"/> square.</summary>
         public static Image ZoomIn(int pixelSize) =>
-            GetOrCreate(ZoomInBySize, pixelSize, DrawZoomIn);
+            ToolbarIconCache.GetOrCreate(ZoomInBySize, pixelSize, DrawZoomIn);
 
         /// <summary>Magnifier with a minus for Zoom Out at <paramref name="pixelSize"/> square.</summary>
         public static Image ZoomOut(int pixelSize) =>
-            GetOrCreate(ZoomOutBySize, pixelSize, DrawZoomOut);
+            ToolbarIconCache.GetOrCreate(ZoomOutBySize, pixelSize, DrawZoomOut);
 
         /// <summary>Simple house for Home (nearest power-of-two mag) at <paramref name="pixelSize"/> square.</summary>
         public static Image Home(int pixelSize) =>
-            GetOrCreate(HomeBySize, pixelSize, DrawHome);
-
-        private static Image GetOrCreate(Dictionary<int, Image> cache, int pixelSize, System.Action<Graphics> draw)
-        {
-            pixelSize = System.Math.Max(16, pixelSize);
-            if (cache.TryGetValue(pixelSize, out Image? existing))
-                return existing;
-
-            Bitmap bmp = new(pixelSize, pixelSize);
-            using (Graphics g = Graphics.FromImage(bmp))
-            {
-                g.SmoothingMode = SmoothingMode.AntiAlias;
-                g.Clear(Color.Transparent);
-                g.ScaleTransform(pixelSize / DesignSize, pixelSize / DesignSize);
-                draw(g);
-            }
-
-            cache[pixelSize] = bmp;
-            return bmp;
-        }
+            ToolbarIconCache.GetOrCreate(HomeBySize, pixelSize, DrawHome);
 
         private static void DrawZoomIn(Graphics g)
         {
