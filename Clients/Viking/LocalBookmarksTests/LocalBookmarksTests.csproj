@@ -6,7 +6,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <RootNamespace>LocalBookmarksTests</RootNamespace>
     <AssemblyName>LocalBookmarksTests</AssemblyName>
-    <IsPacked>false</IsPacked>
+    <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\LocalBookmarks\LocalBookmarks.csproj" />
