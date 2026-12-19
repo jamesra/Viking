@@ -1,5 +1,4 @@
 using Geometry;
-using Geometry.Meshing;
 using Microsoft.Xna.Framework;
 using System;
 using System.Collections.Generic;
@@ -215,36 +214,5 @@ namespace VikingXNAGraphics
                 LabelView.Draw(fontData.SpriteBatch, fontData.Font, scene, LabelViews);
             }
         }
-
-        public static PointSetView CreateFor(IReadOnlyMesh2D<IVertex2D> mesh)
-        {
-            PointSetView psv = new(Color.Gray)
-            {
-                LabelColor = Color.White,
-                PointRadius = 2,
-                Points = [.. mesh.Vertices.Select(p => p.Position)],
-                LabelIndex = true,
-                LabelPosition = false
-            };
-            psv.UpdateViews();
-
-            return psv;
-        }
-
-        public static PointSetView CreateFor(IReadOnlyMesh3D<IVertex3D> mesh)
-        {
-            PointSetView psv = new(Color.Gray)
-            {
-                LabelColor = Color.White,
-                PointRadius = 2,
-                Points = [.. mesh.Vertices.Select(p => p.Position.XY())],
-                LabelIndex = true,
-                LabelPosition = false
-            };
-            psv.UpdateViews();
-
-            return psv;
-        }
-
     }
 }

@@ -21,16 +21,6 @@ namespace VikingXNAGraphics.Controls
     public delegate bool InputDeviceEventConsumerDelegate(IClickable sender, Vector2 point, InputDevice source, object source_info);
 
     /// <summary>
-    /// Called by an owner window or control when the input device has sent an event that is relevant to the implementation.
-    /// This event is passive in that it does not consume the input events and stop other listeners from consuming them. 
-    /// For example, OnMouseEnter
-    /// </summary>
-    /// <param name="point">Point device was clicked at in world coordinates</param>
-    /// <param name="source">Type of Device</param>
-    /// <param name="source_info">Input device information (ie: mouse button info or pen info) </param>
-    public delegate void InputDeviceEventPassiveDelegate(IClickable sender, Vector2 point, InputDevice source, object source_info);
-
-    /// <summary>
     /// This interface has Contains called on it by the owner.  If it contains a click
     /// then the owner should call OnMouseClick or OnPenClick appropriately
     /// </summary>
@@ -41,25 +31,6 @@ namespace VikingXNAGraphics.Controls
         /// </summary>
         /// <returns>True if the button contained the point and an event was fired</returns>
         InputDeviceEventConsumerDelegate OnClick { get; }
-    }
-
-    /// <summary>
-    /// This interface has Contains called on it by the owner.  If it contains a click
-    /// then the owner should call OnMouseClick or OnPenClick appropriately
-    /// </summary>
-    public interface IHoverable : IHitTesting
-    {
-        /// <summary>
-        /// Called by the owner window or control when the IHitTesting.Contains implementation transitions from false to true
-        /// </summary>
-        /// <returns></returns>
-        InputDeviceEventPassiveDelegate OnEnter { get; }
-
-        /// <summary>
-        /// Called by the owner window or control when the IHitTesting.Contains implementation transitions from false to true
-        /// </summary>
-        /// <returns></returns>
-        InputDeviceEventPassiveDelegate OnLeave { get; }
     }
 
     /// <summary>
