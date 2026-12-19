@@ -23,7 +23,6 @@ namespace VikingXNAGraphics
 
         private readonly LabelView[] _digitLabels = new LabelView[10];
         private readonly float[] _digitWidths = new float[10];
-        private float _digitHeight;
         private bool _initialized;
         private SpriteFont _lastFont;
 
@@ -72,15 +71,13 @@ namespace VikingXNAGraphics
                 }
             }
 
-            // Recompute widths/height at this fixed resolution (texture space)
+            // Recompute widths at this fixed resolution (texture space)
             for (int i = 0; i < 10; i++)
             {
                 Vector2 m = font.MeasureString(i.ToString());
                 double fontScale = fontSize / font.LineSpacing;
                 _digitWidths[i] = (float)(m.X * fontScale);
             }
-            Vector2 m0 = font.MeasureString("0");
-            _digitHeight = (float)(m0.Y * (fontSize / font.LineSpacing));
             _initialized = true;
         }
 
@@ -125,14 +122,6 @@ namespace VikingXNAGraphics
             if (digitIndex < 0 || digitIndex > 9)
                 return 0f;
             return _digitWidths[digitIndex];
-        }
-
-        /// <summary>
-        /// Height of a digit in fixed high-res space (~128 px texture height).
-        /// </summary>
-        public float GetDigitHeight()
-        {
-            return _digitHeight;
         }
 
         /// <summary>

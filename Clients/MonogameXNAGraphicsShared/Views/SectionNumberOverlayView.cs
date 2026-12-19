@@ -262,7 +262,6 @@ namespace VikingXNAGraphics
         #region Private Fields
 
         private readonly SharedDigitTextureCache _digitCache = new SharedDigitTextureCache();
-        private NumberDisplayDrawContext _drawContext;
 
         private double _lastScreenHeight = 0;
         private double _lastScreenWidth = 0;
@@ -712,7 +711,7 @@ namespace VikingXNAGraphics
         }
 
         /// <summary>
-        /// Draw all visible section numbers using NumberDisplayView and shared digit textures.
+        /// Draw all visible section numbers using the shared digit textures.
         /// </summary>
         private void DrawLabels(SpriteBatch spriteBatch, SpriteFont font, int screenWidth, int screenHeight, float alpha)
         {
@@ -738,10 +737,6 @@ namespace VikingXNAGraphics
             _lastBarWidth = barWidth;
             _labelsDrawn = true;
 
-            // Build or reuse draw context
-            if (_drawContext == null || _drawContext.SpriteBatch != spriteBatch || _drawContext.Font != font)
-                _drawContext = new NumberDisplayDrawContext(_digitCache, spriteBatch, font, spriteBatch.GraphicsDevice);
-
             BlendState originalBlendState = spriteBatch.GraphicsDevice.BlendState;
             DepthStencilState originalDepthState = spriteBatch.GraphicsDevice.DepthStencilState;
             RasterizerState originalRasterizerState = spriteBatch.GraphicsDevice.RasterizerState;
@@ -750,11 +745,13 @@ namespace VikingXNAGraphics
             // End must run even if a digit draw throws; otherwise the next frame's Begin fails with
             // "Begin cannot be called again until End has been successfully called."
             bool batchBegun = false;
+            // True while the batch is begun with LabelOutlineEffect: digits are then drawn from their outline maps.
+            bool useOutlineMap = false;
             try
             {
                 LabelOutlineEffect outlineEffect = DeviceEffectsStore<LabelOutlineEffect>.TryGet(spriteBatch.GraphicsDevice);
-                _drawContext.UseOutlineMap = outlineEffect?.Effect is not null;
-                if (_drawContext.UseOutlineMap)
+                useOutlineMap = outlineEffect?.Effect is not null;
+                if (useOutlineMap)
                 {
                     // Every border first, then every text, so the border of one digit never covers the text of the next.
                     Color outlineColor = LabelView.OutlineColors(Color.Gray, SharedDigitTextureCache.OutlineStyle).Outline;
@@ -830,7 +827,7 @@ namespace VikingXNAGraphics
                     Color color = new Color(baseColor.R, baseColor.G, baseColor.B, (byte)(baseColor.A * labelAlpha * alpha));
                     float drawScale = (float)(sectionDrawScale * _displayScale);
 
-                    NumberDisplayView.Draw(_drawContext, sectionNumber, new Vector2((float)xPos, (float)yPos), color, drawScale);
+                    DrawNumber(spriteBatch, font, useOutlineMap, sectionNumber, new Vector2((float)xPos, (float)yPos), color, drawScale);
                 }
             }
         }
@@ -879,37 +876,40 @@ namespace VikingXNAGraphics
         #endregion
 
         /// <summary>
-        /// Implements INumberDisplayDrawContext using SharedDigitTextureCache + SpriteBatch + font + device.
+        /// Draw <paramref name="value"/> centred on <paramref name="position"/> by composing the shared digit textures;
+        /// <paramref name="useOutlineMap"/> draws each digit from its outline map (batch begun with <see cref="LabelOutlineEffect"/>).
         /// </summary>
-        private sealed class NumberDisplayDrawContext : INumberDisplayDrawContext
+        private void DrawNumber(SpriteBatch spriteBatch, SpriteFont font, bool useOutlineMap, int value, Vector2 position, Color color, float drawScale)
         {
-            private readonly SharedDigitTextureCache _cache;
-            public readonly SpriteBatch SpriteBatch;
-            public readonly SpriteFont Font;
-            private readonly GraphicsDevice _device;
+            string str = value.ToString();
 
-            public NumberDisplayDrawContext(SharedDigitTextureCache cache, SpriteBatch spriteBatch, SpriteFont font, GraphicsDevice device)
+            float totalWidth = 0f;
+            for (int i = 0; i < str.Length; i++)
             {
-                _cache = cache;
-                SpriteBatch = spriteBatch;
-                Font = font;
-                _device = device;
+                int digitIndex = str[i] - '0';
+                if (digitIndex < 0 || digitIndex > 9)
+                    continue;
+                totalWidth += _digitCache.GetDigitWidth(digitIndex) * drawScale;
             }
 
-            /// <summary>True while the batch was begun with <see cref="LabelOutlineEffect"/>: digits are then drawn from their outline maps.</summary>
-            public bool UseOutlineMap { get; set; }
+            float leftX = position.X - totalWidth / 2f;
 
-            public void DrawDigit(int digitIndex, Vector2 centerPosition, float drawScale, Color color)
+            for (int i = 0; i < str.Length; i++)
             {
-                if (UseOutlineMap)
-                    _cache.DrawDigitWithOutlineMap(SpriteBatch, _device, Font, digitIndex, centerPosition, drawScale, color);
+                int digitIndex = str[i] - '0';
+                if (digitIndex < 0 || digitIndex > 9)
+                    continue;
+
+                float digitWidth = _digitCache.GetDigitWidth(digitIndex) * drawScale;
+                Vector2 digitCenter = new Vector2(leftX + digitWidth / 2f, position.Y);
+
+                if (useOutlineMap)
+                    _digitCache.DrawDigitWithOutlineMap(spriteBatch, spriteBatch.GraphicsDevice, font, digitIndex, digitCenter, drawScale, color);
                 else
-                    _cache.DrawDigit(SpriteBatch, _device, Font, digitIndex, centerPosition, drawScale, color);
+                    _digitCache.DrawDigit(spriteBatch, spriteBatch.GraphicsDevice, font, digitIndex, digitCenter, drawScale, color);
+
+                leftX += digitWidth;
             }
-
-            public float GetDigitWidth(int digitIndex) => _cache.GetDigitWidth(digitIndex);
-
-            public float GetDigitHeight() => _cache.GetDigitHeight();
         }
     }
 }
