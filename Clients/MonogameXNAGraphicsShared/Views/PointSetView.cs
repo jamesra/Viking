@@ -2,6 +2,7 @@ using Geometry;
 using Microsoft.Xna.Framework;
 using System;
 using System.Collections.Generic;
+using System.Collections.Specialized;
 using System.Linq;
 using VikingXNA;
 using Microsoft.Xna.Framework.Graphics;
@@ -21,8 +22,54 @@ namespace VikingXNAGraphics
     /// <summary>
     /// Draw a collection of points, optionally labeling by position, index, or both
     /// </summary>
-    public class PointSetView : PointViewBase
+    public class PointSetView : IColorView, IRenderable
     {
+        private ICollection<Geometry.Vector2> _Points = [];
+        private Color _Color;
+
+        public ICollection<Geometry.Vector2> Points
+        {
+            get => _Points;
+            set
+            {
+                if (_Points is INotifyCollectionChanged collection)
+                {
+                    collection.CollectionChanged -= this.OnCollectionChanged;
+                }
+
+                _Points = value;
+                collection = _Points as INotifyCollectionChanged;
+                if (collection != null)
+                {
+                    collection.CollectionChanged += this.OnCollectionChanged;
+                }
+
+                UpdateViews();
+            }
+        }
+
+        public Color Color
+        {
+            get => _Color;
+
+            set
+            {
+                _Color = value;
+                OnColorChanged();
+            }
+        }
+
+        public float Alpha
+        {
+            get => _Color.GetAlpha();
+
+            set
+            {
+                _Color = _Color.SetAlpha(value);
+                OnColorChanged();
+            }
+        }
+
         public CircleView[] PointViews = [];
         public LabelView[] LabelViews = [];
         private double _PointRadius = 1.0;
@@ -101,12 +148,15 @@ namespace VikingXNAGraphics
 
         public PointSetView(Color defaultColor, double defaultRadius = 1.0)
         {
-            base.Color = defaultColor;
+            Color = defaultColor;
             _PointRadius = defaultRadius;
         }
 
-        /// <summary>Recolours the existing point circles; rebuilds only when they no longer match the points.</summary>
-        protected override void OnColorChanged()
+        /// <summary>
+        /// <see cref="Color"/> or <see cref="Alpha"/> changed. Recolours the existing point circles and rebuilds only when
+        /// they no longer match the points: an animated alpha (the segmentation prompt pulse) sets it every frame.
+        /// </summary>
+        private void OnColorChanged()
         {
             if (Points is null || PointViews is null || PointViews.Length == 0 || PointViews.Length != Points.Count)
             {
@@ -118,7 +168,9 @@ namespace VikingXNAGraphics
                 view.Color = Color;
         }
 
-        public override void UpdateViews()
+        private void OnCollectionChanged(object sender, NotifyCollectionChangedEventArgs e) => UpdateViews();
+
+        public void UpdateViews()
         {
             if (Points is null)
             {
@@ -199,9 +251,9 @@ namespace VikingXNAGraphics
             }
         }
 
-        public override void DrawBatch(GraphicsDevice device, IScene scene, OverlayStyle Overlay, IRenderable[] items) => throw new NotImplementedException();
+        public void DrawBatch(GraphicsDevice device, IScene scene, OverlayStyle Overlay, IRenderable[] items) => throw new NotImplementedException();
 
-        public override void Draw(GraphicsDevice device, IScene scene, OverlayStyle overlayStyle)
+        public void Draw(GraphicsDevice device, IScene scene, OverlayStyle overlayStyle)
         {
             if (PointViews != null)
             {
