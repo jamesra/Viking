@@ -6,23 +6,13 @@ using System.IO.Compression;
 
 namespace Viking.Common
 {
-    /// <summary>Rows of an image in 32-bit BGRA (the byte order of <c>Format32bppArgb</c>); row 0 is the top.</summary>
-    public interface IImageRowSource
-    {
-        int Width { get; }
-        int Height { get; }
-
-        /// <summary>Copies <paramref name="count"/> pixels of row <paramref name="y"/>, from column <paramref name="x"/>, to <paramref name="bgra"/> at <paramref name="offset"/>.</summary>
-        void ReadRow(int y, int x, int count, byte[] bgra, int offset);
-    }
-
     /// <summary>
     /// The rendered tiles of a capture that is saved as one image, kept as raw BGRA files in a temporary folder beside the
     /// image until <see cref="TiledTiffWriter"/> or <see cref="StreamingPngWriter"/> has written it. Only a few rows are in
     /// memory at a time, so a capture of any size fits; the folder needs the image's uncompressed size (4 bytes a pixel) on
     /// disk while the capture runs. Dispose deletes the folder.
     /// </summary>
-    public sealed class CaptureTileSpool : IImageRowSource, IDisposable
+    public sealed class CaptureTileSpool : IDisposable
     {
         private readonly FrameExportPlan plan;
         private readonly string folder;
@@ -37,7 +27,9 @@ namespace Viking.Common
             Directory.CreateDirectory(folder);
         }
 
+        /// <summary>Width of the whole image in pixels.</summary>
         public int Width => plan.FinalImageWidth;
+        /// <summary>Height of the whole image in pixels.</summary>
         public int Height => plan.FinalImageHeight;
 
         private int TileBytes => plan.CapturedTileSizeX * plan.CapturedTileSizeY * 4;
@@ -60,6 +52,10 @@ namespace Viking.Common
             WriteTile(col, row, change(File.ReadAllBytes(path)));
         }
 
+        /// <summary>
+        /// Copies <paramref name="count"/> pixels of image row <paramref name="y"/> (row 0 is the top), from column <paramref name="x"/>,
+        /// to <paramref name="bgra"/> at <paramref name="offset"/>, in 32-bit BGRA (the byte order of <c>Format32bppArgb</c>).
+        /// </summary>
         public void ReadRow(int y, int x, int count, byte[] bgra, int offset)
         {
             int tileW = plan.CapturedTileSizeX;
@@ -185,7 +181,7 @@ namespace Viking.Common
         public const long ClassicTiffMaxBytes = 3_500_000_000;
 
         /// <param name="forceBigTiff">Writes BigTIFF whatever the size (tests).</param>
-        public static void Write(string path, IImageRowSource source, double? pixelsPerMetre, bool forceBigTiff = false)
+        public static void Write(string path, CaptureTileSpool source, double? pixelsPerMetre, bool forceBigTiff = false)
         {
             bool bigTiff = forceBigTiff || (long)source.Width * source.Height * 3 > ClassicTiffMaxBytes;
             using Tiff tiff = Tiff.Open(path, bigTiff ? "w8" : "w") ?? throw new IOException("Could not create " + path);
@@ -245,7 +241,7 @@ namespace Viking.Common
     {
         private static readonly byte[] Signature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
-        public static void Write(string path, IImageRowSource source, double? pixelsPerMetre)
+        public static void Write(string path, CaptureTileSpool source, double? pixelsPerMetre)
         {
             using FileStream file = new(path, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16);
             file.Write(Signature, 0, Signature.Length);
