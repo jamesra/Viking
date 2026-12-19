@@ -41,7 +41,7 @@ namespace WebAnnotationModel
     /// <summary>
     /// This base class implements the basic functionality to talk to a WCF Service
     /// </summary>
-    public abstract class StoreBaseWithKey<PROXY, INTERFACE, KEY, OBJECT, WCFOBJECT> : StoreBase<PROXY, INTERFACE, OBJECT, WCFOBJECT>, ISectionQuery<KEY, OBJECT>, IReadOnlyDictionary<KEY, OBJECT>
+    public abstract class StoreBaseWithKey<PROXY, INTERFACE, KEY, OBJECT, WCFOBJECT> : StoreBase<PROXY, INTERFACE, OBJECT, WCFOBJECT>, IReadOnlyDictionary<KEY, OBJECT>
         where INTERFACE : class
         where KEY : struct, IEquatable<KEY>
         where PROXY : System.ServiceModel.ClientBase<INTERFACE>
