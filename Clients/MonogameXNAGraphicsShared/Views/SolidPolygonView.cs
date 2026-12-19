@@ -14,7 +14,7 @@ using Vector3 = Microsoft.Xna.Framework.Vector3;
 
 namespace VikingXNAGraphics
 {
-    public class SolidPolygonView : IColorView, IRenderable, IScale
+    public class SolidPolygonView : IColorView, IRenderable
     {
         PositionColorMeshModel _meshModel = null;
         Task<PositionColorMeshModel> _modelTask = null;
