@@ -10,13 +10,6 @@ namespace Viking.Common
 
     public delegate void RefreshDelegate();
 
-    /// <summary>
-    /// Fires when a command completes an action
-    /// </summary>
-    public class CommandCompletedEventArgs(bool Refresh) : System.EventArgs
-    {
-        public bool Refresh = Refresh;
-    }
     public delegate void CommandCompleteEventHandler(object sender, System.EventArgs e);
 
     public class TransformChangedEventArgs(string newSectionTransform, string oldSectionTransform) : System.EventArgs
