@@ -64,5 +64,59 @@ namespace VikingCoreTests
 
         [TestMethod]
         public void GetScaleFromXML_InvariantCulture_ParsesNumber() => AssertParsesUnderCulture("en-US");
+
+        /// <summary>
+        /// The About.xml fallback is fetched when the volume XML has no Scale. A 404 (null document) or an HTML error
+        /// body must leave the scale exactly as it was instead of throwing out of extension start.
+        /// </summary>
+        [TestMethod]
+        public void AboutXMLFallback_MissingOrNotXml_LeavesScaleUnchanged()
+        {
+            double savedScale = Global._UnitsPerPixel;
+            SILengthUnits savedUnit = Global._UnitOfMeasure;
+            bool savedKnown = Global._ScaleKnown;
+            try
+            {
+                Global._UnitsPerPixel = 1;
+                Global._ScaleKnown = false;
+
+                Assert.IsNull(Global.ParseXMLOrNull("<html><body>404 Not Found"));
+                Assert.IsFalse(Global.GetScaleFromAboutXML(Global.ParseXMLOrNull("<html><body>404 Not Found")));
+                Assert.IsFalse(Global.GetScaleFromAboutXML(null));
+                Assert.AreEqual(1, Global._UnitsPerPixel, 0);
+                Assert.IsFalse(Global.ScaleKnown, "no fallback document: scale stays unknown, measurements stay in pixels");
+            }
+            finally
+            {
+                Global._UnitsPerPixel = savedScale;
+                Global._UnitOfMeasure = savedUnit;
+                Global._ScaleKnown = savedKnown;
+            }
+        }
+
+        /// <summary>A readable About.xml still sets the scale exactly as before.</summary>
+        [TestMethod]
+        public void AboutXMLFallback_WithScale_SetsScale()
+        {
+            double savedScale = Global._UnitsPerPixel;
+            SILengthUnits savedUnit = Global._UnitOfMeasure;
+            bool savedKnown = Global._ScaleKnown;
+            try
+            {
+                Global._ScaleKnown = false;
+                XDocument? about = Global.ParseXMLOrNull("<Volume><Scale UnitsPerPixel=\"2.18\" UnitsOfMeasure=\"nm\" /></Volume>");
+
+                Assert.IsTrue(Global.GetScaleFromAboutXML(about));
+                Assert.AreEqual(2.18, Global._UnitsPerPixel, 0);
+                Assert.AreEqual(SILengthUnits.nm, Global._UnitOfMeasure);
+                Assert.IsTrue(Global.ScaleKnown);
+            }
+            finally
+            {
+                Global._UnitsPerPixel = savedScale;
+                Global._UnitOfMeasure = savedUnit;
+                Global._ScaleKnown = savedKnown;
+            }
+        }
     }
 }

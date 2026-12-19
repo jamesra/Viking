@@ -60,7 +60,7 @@ namespace MeasurementExtension
             var xmlMapping = Task.Run(async () => await GetXMLFromUriAsync(MappingURI).ConfigureAwait(false)).GetAwaiter().GetResult();
 
             //See if we can locate a scale tag
-            GetScaleFromXML(Viking.VolumeModel.Volume.GetVolumeElement(xmlMapping));
+            GetScaleFromAboutXML(xmlMapping);
 
             //Even if we couldn't load the default values, the user can set them.  Go ahead and load up.
             //If this module could not function we should return false which would tell Viking to unload it
@@ -77,13 +77,43 @@ namespace MeasurementExtension
                 response.EnsureSuccessStatusCode();
 
                 var content = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-                return XDocument.Parse(content);
+                return ParseXMLOrNull(content);
             }
             catch (HttpRequestException)
             {
                 Trace.WriteLine("Could not locate WebAnnotationMapping.XML, disabling WebAnnotations.", "Measurement");
                 return null;
             }
+        }
+
+        /// <summary>
+        /// Parses a fetched About.xml body. A server can answer with a body that is not XML (an HTML error page),
+        /// so this returns null rather than throwing.
+        /// </summary>
+        internal static XDocument? ParseXMLOrNull(string content)
+        {
+            try
+            {
+                return XDocument.Parse(content);
+            }
+            catch (System.Xml.XmlException e)
+            {
+                Trace.WriteLine($"About.xml is not XML: {e.Message}", "Measurement");
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Reads the scale from the legacy About.xml fallback. A missing or unreadable document leaves the scale as it
+        /// was (unknown until the user sets one), so measurements stay in pixels instead of aborting extension start.
+        /// </summary>
+        /// <returns>True when the document's Volume element held a usable Scale.</returns>
+        internal static bool GetScaleFromAboutXML(XDocument? aboutXml)
+        {
+            if (aboutXml is null)
+                return false;
+
+            return GetScaleFromXML(Viking.VolumeModel.Volume.GetVolumeElement(aboutXml));
         }
 
         /// <summary>
