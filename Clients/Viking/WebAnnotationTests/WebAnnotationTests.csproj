@@ -105,6 +105,7 @@
         <Compile Include="StructureLocationsODataQueryTests.cs" />
         <Compile Include="StructureListODataQueryTests.cs" />
         <Compile Include="LabelRotationTests.cs" />
+        <Compile Include="PointSetViewTests.cs" />
         <Compile Include="LocationLinkBorderTests.cs" />
         <Compile Include="LocationLinkVisibilityTests.cs" />
         <Compile Include="LocationLinkPolygonEndTests.cs" />
