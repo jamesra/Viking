@@ -9,7 +9,7 @@ using System.Runtime.CompilerServices;
 
 namespace VikingXNA
 {
-    public class Camera3D : INotifyPropertyChanged, ICamera
+    public class Camera3D : INotifyPropertyChanged
     {
         public event PropertyChangedEventHandler PropertyChanged;
 

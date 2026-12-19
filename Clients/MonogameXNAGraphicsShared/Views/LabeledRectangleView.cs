@@ -15,7 +15,7 @@ namespace VikingXNAGraphics
     /// <summary>
     /// Text in a box!
     /// </summary>
-    public class LabeledRectangleView : IRenderable, IDualColorView, IViewPosition2D, IHitTesting, IText
+    public class LabeledRectangleView : IRenderable, IViewPosition2D, IHitTesting, IText
     {
         readonly VikingXNAGraphics.RectangleView BackgroundBox = null;
         readonly VikingXNAGraphics.LabelView Label = null;
