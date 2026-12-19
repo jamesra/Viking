@@ -521,14 +521,6 @@ namespace VikingXNAGraphics
             return c;
         }
 
-        public static Microsoft.Xna.Framework.Color Random()
-        {
-            Color c = new((float)rgen.NextDouble(),
-                                (float)rgen.NextDouble(),
-                                (float)rgen.NextDouble());
-            return c;
-        }
-
         public static float[] ToArray(this Microsoft.Xna.Framework.Color c) => [(float)c.R / 255f, (float)c.G / 255f, (float)c.B / 255f, (float)c.A / 255f];
 
         /// <summary>

@@ -199,15 +199,6 @@ namespace VikingXNAGraphics
                 }
             }
         }
-        /*
-        public void Draw(IRenderInfo window, IScene scene, OverlayStyle overlayStyle)
-        {   
-            if (PointViews != null)
-                CircleView.Draw(window.device, scene, overlayStyle, PointViews);
-
-            if (LabelViews != null)
-                LabelView.Draw(window.spriteBatch, window.font, scene, LabelViews);
-        }*/
 
         public override void DrawBatch(GraphicsDevice device, IScene scene, OverlayStyle Overlay, IRenderable[] items) => throw new NotImplementedException();
 
