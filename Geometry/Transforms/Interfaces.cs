@@ -90,15 +90,6 @@ namespace Geometry
         string GetITKTransform();
     }
 
-    public interface IJSonSerialization
-    {
-        /// <summary>
-        /// Return the transform in ITK format
-        /// </summary>
-        /// <returns></returns>
-        string GetJson();
-    }
-
     public interface IMemoryMinimization
     {
         void MinimizeMemory();
