@@ -71,7 +71,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
             double sampleWorld = scale * ds;
             int width = segment.LogitsSize.Width;
             int height = segment.LogitsSize.Height;
-            float[] logits = Decode(segment.Logits, width * height);
+            float[] logits = SegmentationLogitField.DecodeHalf(segment.Logits, width * height);
 
             // The footprint in mosaic world units: origin is the top-left grid pixel, and grid pixel (x, y) covers
             // [x, x + 1) x [y, y + 1) times the downsample.
@@ -151,16 +151,6 @@ namespace WebAnnotation.UI.Commands.Segmentation
             double upper = (logits[(y0 * width) + x0] * (1 - fx)) + (logits[(y0 * width) + x1] * fx);
             double lower = (logits[(y1 * width) + x0] * (1 - fx)) + (logits[(y1 * width) + x1] * fx);
             return (float)((upper * (1 - fy)) + (lower * fy));
-        }
-
-        private static float[] Decode(ByteString bytes, int count)
-        {
-            byte[] half = bytes.ToByteArray();
-            float[] logits = new float[count];
-            for (int i = 0; i < count; i++)
-                logits[i] = SegmentationLogitField.HalfToSingle((ushort)(half[2 * i] | (half[(2 * i) + 1] << 8)));
-
-            return logits;
         }
 
         private static byte[] Encode(float[] logits)

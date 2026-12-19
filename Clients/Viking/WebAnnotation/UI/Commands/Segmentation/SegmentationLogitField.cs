@@ -1,3 +1,4 @@
+using Google.Protobuf;
 using System;
 using SegmentationServiceTypes = Viking.gRPC.SegmentationServiceTypes.V1;
 
@@ -144,10 +145,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
 
             int width = segment.LogitsSize.Width;
             int height = segment.LogitsSize.Height;
-            byte[] half = segment.Logits.ToByteArray();
-            float[] logits = new float[width * height];
-            for (int i = 0; i < logits.Length; i++)
-                logits[i] = HalfToSingle((ushort)(half[2 * i] | (half[(2 * i) + 1] << 8)));
+            float[] logits = DecodeHalf(segment.Logits, width * height);
 
             byte[] server = new byte[logits.Length];
             for (int i = 0; i < server.Length; i++)
@@ -175,10 +173,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
 
             int width = segment.LogitsSize.Width;
             int height = segment.LogitsSize.Height;
-            byte[] half = segment.Logits.ToByteArray();
-            float[] logits = new float[width * height];
-            for (int i = 0; i < logits.Length; i++)
-                logits[i] = HalfToSingle((ushort)(half[2 * i] | (half[(2 * i) + 1] << 8)));
+            float[] logits = DecodeHalf(segment.Logits, width * height);
 
             return new SegmentLogits(logits, width, height, PixelScale(segment), segment.LogitsOrigin.X, segment.LogitsOrigin.Y);
         }
@@ -298,6 +293,20 @@ namespace WebAnnotation.UI.Commands.Segmentation
                 scale[exponent] = (float)Math.Pow(2, exponent - 15);
 
             return scale;
+        }
+
+        /// <summary>
+        /// The first <paramref name="count"/> little-endian half-precision values of <paramref name="bytes"/> as floats;
+        /// the bytes must hold at least 2 x <paramref name="count"/> (<see cref="HasLogits"/> checks it for a segment).
+        /// </summary>
+        internal static float[] DecodeHalf(ByteString bytes, int count)
+        {
+            byte[] half = bytes.ToByteArray();
+            float[] logits = new float[count];
+            for (int i = 0; i < count; i++)
+                logits[i] = HalfToSingle((ushort)(half[2 * i] | (half[(2 * i) + 1] << 8)));
+
+            return logits;
         }
 
         /// <summary>

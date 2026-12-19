@@ -34,6 +34,65 @@ namespace WebAnnotationTests.Commands
         }
 
         [TestMethod]
+        public void DecodeHalfReadsLittleEndianPairsBitForBitForEveryHalfPattern()
+        {
+            // Every binary16 pattern, little-endian, as the server sends logits.
+            byte[] bytes = new byte[2 * 65536];
+            for (int bits = 0; bits < 65536; bits++)
+            {
+                bytes[2 * bits] = (byte)(bits & 0xFF);
+                bytes[(2 * bits) + 1] = (byte)(bits >> 8);
+            }
+
+            float[] decoded = SegmentationLogitField.DecodeHalf(ByteString.CopyFrom(bytes), 65536);
+
+            Assert.AreEqual(65536, decoded.Length);
+            for (int bits = 0; bits < 65536; bits++)
+            {
+                Assert.AreEqual(
+                    Bits(SegmentationLogitField.HalfToSingle((ushort)bits)),
+                    Bits(decoded[bits]),
+                    $"pattern 0x{bits:X4}");
+            }
+
+            // Byte order pinned by known values: low byte first.
+            Assert.AreEqual(1f, decoded[0x3C00]);
+            Assert.AreEqual(65504f, decoded[0x7BFF], "max finite");
+            Assert.AreEqual(5.9604645e-8f, decoded[0x0001], 1e-12f, "smallest subnormal");
+            Assert.IsTrue(float.IsPositiveInfinity(decoded[0x7C00]));
+            Assert.IsTrue(float.IsNegativeInfinity(decoded[0xFC00]));
+            Assert.IsTrue(float.IsNaN(decoded[0x7E00]));
+            Assert.AreEqual(Bits(-0f), Bits(decoded[0x8000]), "negative zero keeps its sign");
+
+            // The segment path decodes the same bits.
+            SegmentationServiceTypes.SegmentResult segment = new()
+            {
+                Logits = ByteString.CopyFrom(bytes),
+                LogitsSize = new IntSize { Width = 256, Height = 256 },
+                LogitsScale = 1,
+                LogitsOrigin = new IntPoint { X = 0, Y = 0 }
+            };
+            float[] viaSegment = SegmentationLogitField.DecodeLogits(segment)!.Values;
+            CollectionAssert.AreEqual(decoded.Select(Bits).ToArray(), viaSegment.Select(Bits).ToArray());
+        }
+
+        [TestMethod]
+        public void DecodeHalfReadsOnlyTheRequestedCount()
+        {
+            Assert.AreEqual(0, SegmentationLogitField.DecodeHalf(ByteString.Empty, 0).Length);
+
+            // Five bytes, two values: the odd trailing byte is not read.
+            float[] two = SegmentationLogitField.DecodeHalf(ByteString.CopyFrom(0x00, 0x3C, 0x00, 0xC0, 0x7C), 2);
+            CollectionAssert.AreEqual(new[] { 1f, -2f }, two);
+
+            // Six bytes, one value: the array is as long as the count, not the bytes.
+            float[] one = SegmentationLogitField.DecodeHalf(ByteString.CopyFrom(0x00, 0x3C, 0x00, 0xC0, 0x00, 0x7C), 1);
+            CollectionAssert.AreEqual(new[] { 1f }, one);
+        }
+
+        private static int Bits(float value) => BitConverter.ToInt32(BitConverter.GetBytes(value), 0);
+
+        [TestMethod]
         public void SoftBytesPutTheIsoLevelAtTheBoundaryAndSaturateFarFromIt()
         {
             const double iso = 1.0;
