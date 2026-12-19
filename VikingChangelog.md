@@ -59,7 +59,7 @@ Documentation/source/Client/versionhistory.rst.
 
 ## 1.2.171 — 2026-12-18 (Viking Test, unsigned)
 
-* **Volumes may load faster on slow connections.** Viking now accepts a compressed volume description from the server; this helps once the server compresses it. <!-- ca28fc68e: AutomaticDecompression on the VikingXML download; storage2 nginx gzip is Viking-Server's change, pending James. 7e23602d5 (auto-polygonize diagnostics log lines) has no user-visible change. -->
+* Viking now accepts a compressed volume description from the server. <!-- ca28fc68e: AutomaticDecompression on the VikingXML download. 7e23602d5 (auto-polygonize diagnostics log lines) has no user-visible change. -->
 * **Fix: dragging an outline or hole point to where the shape would cross itself no longer shows an error report.** Viking says the move isn't possible and the annotation keeps its shape; drag the point to a spot where the lines don't cross. <!-- Becca 2026-12-18, RC1 cell 8891 z 207: AdjustPolygonVertexCommand.OnMouseUp let Polygon.SetVertex's ArgumentException escape. The drag now tracks the cursor in DraggedPosition and refuses with ShowRefusedEdit. -->
 
 ## 1.2.170 — 2026-12-17 (Viking Test, unsigned)
