@@ -17,6 +17,13 @@ namespace VikingArchitectureTests
         /// <summary>The viewer application; nothing but tests may build on it.</summary>
         private const string VikingExe = "Clients/Viking/Viking/Viking.csproj";
 
+        /// <summary>The two viewer extensions: only Viking.exe (and tests) reference them, and neither uses the other.</summary>
+        private static readonly string[] Extensions =
+        {
+            "Clients/Viking/WebAnnotation/WebAnnotation.csproj",
+            "Clients/Viking/MeasurementExtension/Measurement.csproj",
+        };
+
         /// <summary>The bottom layers: geometry, transforms and the volume model.</summary>
         private static readonly string[] CoreLibraries =
         {
@@ -59,6 +66,25 @@ namespace VikingArchitectureTests
                 .ToList();
 
             Assert.AreEqual(0, violations.Count, "Projects referencing Viking.exe:\n" + string.Join("\n", violations));
+        }
+
+        /// <summary>
+        /// Reason: WebAnnotation and Measurement are plug-ins that Viking.exe loads; a library that needs one belongs
+        /// in it or below an interface, and the two extensions must stay independent of each other.
+        /// </summary>
+        [TestMethod]
+        public void Only_Viking_exe_and_tests_reference_the_extensions_and_they_do_not_reference_each_other()
+        {
+            ProjectNode[] extensions = Extensions.Select(Graph.Get).ToArray();
+            List<string> violations = new List<string>();
+            foreach (ProjectNode n in Graph.Nodes.Values.Where(n => !n.IsTest && n.Path != Graph.Get(VikingExe).Path))
+                violations.AddRange(extensions.Where(e => n.References.Contains(e.Path, StringComparer.OrdinalIgnoreCase))
+                    .Select(e => Graph.Relative(n) + " -> " + Graph.Relative(e)));
+            foreach (ProjectNode e in extensions)
+                violations.AddRange(Graph.ReachableFrom(e).Where(r => extensions.Contains(r))
+                    .Select(r => Graph.Relative(e) + " reaches " + Graph.Relative(r)));
+
+            Assert.AreEqual(0, violations.Count, string.Join("\n", violations.OrderBy(s => s, StringComparer.Ordinal)));
         }
 
         /// <summary>Reason: shipped code must not carry test code or test framework assemblies.</summary>

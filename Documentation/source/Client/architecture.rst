@@ -45,6 +45,8 @@ A rule never has a silent exemption: a violation is fixed, or decided in a decis
   MonoGame, test, application or Viking viewer project through their references.
 * ``Core_library_types_use_no_UI_MonoGame_or_Viking_viewer_namespace``: the same rule on the types of those three
   assemblies, so a direct assembly reference or a stray ``using`` is also caught.
+* ``Only_Viking_exe_and_tests_reference_the_extensions_and_they_do_not_reference_each_other``: the WebAnnotation and
+  Measurement extensions are referenced only by Viking.exe and test projects, and neither reaches the other.
 
 Run them with ``dotnet test Clients/VikingArchitectureTests``.
 
