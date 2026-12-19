@@ -10,10 +10,9 @@ namespace WebAnnotationModel
     /// <summary>
     /// This base class implements the basic functionality to talk to a WCF Service
     /// </summary>
-    public abstract class StoreBaseWithIndexKey<PROXY, INTERFACE, KEY, KEYGEN, OBJECT, WCFOBJECT> : StoreBaseWithKey<PROXY, INTERFACE, KEY, OBJECT, WCFOBJECT>
+    public abstract class StoreBaseWithIndexKey<PROXY, INTERFACE, KEY, OBJECT, WCFOBJECT> : StoreBaseWithKey<PROXY, INTERFACE, KEY, OBJECT, WCFOBJECT>
         where INTERFACE : class
         where KEY : struct, IEquatable<KEY>
-        where KEYGEN : IKeyGenerator<KEY>, new()
         where PROXY : System.ServiceModel.ClientBase<INTERFACE>
         where WCFOBJECT : AnnotationService.Types.DataObjectWithKeyOfLong, new()
         where OBJECT : WCFObjBaseWithKey<KEY, WCFOBJECT>, new()
@@ -22,8 +21,7 @@ namespace WebAnnotationModel
         /// When we create an object we don't know the ID the database will give it.  We use this value on the local machine until the DB
         /// tells us the new ID on insert
         /// </summary>
-        static readonly KEYGEN keyGenerator = new();
-        public KEY GetTempKey() => keyGenerator.NextKey();
+        public long GetTempKey() => LongIndexGenerator.NextKey();
 
         /// <summary>
         /// Save all changes to locations, returns true if the method completed without errors, otherwise false

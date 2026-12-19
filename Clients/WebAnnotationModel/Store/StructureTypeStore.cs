@@ -9,7 +9,6 @@ namespace WebAnnotationModel
     public class StructureTypeStore : StoreBaseWithIndexKeyAndParent<AnnotateStructureTypesClient,
                                         IAnnotateStructureTypes,
                                         long,
-                                        LongIndexGenerator,
                                         StructureTypeObj,
                                         StructureType>
     {

@@ -1,15 +1,12 @@
 namespace WebAnnotationModel
 {
     /// <summary>
-    /// Generates a key for classes using a long as a key
+    /// The one counter for temporary IDs, shared by every store so no two pending objects get the same negative ID
     /// </summary>
-    public class LongIndexGenerator : IKeyGenerator<long>
+    internal static class LongIndexGenerator
     {
         static long nextID = -1;
 
-        public LongIndexGenerator()
-        { }
-
-        long IKeyGenerator<long>.NextKey() => nextID--;
+        internal static long NextKey() => nextID--;
     }
 }

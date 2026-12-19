@@ -66,7 +66,7 @@ namespace WebAnnotationModel
         }
     }
 
-    public class LocationStore : StoreBaseWithIndexKey<AnnotateLocationsClient, IAnnotateLocations, long, LongIndexGenerator, LocationObj, Location>, IRegionQuery<long, LocationObj>
+    public class LocationStore : StoreBaseWithIndexKey<AnnotateLocationsClient, IAnnotateLocations, long, LocationObj, Location>, IRegionQuery<long, LocationObj>
     {
         /// <summary>
         /// Maps sections to a sorted list of locations on that section.

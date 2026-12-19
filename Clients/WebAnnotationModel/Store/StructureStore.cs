@@ -24,7 +24,7 @@ namespace WebAnnotationModel
         }
     }
 
-    public class StructureStore : StoreBaseWithIndexKeyAndParent<AnnotateStructuresClient, IAnnotateStructures, long, LongIndexGenerator, StructureObj, Structure>, IRegionQuery<long, StructureObj>
+    public class StructureStore : StoreBaseWithIndexKeyAndParent<AnnotateStructuresClient, IAnnotateStructures, long, StructureObj, Structure>, IRegionQuery<long, StructureObj>
     {
         protected override string LoadNoun => "structures";
 

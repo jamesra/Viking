@@ -12,11 +12,10 @@ namespace WebAnnotationModel
     /// <summary>
     /// This base class implements the basic functionality to talk to a WCF Service
     /// </summary>
-    public abstract class StoreBaseWithIndexKeyAndParent<PROXY, INTERFACE, KEY, KEYGEN, OBJECT, WCFOBJECT> : StoreBaseWithIndexKey<PROXY, INTERFACE, KEY, KEYGEN, OBJECT, WCFOBJECT>,
+    public abstract class StoreBaseWithIndexKeyAndParent<PROXY, INTERFACE, KEY, OBJECT, WCFOBJECT> : StoreBaseWithIndexKey<PROXY, INTERFACE, KEY, OBJECT, WCFOBJECT>,
         INotifyPropertyChanged
         where INTERFACE : class
         where KEY : struct, IEquatable<KEY>
-        where KEYGEN : IKeyGenerator<KEY>, new()
         where PROXY : System.ServiceModel.ClientBase<INTERFACE>
         where OBJECT : WCFObjBaseWithParent<KEY, WCFOBJECT, OBJECT>, new()
         where WCFOBJECT : AnnotationService.Types.DataObjectWithParentOfLong, new()

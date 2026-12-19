@@ -62,7 +62,7 @@ namespace WebAnnotationTests
         }
 
         /// <summary>A location store with no channel: <see cref="CreateProxy"/> counts the call and fails as a refused login would.</summary>
-        private sealed class FakeLocationStore : StoreBaseWithIndexKey<AnnotateLocationsClient, IAnnotateLocations, long, LongIndexGenerator, LocationObj, Location>
+        private sealed class FakeLocationStore : StoreBaseWithIndexKey<AnnotateLocationsClient, IAnnotateLocations, long, LocationObj, Location>
         {
             public int ServerCalls;
 

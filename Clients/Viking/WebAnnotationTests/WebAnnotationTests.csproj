@@ -30,6 +30,7 @@
         <Compile Include="SmallestRenderedSizeTests.cs" />
         <Compile Include="StructureLinksPageTests.cs" />
         <Compile Include="RecordingWritesTests.cs" />
+        <Compile Include="TempKeyTests.cs" />
         <Compile Include="LastEditedJumpTests.cs" />
         <Compile Include="ObjAttributeUnreadableTagsTests.cs" />
         <Compile Include="ShortcutAnnotationTypeTests.cs" />
