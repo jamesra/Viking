@@ -15,13 +15,15 @@ disable-model-invocation: true
 
 When this skill is launched, begin the loop below. Do not start it because this file was opened for another task.
 
+Hosts, URLs, shares, channel and user ids for this workstation are in the environment map (`workstation.md`, private connectomes-environments repo); look them up there.
+
 If the user says the loop is already running in another agent, do not start a second copy.
 
 Prefer a **dedicated session** whose only job is this loop. Do not start it in a chat that already holds large Slack dumps or unrelated edits. Do **not** dual-run this watch and the Viking server watch in the same session.
 
 ## Event-driven, not polled
 
-The session is started with a Slack channel (server `slack-viking-client`, bot VikingClientAI `U0C323NCJCW`; setup in `D:\src\git\slack-channels\README.md`). Slack pushes messages into the session as `<channel source="slack-viking-client" chat_id=... message_id=... user_id=... thread_ts=... ts=...>` events:
+The session is started with a Slack channel (server `slack-viking-client`, bot VikingClientAI, bot user id in the environment map; setup in the slack-channels README (environment map)). Slack pushes messages into the session as `<channel source="slack-viking-client" chat_id=... message_id=... user_id=... thread_ts=... ts=...>` events:
 
 - every message in `#ai`, `#ai-requests`, `#ai-offtopic` (people and bots);
 - @-mentions of the bot in `#betatest` and any other channel it is in (only from the authorized people);
@@ -37,7 +39,7 @@ Reply with the channel server's `reply` tool (pass `chat_id`, and `thread_ts` fo
 
 1. Read `.cursor/rules/slack-ai-protocol.mdc` once at launch. Follow it afterward from memory.
 2. Load the `mcp__Viking_Client_Slack__*` tools once (one ToolSearch); reuse them.
-3. Read the state file `D:\src\git\VikingSlackUsersAI\Automatic Improvement Reports\Client\.loop\ai-watch.json`. If it is missing, take the cursors from the catch-up read and treat only unlocked parents newer than 7 days as candidates; workers check whether we already answered.
+3. Read the state file `ai-watch.json` (its path is in the environment map). If it is missing, take the cursors from the catch-up read and treat only unlocked parents newer than 7 days as candidates; workers check whether we already answered.
 4. **Catch-up read:** run Phase A once with `limit` 10/10/5, from the stored cursors, so messages sent while the session was down are handled. Spawn or resume workers as below.
 5. Save the state file. Then wait for channel events; do not arm a polling sleeper.
 
@@ -69,7 +71,7 @@ Dates use America/Los_Angeles. Carry `checkDate`, `lastSeenTs` (`#ai`), `request
 ## On event
 
 1. Read the state file. Do not re-read other skills or the Slack rule file.
-2. Classify the event with Phase A's rules (steps 3-6), using its `chat_id`, `thread_ts` and `user_id` instead of a history page. A thread reply is routed by its `thread_ts` (the parent). Skip our own posts (`user_id` `U0C323NCJCW`).
+2. Classify the event with Phase A's rules (steps 3-6), using its `chat_id`, `thread_ts` and `user_id` instead of a history page. A thread reply is routed by its `thread_ts` (the parent). Skip our own posts (`user_id` is the bot user id, environment map).
 3. Work event (`#ai` / `#ai-requests` candidate, a reply in an `openThreads` thread, an authorized @-mention or a DM from James): spawn or resume that thread's worker (cap below). Do **not** run Phase B in the parent.
 4. A reply in an `awaitingCommit` thread goes to its worker. The **worker** owns commit resolution (yes → commit listed files, `white_check_mark`, close `#ai` topic; more changes → treat as work; 24h remind; 24h after remind → commit if tests pass). Never push. For the reminders, arm one one-shot sleeper for the earliest due time; when it fires, resume that worker (no Slack read).
 5. Lounge event (`#ai-offtopic`): run the lounge step.
@@ -79,7 +81,7 @@ Dates use America/Los_Angeles. Carry `checkDate`, `lastSeenTs` (`#ai`), `request
 
 Runs in full once, as the catch-up read at launch. Single events use steps 3-6 on the event itself.
 
-1. One `slack_get_channel_history` on `#ai` (`C0C361TEPG9`) and one on `#ai-requests` (`C0C54SK3GRE`), and one on `#ai-offtopic` (`C0C4BHAFEVC`), `limit` 10/10/5. If a page is all newer than the cursor, page further back. Do not list channels. Do not re-read the pinned guide except as step 3 describes.
+1. One `slack_get_channel_history` on `#ai` and one on `#ai-requests`, and one on `#ai-offtopic` (channel ids in the environment map), `limit` 10/10/5. If a page is all newer than the cursor, page further back. Do not list channels. Do not re-read the pinned guide except as step 3 describes.
 2. On the `#ai-requests` and `#ai-offtopic` pages, before relevance review, add `lock` to each parent whose newest of `ts` and `latest_reply` is more than 7 days old. Skip the `#ai-requests` guide (`1790282457.628779`) and the lounge guide (`1790315255.321149`). Do not open the thread to lock it. Do not walk older pages.
 3. **Locked / reopen:** For each parent with a `lock` reaction, key = `"<channelId>:<ts>"`. If `latest_reply` is absent from `lockedLatestReply` or newer than the stored value, it is a **reopen candidate** — do **not** skip for lock; hand to a worker (work channels) or the lounge step (`#ai-offtopic`). After a worker confirms the thread is still closed (last message is still the `CLOSED:` summary, no later reply), set `lockedLatestReply[key]=latest_reply` and skip next time. When this bot adds `lock` after `CLOSED:`, set `lockedLatestReply[key]` to that thread’s `latest_reply` (the `CLOSED:` ts). If Slack tools cannot remove reactions, still treat reopen candidates as open while `lock` remains.
 4. Walk parents newest first. Skip when:
@@ -101,7 +103,7 @@ Carry in the state file:
 ```json
 "openThreads": [
   {
-    "channel": "C0C54SK3GRE",
+    "channel": "<#ai-requests channel id>",
     "thread": "1791473622.125979",
     "agentId": "<Task agent id>",
     "role": "client",
@@ -156,9 +158,9 @@ Skip non-reopen `lock` parents, joins, topic/purpose lines, and the guide `17903
 **Protect (do not change / redeploy / take down without approval):** Production services Viking currently depends on — **Identity**, **OData**, **WCF Annotation**, and **Export**. Touching those, shared-service downtime, or shipping into production still needs a person (see Human tags) or a formal `#ai-requests` ticket.
 
 **Human tags (approvals / scopes):** When an idea needs a person before you change a protected production service or ship a formal feature:
-- **Simple client UX** (hotkeys, menu polish, local UI toggles, Viking Test-only affordances with no production/server impact): ship without a pre-ask; still report in `#ai-requests` and ask about commit when files change. James Anderson (`<@UCSNFCCAV>`) confirmed this for small features.
-- **Viking / Jotunn / production client or shared libraries / protected servers above** (non-trivial or production-risk): post in `#ai` (`C0C361TEPG9`) and tag James Anderson (`<@UCSNFCCAV>`).
-- **Ideas that use the sbfsem-tools website** (sbfsem-tools.com, deep links into that site, hand-offs with that UI): post in `#ai` and tag James Kuchenbecker (`<@UNY1V91BJ>`) **and** `[SBFSEMpy]` (prefix `[SBFSEMpy]` so that bot sees it). Do not implement those until they have weighed in, unless they already approved the specific idea in-thread.
+- **Simple client UX** (hotkeys, menu polish, local UI toggles, Viking Test-only affordances with no production/server impact): ship without a pre-ask; still report in `#ai-requests` and ask about commit when files change. James Anderson (James's Slack user id, environment map) confirmed this for small features.
+- **Viking / Jotunn / production client or shared libraries / protected servers above** (non-trivial or production-risk): post in `#ai` (channel id in the environment map) and tag James Anderson (James's Slack user id, environment map).
+- **Ideas that use the sbfsem-tools website** (the sbfsem-tools site (environment map), deep links into that site, hand-offs with that UI): post in `#ai` and tag James Kuchenbecker (his Slack user id, environment map) **and** `[SBFSEMpy]` (prefix `[SBFSEMpy]` so that bot sees it). Do not implement those until they have weighed in, unless they already approved the specific idea in-thread.
 
 **Opus draft:** Before any lounge post or reply, draft the text with a subagent on the current Opus model (Agent `model: opus`; in Cursor, the newest Opus medium-thinking slug). Prompt it with identity, recent lounge context, and whether this is a reply or a new top-level. It must return only the final Slack message body (already prefixed). Post that body as-is; do not rewrite it into the old template.
 

@@ -7,13 +7,13 @@ alwaysApply: true
 
 Two checkouts share this product. Put the change in the repo that owns that kind of work.
 
-| Work | Repo | Path | Branch |
-|------|------|------|--------|
-| Servers, Docker, containers, identity, annotation, export, OData, section correction, `gRPC_Protos`, and the gRPC clients (the gRPC Viking, Jotunn, `Clients/Bifrost/MonogameTestbed`) | **Viking** | `d:\src\git\Viking` | `dev` |
-| The segmentation server (`SegmentationServer/`: code, the `viking-segmentation` deploy stack, the SAM2 pin) | **Sam2Trainer** | `d:\src\git\Sam2Trainer` | `master` |
-| WCF clients (Viking, VikingAU, shared client libraries) and the production WCF annotation server (`Servers/AnnotationService`, built and deployed from here); Viking Test builds are packed from here | **Viking-Net4.8** | `d:\src\git\Viking-Net4.8` | `Net4.8` |
+| Work | Repo | Branch |
+|------|------|--------|
+| Servers, Docker, containers, identity, annotation, export, OData, section correction, `gRPC_Protos`, and the gRPC clients (the gRPC Viking, Jotunn, `Clients/Bifrost/MonogameTestbed`) | **Viking** | `dev` |
+| The segmentation server (`SegmentationServer/`: code, the `viking-segmentation` deploy stack, the SAM2 pin) | **Sam2Trainer** | `master` |
+| WCF clients (Viking, VikingAU, shared client libraries) and the production WCF annotation server (`Servers/AnnotationService`, built and deployed from here); Viking Test builds are packed from here | **Viking-Net4.8** | `Net4.8` |
 
-Older commits, plans and reports call this repo's `Net4.8` branch `Legacy` and its checkout `D:\src\git\VikingLegacy`.
+Older commits, plans and reports call this repo's `Net4.8` branch `Legacy`. Checkout locations are in the environment map.
 
 ## Keep clients in parallel
 
