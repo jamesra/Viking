@@ -66,13 +66,6 @@ namespace Viking.Common
 
     /// <summary>
     /// </summary>
-    public interface IToolBarButtons
-    {
-        void AddButtons(System.Windows.Forms.Control ToolBar);
-    }
-
-    /// <summary>
-    /// </summary>
     public interface IProvideContextMenus
     {
         /// <summary>
