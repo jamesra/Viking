@@ -17,7 +17,7 @@ namespace VikingXNAGraphics
     /// vertex or index data (a colour or alpha change, a replaced array of the same length) is uploaded into the one it has.
     /// </summary>
     /// <typeparam name="VERTEXTYPE">Vertex layout; normal and color support are read from its declaration.</typeparam>
-    public class MeshModel<VERTEXTYPE> : IViewPosition3D
+    public class MeshModel<VERTEXTYPE>
         where VERTEXTYPE : struct, IVertexType
     {
         Matrix _modelMatrix = Matrix.Identity;

@@ -19,12 +19,4 @@ namespace VikingXNAGraphics
     {
         Rectangle BoundingRect { get; set; }
     }
-
-    /// <summary>
-    /// Interface for 3D views that can be repositioned
-    /// </summary>
-    public interface IViewPosition3D
-    {
-        Vector3 Position { get; set; }
-    }
 }
