@@ -28,6 +28,7 @@ Files in this skill (each subagent reads only its own; see Each wake):
 - [reports.md](reports.md): report format and learning from reverts.
 - [core/architecture.md](core/architecture.md): the Architecture track (graph, rules, page, candidates A1-A4).
 - [core/decision-records.md](core/decision-records.md): how an answered decision becomes a record in the repo.
+- [core/over-engineering.md](core/over-engineering.md): what over-engineering looks like and how each wake removes it.
 - [core/ledger.py](core/ledger.py) with [ledger_schema.json](ledger_schema.json): the only way to read or edit the ledger (see Ledger).
 
 `core/` holds generated copies of `D:\src\git\agent-config\improve-loop-core`; never edit them. Change the canonical
@@ -59,7 +60,7 @@ Keep the parent transcript thin:
 
 One repo, one branch: `d:\src\git\Viking-Net4.8` on `Net4.8`, edited through the tracks in [scope.md](scope.md). The scout picks the track as well as the category, rotating so no track starves; `STEERING.md` `focus:` wins.
 
-Priority when several tracks have candidates: an answered decision with no record yet (`brief` `answeredWithoutRecord`), then a bug likely in real use, then architecture violations and cycles (A1, A4), then docs and architecture-page mismatches (A2), then the rest, including new docs examples and figures and new architecture rules (A3).
+Priority when several tracks have candidates: an answered decision with no record yet (`brief` `answeredWithoutRecord`), then a bug likely in real use, then over-engineering ([core/over-engineering.md](core/over-engineering.md)), then architecture violations and cycles (A1, A4), then docs and architecture-page mismatches (A2), then the rest, including new docs examples and figures and new architecture rules (A3).
 
 ## Sync from the remote
 
@@ -92,13 +93,13 @@ The main session only launches the subagents, talks to the user when needed, and
 2. Launch the subagents below one after another (Agent tool, `subagent_type: general-purpose`, foreground, `model` per Model routing). Give each the skill folder path, the ledger path, and only the steps it owns; the next subagent starts from the ledger, not from the previous one's transcript.
 
    0. **Sync** (scout, first; see Sync from the remote): write `lastSync` and `syncSkips`.
-   1. **Scout** (reads SKILL.md, scope.md, protected.md, categories.md, `core/ledger.py <ledger> brief`, `STEERING.md`; plus docs.md and core/docs-standard.md on Docs wakes, core/architecture.md and gates.md Architecture on Architecture wakes; reports.md and core/gates-core.md Baselines with gates.md Builds only when a report or baseline is due):
+   1. **Scout** (reads SKILL.md, scope.md, protected.md, categories.md, core/over-engineering.md, `core/ledger.py <ledger> brief`, `STEERING.md`; plus docs.md and core/docs-standard.md on Docs wakes, core/architecture.md and gates.md Architecture on Architecture wakes; reports.md and core/gates-core.md Baselines with gates.md Builds only when a report or baseline is due):
       - reads `STEERING.md` first; on `pause` it ends the wake right after Sync, with no report, hotspot rebuild, baseline, or candidate;
       - reads the ledger; an answered decision listed in `answeredWithoutRecord` is the wake's candidate before any other work;
       - stops on `stop`, the deadline, or `emptyWakes` reaching 3, writing the `final` report;
       - when 24 hours have passed since `lastReportAt` (or `startedAt`), writes the `daily` report, rebuilds `hotspots` and `complexity`, re-runs the baselines, and checks for reworked commits;
       - otherwise picks one candidate and writes it to `candidate`: track, category, files, a one-paragraph plan, and a risk level (`low` or `high`, per Model routing). It edits no production code. A protected or unbenchmarkable candidate becomes a proposal or decision, and the wake ends.
-   2. **Implement** (reads SKILL.md Scope and Time box, scope.md, protected.md, core/gates-core.md, gates.md, core/docs-standard.md, docs.md, the ledger; plus core/architecture.md on Architecture wakes and core/decision-records.md when acting on an answered decision): run the candidate through the gates, tests, mutation check, and benchmark when needed; commit if green; publish if due; clear `candidate`; write the ledger. If the candidate is riskier than scouted, stop without committing and set risk to `high` for the next wake.
+   2. **Implement** (reads SKILL.md Scope and Time box, scope.md, protected.md, core/gates-core.md, gates.md, core/docs-standard.md, docs.md, core/over-engineering.md, the ledger; plus core/architecture.md on Architecture wakes and core/decision-records.md when acting on an answered decision): run the candidate through the gates, tests, mutation check, and benchmark when needed; commit if green; publish if due; clear `candidate`; write the ledger. If the candidate is riskier than scouted, stop without committing and set risk to `high` for the next wake.
    3. **Review (high risk only)** (reads protected.md, core/gates-core.md, gates.md, the commit's diff): a fresh subagent given only the diff, protected.md, and the two gates files (not the author's reasoning) reviews the commit against the gates and reruns the commit's mutation check itself (gates.md Mutation check); an implementer claim the reviewer cannot reproduce counts as a gate violation. On a gate violation or likely defect, fix in a follow-up commit, or revert when a fix is not clear. Record the outcome on the commit's ledger entry.
 
    Together the steps return only this block to the parent:
