@@ -34,6 +34,7 @@ Files in this skill (each subagent reads only its own; see Each wake):
   - [core/docs-standard.md](core/docs-standard.md): Diátaxis reader model, rules for every page, Docs-track candidates.
   - [core/architecture.md](core/architecture.md): the Architecture track, candidates A1-A4.
   - [core/decision-records.md](core/decision-records.md): an answered decision becomes a record in the repo.
+  - [core/over-engineering.md](core/over-engineering.md): finding and removing over-engineering. Server cues: unused options and environment variables, duplicate endpoints, layers with one caller, config in two places, dead branches for old behaviour, features nobody asked for.
   - [core/ledger.py](core/ledger.py): the only way to read or edit the ledger.
 
 ## Arguments
@@ -61,7 +62,7 @@ Keep the parent transcript thin:
 
 One repo, one branch: `d:\src\git\Viking` on `dev`, edited through the tracks in [scope.md](scope.md). Parity reads the WCF client in `d:\src\git\Viking-Net4.8` (`Net4.8`) and never edits it. The scout picks the track as well as the category, rotating so no track starves; `STEERING.md` `focus:` wins.
 
-Priority when several tracks have candidates: an answered decision with no record yet (`brief` `answeredWithoutRecord`), then a bug likely in real use, then a parity gap (`missing` before `partial` before a performance row over the line), then architecture violations and cycles (A1, A4), then deploy, docs and architecture-page mismatches (A2), then the rest, including new docs examples and figures and new architecture rules (A3).
+Priority when several tracks have candidates: an answered decision with no record yet (`brief` `answeredWithoutRecord`), then a bug likely in real use, then over-engineering (core/over-engineering.md), then a parity gap (`missing` before `partial` before a performance row over the line), then architecture violations and cycles (A1, A4), then deploy, docs and architecture-page mismatches (A2), then the rest, including new docs examples and figures and new architecture rules (A3).
 
 ## Sync from the remote
 
@@ -94,14 +95,14 @@ The main session only launches the subagents, talks to the user when needed, and
 2. Launch the subagents below one after another (Agent tool, `subagent_type: general-purpose`, foreground, `model` per Model routing). Give each the skill folder path, the ledger path, and only the steps it owns; the next subagent starts from the ledger, not from the previous one's transcript.
 
    0. **Sync** (scout, first; see Sync from the remote): write `lastSync` and `syncSkips`.
-   1. **Scout** (reads SKILL.md, scope.md, protected.md, categories.md, the ledger, `STEERING.md`; plus parity.md, deploy.md, docs.md with core/docs-standard.md, or core/architecture.md for those tracks; core/decision-records.md when a decision was answered; reports.md and the Baselines sections only when a report or baseline is due):
+   1. **Scout** (reads SKILL.md, scope.md, protected.md, categories.md, core/over-engineering.md, the ledger, `STEERING.md`; plus parity.md, deploy.md, docs.md with core/docs-standard.md, or core/architecture.md for those tracks; core/decision-records.md when a decision was answered; reports.md and the Baselines sections only when a report or baseline is due):
       - runs `core/ledger.py <ledger> brief` first: the wake state and the `STEERING.md` directives. On `pause` it ends the wake right after Sync, with no report, hotspot rebuild, baseline, or candidate;
       - reads the other ledger keys it needs with `get`;
       - an answered decision in `answeredWithoutRecord` becomes the candidate: its decision record plus the work the answer unblocks (core/decision-records.md);
       - stops on `stop`, the deadline, or `emptyWakes` reaching 3, writing the `final` report;
       - when 24 hours have passed since `lastReportAt` (or `startedAt`), writes the `daily` report, rebuilds `hotspots`, `complexity` and the architecture graph, re-runs the baselines, and checks for reworked commits;
       - otherwise picks one candidate and writes it to `candidate`: track, category, files, a one-paragraph plan, and a risk level (`low` or `high`, per Model routing). It edits no production code. A protected or unbenchmarkable candidate becomes a proposal or decision, and the wake ends.
-   2. **Implement** (reads SKILL.md Scope and Time box, scope.md, protected.md, core/gates-core.md then gates.md, core/docs-standard.md then docs.md, the ledger, plus the track's file; core/architecture.md on the Architecture track; core/decision-records.md when acting on an answered decision): run the candidate through the gates, tests, mutation check, and benchmark when needed; commit if green; clear `candidate`; write the ledger. If the candidate is riskier than scouted, stop without committing and set risk to `high` for the next wake.
+   2. **Implement** (reads SKILL.md Scope and Time box, scope.md, protected.md, core/gates-core.md then gates.md, core/docs-standard.md then docs.md, core/over-engineering.md, the ledger, plus the track's file; core/architecture.md on the Architecture track; core/decision-records.md when acting on an answered decision): run the candidate through the gates, tests, mutation check, and benchmark when needed; commit if green; clear `candidate`; write the ledger. If the candidate is riskier than scouted, stop without committing and set risk to `high` for the next wake.
    3. **Review (high risk only)** (reads protected.md, core/gates-core.md, gates.md, the commit's diff): a fresh subagent given only the diff, protected.md, and the two gates files (not the author's reasoning) reviews the commit against the gates and reruns the commit's mutation check itself (gates.md Mutation check); an implementer claim the reviewer cannot reproduce counts as a gate violation. On a gate violation or likely defect, fix in a follow-up commit, or revert when a fix is not clear. Record the outcome on the commit's ledger entry in at most two sentences (verdict, follow-up sha); what James must decide goes to `decisions`, not into the review text, which every later scout reads.
 
    Together the steps return only this block to the parent:
