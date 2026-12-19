@@ -347,7 +347,6 @@ namespace Viking.VolumeModel
                 return VisibleTiles;
 
             //Starting with low-res tiles, add tiles to the list until we reach desired resolution
-            //            List<Tile> TilesToDraw = new List<Tile>(); 
 
             //Find the starting level of our rendering
             int iLevel = AvailableLevels.Length - 1;

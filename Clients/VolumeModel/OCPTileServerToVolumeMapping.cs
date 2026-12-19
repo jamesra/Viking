@@ -58,7 +58,6 @@ namespace Viking.VolumeModel
 
             //OK, transform all points falling inside the section border
             //Starting with low-res tiles, add tiles to the list until we reach desired resolution
-            //List<Tile> TilesToDraw = new List<Tile>();
             TilePyramid TilesToDraw = new(VisibleBounds);
             int roundedDownsample = NearestAvailableLevel(DownSample);
             if (roundedDownsample == int.MaxValue)
