@@ -270,13 +270,13 @@ namespace Viking.Services
         /// Creates a simple modal dialog with a message.
         /// All operations occur on the UI thread.
         /// </summary>
-        private static Form CreateSimpleDialog(string title, string message, int width = 350, int height = 120)
+        private static Form CreateSimpleDialog(string title, string message)
         {
             var form = new Form()
             {
                 Text = title,
-                Width = width,
-                Height = height,
+                Width = 350,
+                Height = 120,
                 FormBorderStyle = FormBorderStyle.FixedDialog,
                 StartPosition = FormStartPosition.CenterScreen,
                 MaximizeBox = false,
