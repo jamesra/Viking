@@ -328,26 +328,6 @@ namespace VikingXNAGraphics
             }
         }
 
-        private static VertexPositionColorTexture[] CircleVerticies(Geometry.Vector2 Pos, float Radius, Microsoft.Xna.Framework.Color color)
-        {
-            VertexPositionColorTexture[] verts = new VertexPositionColorTexture[GlobalPrimitives.SquareVerts.Length];
-            GlobalPrimitives.SquareVerts.CopyTo(verts, 0);
-
-            //Scale and color the verticies
-            for (int i = 0; i < verts.Length; i++)
-            {
-                verts[i].Position.X *= Radius;
-                verts[i].Position.Y *= Radius;
-
-                verts[i].Position.X += (float)Pos.X;
-                verts[i].Position.Y += (float)Pos.Y;
-                verts[i].Color = color;
-            }
-
-            return verts;
-        }
-
-
         public static void DrawCircle(GraphicsDevice graphicsDevice,
                 BasicEffect basicEffect,
                 Geometry.Vector2 Pos,

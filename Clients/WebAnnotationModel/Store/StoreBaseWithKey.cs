@@ -666,10 +666,6 @@ namespace WebAnnotationModel
             return new MixedLocalAndRemoteQueryResults<KEY, OBJECT>(result, knownObjects.Values);
         }
 
-        private RTree.Rectangle BuildRTreeRectangle(long SectionNumber, Geometry.Rectangle bounds) => new RTree.Rectangle(bounds.Left, bounds.Bottom, bounds.Right, bounds.Top, SectionNumber, SectionNumber);
-
-
-
         protected bool IsProxyBroken(IClientChannel proxy)
         {
             return proxy.State == CommunicationState.Closed ||
