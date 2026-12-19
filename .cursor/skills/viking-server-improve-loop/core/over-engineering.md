@@ -2,7 +2,9 @@
 
 # Over-engineering: find it and remove it
 
-Every wake looks for over-engineering and removes one instance. The aim is fewer parts doing the same job.
+Over-engineering is one source of candidates. The loop's Priority order decides when it is taken: a higher-priority
+issue (a bug likely in real use, an answered decision) goes first, and a wake removes at most one instance. The aim is
+fewer parts doing the same job.
 
 ## What to look for
 - Options, flags and settings nobody uses: no user report asks for them, and every caller passes the default.
