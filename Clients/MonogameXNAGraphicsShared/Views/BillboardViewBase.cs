@@ -8,7 +8,7 @@ using Vector3 = Microsoft.Xna.Framework.Vector3;
 
 namespace VikingXNAGraphics
 {
-    public abstract class BillboardViewBase(Color color) : IColorView, IViewPosition2D, IRenderable, IViewBoundingRect
+    public abstract class BillboardViewBase(Color color) : IColorView, IViewPosition2D, IRenderable
     {
         public abstract IShape2D Shape { get; }
 

@@ -11,12 +11,4 @@ namespace VikingXNAGraphics
     {
         Vector2 Position { get; set; }
     }
-
-    /// <summary>
-    /// Interface for 2D views with a bounding box
-    /// </summary>
-    public interface IViewBoundingRect
-    {
-        Rectangle BoundingRect { get; set; }
-    }
 }

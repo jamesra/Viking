@@ -90,13 +90,6 @@ namespace Geometry
         public override string ToString() => $"Level: {this.Level} MinRadius: {this.MinRadius} {this.ScaledCellDimensions}";
     }
 
-    public interface IRegionPyramid<T> where T : class
-    {
-        IRegionPyramidLevel<T> GetLevel(double SinglePixelRadius);
-
-        double LevelToPixelDimension(int Level);
-    }
-
     /// <summary>
     /// Divides a volume up into a grid of evenly sized cells.  Query a region to determine which cells are visible
     /// 
@@ -113,7 +106,7 @@ namespace Geometry
     /// boundaries are not required to be known
     /// 
     /// </summary>
-    public class BoundlessRegionPyramid<T>(GridCellDimensions cellDimensions, double powerScale) : IRegionPyramid<T> where T : class
+    public class BoundlessRegionPyramid<T>(GridCellDimensions cellDimensions, double powerScale) where T : class
     {
         /// <summary>
         /// Width & Height of a grid cell in the RegionPyramid
