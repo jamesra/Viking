@@ -8,15 +8,16 @@ repo, so the reason outlives the run (Nygard, "Documenting Architecture Decision
 
 ## When
 
-- Every decision whose answer has a valid `answerSource` (SKILL.md Decisions) gets a record, written by the wake that
+- Every answered decision gets a record, written by the wake that
   acts on the answer, in the same commit as the work, or in its own commit just before it when the work spans wakes.
 - An answer that rejects every change ("leave it as it is") gets a record too: it stops later wakes from asking again.
 - The ledger decision gets `record: "<repo-relative path>"`. `ledger.py brief` lists answered decisions with no
   record in `answeredWithoutRecord`; the scout clears that list before picking other work.
 - **Decisions from before a loop adopted records.** A decision answered and acted on before the loop's skill adopted
   this procedure gets a record only when the reason is still useful to a reader of the code (it shaped an API, a rule,
-  a format or an exemption); otherwise set `record: "none: predates decision records"`. An old answer with no
-  `answerSource` is not an answer (SKILL.md Decisions) and gets no record until it is confirmed.
+  a format or an exemption); otherwise set `record: "none: predates decision records"`.
+- An answer in the ledger is James's answer, with or without an `answerSource` (James, 2026-12-19: "Answers from
+  the ledger always come from me.").
 
 ## Where and how
 
