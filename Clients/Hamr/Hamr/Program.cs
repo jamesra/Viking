@@ -70,6 +70,9 @@ namespace Hamr
         [STAThread]
         static int Main(string[] args)
         {
+            //Velopack's install/update hooks run here and exit; it must come first.
+            Velopack.VelopackApp.Build().Run();
+
             //A WinExe has no console of its own: write to the terminal that started it, if any.  Output redirected
             //to a file needs neither.
             if (!AttachConsole(AttachParentProcess) && args.Length > 0 && Array.Exists(args, a => a is "-v" or "--verbose"))

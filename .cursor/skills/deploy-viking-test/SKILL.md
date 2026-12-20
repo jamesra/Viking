@@ -153,6 +153,20 @@ One announce per successful deploy. If deploy failed, do not post a release note
 - Prefer reporting product version from the About / window title / assembled version when posting in Slack.
 - Always attempt a git pull/fetch before packing; if upstream is too incompatible, ship the local test build and notify James.
 
+## Hamr Test (same pattern, Viking repo `dev`)
+
+Hamr releases through the same steps, shared in `Clients/VelopackRelease/VelopackRelease.psm1` (signing included,
+for the later signed release). From `Clients/Hamr/Hamr` on `dev`:
+
+```powershell
+.\PublishVelopack.ps1 -TestChannel     # self-contained win-x64, pack id HamrTest, unsigned
+.\DeployVelopack.ps1 -TestChannel -ServerPath "\\OPR-MARC-WEBSV2\Software\HamrTest"
+```
+
+Install link: `https://websvc.codepharm.net/Software/HamrTest/Hamr-win-Setup.exe`. Raise `<Version>` in
+`Hamr.csproj` before each release (deploy does not bump it). The signed release (pack id `Hamr`, feed
+`Software/Hamr`) is the same scripts without `-TestChannel`, and needs James and the YubiKey.
+
 ## Quick checklist
 
 1. In VikingClient (Net4.8): `git fetch` / pull upstream; on hard conflicts, abort merge, keep a buildable local tree, and plan to notify James.

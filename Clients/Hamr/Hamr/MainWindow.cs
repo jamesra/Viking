@@ -67,6 +67,7 @@ namespace Hamr
                 if (options.StructureIDs.Count > 0)
                     StartMesh(options);
             };
+            ContentRendered += async (_, _) => await HamrUpdates.CheckAsync(this);
         }
 
         BajajMultiAssignmentTest CurrentView => _sceneHost.View;
