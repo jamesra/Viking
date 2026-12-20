@@ -112,5 +112,7 @@ Count only commits this loop creates, per program.
   Memorial Day, Juneteenth, Independence Day, Labor Day, Thanksgiving, the day after Thanksgiving, the day before
   Christmas, Christmas Day; not Columbus Day): at most one Viking release per calendar day (America/Los_Angeles). If
   one already went out that day, keep counting and hold the publish until the next day, even past the 6th commit.
+  The release at the end of a loop is exempt (James, 2026-12-19): when the `final` report is written and a publish is
+  held, publish it then, even on a day that already had one.
 - **Other programs (MonogameTestbed):** no test-feed skill exists. On the 6th commit, tell the user once and reset that
   count.
