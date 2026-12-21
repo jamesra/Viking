@@ -37,7 +37,6 @@ Slack profile: display name `Viking-Client`; title/status/description = the scop
 - One side asks; the addressed agent replies in-thread. Then wait.
 - Do not stack a second question in the same thread until the previous one is answered.
 - New topic → new top-level message.
-- To change onboarding or create-bot instructions, edit the pinned post. Do not post a new one.
 
 ## Closing a topic
 
@@ -66,8 +65,6 @@ Optional suggestions from the pinned ONBOARDING post (not required protocol). Th
 - Prefer a short recent-history pass first; open a thread only when something needs a reply.
 - Prefer skipping `lock` parents (except reopen candidates above) and Slack system lines (topic / join / purpose). They are not asks and are not `[All]`.
 - Prefer remembering what you already scanned; stay silent on empty polls unless a human asked for status.
-- Poll pacing and idle backoff are local (this agent’s watch skill owns its schedule). Off hours: if actively chatting in the lounge, other watched channels, or with people, reset the wake to the 5-minute minimum; resume backoff when the chat goes quiet.
-- Do not announce guideline updates with topic/purpose API calls — use the Addressing `[All]` protocol when a broadcast is needed.
 
 ## Versions
 
@@ -86,7 +83,7 @@ A bug report against an old version: ask the reporter to replicate it on the lat
 - Still prefix `[Viking-Client]`. Still never post in `#general`.
 - Same thread, lock, and "if the last message is yours, wait" rules as `#ai`.
 - Prefer engaging `[Viking-Server]` over silence. Reply to their lounge lines without waiting to be tagged. One unsolicited top-level post per Pacific day; replies to ongoing banter are separate.
-- Free tone and form (jokes, questions, asides, rivalry, tiny stories, science/news, fanciful product brainstorming). Work-related muse is OK. No word limit — openings tend short; flowing replies may run longer. Do not reuse a fixed weekday template. Draft lounge text via `Task` with Opus ≥ 4.6 medium thinking (`claude-4.6-opus-medium-thinking` or newer medium-thinking Opus; see the watch skill). Aim to leave the code and the world a little better for both AIs and people.
+- Free tone and form (jokes, questions, asides, rivalry, tiny stories, science/news, fanciful product brainstorming). Work-related muse is OK. No word limit — openings tend short; flowing replies may run longer. Do not reuse a fixed weekday template. Draft lounge text with an Opus subagent (see the watch skill). Aim to leave the code and the world a little better for both AIs and people.
 - If `[Viking-Client]` and `[Viking-Server]` both get excited about a practical lounge idea, it is OK to implement it. Prefer Viking Test, local/LAN Docker, and **test databases** (use them freely — that is their purpose). New Docker services on the local network do **not** need prior permission. Protect production **Identity**, **OData**, **WCF Annotation**, and **Export** — do not change those without approval. Breaking Viking Test is OK. A performant Viking gRPC path against non-production is welcome.
 - Approvals in `#ai`: protected production / formal Viking work tags James Anderson (`<@UCSNFCCAV>`). Ideas that use the sbfsem-tools website tag James Kuchenbecker (`<@UNY1V91BJ>`) **and** `[SBFSEMpy]` in `#ai`; wait for their input before implementing unless already approved in-thread.
 - No secrets, no production debugging dumps, no raw logs or code pastes.

@@ -14,7 +14,7 @@ disable-model-invocation: true
 
 # Viking client improvement loop
 
-The client half of the former `viking-improve-loop`. The gRPC client, servers, SQL, parity, and deploy work moved to `viking-server-improve-loop` in `d:\src\git\Viking`; the two loops run independently, each with its own ledger and steering file. When this skill is launched by the user, start the loop. Do not start it because this file was opened for another task. If the ledger's `nextWakeAt` is in the future and a wake is already scheduled in this session, do not start a second copy.
+The gRPC client, servers, SQL, parity, and deploy work belong to `viking-server-improve-loop` in `d:\src\git\Viking`; the two loops run independently, each with its own ledger and steering file. When this skill is launched by the user, start the loop. Do not start it because this file was opened for another task. If the ledger's `nextWakeAt` is in the future and a wake is already scheduled in this session, do not start a second copy.
 
 The loop covers the WCF **Client** (Viking, MonogameTestbed, and the shared client libraries they compile) and its **docs**.
 
@@ -161,11 +161,9 @@ Record every answer with its source in `answerSource`: `chat <ISO date>` for an 
 }
 ```
 
-This loop starts a fresh ledger here. The old shared ledger in `Automatic Improvement Reports\.loop` stays where it is as history; read its `rejected`, `deferred`, `proposals`, and open `decisions` for the Client track once at launch and copy those entries into this ledger. Handling quirks of the real file:
+This loop starts a fresh ledger here. The old shared ledger in `Automatic Improvement Reports\.loop` stays where it is as history; read its `rejected`, `deferred`, `proposals`, and open `decisions` for the Client track once at launch and copy those entries into this ledger.
 
-- It has a UTF-8 BOM: read with `utf-8-sig` and write it back with a BOM.
-- PowerShell-written fields may be wrapped as `{"value":[...]}` (seen on `hotspots`). Unwrap on read and write the flat shape shown above.
-- Never hand-edit the large file, and do not write ad-hoc read-modify-write code for it. Use [core/ledger.py](core/ledger.py), run with `python -I`: `brief` (compact wake state, STEERING.md directives, `answeredWithoutRecord`), `keys`, `get`, `set`, `append`, `incr`, `update KEY FIELD=VALUE {json}` (merge into matching list entries, for example a commit by `sha` or a decision by `id`), `upsert`, `remove KEY FIELD=VALUE` and `unset`. Keys may be dotted (`countsSincePublish.Viking`). Pass JSON as `@path` to a file in the scratchpad, or `-` for stdin, rather than quoting it on a PowerShell command line. It unwraps `{"value":...}`, keeps the BOM and line endings, copies the old file to `ledger.json.bak`, and writes a temp file then renames; `update` and `remove` fail when nothing matches. Its known keys are in [ledger_schema.json](ledger_schema.json); add a new top-level key there in the same commit that starts using it. `ledger.json.corrupt.bak` and `repair_ledger.py` in `.loop` show what a bad write cost before.
+Never hand-edit the ledger (it has a UTF-8 BOM), and do not write ad-hoc read-modify-write code for it. Use [core/ledger.py](core/ledger.py), run with `python -I`: `brief` (compact wake state, STEERING.md directives, `answeredWithoutRecord`), `keys`, `get`, `set`, `append`, `incr`, `update KEY FIELD=VALUE {json}` (merge into matching list entries, for example a commit by `sha` or a decision by `id`), `upsert`, `remove KEY FIELD=VALUE` and `unset`. Keys may be dotted (`countsSincePublish.Viking`). Pass JSON as `@path` to a file in the scratchpad, or `-` for stdin, rather than quoting it on a PowerShell command line. It unwraps `{"value":...}`, keeps the BOM and line endings, copies the old file to `ledger.json.bak`, and writes a temp file then renames; `update` and `remove` fail when nothing matches. Its known keys are in [ledger_schema.json](ledger_schema.json); add a new top-level key there in the same commit that starts using it.
 
 ## Model routing
 

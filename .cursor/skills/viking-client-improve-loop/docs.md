@@ -22,7 +22,7 @@ Readers are lab members who run Viking to trace cells and their connections, and
 | Decision records | `Documentation/source/decisions/NNNN-short-slug.md` (MyST Markdown), listed by a glob toctree in `Documentation/source/decisions/index.md` ([core/decision-records.md](core/decision-records.md)); the first record's commit adds `myst_parser` to `Documentation/source/conf.py` if it is missing |
 | Architecture component page | `Documentation/source/Client/architecture.rst`; C4 context and container pages are on the umbrella ([core/architecture.md](core/architecture.md)) |
 
-Moving an existing client page to the umbrella: in the same change, remove it from `Documentation/source/`, leave a link to its new place, and update `connectomes-docs/source/reference/what-lives-where.md` (or ask the docs editor session, git-d5). Stage by path in each repo.
+Moving an existing client page to the umbrella: in the same change, remove it from `Documentation/source/`, leave a link to its new place, and update `connectomes-docs/source/reference/what-lives-where.md` (or ask the docs editor session named in the environment map). Stage by path in each repo.
 
 Reference pages for hotkeys and mouse or pen help come from their `KeyBinding` tables and `HelpEntry` lists (the
 `help-entries` rule); generate them rather than copying.

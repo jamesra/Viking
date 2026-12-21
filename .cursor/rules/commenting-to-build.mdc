@@ -1,4 +1,4 @@
 ---
 alwaysApply: true
 ---
-When buildingDo not comment code to get code to compile.
+Do not comment out code to get it to compile.

@@ -34,8 +34,6 @@ $f = [IO.File]::Create("$PSScriptRoot\preview.png"); $enc.Save($f); $f.Close()
 ```
 
 Gotchas:
-- Use `[Type]::new(...)`, not `New-Object T(a, b)`: the parenthesised form passes an array.
-- Do not name script functions with one or two letters (`H`, `R`): they clash with built-in aliases such as `h` (Get-History).
 - A transparent background renders black in some viewers; wrap the control in a `Border` with a `Background` to see it
   as Viking does.
 - A Window cannot be rendered unshown; render its `Content` instead.

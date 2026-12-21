@@ -14,37 +14,3 @@ paths:
 Viking-Net4.8 runs no containers (its one server, the WCF AnnotationService, is an IIS site deployed by Viking's
 `deploy/Deploy-VikingIis.ps1`): the stacks, `deploy/stacks.psd1` and `deploy/examples/` live in Viking
 (`d:\src\git\Viking`, branch `dev`), which keeps the canonical copy of this rule. Make Docker changes there.
-
-Real secrets and filled-in config **must not** be stored in the repo. Every host uses one layout root,
-`NORNIR_DOCKER_USER_ROOT` (`D:\Docker` on Windows, `/srv/docker` on Ubuntu), shared with nornir and
-managed by nornir-docker's `stack.ps1` / `Initialize-DockerHost.ps1`:
-
-| Path | Holds |
-|------|-------|
-| `Run/_host/host.env` | machine settings shared by all stacks (VIKING_DOMAIN, VIKING_HOSTNAME_*, TLS_*) |
-| `Run/<stack>/<stack>.run.env` | the stack's settings, copied from `deploy/examples/example.<stack>.run.env` |
-| `Run/<stack>/secrets/` | secret files (secrets.json, license keys, secrets.env) |
-| `Data/<stack>/` | persistent runtime data (DataProtection keys, models, caches, SQL data) |
-| `Certs/<TLS_CERT_NAME>/` | fullchain.pem, privkey.pem, cert.pfx, written by viking-certs or `stack.ps1 certs manual` |
-| `Logs/<stack>/` | logs |
-
-`<stack>` is the kebab-case key in `deploy/stacks.psd1` (e.g. `viking-identity`); it is also the compose project name.
-
-**Conventions for new or changed containers:**
-
-- Register the stack in `deploy/stacks.psd1` (compose files, Required keys, Example, Secrets, HealthUrl).
-- Commit a template as `deploy/examples/example.<stack>.run.env` with every key marked `# REQUIRED` or `# OPTIONAL`; no real values.
-- Compose files reference host paths only through the exported contract variables
-  (`${STACK_RUN_DIR}`, `${STACK_SECRETS_DIR}`, `${STACK_DATA_DIR}`, `${STACK_LOGS_DIR}`, `${DOCKER_CERTS_DIR}`),
-  never a literal `D:/Docker/...` path, so the same file runs on Windows and Ubuntu.
-- TLS services mount `${DOCKER_CERTS_DIR}:/certs:ro`, read `/certs/${TLS_CERT_NAME}/{fullchain,privkey}.pem`,
-  and carry the label `viking.tls-reload: "true"`. Do not add per-service certbot containers.
-- Put a new container's settings and secrets in `Run/<stack>/`, not in a `D:\Docker\Builds\<Service>` env file or a new
-  `D:\Docker\mounted-configs\<Service>` mount.
-
-## Each host's current layout
-
-Which of these folders a host has, which rebuild scripts are live and what still mounts `mounted-configs` are in that
-host's environment map (connectomes-deploy `docs/environments/<env>.md`).
-
-Docs: `Documentation/source/deployment/` and https://nornir.github.io/deployment/ (host layout, stack.ps1).

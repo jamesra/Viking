@@ -38,7 +38,6 @@ Compile-time switch: MSBuild `/p:VikingTestChannel=true` → `VIKING_TEST_CHANNE
 ## Deep links and SBFSEM tools
 
 - Production registers `viking://`. Test registers `viking-test://` and does not steal the production protocol.
-- Test **listens on the same named pipes** as production (`VikingLegacy.Activation.*`).
 - Workflow for a bug-fix build: user **pre-opens Viking Test** on the volume; SBFSEM `viking://` links still launch the signed handler briefly, which **forwards** into the already-open Test instance.
 - Only one of Test or signed can own a given volume’s pipe at a time. Prefer Test alone when validating fixes.
 
@@ -94,10 +93,6 @@ The production and test client folders share one root (the feed share root, envi
 | Production | production feed share (environment map) | **No** |
 | Test | test feed share (environment map) | Yes, with `-TestChannel` only |
 
-```powershell
-.\DeployVelopack.ps1 -TestChannel -ServerPath "<test feed share (environment map)>"
-```
-
 Check the share is reachable before deploying (a dead UNC path can hang a plain `Get-ChildItem`; wrap it in a job with a timeout). If it is not reachable, ask a human or `[Viking-Server]` rather than guessing another path.
 
 ## Announce in #betatest (required after every successful deploy)
@@ -151,9 +146,7 @@ One announce per successful deploy. If deploy failed, do not post a release note
 - Allowed: unsigned Viking Test packs and deploys to the test feed.
 - Forbidden without the signing owner: production Release signing, YubiKey prompts, deploy to the production feed.
 - Do not change production pack id, `viking://` registration, or production `UpdateUrl`.
-- After a successful test deploy, **always** announce in `#betatest` as above; optional short note in `#ai-requests` if that thread requested the build.
-- Prefer reporting product version from the About / window title / assembled version when posting in Slack.
-- Always attempt a git pull/fetch before packing; if upstream is too incompatible, ship the local test build and notify James.
+- Optional short note in `#ai-requests` if that thread requested the build.
 
 ## Quick checklist
 

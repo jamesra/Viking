@@ -19,5 +19,5 @@ Each wake works one track. The scout rotates tracks as well as categories (see [
 - **Mirroring.** A change to a shared client library that also exists under `d:\src\git\Viking\Clients` gets its commit sha appended to `mirrorPending`; the loop does not mirror it.
 - Stage by path only.
 - **`.proto` files** live only in `gRPC_Protos`. A field number, name, type, or enum value change is a wire-format change: proposal only.
-- **Config and secrets.** Connection strings and credentials come from configuration (`appsettings`, `.env` under `D:\Docker\Builds\`). Never write secrets, filled-in env files, or `secrets.json` into a commit, the ledger, or a report.
-- **No production data.** Tests never write to a real annotation server or database (`OpR-Marc-DB2` or any live volume service).
+- **Config and secrets.** Connection strings and credentials come from configuration. Never write secrets, filled-in env files, or `secrets.json` into a commit, the ledger, or a report.
+- **No production data.** Tests never write to a real annotation server or database (any production database or live volume service).
