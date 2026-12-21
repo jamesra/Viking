@@ -3,25 +3,10 @@
 
 @{
     ViewData["Title"] = Model.Name;
+    var canManage = await AuthorizationService.IsParentOrgUnitAdminAsync(User, Model);
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h2><i class="bi bi-hdd entity-icon-volume"></i> @Model.Name</h2>
-    <div class="btn-group" role="group">
-        @if ((await AuthorizationService.IsParentOrgUnitAdminAsync(User, Model)))
-        {
-            <a asp-controller="GrantedPermissions" asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-primary">
-                <i class="bi bi-shield-check"></i> Permissions
-            </a>
-            <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-primary">
-                <i class="bi bi-pencil"></i> Edit
-            </a>
-        }
-        <a asp-action="Index" class="btn btn-outline-secondary">
-            <i class="bi bi-arrow-left"></i> Back to Annotated Volumes
-        </a>
-    </div>
-</div>
+<partial name="_ObjectHeader" model="Viking.Identity.Server.WebManagement.Models.UserViewModels.ObjectHeaderViewModel.For(Model, canManage, canManage, canManage)" />
 
 <div class="row">
     <div class="col-md-8">
@@ -332,24 +317,6 @@
                 <div class="list-group-item">
                     @await Html.PartialAsync("_VolumeSbfsemToolsLink", Model.Name)
                 </div>
-                @if (Model.Parent != null)
-                {
-                    <a asp-controller="OrganizationalUnits" asp-action="Details" asp-route-id="@Model.Parent.Id" class="list-group-item list-group-item-action">
-                        <i class="bi bi-building text-org"></i> View Organization
-                    </a>
-                }
-                @if ((await AuthorizationService.IsParentOrgUnitAdminAsync(User, Model)))
-                {
-                    <a asp-controller="GrantedPermissions" asp-action="Edit" asp-route-id="@Model.Id" class="list-group-item list-group-item-action">
-                        <i class="bi bi-shield-check"></i> Permissions
-                    </a>
-                    <a asp-action="Edit" asp-route-id="@Model.Id" class="list-group-item list-group-item-action">
-                        <i class="bi bi-pencil"></i> Edit
-                    </a>
-                    <a asp-action="Delete" asp-route-id="@Model.Id" class="list-group-item list-group-item-action text-danger">
-                        <i class="bi bi-trash"></i> Delete
-                    </a>
-                }
             </div>
         </div>
     </div>

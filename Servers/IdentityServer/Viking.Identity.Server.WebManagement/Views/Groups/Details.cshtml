@@ -17,36 +17,17 @@
     // Administrators has no stored members; the controller lists the users in the Administrator role.
     var memberUsers = ViewBag.DerivedMembers as List<Viking.Identity.Models.ApplicationUser> ?? Model.Users.ByName(u => u.UserName).ToList();
     var accessManagers = ViewBag.AccessManagers as List<string> ?? new List<string>();
+    // Same checks as the Delete actions: never site-defined groups, an access manager, and (POST) a site administrator.
+    var canDelete = !isSiteDefined && canEdit && User.IsInRole(Special.Roles.Admin);
+    var header = Viking.Identity.Server.WebManagement.Models.UserViewModels.ObjectHeaderViewModel.For(Model, canEdit, canEdit && !isFixed, canDelete);
+    if (isSiteDefined)
+    {
+        header.Badge = "Site Defined";
+        header.BadgeTitle = "Site-defined group: cannot be renamed or deleted";
+    }
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h2>
-        <i class="bi bi-people-fill entity-icon-group"></i> @Model.Name
-        @if (isSiteDefined)
-        {
-            <span class="badge bg-warning text-dark ms-2" title="Site-defined group: cannot be renamed or deleted">
-                <i class="bi bi-shield-lock"></i> Site Defined
-            </span>
-        }
-    </h2>
-    <div class="btn-group" role="group">
-        @if (canEdit)
-        {
-            <a asp-action="Edit" asp-controller="GrantedPermissions" asp-route-id="@Model.Id" class="btn btn-primary">
-                <i class="bi bi-shield-check"></i> Permissions
-            </a>
-            @if (!isFixed)
-            {
-                <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-primary">
-                    <i class="bi bi-pencil"></i> Edit
-                </a>
-            }
-        }
-        <a asp-action="Index" class="btn btn-outline-secondary">
-            <i class="bi bi-arrow-left"></i> Back to Groups
-        </a>
-    </div>
-</div>
+<partial name="_ObjectHeader" model="header" />
 
 <!-- Tab Navigation -->
 <ul class="nav nav-tabs mb-4" id="groupTabs" role="tablist">
@@ -364,16 +345,6 @@
             </div>
         </div>
 
-        @if (canEdit)
-        {
-            <div class="card card-modern">
-                <div class="card-body">
-                    <a asp-action="Edit" asp-controller="GrantedPermissions" asp-route-id="@Model.Id" class="btn btn-primary">
-                        <i class="bi bi-shield-check"></i> Permissions
-                    </a>
-                </div>
-            </div>
-        }
         @if (isEveryoneGroup)
         {
             <div class="alert alert-warning mt-3">

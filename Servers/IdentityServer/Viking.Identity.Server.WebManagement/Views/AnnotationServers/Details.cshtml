@@ -8,23 +8,7 @@
     var shownBy = (IList<Viking.Identity.Models.AnnotationContext>)ViewBag.ShownBy;
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h2><i class="bi bi-database"></i> @Model.Name</h2>
-    <div class="btn-group" role="group">
-        @if (canManage)
-        {
-            <a asp-controller="GrantedPermissions" asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-primary">
-                <i class="bi bi-shield-check"></i> Permissions
-            </a>
-            <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-primary">
-                <i class="bi bi-pencil"></i> Edit
-            </a>
-        }
-        <a asp-action="Index" class="btn btn-outline-secondary">
-            <i class="bi bi-arrow-left"></i> Back to Annotation Servers
-        </a>
-    </div>
-</div>
+<partial name="_ObjectHeader" model="Viking.Identity.Server.WebManagement.Models.UserViewModels.ObjectHeaderViewModel.For(Model, canManage, canManage, false)" />
 
 <div class="row">
     <div class="col-md-8">
@@ -167,20 +151,11 @@
             <div class="list-group list-group-flush">
                 @if (canManage)
                 {
-                    <a asp-controller="GrantedPermissions" asp-action="Edit" asp-route-id="@Model.Id" class="list-group-item list-group-item-action">
-                        <i class="bi bi-shield-check"></i> Permissions
-                    </a>
                     <form asp-action="Resync" asp-route-id="@Model.Id" method="post" class="list-group-item">
                         <button type="submit" class="btn btn-link p-0 text-decoration-none">
                             <i class="bi bi-arrow-repeat"></i> Re-read VikingXML and check mirrors
                         </button>
                     </form>
-                }
-                @if (Model.Parent != null)
-                {
-                    <a asp-controller="OrganizationalUnits" asp-action="Details" asp-route-id="@Model.Parent.Id" class="list-group-item list-group-item-action">
-                        <i class="bi bi-building text-org"></i> View Organization
-                    </a>
                 }
             </div>
         </div>

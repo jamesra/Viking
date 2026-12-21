@@ -206,7 +206,7 @@ namespace Viking.Identity.Server.WebManagement.Controllers
                     return View(currentUser);
                 }
 
-                return RedirectToAction(nameof(Index));
+                return RedirectToAction(nameof(Details), new { id });
             }
             return View(applicationUser);
         }

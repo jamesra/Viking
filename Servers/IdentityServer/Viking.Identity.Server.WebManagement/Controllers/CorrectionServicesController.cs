@@ -225,7 +225,7 @@ namespace Viking.Identity.Server.WebManagement.Controllers
                         throw;
                     }
                 }
-                return RedirectToAction(nameof(Index));
+                return RedirectToAction(nameof(Details), new { id });
             }
             ViewBag.AvailableParents = OrgUnitSelectListHelper.AvailableParents(_context, correctionService.ParentID);
             ViewBag.AssignedResourceList = await AssignedResourceChecklistAsync(chosen);

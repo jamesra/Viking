@@ -361,7 +361,7 @@ namespace Viking.Identity.Server.WebManagement.Controllers
                     }
                 } 
 
-                return RedirectToAction(nameof(Index));
+                return RedirectToAction(nameof(Details), new { id });
             }
 
             ViewBag.AvailableParents = OrgUnitSelectListHelper.AvailableParents(_context, groupDetails.Group.ParentID);
