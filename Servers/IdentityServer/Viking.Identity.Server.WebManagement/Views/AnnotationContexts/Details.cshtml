@@ -62,7 +62,7 @@
                     
                     @if (!string.IsNullOrEmpty(Model.Endpoint?.ToString()))
                     {
-                        <dt class="col-sm-3">Endpoint</dt>
+                        <dt class="col-sm-3">Open</dt>
                         <dd class="col-sm-9">
                             <a href="@Model.Endpoint" target="_blank" class="btn btn-success btn-sm">
                                 <i class="bi bi-box-arrow-up-right"></i> Open VikingXML
@@ -74,7 +74,6 @@
                             <a href="https://websvc.codepharm.net/Software/Viking/Viking-win-Setup.exe" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary btn-sm" title="Download Viking if not installed">
                                 <i class="bi bi-download"></i> Install Viking
                             </a>
-                            <small class="text-muted ms-2">@Model.Endpoint</small>
                         </dd>
                     }
                     else
@@ -84,87 +83,6 @@
                             @await Html.PartialAsync("_VolumeSbfsemToolsLink", Model.Name)
                         </dd>
                     }
-                </dl>
-            </div>
-        </div>
-
-        @{
-            var primaryMirror = Viking.Identity.Server.Extensions.Services.AnnotationServerCatalogSync.PrimaryMirror(Model.Volume);
-        }
-        <div class="card card-modern mb-4">
-            <div class="card-header bg-secondary text-white">
-                <h5 class="mb-0"><i class="bi bi-diagram-2"></i> Annotations and Images</h5>
-            </div>
-            <div class="card-body">
-                <dl class="row">
-                    <dt class="col-sm-3">
-                        Annotation Servers
-                        @if (await AuthorizationService.IsParentOrgUnitAdminAsync(User, Model))
-                        {
-                            <a asp-action="Edit" asp-route-id="@Model.Id" class="small ms-1" title="Choose the annotation server">Change</a>
-                        }
-                    </dt>
-                    <dd class="col-sm-9">
-                        @{
-                            var links = (Model.AnnotationServerLinks ?? new List<Viking.Identity.Models.AnnotationContextServer>())
-                                .Where(l => l.AnnotationServer != null)
-                                .OrderByDescending(l => l.IsDefault)
-                                .ThenBy(l => l.AnnotationServer.Name, ListOrder.Names)
-                                .ToList();
-                        }
-                        @if (links.Count > 0)
-                        {
-                            <ul class="list-unstyled mb-0">
-                            @foreach (var link in links)
-                            {
-                                <li class="mb-1">
-                                    <i class="bi bi-database"></i>
-                                    <a asp-controller="AnnotationServers" asp-action="Details" asp-route-id="@link.AnnotationServer.Id">@link.AnnotationServer.Name</a>
-                                    @if (link.IsDefault)
-                                    {
-                                        <span class="badge bg-success ms-1">Default</span>
-                                    }
-                                    <div class="small text-muted"><code>@link.AnnotationServer.BaseUrl</code></div>
-                                </li>
-                            }
-                            </ul>
-                        }
-                        else if (Model.AnnotationServer != null)
-                        {
-                            <i class="bi bi-database"></i>
-                            <a asp-controller="AnnotationServers" asp-action="Details" asp-route-id="@Model.AnnotationServer.Id">@Model.AnnotationServer.Name</a>
-                            <span class="badge bg-success ms-1">Default</span>
-                            <div class="small text-muted"><code>@Model.AnnotationServer.BaseUrl</code></div>
-                        }
-                        else
-                        {
-                            <span class="badge bg-secondary"><i class="bi bi-slash-circle"></i> No annotations</span>
-                            <em class="text-muted ms-1">No annotation server is linked, so this annotated volume has images only.</em>
-                        }
-                    </dd>
-
-                    <dt class="col-sm-3">Volume</dt>
-                    <dd class="col-sm-9">
-                        @if (Model.Volume != null)
-                        {
-                            @Model.Volume.Name
-                            @if (!string.IsNullOrEmpty(Model.Volume.VersionLabel))
-                            {
-                                <span class="badge bg-secondary ms-1">@Model.Volume.VersionLabel</span>
-                            }
-                            <span class="badge bg-light text-dark ms-1">@Model.Volume.PixelSpace space</span>
-                            <div class="small text-muted">
-                                @Model.Volume.Mirrors.Count(m => m.Enabled) enabled mirror(s)@(primaryMirror?.RegionLabel != null ? $"; preferred: {primaryMirror.RegionLabel}" : "")
-                            </div>
-                        }
-                        else
-                        {
-                            <em class="text-muted">Not registered yet.</em>
-                        }
-                    </dd>
-
-                    <dt class="col-sm-3">Registration</dt>
-                    <dd class="col-sm-9">@(string.IsNullOrEmpty(Model.RegistrationName) ? "VikingXML default" : Model.RegistrationName)</dd>
 
                     @{
                         var correctionService = ViewBag.CorrectionService as Viking.Identity.Models.CorrectionService;
@@ -212,6 +130,76 @@
                             <span class="text-muted">None</span>
                         }
                     </dd>
+                </dl>
+            </div>
+        </div>
+
+        @{
+            var primaryMirror = Viking.Identity.Server.Extensions.Services.AnnotationServerCatalogSync.PrimaryMirror(Model.Volume);
+            var sameVolume = (IList<Viking.Identity.Models.AnnotationContext>)ViewBag.SameVolume;
+        }
+        <div class="card card-modern mb-4">
+            <div class="card-header bg-secondary text-white">
+                <h5 class="mb-0"><i class="bi bi-images"></i> Volume</h5>
+            </div>
+            <div class="card-body">
+                <dl class="row">
+                    <dt class="col-sm-3">Name</dt>
+                    <dd class="col-sm-9">
+                        @if (Model.Volume != null)
+                        {
+                            @Model.Volume.Name
+                            @if (!string.IsNullOrEmpty(Model.Volume.VersionLabel))
+                            {
+                                <span class="badge bg-secondary ms-1">@Model.Volume.VersionLabel</span>
+                            }
+                            <span class="badge bg-light text-dark ms-1">@Model.Volume.PixelSpace space</span>
+                        }
+                        else
+                        {
+                            <em class="text-muted">Not registered yet.</em>
+                        }
+                    </dd>
+
+                    <dt class="col-sm-3">VikingXML</dt>
+                    <dd class="col-sm-9">
+                        @if (!string.IsNullOrEmpty(Model.Endpoint?.ToString()))
+                        {
+                            <a href="@Model.Endpoint" target="_blank" rel="noopener noreferrer"><code>@Model.Endpoint</code></a>
+                        }
+                        else
+                        {
+                            <span class="text-muted">None</span>
+                        }
+                    </dd>
+
+                    <dt class="col-sm-3">Registration</dt>
+                    <dd class="col-sm-9">@(string.IsNullOrEmpty(Model.RegistrationName) ? "default" : Model.RegistrationName)</dd>
+
+                    @if (Model.Volume != null)
+                    {
+                        <dt class="col-sm-3">Mirrors</dt>
+                        <dd class="col-sm-9">
+                            @Model.Volume.Mirrors.Count(m => m.Enabled) enabled@(primaryMirror?.RegionLabel != null ? $"; preferred: {primaryMirror.RegionLabel}" : "")
+                        </dd>
+                    }
+
+                    <dt class="col-sm-3">Also used by</dt>
+                    <dd class="col-sm-9">
+                        @if (sameVolume.Any())
+                        {
+                            <ul class="list-unstyled mb-0">
+                            @foreach (var other in sameVolume)
+                            {
+                                <li><i class="bi bi-hdd entity-icon-volume"></i> <a asp-action="Details" asp-route-id="@other.Id">@other.Name</a></li>
+                            }
+                            </ul>
+                        }
+                        else
+                        {
+                            <span class="text-muted">No other annotated volume</span>
+                        }
+                    </dd>
 
                     <dt class="col-sm-3">Last Catalog Sync</dt>
                     <dd class="col-sm-9">
@@ -234,6 +222,58 @@
                             <i class="bi bi-globe"></i> Volume and mirrors
                         </a>
                     </div>
+                }
+            </div>
+        </div>
+
+        @{
+            var alternates = (Model.AnnotationServerLinks ?? new List<Viking.Identity.Models.AnnotationContextServer>())
+                .Where(l => l.AnnotationServer != null && l.AnnotationServerId != Model.AnnotationServerId)
+                .Select(l => l.AnnotationServer)
+                .ByName()
+                .ToList();
+        }
+        <div class="card card-modern mb-4">
+            <div class="card-header bg-secondary text-white">
+                <h5 class="mb-0">
+                    <i class="bi bi-database"></i> Annotation servers
+                    @if (await AuthorizationService.IsParentOrgUnitAdminAsync(User, Model))
+                    {
+                        <a asp-action="Edit" asp-route-id="@Model.Id" class="small ms-1 text-white" title="Choose the annotation server">Change</a>
+                    }
+                </h5>
+            </div>
+            <div class="card-body">
+                @if (Model.AnnotationServer == null && alternates.Count == 0)
+                {
+                    <span class="badge bg-secondary"><i class="bi bi-slash-circle"></i> No annotations</span>
+                    <em class="text-muted ms-1">No annotation server: images only.</em>
+                }
+                else
+                {
+                    <ul class="list-unstyled mb-0">
+                        @if (Model.AnnotationServer != null)
+                        {
+                            <li class="mb-1">
+                                <i class="bi bi-database"></i>
+                                <a asp-controller="AnnotationServers" asp-action="Details" asp-route-id="@Model.AnnotationServer.Id">@Model.AnnotationServer.Name</a>
+                                <span class="badge bg-success ms-1">default</span>
+                                @if (Model.AnnotationServerPinned)
+                                {
+                                    <span class="badge bg-warning text-dark ms-1">pinned</span>
+                                }
+                                <div class="small text-muted"><code>@Model.AnnotationServer.BaseUrl</code></div>
+                            </li>
+                        }
+                        @foreach (var server in alternates)
+                        {
+                            <li class="mb-1">
+                                <i class="bi bi-database"></i>
+                                <a asp-controller="AnnotationServers" asp-action="Details" asp-route-id="@server.Id">@server.Name</a>
+                                <div class="small text-muted"><code>@server.BaseUrl</code></div>
+                            </li>
+                        }
+                    </ul>
                 }
             </div>
         </div>

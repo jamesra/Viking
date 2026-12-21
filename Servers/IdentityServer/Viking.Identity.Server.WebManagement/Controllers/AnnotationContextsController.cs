@@ -82,6 +82,14 @@ namespace Viking.Identity.Server.WebManagement.Controllers
             var services = await _context.ServicesOfContextAsync(volume.Id);
             ViewBag.CorrectionService = (await _context.CorrectionOwnersAsync()).GetValueOrDefault(volume.Id);
             ViewBag.SegmentationServices = services.OfType<SegmentationService>().ByName().ToList();
+            ViewBag.SameVolume = volume.VolumeId == null
+                ? new List<AnnotationContext>()
+                : (await _authorization.FilterAccessibleResourcesAsync(_context, HttpContext.User,
+                    await _context.AnnotationContexts
+                        .Include(v => v.Parent)
+                        .Where(v => v.VolumeId == volume.VolumeId && v.Id != volume.Id)
+                        .ToListAsync(),
+                    nameof(AnnotationContext))).ByName().ToList();
 
             return View(volume);
         }

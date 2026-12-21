@@ -5,6 +5,7 @@
 @{
     ViewData["Title"] = Model.Name;
     var canManage = await AuthorizationService.IsParentOrgUnitAdminAsync(User, Model);
+    var shownBy = (IList<Viking.Identity.Models.AnnotationContext>)ViewBag.ShownBy;
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -101,10 +102,10 @@
 
         <div class="card card-modern mb-4">
             <div class="card-header bg-success text-white">
-                <h5 class="mb-0"><i class="bi bi-hdd-stack"></i> Annotated volumes using this annotation server (@Model.AnnotationContexts.Count)</h5>
+                <h5 class="mb-0"><i class="bi bi-hdd-stack"></i> Annotated volumes using this annotation server (@shownBy.Count)</h5>
             </div>
             <div class="card-body">
-                @if (!Model.AnnotationContexts.Any())
+                @if (!shownBy.Any())
                 {
                     <p class="text-muted mb-0">No annotated volumes are linked to this annotation server.</p>
                 }
@@ -121,11 +122,17 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach (var volume in Model.AnnotationContexts.ByName(v => v.Name))
+                            @foreach (var volume in shownBy)
                             {
                                 var mirrors = VolumeMetadata.MirrorsOf(volume.Volume);
                                 <tr>
-                                    <td><a asp-controller="AnnotationContexts" asp-action="Details" asp-route-id="@volume.Id">@volume.Name</a></td>
+                                    <td>
+                                        <a asp-controller="AnnotationContexts" asp-action="Details" asp-route-id="@volume.Id">@volume.Name</a>
+                                        @if (volume.AnnotationServerId == Model.Id)
+                                        {
+                                            <span class="badge bg-success ms-1">default</span>
+                                        }
+                                    </td>
                                     <td>
                                         @if (volume.Volume != null)
                                         {
@@ -141,7 +148,7 @@
                                         }
                                     </td>
                                     <td>@mirrors.Count</td>
-                                    <td>@(string.IsNullOrEmpty(volume.RegistrationName) ? "VikingXML default" : volume.RegistrationName)</td>
+                                    <td>@(string.IsNullOrEmpty(volume.RegistrationName) ? "default" : volume.RegistrationName)</td>
                                     <td class="small text-muted">@volume.CatalogSyncedUtc?.ToString("u")</td>
                                 </tr>
                             }

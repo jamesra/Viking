@@ -59,15 +59,25 @@ namespace Viking.Identity.Server.WebManagement.Controllers
             var server = await _context.AnnotationServers
                 .Include(s => s.Parent)
                 .Include(s => s.DefaultAnnotationContext)
-                .Include(s => s.AnnotationContexts)
-                    .ThenInclude(v => v.Volume)
-                        .ThenInclude(i => i.Mirrors)
                 .FirstOrDefaultAsync(s => s.Id == id);
             if (server == null)
                 return NotFound();
 
             if (false == await _authorization.CanViewResourceAsync(_context, HttpContext.User, server))
                 return Forbid();
+
+            // Annotated volumes that show this server: as their default, or as an alternate through AnnotationContextServers.
+            ViewBag.ShownBy = (await _authorization.FilterAccessibleResourcesAsync(_context, HttpContext.User,
+                    await _context.AnnotationContexts
+                    .Include(v => v.Parent)
+                    .Include(v => v.Volume)
+                        .ThenInclude(i => i.Mirrors)
+                    .Where(v => v.AnnotationServerId == server.Id
+                             || v.AnnotationServerLinks.Any(l => l.AnnotationServerId == server.Id))
+                    .ToListAsync(),
+                    nameof(AnnotationContext)))
+                .ByName()
+                .ToList();
 
             return View(server);
         }
