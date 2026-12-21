@@ -100,14 +100,13 @@ namespace Viking.Identity.Server.WebManagement.Controllers
                 return Forbid();
             }
 
-            var applicationUser = await _context.ApplicationUser.Include("GroupAssignments.Group").SingleOrDefaultAsync(m => m.Id == id);
+            var applicationUser = await _userManager.FindByIdAsync(id);
             if (applicationUser == null)
             {
                 return NotFound();
             }
 
-            ViewBag.IsAdmin = User.IsInRole(Special.Roles.Admin);
-            return View(applicationUser);
+            return View(UserEditViewModel.For(applicationUser));
         }
 
         /// <summary>
@@ -130,76 +129,60 @@ namespace Viking.Identity.Server.WebManagement.Controllers
         }
 
         // POST: ApplicationUsers/Edit/5
-        // To protect from overposting attacks, please enable the specific properties you want to bind to, for 
-        // more details see http://go.microsoft.com/fwlink/?LinkId=317598.
+        /// <summary>
+        /// Saves given name, family name, email and phone number, and nothing else. The user is loaded from the
+        /// database and saved through UserManager.UpdateAsync, which validates the account and recomputes
+        /// NormalizedEmail. Email confirmation is left as it is.
+        /// </summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(string id, [Bind("Id,FamilyName,GivenName,UserName,NormalizedUserName,Email,NormalizedEmail,EmailConfirmed,PasswordHash,SecurityStamp,ConcurrencyStamp,PhoneNumber,PhoneNumberConfirmed,TwoFactorEnabled,LockoutEnd,LockoutEnabled,AccessFailedCount")] ApplicationUser applicationUser)
+        public async Task<IActionResult> Edit(string id, UserEditViewModel model)
         {
             //Ensure the user is in the Access manager role or the owner of the account
             if(!this.User.Identity.IsAuthenticated)
             {
                 return Unauthorized();
             }
-              
-            if (id != applicationUser.Id)
+
+            if (model == null || id != model.Id)
             {
                 return NotFound();
             }
 
-            if (ModelState.IsValid)
+            //Ensure that only admins can edit, and that users can edit their own page
+            if (!IsUserAnAdminOrSelf(id))
             {
-                //Ensure that only admins can edit, and that users can edit their own page
-                if(!IsUserAnAdminOrSelf(id))
-                {
-                    return Unauthorized();
-                }
-
-                // Always reload the user from database to get the latest concurrency stamp
-                var currentUser = await _context.ApplicationUser
-                    .Include("GroupAssignments.Group")
-                    .SingleOrDefaultAsync(u => u.Id == applicationUser.Id);
-                
-                if (currentUser == null)
-                {
-                    return NotFound();
-                }
-                
-                // Update the current user's properties with the new values from the form
-                currentUser.FamilyName = applicationUser.FamilyName;
-                currentUser.GivenName = applicationUser.GivenName;
-                currentUser.UserName = applicationUser.UserName;
-                currentUser.Email = applicationUser.Email;
-                currentUser.NormalizedEmail = applicationUser.NormalizedEmail;
-                currentUser.PhoneNumber = applicationUser.PhoneNumber;
-
-                if (User.IsInRole(Special.Roles.Admin))
-                {
-                    currentUser.NormalizedUserName = applicationUser.NormalizedUserName;
-                    currentUser.EmailConfirmed = applicationUser.EmailConfirmed;
-                    currentUser.PhoneNumberConfirmed = applicationUser.PhoneNumberConfirmed;
-                    currentUser.TwoFactorEnabled = applicationUser.TwoFactorEnabled;
-                    currentUser.LockoutEnd = applicationUser.LockoutEnd;
-                    currentUser.LockoutEnabled = applicationUser.LockoutEnabled;
-                    currentUser.AccessFailedCount = applicationUser.AccessFailedCount;
-                }
-                
-                try
-                {
-                    _context.Update(currentUser);
-                    await _context.SaveChangesAsync();
-                }
-                catch (DbUpdateConcurrencyException)
-                {
-                    // If we still get a concurrency exception, show error to user
-                    ModelState.AddModelError("", "The record you attempted to edit was modified by another user after you got the original value. Please refresh and try again.");
-                    ViewBag.IsAdmin = User.IsInRole(Special.Roles.Admin);
-                    return View(currentUser);
-                }
-
-                return RedirectToAction(nameof(Details), new { id });
+                return Unauthorized();
             }
-            return View(applicationUser);
+
+            if (!ModelState.IsValid)
+            {
+                return View(model);
+            }
+
+            var currentUser = await _userManager.FindByIdAsync(id);
+            if (currentUser == null)
+            {
+                return NotFound();
+            }
+
+            currentUser.GivenName = model.GivenName?.Trim();
+            currentUser.FamilyName = model.FamilyName?.Trim();
+            currentUser.Email = string.IsNullOrWhiteSpace(model.Email) ? null : model.Email.Trim();
+            currentUser.PhoneNumber = string.IsNullOrWhiteSpace(model.PhoneNumber) ? null : model.PhoneNumber.Trim();
+
+            var result = await _userManager.UpdateAsync(currentUser);
+            if (!result.Succeeded)
+            {
+                foreach (var error in result.Errors)
+                {
+                    ModelState.AddModelError(string.Empty, error.Description);
+                }
+
+                return View(model);
+            }
+
+            return RedirectToAction(nameof(Details), new { id });
         }
 
         [Authorize(Roles = Special.Roles.Admin)]
