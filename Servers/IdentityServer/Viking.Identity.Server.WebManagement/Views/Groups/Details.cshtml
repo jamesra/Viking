@@ -17,6 +17,7 @@
     // Administrators has no stored members; the controller lists the users in the Administrator role.
     var memberUsers = ViewBag.DerivedMembers as List<Viking.Identity.Models.ApplicationUser> ?? Model.Users.ByName(u => u.UserName).ToList();
     var accessManagers = ViewBag.AccessManagers as List<string> ?? new List<string>();
+    var held = ViewBag.PermissionsHeld as Viking.Identity.Server.WebManagement.Models.UserViewModels.PermissionsHeldViewModel ?? new Viking.Identity.Server.WebManagement.Models.UserViewModels.PermissionsHeldViewModel();
     // Same checks as the Delete actions: never site-defined groups, an access manager, and (POST) a site administrator.
     var canDelete = !isSiteDefined && canEdit && User.IsInRole(Special.Roles.Admin);
     var header = Viking.Identity.Server.WebManagement.Models.UserViewModels.ObjectHeaderViewModel.For(Model, canEdit, canEdit && !isFixed, canDelete);
@@ -51,6 +52,15 @@
             @if (Model.GroupsWithPermissions.Any() || Model.UsersWithPermissions.Any())
             {
                 <span class="badge bg-info ms-1">@(Model.GroupsWithPermissions.Count + Model.UsersWithPermissions.Count)</span>
+            }
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="held-tab" data-bs-toggle="tab" data-bs-target="#held" type="button" role="tab" aria-controls="held" aria-selected="false">
+            <i class="bi bi-key"></i> Permissions held
+            @if (held.Rows.Any())
+            {
+                <span class="badge bg-success ms-1">@held.Rows.Count</span>
             }
         </button>
     </li>
@@ -351,6 +361,11 @@
                 <i class="bi bi-exclamation-triangle"></i> <strong>System Group:</strong> The Everyone group is managed automatically by the system. All users are automatically members and this group cannot be edited.
             </div>
         }
+    </div>
+
+    <!-- Permissions held Tab -->
+    <div class="tab-pane fade" id="held" role="tabpanel" aria-labelledby="held-tab">
+        <partial name="_PermissionsHeld" model="held" />
     </div>
 
     <!-- Subgroups Tab -->

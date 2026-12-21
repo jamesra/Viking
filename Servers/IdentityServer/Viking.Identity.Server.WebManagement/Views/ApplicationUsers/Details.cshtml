@@ -6,7 +6,7 @@
     var canEdit = this.User.IsInRole(Special.Roles.Admin) || this.User.Identity.Name == Model.UserName;
     var groups = ViewBag.Groups as List<Viking.Identity.Models.Group> ?? new List<Viking.Identity.Models.Group>();
     var directGroupIds = ViewBag.DirectGroupIds as HashSet<long> ?? new HashSet<long>();
-    var volumes = ViewBag.AnnotationContexts as List<Viking.Identity.Models.AnnotationContext> ?? new List<Viking.Identity.Models.AnnotationContext>();
+    var held = ViewBag.PermissionsHeld as Viking.Identity.Server.WebManagement.Models.UserViewModels.PermissionsHeldViewModel ?? new Viking.Identity.Server.WebManagement.Models.UserViewModels.PermissionsHeldViewModel();
 }
 
 @* Delete is for site administrators only, as on the Delete action. *@
@@ -32,10 +32,10 @@
     </li>
     <li class="nav-item" role="presentation">
         <button class="nav-link" id="permissions-tab" data-bs-toggle="tab" data-bs-target="#permissions" type="button" role="tab" aria-controls="permissions" aria-selected="false">
-            <i class="bi bi-shield-check"></i> Permissions
-            @if (volumes.Any())
+            <i class="bi bi-shield-check"></i> Permissions held
+            @if (held.Rows.Any())
             {
-                <span class="badge bg-success ms-1">@volumes.Count</span>
+                <span class="badge bg-success ms-1">@held.Rows.Count</span>
             }
         </button>
     </li>
@@ -191,82 +191,8 @@
         }
     </div>
 
-    <!-- Permissions Tab -->
+    <!-- Permissions held Tab -->
     <div class="tab-pane fade" id="permissions" role="tabpanel" aria-labelledby="permissions-tab">
-        @if (this.User.IsInRole(Special.Roles.Admin))
-        {
-            <div class="mb-3">
-                <a asp-action="Permissions" asp-route-id="@Model.Id" class="btn btn-outline-success">
-                    <i class="bi bi-shield-check"></i> All Permissions
-                </a>
-            </div>
-        }
-        @if (volumes.Any())
-        {
-            <div class="card card-modern">
-                <div class="card-header bg-success text-white">
-                    <h5 class="mb-0"><i class="bi bi-shield-check"></i> Accessible Annotated Volumes</h5>
-                </div>
-                <div class="card-body">
-                    <p class="text-muted">Annotated volumes this user has been granted direct access to.</p>
-                    <div class="row">
-                        @foreach (var volume in volumes.ByName(v => v.Name))
-                        {
-                            var userPermissions = volume.UsersWithPermissions?.Where(gup => gup.UserId == Model.Id).ToList() ?? new List<Viking.Identity.Models.GrantedUserPermission>();
-                            
-                            <div class="col-md-6 col-lg-4 mb-3">
-                                <div class="card card-modern card-volume h-100">
-                                    <div class="card-body">
-                                        <h6 class="card-title">
-                                            <i class="bi bi-hdd entity-icon-volume"></i> @volume.Name
-                                        </h6>
-                                        @if (!string.IsNullOrEmpty(volume.Description))
-                                        {
-                                            <p class="card-text text-muted small">@volume.Description</p>
-                                        }
-                                        
-                                        @if (volume.Parent != null)
-                                        {
-                                            <p class="card-text small mb-2">
-                                                <i class="bi bi-building text-org"></i>
-                                                <a asp-controller="OrganizationalUnits" asp-action="Details" asp-route-id="@volume.Parent.Id">@volume.Parent.Name</a>
-                                            </p>
-                                        }
-                                        
-                                        @if (userPermissions.Any())
-                                        {
-                                            <div class="mb-2">
-                                                @foreach (var perm in userPermissions.Select(p => p.PermissionId).Distinct())
-                                                {
-                                                    <span class="badge bg-permission mb-1">@perm</span>
-                                                }
-                                            </div>
-                                        }
-                                        
-                                        <div class="btn-group btn-group-sm" role="group">
-                                            <a asp-controller="AnnotationContexts" asp-action="Details" asp-route-id="@volume.Id" class="btn btn-outline-info">
-                                                <i class="bi bi-info-circle"></i> Details
-                                            </a>
-                                            @if (!string.IsNullOrEmpty(volume.Endpoint?.ToString()))
-                                            {
-                                                <a href="@volume.Endpoint" target="_blank" class="btn btn-outline-success">
-                                                    <i class="bi bi-box-arrow-up-right"></i> Open
-                                                </a>
-                                            }
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        }
-                    </div>
-                </div>
-            </div>
-        }
-        else
-        {
-            <div class="alert alert-info">
-                <i class="bi bi-info-circle"></i> This user doesn't have direct access to any annotated volumes. They may have access through group memberships.
-            </div>
-        }
+        <partial name="_PermissionsHeld" model="held" />
     </div>
 </div>

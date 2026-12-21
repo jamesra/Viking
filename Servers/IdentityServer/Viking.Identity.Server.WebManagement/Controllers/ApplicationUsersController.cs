@@ -74,24 +74,15 @@ namespace Viking.Identity.Server.WebManagement.Controllers
 
             // Get user's groups (recursive)
             var recursiveGroups = await _context.RecursiveMemberOfGroups(id);
-            
-            // Get volumes user has access to
-            var userVolumeIds = await _context.GrantedUserPermissions
-                .Where(gup => gup.UserId == id)
-                .Select(gup => gup.ResourceId)
-                .Distinct()
-                .ToListAsync();
-
-            var volumes = await _context.AnnotationContexts
-                .Where(v => userVolumeIds.Contains(v.Id))
-                .Include(v => v.Parent)
-                .Include(v => v.UsersWithPermissions.Where(gup => gup.UserId == id))
-                .ToListAsync();
 
             // One Groups tab: every group the user is in, directly or through nested groups; direct ones are marked.
             ViewBag.Groups = recursiveGroups.Where(g => g != null).ByName().ToList();
             ViewBag.DirectGroupIds = applicationUser.GroupAssignments?.Select(ga => ga.GroupId).ToHashSet() ?? new HashSet<long>();
-            ViewBag.AnnotationContexts = volumes.ByOrganization().ToList();
+
+            // Permissions held, direct and through groups; direct grants are revoked from the list (admin only, as the page).
+            var held = await PermissionsHeldViewModel.ForUserAsync(_context, id);
+            held.RevokeUserId = id;
+            ViewBag.PermissionsHeld = held;
 
             return View(applicationUser);
         }
@@ -428,61 +419,8 @@ namespace Viking.Identity.Server.WebManagement.Controllers
         }
 
         /// <summary>
-        /// Admin page listing every permission the user holds: direct grants (revocable here) and grants inherited
-        /// through group membership (shown with the group, revoked on the group).
-        /// </summary>
-        // GET: ApplicationUsers/Permissions/5
-        [Authorize(Roles = Special.Roles.Admin)]
-        public async Task<IActionResult> Permissions(string id)
-        {
-            if (id == null)
-                return NotFound();
-
-            var user = await _context.ApplicationUser.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id);
-            if (user == null)
-                return NotFound();
-
-            var direct = (await _context.GrantedUserPermissions.AsNoTracking()
-                .Where(g => g.UserId == id)
-                .Select(g => new { g.ResourceId, g.Resource.Name, g.Resource.ResourceTypeId, g.PermissionId })
-                .ToListAsync())
-                .GroupBy(g => g.ResourceId)
-                .Select(grp => new UserDirectGrantRow
-                {
-                    ResourceId = grp.Key,
-                    ResourceName = grp.First().Name,
-                    ResourceType = grp.First().ResourceTypeId,
-                    Permissions = [.. grp.Select(g => g.PermissionId).OrderBy(p => p)]
-                })
-                .OrderBy(r => r.ResourceType).ThenBy(r => r.ResourceName)
-                .ToList();
-
-            var groups = (await _context.RecursiveMemberOfGroups(id)).Where(g => g != null).DistinctBy(g => g.Id).ToList();
-            var groupIds = groups.Select(g => g.Id).ToList();
-            var groupNames = groups.ToDictionary(g => g.Id, g => g.Name);
-
-            var inherited = (await _context.GrantedGroupPermissions.AsNoTracking()
-                .Where(g => groupIds.Contains(g.GroupId))
-                .Select(g => new { g.ResourceId, g.Resource.Name, g.Resource.ResourceTypeId, g.PermissionId, g.GroupId })
-                .ToListAsync())
-                .Select(g => new UserInheritedGrantRow
-                {
-                    ResourceId = g.ResourceId,
-                    ResourceName = g.Name,
-                    ResourceType = g.ResourceTypeId,
-                    PermissionId = g.PermissionId,
-                    GroupId = g.GroupId,
-                    GroupName = groupNames[g.GroupId]
-                })
-                .OrderBy(r => r.ResourceType).ThenBy(r => r.ResourceName).ThenBy(r => r.PermissionId)
-                .ToList();
-
-            return View(new UserAllPermissionsViewModel { UserId = user.Id, UserName = user.UserName, Direct = direct, Inherited = inherited });
-        }
-
-        /// <summary>
         /// Revokes one direct grant, or every direct grant on the resource when <paramref name="permissionId"/> is empty.
-        /// Group-inherited grants are not touched. Admin only; the redirect goes back to the user's permissions page.
+        /// Group-inherited grants are not touched. Admin only; the redirect goes back to the user's page.
         /// </summary>
         // POST: ApplicationUsers/RevokePermission
         [HttpPost]
@@ -507,7 +445,7 @@ namespace Viking.Identity.Server.WebManagement.Controllers
                 TempData["StatusMessage"] = $"Revoked {grants.Count} permission(s).";
             }
 
-            return RedirectToAction(nameof(Permissions), new { id });
+            return RedirectToAction(nameof(Details), new { id });
         }
 
         private bool ApplicationUserExists(string id)

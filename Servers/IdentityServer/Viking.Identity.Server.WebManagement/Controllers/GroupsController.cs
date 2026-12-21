@@ -91,6 +91,8 @@ namespace Viking.Identity.Server.WebManagement.Controllers
             if (organization.Id == Special.Groups.Administrators.Id)
                 ViewBag.DerivedMembers = (await _context.GetUsersInAdminRole().ToListAsync()).ByPerson().ToList();
 
+            ViewBag.PermissionsHeld = await PermissionsHeldViewModel.ForGroupAsync(_context, organization.Id);
+
             return View(organization);
         }
 

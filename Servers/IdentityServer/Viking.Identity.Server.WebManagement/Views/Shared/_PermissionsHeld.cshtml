@@ -1,0 +1,80 @@
+@model Viking.Identity.Server.WebManagement.Models.UserViewModels.PermissionsHeldViewModel
+@* "Permissions held" on the user and group pages. Direct grants of a user get a Revoke button when RevokeUserId is set;
+   grants through a group are revoked on the group. *@
+
+<div class="card card-modern">
+    <div class="card-header bg-success text-white">
+        <h5 class="mb-0"><i class="bi bi-shield-check"></i> Permissions held <span class="badge bg-light text-dark">@Model.Rows.Count</span></h5>
+    </div>
+    <div class="card-body">
+        <p class="text-muted">Every permission @Model.Subject holds: granted directly, or through a group it belongs to, directly or through nested groups. A permission through a group is changed on that group.</p>
+        @if (!Model.Rows.Any())
+        {
+            <p class="text-muted mb-0">No permissions held.</p>
+        }
+        else
+        {
+            <table class="table table-sm align-middle">
+                <thead>
+                    <tr>
+                        <th>Resource</th>
+                        <th>Type</th>
+                        <th>Permission</th>
+                        <th>Held</th>
+                        @if (Model.RevokeUserId != null)
+                        {
+                            <th class="text-end"></th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var row in Model.Rows)
+                {
+                    <tr>
+                        <td><a asp-controller="@row.DetailsController" asp-action="Details" asp-route-id="@row.ResourceId">@row.ResourceName</a></td>
+                        <td><span class="badge bg-secondary">@row.TypeName</span></td>
+                        <td><span class="badge bg-permission">@row.PermissionId</span></td>
+                        <td>
+                            @if (row.IsDirect)
+                            {
+                                <span>Direct</span>
+                            }
+                            else
+                            {
+                                <span>Through <a asp-controller="Groups" asp-action="Details" asp-route-id="@row.GroupId">@row.GroupName</a></span>
+                            }
+                        </td>
+                        @if (Model.RevokeUserId != null)
+                        {
+                            <td class="text-end">
+                                @if (row.IsDirect)
+                                {
+                                    <form asp-controller="ApplicationUsers" asp-action="RevokePermission" method="post" class="d-inline revoke-form"
+                                          data-confirm="Revoke @row.PermissionId on @row.ResourceName?">
+                                        <input type="hidden" name="id" value="@Model.RevokeUserId" />
+                                        <input type="hidden" name="resourceId" value="@row.ResourceId" />
+                                        <input type="hidden" name="permissionId" value="@row.PermissionId" />
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Revoke @row.PermissionId">
+                                            <i class="bi bi-x-circle"></i> Revoke
+                                        </button>
+                                    </form>
+                                }
+                            </td>
+                        }
+                    </tr>
+                }
+                </tbody>
+            </table>
+            @if (Model.RevokeUserId != null)
+            {
+                <script>
+                    document.querySelectorAll('.revoke-form').forEach(function (form) {
+                        form.addEventListener('submit', function (e) {
+                            if (!window.confirm(form.dataset.confirm)) { e.preventDefault(); }
+                        });
+                    });
+                </script>
+            }
+        }
+    </div>
+</div>
