@@ -26,43 +26,6 @@ namespace Viking.Identity.Server.WebManagement.Controllers
             _permissionsHelper = permissionsHelper;
         }
 
-        // GET: GrantedUserPermissions
-        public async Task<IActionResult> Index(long id)
-        {
-            var applicationDbContext = await GetPermittedForResource(id);
-
-            if(applicationDbContext == null)
-            {
-                return NotFound("Resource not found");
-            }
-
-            if (false == await CanEditResourcePermissions(id))
-            {
-                return Unauthorized();
-            }
-
-            /*
-            var authResult = await _authorization.AuthorizeAsync(HttpContext.User, id, IdentityServer.Authorization.Operations.O);
-            if (authResult.Succeeded == false)
-            {
-                return Unauthorized();
-            }
-            */
-
-            ResourcePermissionsEditGridViewModel model = new ResourcePermissionsEditGridViewModel
-            {
-                AvailablePermissions = ListOrder.Permissions(applicationDbContext.ResourceTypeId, applicationDbContext.AvailablePermissions.Select(p => p.PermissionId)),
-                UserPermissions = _permissionsHelper.ResourcePermissionsByUser(applicationDbContext),
-                GroupPermissions = _permissionsHelper.ResourcePermissionsByGroup(applicationDbContext)
-            };
-
-            ViewBag.ResourceId = id;
-            ViewBag.ResourceName = applicationDbContext.Name;
-            ViewBag.ResourceType = applicationDbContext.ResourceTypeId;
-
-            return View(model);
-        }
-
         // GET: GrantedPermissions/Edit/5
         /// <summary>
         /// The Permissions page of any resource. An annotated volume also shows Read / Annotate / Review on its
@@ -252,12 +215,6 @@ namespace Viking.Identity.Server.WebManagement.Controllers
         private bool GrantedUserPermissionExists(long id)
         {
             return _context.GrantedUserPermissions.Any(e => e.ResourceId == id);
-        }
-
-        private async Task<bool> CanEditResourcePermissions(long id)
-        {
-            var resource = await _context.Resource.Include(r => r.Parent).FirstAsync(r => r.Id == id);
-            return await CanEditResourcePermissions(resource);
         }
 
         private async Task<HashSet<string>> GetAllowedPermissionIds(Resource resource)

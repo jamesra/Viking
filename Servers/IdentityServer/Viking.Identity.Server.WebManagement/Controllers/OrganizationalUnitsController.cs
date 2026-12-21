@@ -119,8 +119,7 @@ namespace Viking.Identity.Server.WebManagement.Controllers
                 var ou = await _provisioning.CreateOrganizationalUnitAsync(model.Name, model.Description, model.ParentId);
                 await _provisioning.GrantSiteAdminsOrgUnitAdminAsync(ou.Id);
 
-                // Redirect to permissions management UI for fine-tuning
-                return RedirectToAction(nameof(GrantedPermissionsController.Index), "GrantedPermissions", new { id = ou.Id });
+                return RedirectToAction(nameof(Details), new { id = ou.Id });
             }
 
             ViewBag.AvailableParents = OrgUnitSelectListHelper.AvailableParents(_context, model.ParentId);
