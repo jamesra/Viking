@@ -20,23 +20,11 @@ namespace Viking.Identity.Server.WebManagement.Models.UserViewModels
 
         [Display(Name = "Organizational Unit")]
         public long? ParentId { get; set; }
-        public CreateResourceViewModel()
-        { }
-
-        public CreateResourceViewModel(CreateResourceViewModel template)
-        {
-            this.Name = template.Name;
-            this.Description = template.Description;
-            this.ResourceTypeId = template.ResourceTypeId;
-            this.ParentId = template.ParentId;
-        }
     }
 
     public class CreateOrgUnitViewModel : CreateResourceViewModel
     {
         public override string ResourceTypeId => nameof(OrganizationalUnit);
-        public CreateOrgUnitViewModel() : base() { }
-        public CreateOrgUnitViewModel(CreateResourceViewModel template) : base(template) { }
     }
 
     public class CreateGroupViewModel : CreateResourceViewModel
@@ -45,10 +33,6 @@ namespace Viking.Identity.Server.WebManagement.Models.UserViewModels
 
         [Display(Name = "Members")]
         public GroupMembershipViewModel Members { get; set; }
-
-        public CreateGroupViewModel() : base() { }
-
-        public CreateGroupViewModel(CreateResourceViewModel template) : base(template) { }
     }
 
     public class CreateAnnotationContextViewModel : CreateResourceViewModel
@@ -64,9 +48,6 @@ namespace Viking.Identity.Server.WebManagement.Models.UserViewModels
         /// </summary>
         [Display(Name = "Annotation Server")]
         public long? AnnotationServerId { get; set; }
-
-        public CreateAnnotationContextViewModel() : base() { }
-        public CreateAnnotationContextViewModel(CreateResourceViewModel template) : base(template) { }
     }
 
     public class CreateCorrectionServiceViewModel : CreateResourceViewModel
@@ -75,11 +56,6 @@ namespace Viking.Identity.Server.WebManagement.Models.UserViewModels
 
         [Display(Name = "Endpoint URL")]
         public virtual Uri Endpoint { get; set; }
-
-        public CreateCorrectionServiceViewModel() : base() { }
-        public CreateCorrectionServiceViewModel(CreateResourceViewModel template) : base(template)
-        {
-        }
     }
 
     public class CreateSegmentationServiceViewModel : CreateResourceViewModel
@@ -88,10 +64,5 @@ namespace Viking.Identity.Server.WebManagement.Models.UserViewModels
 
         [Display(Name = "Endpoint URL")]
         public virtual Uri Endpoint { get; set; }
-
-        public CreateSegmentationServiceViewModel() : base() { }
-        public CreateSegmentationServiceViewModel(CreateResourceViewModel template) : base(template)
-        {
-        }
     }
 }

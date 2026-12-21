@@ -63,7 +63,7 @@
                         </a>
                         @if ((await AuthorizationService.AuthorizeAsync(User, item, Operations.GroupAccessManager)).Succeeded)
                         {
-                            <a asp-action="CreateChild" asp-controller="Resources" asp-route-ParentId="@item.Id" class="btn btn-outline-success">
+                            <a asp-action="Create" asp-route-parentOrgId="@item.Id" class="btn btn-outline-success">
                                 <i class="bi bi-plus"></i> Create Child
                             </a>
                             <a asp-action="Edit" asp-controller="GrantedPermissions" asp-route-id="@item.Id" class="btn btn-outline-primary">

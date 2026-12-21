@@ -136,39 +136,6 @@ namespace Viking.Identity.Server.WebManagement.Controllers
             return View(groupModel);
         }
 
-        [HttpGet]
-        public async Task<IActionResult> CreateContinue([Bind("Id,Name,Description,ParentId")] CreateResourceViewModel model)
-        {
-            //Continues creation after user selects a resource type
-
-            CreateGroupViewModel groupModel = new CreateGroupViewModel()
-            {
-                Name = model.Name,
-                Description = model.Description,
-                ParentId = model.ParentId,
-                Members = new GroupMembershipViewModel()
-                {
-                    UserList = _context.Users.OrderBy(u => u.UserName).Select(u => new UserSelectedViewModel
-                    {
-                        Id = u.Id,
-                        Name = u.UserName,
-                        Selected = false
-                    }).ToList(),
-                    GroupList = _context.Group.Where(mg => mg.Id != Special.Groups.Administrators.Id).OrderBy(mg => mg.Name).Select(mg => new GroupSelectedViewModel
-                    {
-                        Id = mg.Id,
-                        Name = mg.Name,
-                        Selected = false
-                    }).ToList(),
-                    ResourceList = await ResourceSelectedViewModel.ListAsync(_context, ResourceSelectedViewModelExtensions.GroupMemberResourceTypes, new HashSet<long>()),
-                } 
-            };
-
-            ViewBag.AvailableParents = OrgUnitSelectListHelper.AvailableParents(_context, model.ParentId);
-
-            return View(nameof(Create), groupModel);
-        }
-
         // POST: Organizations/Create
         // To protect from overposting attacks, please enable the specific properties you want to bind to, for 
         // more details see http://go.microsoft.com/fwlink/?LinkId=317598.

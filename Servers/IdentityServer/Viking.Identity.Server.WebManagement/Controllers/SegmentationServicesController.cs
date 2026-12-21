@@ -82,14 +82,6 @@ namespace Viking.Identity.Server.WebManagement.Controllers
             return View(viewModel);
         }
 
-        [HttpGet]
-        public IActionResult CreateContinue([Bind("Id,Name,Description,ParentId")] CreateResourceViewModel model)
-        {
-            model.ResourceTypeId = nameof(SegmentationService);
-            ViewBag.AvailableParents = OrgUnitSelectListHelper.AvailableParents(_context, model.ParentId);
-            return View(nameof(Create), new CreateSegmentationServiceViewModel(model));
-        }
-
         // POST: SegmentationServices/Create
         [HttpPost]
         [ValidateAntiForgeryToken]

@@ -125,15 +125,6 @@ namespace Viking.Identity.Server.WebManagement.Controllers
             return View(viewmodel);
         }
 
-        [HttpGet]
-        public IActionResult CreateContinue([Bind("Id,Name,Description,ParentId")] CreateResourceViewModel model)
-        {
-            //Continues creation after user selects a resource type
-            model.ResourceTypeId = nameof(OrganizationalUnit);
-            ViewBag.AvailableParents = OrgUnitSelectListHelper.AvailableParents(_context, model.ParentId);
-            return View(nameof(Create), new CreateOrgUnitViewModel(model));
-        }
-
         // POST: OrganizationalUnits/Create
         // To protect from overposting attacks, enable the specific properties you want to bind to.
         // For more details, see http://go.microsoft.com/fwlink/?LinkId=317598.

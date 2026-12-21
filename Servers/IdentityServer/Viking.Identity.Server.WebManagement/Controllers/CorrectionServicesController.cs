@@ -94,14 +94,6 @@ namespace Viking.Identity.Server.WebManagement.Controllers
             return View(viewModel);
         }
 
-        [HttpGet]
-        public IActionResult CreateContinue([Bind("Id,Name,Description,ParentId")] CreateResourceViewModel model)
-        {
-            model.ResourceTypeId = nameof(CorrectionService);
-            ViewBag.AvailableParents = OrgUnitSelectListHelper.AvailableParents(_context, model.ParentId);
-            return View(nameof(Create), new CreateCorrectionServiceViewModel(model));
-        }
-
         // POST: CorrectionServices/Create
         [HttpPost]
         [ValidateAntiForgeryToken]

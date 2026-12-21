@@ -99,16 +99,6 @@ namespace Viking.Identity.Server.WebManagement.Controllers
             return View(viewModel);
         }
 
-        [HttpGet]
-        public async Task<IActionResult> CreateContinue([Bind("Id,Name,Description,ParentId")] CreateResourceViewModel model)
-        {
-            //Continues creation after user selects a resource type
-            model.ResourceTypeId = nameof(AnnotationContext);
-            ViewBag.AvailableParents = OrgUnitSelectListHelper.AvailableParents(_context, model.ParentId);
-            await LoadAnnotationServerChoicesAsync();
-            return View(nameof(Create), new CreateAnnotationContextViewModel(model));
-        }
-
         // POST: Volumes/Create
         // To protect from overposting attacks, enable the specific properties you want to bind to.
         // For more details, see http://go.microsoft.com/fwlink/?LinkId=317598.

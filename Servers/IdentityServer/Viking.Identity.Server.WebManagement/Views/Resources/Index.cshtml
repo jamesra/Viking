@@ -8,11 +8,4 @@
 }
 
 <h2>Index</h2>
-@if (this.User.IsInRole(Special.Roles.Admin))
-{
-    <p>
-        <a asp-action="Create">Create New</a>
-    </p>
-}
- 
 <partial name="~/Views/Shared/_ResourceDetailsGroupedListPartialView.cshtml" for="@Model" />
