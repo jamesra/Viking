@@ -59,6 +59,7 @@ namespace Viking.Identity.Server.WebManagement.Controllers
                 ResourceId = resource.Id,
                 ResourceName = resource.Name,
                 ResourceTypeId = resource.ResourceTypeId,
+                ParentId = resource.ParentID,
                 Permissions = _permissionsHelper.ResourcePermissionsEditGrid(resource)
             };
 
@@ -162,7 +163,8 @@ namespace Viking.Identity.Server.WebManagement.Controllers
             TempData["SuccessMessage"] = applyDatabase
                 ? $"Access to {resource.Name} and permissions on {database.Name} updated"
                 : $"Permissions on {resource.Name} updated";
-            return RedirectToAction("Details", PermissionsEditViewModel.DetailsControllerFor(resource.ResourceTypeId), new { id });
+            var back = PermissionsEditViewModel.ReturnTo(resource.ResourceTypeId, resource.Id, resource.ParentID);
+            return RedirectToAction(back.Action, back.Controller, new { id = back.Id });
         }
 
         /*

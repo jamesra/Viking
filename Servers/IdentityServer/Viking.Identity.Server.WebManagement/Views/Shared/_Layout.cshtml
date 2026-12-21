@@ -21,7 +21,7 @@
     </environment>
 </head>
 <body>
-    <nav class="navbar navbar-expand-lg navbar-dark bg-primary fixed-top">
+    <nav class="navbar navbar-expand-xl navbar-dark bg-primary fixed-top">
         <div class="container">
             <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">
                 <i class="bi bi-shield-check"></i> Viking Identity Server
@@ -39,6 +39,19 @@
                     @if (this.User.Identity.IsAuthenticated)
                     {
                         <li class="nav-item dropdown">
+                            <a class="nav-link dropdown-toggle" href="#" id="usersDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                <i class="bi bi-people"></i> Users & Access
+                            </a>
+                            <ul class="dropdown-menu" aria-labelledby="usersDropdown">
+                                <li><a class="dropdown-item" asp-area="" asp-controller="MyAccess" asp-action="Index"><i class="bi bi-shield-check"></i> My Access</a></li>
+                                <li><hr class="dropdown-divider"></li>
+                                <li><a class="dropdown-item" asp-area="" asp-controller="ApplicationUsers" asp-action="Index"><i class="bi bi-person"></i> Users</a></li>
+                                <li><a class="dropdown-item" asp-area="" asp-controller="Groups" asp-action="Index"><i class="bi bi-people-fill"></i> Groups</a></li>
+                                <li><hr class="dropdown-divider"></li>
+                                <li><a class="dropdown-item" asp-area="" asp-controller="UserRoles" asp-action="Index"><i class="bi bi-person-badge"></i> Assign Roles</a></li>
+                            </ul>
+                        </li>
+                        <li class="nav-item dropdown">
                             <a class="nav-link dropdown-toggle" href="#" id="orgsDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                                 <i class="bi bi-building"></i> Organizations
                             </a>
@@ -48,32 +61,23 @@
                                 <li><a class="dropdown-item" asp-area="" asp-controller="OrganizationalUnits" asp-action="Create"><i class="bi bi-plus-circle"></i> Create Organization</a></li>
                             </ul>
                         </li>
-                        <li class="nav-item dropdown">
-                            <a class="nav-link dropdown-toggle" href="#" id="usersDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                                <i class="bi bi-people"></i> Users & Access
+                        <li class="nav-item">
+                            <a class="nav-link" asp-area="" asp-controller="AnnotationContexts" asp-action="Index">
+                                <i class="bi bi-hdd-stack"></i> Annotated Volumes
                             </a>
-                            <ul class="dropdown-menu" aria-labelledby="usersDropdown">
-                                <li><a class="dropdown-item" asp-area="" asp-controller="ApplicationUsers" asp-action="Index"><i class="bi bi-person"></i> Users</a></li>
-                                <li><a class="dropdown-item" asp-area="" asp-controller="Groups" asp-action="Index"><i class="bi bi-people-fill"></i> Groups</a></li>
-                                <li><hr class="dropdown-divider"></li>
-                                <li><a class="dropdown-item" asp-area="" asp-controller="UserRoles" asp-action="Index"><i class="bi bi-person-badge"></i> Assign Roles</a></li>
-                            </ul>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link" asp-area="" asp-controller="MyAccess" asp-action="Index">
-                                <i class="bi bi-shield-check"></i> My Access
+                            <a class="nav-link" asp-area="" asp-controller="AnnotationServers" asp-action="Index">
+                                <i class="bi bi-database"></i> Volumes & Annotation servers
                             </a>
                         </li>
                         <li class="nav-item dropdown">
-                            <a class="nav-link dropdown-toggle" href="#" id="resourcesDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                                <i class="bi bi-boxes"></i> Resources
+                            <a class="nav-link dropdown-toggle" href="#" id="servicesDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                <i class="bi bi-boxes"></i> Services
                             </a>
-                            <ul class="dropdown-menu" aria-labelledby="resourcesDropdown">
-                                <li><a class="dropdown-item" asp-area="" asp-controller="AnnotationContexts" asp-action="Index"><i class="bi bi-hdd-stack"></i> Annotated Volumes</a></li>
-                                <li><a class="dropdown-item" asp-area="" asp-controller="AnnotationServers" asp-action="Index"><i class="bi bi-database"></i> Annotation Servers</a></li>
-                                <li><hr class="dropdown-divider"></li>
-                                <li><a class="dropdown-item" asp-area="" asp-controller="SegmentationServices" asp-action="Index"><i class="bi bi-diagram-3"></i> Segmentation Services</a></li>
+                            <ul class="dropdown-menu" aria-labelledby="servicesDropdown">
                                 <li><a class="dropdown-item" asp-area="" asp-controller="CorrectionServices" asp-action="Index"><i class="bi bi-rulers"></i> Correction Services</a></li>
+                                <li><a class="dropdown-item" asp-area="" asp-controller="SegmentationServices" asp-action="Index"><i class="bi bi-diagram-3"></i> Segmentation Services</a></li>
                             </ul>
                         </li>
                         @if (await HelpAccess.CanViewAsync(User))
@@ -92,17 +96,20 @@
                                 </a>
                                 <ul class="dropdown-menu" aria-labelledby="adminDropdown">
                                     <li><a class="dropdown-item" asp-area="" asp-controller="CollaboratorOnboarding" asp-action="Index"><i class="bi bi-magic"></i> Collaborator Volume Wizard</a></li>
-                                    <li><a class="dropdown-item" asp-area="" asp-controller="AnnotationServers" asp-action="Catalog"><i class="bi bi-arrow-repeat"></i> Volume Catalog Sync</a></li>
                                     <li><hr class="dropdown-divider"></li>
                                     <li><a class="dropdown-item" asp-area="" asp-controller="ResourceTypes" asp-action="Index"><i class="bi bi-tags"></i> Resource Types</a></li>
                                     <li><a class="dropdown-item" asp-area="" asp-controller="ApplicationRoles" asp-action="Index"><i class="bi bi-key"></i> Application Roles</a></li>
-                                    <li><hr class="dropdown-divider"></li>
-                                    <li><a class="dropdown-item" asp-area="" asp-controller="Resources" asp-action="Index"><i class="bi bi-folder"></i> Resources</a></li>
                                 </ul>
                             </li>
                         }
                     }
                 </ul>
+                @if (this.User.Identity.IsAuthenticated)
+                {
+                    <form class="d-flex me-2" role="search" method="get" asp-area="" asp-controller="Search" asp-action="Index">
+                        <input class="form-control form-control-sm" type="search" name="q" placeholder="Search by name" aria-label="Search by name" style="width: 11rem;" />
+                    </form>
+                }
                 @await Html.PartialAsync("_LoginPartial")
             </div>
         </div>

@@ -12,7 +12,7 @@
         </h2>
         <div class="text-muted">@Model.TypeName</div>
     </div>
-    <a asp-controller="@Model.DetailsController" asp-action="Details" asp-route-id="@Model.ResourceId" class="btn btn-outline-secondary">
+    <a asp-controller="@Model.Return.Controller" asp-action="@Model.Return.Action" asp-route-id="@Model.Return.Id" class="btn btn-outline-secondary">
         <i class="bi bi-arrow-left"></i> Back
     </a>
 </div>
@@ -75,7 +75,7 @@
         <button type="submit" class="btn btn-primary btn-lg">
             <i class="bi bi-save"></i> Update Permissions
         </button>
-        <a asp-controller="@Model.DetailsController" asp-action="Details" asp-route-id="@Model.ResourceId" class="btn btn-outline-secondary btn-lg ms-2">
+        <a asp-controller="@Model.Return.Controller" asp-action="@Model.Return.Action" asp-route-id="@Model.Return.Id" class="btn btn-outline-secondary btn-lg ms-2">
             <i class="bi bi-x-circle"></i> Cancel
         </a>
     </div>

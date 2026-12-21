@@ -1,0 +1,69 @@
+@model Viking.Identity.Server.WebManagement.Models.SearchViewModel
+
+@{
+    ViewData["Title"] = string.IsNullOrEmpty(Model.Query) ? "Search" : $"Search: {Model.Query}";
+}
+
+<h2><i class="bi bi-search"></i> Search</h2>
+
+<form asp-controller="Search" asp-action="Index" method="get" role="search" class="mb-4" style="max-width: 32rem;">
+    <div class="input-group">
+        <input type="search" name="q" value="@Model.Query" class="form-control" placeholder="Name of a volume, server, service, group, organization or user" aria-label="Search by name" autofocus />
+        <button type="submit" class="btn btn-primary"><i class="bi bi-search"></i> Search</button>
+    </div>
+</form>
+
+@if (string.IsNullOrEmpty(Model.Query))
+{
+    <p class="text-muted">Type part of a name to find an annotated volume, volume, annotation server, correction or segmentation service, group, organization or user.</p>
+}
+else if (Model.Count == 0)
+{
+    <div class="alert alert-info">Nothing you can see is named like "@Model.Query".</div>
+}
+else
+{
+    @foreach (var group in Model.Groups)
+    {
+        <div class="card card-modern mb-3">
+            <div class="card-header">
+                <i class="@group.Icon"></i> @group.Heading
+                <span class="badge bg-secondary ms-1">@group.Items.Count@(group.Truncated ? "+" : "")</span>
+            </div>
+            <ul class="list-group list-group-flush">
+                @foreach (var item in group.Items)
+                {
+                    <li class="list-group-item">
+                        @if (item.Controller != null)
+                        {
+                            <a asp-controller="@item.Controller" asp-action="Details" asp-route-id="@item.Id">@item.Name</a>
+                        }
+                        else
+                        {
+                            <span>@item.Name</span>
+                        }
+                        @if (item.Subtitle != null)
+                        {
+                            <span class="text-muted small ms-2">@item.Subtitle</span>
+                        }
+                        @if (item.Children != null)
+                        {
+                            <div class="small ms-3">
+                                Annotated volumes:
+                                @for (int i = 0; i < item.Children.Count; i++)
+                                {
+                                    var child = item.Children[i];
+                                    <a asp-controller="@child.Controller" asp-action="Details" asp-route-id="@child.Id">@child.Name</a>@(i < item.Children.Count - 1 ? ", " : "")
+                                }
+                            </div>
+                        }
+                    </li>
+                }
+            </ul>
+            @if (group.Truncated)
+            {
+                <div class="card-footer text-muted small">Showing the first @Viking.Identity.Server.WebManagement.Models.SearchViewModel.MaxPerType. Type more of the name to narrow the search.</div>
+            }
+        </div>
+    }
+}

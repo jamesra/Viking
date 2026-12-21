@@ -15,7 +15,7 @@ namespace Viking.Identity.Server.WebManagement.Models.UserViewModels
         public string ResourcePluralDisplayName { get; set; } = "Resources";
         public string ResourceSingularDisplayName { get; set; } = "Resource";
         public string ResourceIconClass { get; set; } = "bi bi-folder";
-        public string ReturnController { get; set; } = "Resources";
+        public string ReturnController { get; set; } = "Home";
 
         [Display(Name = "Available Permissions")]
         public IList<string> AvailablePermissions { get; set; } = new List<string>();

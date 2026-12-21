@@ -38,12 +38,7 @@ namespace Viking.Identity.Server.WebManagement.Controllers
         public async Task<IActionResult> Index()
         {
             var allOrgs = await _context.OrgUnit.Include(o => o.Parent).Include(o => o.ResourceType).ToListAsync();
-            var visible = new List<OrganizationalUnit>();
-            foreach (var org in allOrgs)
-            {
-                if (await CanAdministerOrgUnit(org))
-                    visible.Add(org);
-            }
+            var visible = await ListVisibility.VisibleOrganizationsAsync(_authorization, HttpContext.User, allOrgs);
 
             // Tree order: each organization under its parent, indented by its depth.
             var tree = ListOrder.Tree(visible);
@@ -271,13 +266,7 @@ namespace Viking.Identity.Server.WebManagement.Controllers
             return await _context.OrgUnit.Where(ou => ou.Id != Id && children.Contains(ou.Id) == false).ToListAsync();
         }
 
-        private async Task<bool> CanAdministerOrgUnit(OrganizationalUnit orgUnit)
-        {
-            if (orgUnit == null)
-                return false;
-            if (User.IsInRole(Special.Roles.Admin))
-                return true;
-            return await _authorization.IsOrgUnitAdminAsync(HttpContext.User, orgUnit);
-        }
+        private Task<bool> CanAdministerOrgUnit(OrganizationalUnit orgUnit) =>
+            ListVisibility.CanAdministerOrgUnitAsync(_authorization, HttpContext.User, orgUnit);
     }
 }

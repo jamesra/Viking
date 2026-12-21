@@ -36,16 +36,7 @@ namespace Viking.Identity.Server.WebManagement.Controllers
                 .Include(g => g.Parent)
                 .ToListAsync();
 
-            var isSiteAdmin = User.IsInRole(Special.Roles.Admin);
-            var visible = new List<Group>();
-            foreach (var group in allGroups)
-            {
-                // Software groups are bookkeeping for site administrators only.
-                if (Special.Groups.IsSoftware(group.Name) && group.ParentID == null && !isSiteAdmin)
-                    continue;
-                if (await CanAdministerGroup(group))
-                    visible.Add(group);
-            }
+            var visible = await ListVisibility.VisibleGroupsAsync(_authorization, HttpContext.User, allGroups);
 
             ViewBag.AdministratorCount = await _context.GetUsersInAdminRole().CountAsync();
             return View(visible);
@@ -466,15 +457,8 @@ namespace Viking.Identity.Server.WebManagement.Controllers
             return RedirectToAction(nameof(Details), new { id });
         }
 
-        private async Task<bool> CanAdministerGroup(Group group)
-        {
-            if (group == null)
-                return false;
-            if (User.IsInRole(Special.Roles.Admin))
-                return true;
-            return await _authorization.IsGroupAccessManagerAsync(HttpContext.User, group)
-                || await _authorization.IsParentOrgUnitAdminAsync(HttpContext.User, group);
-        }
+        private Task<bool> CanAdministerGroup(Group group) =>
+            ListVisibility.CanAdministerGroupAsync(_authorization, HttpContext.User, group);
           
     }
 }

@@ -17,7 +17,8 @@ namespace Viking.Identity.Server.WebManagement.Models.UserViewModels
         /// Volume Catalog Sync creates them).</summary>
         public string CreateLabel { get; init; }
 
-        /// <summary>Controller of the items' Details page and of the Create page.</summary>
+        /// <summary>Controller of the items' Details page and of the Create page; null for generic resources, which
+        /// have no page and are listed as plain text.</summary>
         public string Controller { get; init; }
 
         /// <summary>Bootstrap icon classes for the heading.</summary>

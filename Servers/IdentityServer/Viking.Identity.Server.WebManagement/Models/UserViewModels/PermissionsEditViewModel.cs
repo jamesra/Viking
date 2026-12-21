@@ -18,8 +18,25 @@ namespace Viking.Identity.Server.WebManagement.Models.UserViewModels
         /// <summary>Glossary name of the resource's type, shown under the page title.</summary>
         public string TypeName => TypeDisplayName(ResourceTypeId);
 
-        /// <summary>Controller whose Details page shows this resource; Save and Cancel return there.</summary>
-        public string DetailsController => DetailsControllerFor(ResourceTypeId);
+        /// <summary>The resource's organization, or null.</summary>
+        public long? ParentId { get; set; }
+
+        /// <summary>Where Save and Cancel return: see <see cref="ReturnTo"/>.</summary>
+        public (string Controller, string Action, long? Id) Return => ReturnTo(ResourceTypeId, ResourceId, ParentId);
+
+        /// <summary>
+        /// The resource's Details page. A generic resource has no page of its own, so it returns to its
+        /// organization's page, or to the Dashboard when it has none.
+        /// </summary>
+        public static (string Controller, string Action, long? Id) ReturnTo(string resourceTypeId, long resourceId, long? parentId)
+        {
+            var controller = DetailsControllerFor(resourceTypeId);
+            if (controller != null)
+                return (controller, "Details", resourceId);
+            if (parentId.HasValue)
+                return ("OrganizationalUnits", "Details", parentId);
+            return ("Home", "Index", null);
+        }
 
         public bool IsAnnotatedVolume => ResourceTypeId == nameof(AnnotationContext);
 
@@ -52,6 +69,7 @@ namespace Viking.Identity.Server.WebManagement.Models.UserViewModels
             _ => "Resource"
         };
 
+        /// <summary>Controller of the type's Details page, or null for a generic resource, which has none.</summary>
         public static string DetailsControllerFor(string resourceTypeId) => resourceTypeId switch
         {
             nameof(AnnotationContext) => "AnnotationContexts",
@@ -60,7 +78,7 @@ namespace Viking.Identity.Server.WebManagement.Models.UserViewModels
             nameof(Group) => "Groups",
             nameof(CorrectionService) => "CorrectionServices",
             nameof(SegmentationService) => "SegmentationServices",
-            _ => "Resources"
+            _ => null
         };
     }
 }

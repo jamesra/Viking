@@ -31,7 +31,16 @@
                 @foreach (var row in Model.Rows)
                 {
                     <tr>
-                        <td><a asp-controller="@row.DetailsController" asp-action="Details" asp-route-id="@row.ResourceId">@row.ResourceName</a></td>
+                        <td>
+                            @if (row.DetailsController != null)
+                            {
+                                <a asp-controller="@row.DetailsController" asp-action="Details" asp-route-id="@row.ResourceId">@row.ResourceName</a>
+                            }
+                            else
+                            {
+                                @row.ResourceName
+                            }
+                        </td>
                         <td><span class="badge bg-secondary">@row.TypeName</span></td>
                         <td><span class="badge bg-permission">@row.PermissionId</span></td>
                         <td>
