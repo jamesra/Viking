@@ -125,7 +125,9 @@
         }
         <div class="card card-modern mb-4">
             <div class="card-header bg-secondary text-white">
-                <h5 class="mb-0"><i class="bi bi-images"></i> Volume</h5>
+                <h5 class="mb-0"><i class="bi bi-images"></i> Volume
+                    <a asp-controller="Help" asp-action="Index" asp-fragment="volume" class="text-white text-decoration-none small" title="Help: Volume"><i class="bi bi-question-circle"></i></a>
+                </h5>
             </div>
             <div class="card-body">
                 <dl class="row">
@@ -222,6 +224,7 @@
             <div class="card-header bg-secondary text-white">
                 <h5 class="mb-0">
                     <i class="bi bi-database"></i> Annotation servers
+                    <a asp-controller="Help" asp-action="Index" asp-fragment="annotation-server" class="text-white text-decoration-none small" title="Help: Annotation server"><i class="bi bi-question-circle"></i></a>
                     @if (await AuthorizationService.IsParentOrgUnitAdminAsync(User, Model))
                     {
                         <a asp-action="Edit" asp-route-id="@Model.Id" class="small ms-1 text-white" title="Choose the annotation server">Change</a>

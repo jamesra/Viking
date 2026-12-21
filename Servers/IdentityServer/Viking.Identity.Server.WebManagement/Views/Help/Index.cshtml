@@ -1,63 +1,66 @@
 @{
     ViewData["Title"] = "Help";
 
-    // (term, controller for its management page or null, what it is for, how it connects to the others)
-    var people = new (string Term, string Controller, string Purpose, string Relations)[]
+    // (anchor id, term, controller for its management page or null, what it is for, how it connects to the others)
+    var people = new (string Id, string Term, string Controller, string Purpose, string Relations)[]
     {
-        ("Site Administrator", "UserRoles",
-            "A user holding the Administrator application role. Has full access to every resource and every management page.",
-            "Assigned under Users & Access → Assign Roles. Not tied to any organizational unit."),
-        ("User", "ApplicationUsers",
-            "A person who signs in. Receives permissions directly, through the groups they belong to, or through an administrator role.",
-            "Member of zero or more groups. Permissions are granted on resources, never on other users."),
-        ("Group", "Groups",
-            "A named set of users (and other groups) that can be given permissions together, so access is granted once rather than per person.",
-            "Groups can contain groups; members inherit everything the parent group is granted. The Access Manager permission on a group lets someone manage its membership."),
-        ("Permission and grant", null,
-            "A permission is a named right defined for a resource type, such as Read, Annotate, Review, User or Access Manager. A grant gives a permission on one resource to one user or group.",
-            "The permissions available for each type are listed under Administration → Resource Types. Effective access is the union of direct grants and grants through group membership.")
+        ("site-administrator", "Site Administrator", "UserRoles",
+            "A user with the Administrator role. Has full access to every resource and every page of this site.",
+            "Assigned under Users & Access → Assign Roles. Not tied to any organization."),
+        ("user", "User", "ApplicationUsers",
+            "A person who signs in. Holds permissions directly, through the groups they belong to, or through the Administrator role.",
+            "Member of zero or more groups. Permissions are given on resources, never on other users."),
+        ("group", "Group", "Groups",
+            "A named set of users and other groups. Give a permission to the group once instead of to each person.",
+            "Its users and groups are its Members. A group inside a group gets everything the outer group is given. The Access Manager permission on a group lets someone change its members."),
+        ("permissions", "Permissions", null,
+            "A permission is a named right on one resource, such as Access, Read, Annotate, Review, User or Access Manager, given to one user or group. The Permissions page of a resource shows and changes them.",
+            "Each resource type has its own permissions, listed under Administration → Resource Types. A user holds the permissions given to them directly plus those given to every group they belong to. The user and group pages list them under Permissions held.")
     };
 
-    var structure = new (string Term, string Controller, string Purpose, string Relations)[]
+    var structure = new (string Id, string Term, string Controller, string Purpose, string Relations)[]
     {
-        ("Organizational Unit", "OrganizationalUnits",
-            "A folder-like owner of resources, arranged in a hierarchy. Administering an organizational unit means managing the resources inside it.",
-            "Every other resource has an organizational unit as its parent. The Administrator permission on a unit lets someone create, edit and delete the resources under it and manage who can access them. It does not by itself give anyone annotation rights in Viking.")
+        ("organization", "Organization", "OrganizationalUnits",
+            "A folder for resources. Organizations can hold other organizations.",
+            "A resource may belong to an organization; it need not (None). The organization page lists everything it holds. The Administrator permission on an organization lets someone create, edit and delete the resources in it and change their permissions. It gives no annotation rights in Viking.")
     };
 
-    var data = new (string Term, string Controller, string Purpose, string Relations)[]
+    var data = new (string Id, string Term, string Controller, string Purpose, string Relations)[]
     {
-        ("Volume", null,
-            "The set of images and slice-to-slice transforms, described by a VikingXML file. A new build of the images is a new volume.",
-            "A plain record, not a grantable resource. Shown by annotation contexts."),
-        ("Volume Mirror", null,
-            "An exact clone of a volume at another URL, typically in another region. Clients may spread load across enabled mirrors, preferring the lowest priority number.",
-            "Belongs to one volume. Never differs in content from its volume."),
-        ("Annotation Server", "AnnotationServers",
-            "One annotation SQL database exposed at a service URL, with its annotation, OData and export endpoints derived from that URL.",
-            "The only place Read, Annotate and Review are granted. Every annotation context linked to the server uses those rights. Names one default annotation context: the one services such as the annotation gallery work in when several contexts read the database. Servers are normally created by the Volume Catalog Sync from each volume's VikingXML; choosing one by hand on a context pins it so the sync leaves it alone."),
-        ("Annotation Context", "AnnotationContexts",
-            "The thing a user opens in Viking: one volume bound to one or more annotation servers, plus its registration and optional correction service.",
-            "Its default annotation server supplies the annotation, OData and export URLs; alternates are offered at login. Its only permission is Access, which decides whether a user sees it when launching Viking. What the user can do inside it comes from the Read, Annotate and Review grants on its annotation server."),
-        ("Registration (StosGroup)", null,
-            "The slice-to-slice transform group that aligns the volume's images with the annotation database. Set per annotation context.",
-            "Empty uses the VikingXML default; None means the images are already in volume space. Together with the annotation database it identifies a published set of section corrections.")
+        ("annotated-volume", "Annotated Volume", "AnnotationContexts",
+            "What a user opens in Viking: one volume together with the annotation server(s) shown on it. It is the unit of a project.",
+            "Its permission is Access, which decides who sees it in Viking. What a user can do with the annotations comes from Read, Annotate and Review on each annotation server. Several annotated volumes may share one volume. One annotated volume may show more than one annotation server (a default and alternates); each server keeps its own permissions."),
+        ("volume", "Volume", null,
+            "Images and the transforms that align them, described by a VikingXML file. A new build of the images is a new volume.",
+            "Not a resource: it has no permissions. Shown by one or more annotated volumes. Has mirrors."),
+        ("volume-mirror", "Volume mirror", null,
+            "An exact copy of a volume at another URL, usually in another region. Viking may spread load across the enabled mirrors, lowest priority number first.",
+            "Belongs to one volume. Its content never differs from the volume's."),
+        ("annotation-server", "Annotation server", "AnnotationServers",
+            "One annotation database, at a service URL. Its annotation, OData and export addresses come from that URL.",
+            "Read, Annotate and Review are given here, and apply on every annotated volume that shows this server. It names one default annotated volume, which services such as the annotation gallery use. The Volume Catalog Sync creates and removes servers from each volume's VikingXML. Choosing a server by hand on an annotated volume pins it, and the sync leaves that choice alone."),
+        ("registration", "Registration (StosGroup)", null,
+            "The slice-to-slice transform group that aligns the volume's images with the annotation database. Set on each annotated volume.",
+            "Empty uses the VikingXML default; None means the images are already in volume space. With the annotation database it identifies one published set of section corrections.")
     };
 
-    var services = new (string Term, string Controller, string Purpose, string Relations)[]
+    var services = new (string Id, string Term, string Controller, string Purpose, string Relations)[]
     {
-        ("Correction Service", "CorrectionServices",
-            "A section-correction container. It computes how much each section's image should be shifted to line up with its neighbors, from the annotations of the contexts assigned to it.",
-            "Assigned contexts, groups and organizational units on its Edit page, as a segmentation service is; a context has one correction service. Viking receives the service URL when it opens an assigned context, and shifts the view slightly as you zoom in. The container signs in as the Identity client named correction (secret set on the server) and asks for the contexts assigned to the service whose name it is configured with. Contexts that share an annotation database and registration are corrected once."),
-        ("Segmentation Service", "SegmentationServices",
-            "A backend that segments images on request. Users pick one when they sign in to Viking.",
-            "Owned by an organizational unit. Granted to users with the User permission; Access Manager lets someone manage who may use it. Assigned contexts, groups and organizational units on its Edit page: it reads tiles itself for the contexts reached from them. Several segmentation services may serve one context.")
+        ("correction-service", "Correction service", "CorrectionServices",
+            "Works out how far each section's image should shift to line up with its neighbours, from the annotations of its assigned annotated volumes.",
+            "An annotated volume has at most one correction service. Viking gets the service's URL when it opens an assigned annotated volume, and shifts the view slightly as you zoom in. Annotated volumes that share an annotation database and registration are corrected once. The service signs in as the Identity client named correction."),
+        ("segmentation-service", "Segmentation service", "SegmentationServices",
+            "Segments images on request. Users choose one when they sign in to Viking.",
+            "Users need the User permission on it; Access Manager lets someone change who may use it. It reads the images of its assigned annotated volumes itself. Several segmentation services may serve one annotated volume."),
+        ("assigned-annotated-volumes", "Assigned annotated volumes", null,
+            "The annotated volumes a correction or segmentation service works on. Set on the service's Edit page.",
+            "An annotated volume counts directly, a group through its members, an organization through everything it holds.")
     };
 
-    var sections = new (string Heading, string Id, (string Term, string Controller, string Purpose, string Relations)[] Items)[]
+    var sections = new (string Heading, string Id, (string Id, string Term, string Controller, string Purpose, string Relations)[] Items)[]
     {
         ("People and access", "people", people),
-        ("Organization", "structure", structure),
+        ("Organizations", "structure", structure),
         ("Images and annotations", "data", data),
         ("Services", "services", services)
     };
@@ -86,22 +89,40 @@
 </div>
 
 <p class="text-muted">
-    This page is shown to site administrators and to administrators of an organizational unit. It explains how the
-    things you manage here fit together and what each one is for.
+    This page is for site administrators and organization administrators. It says what each thing on this site is
+    and how they fit together.
 </p>
 
 <div class="card card-modern mb-4">
     <div class="card-header bg-primary text-white">
-        <h5 class="mb-0"><i class="bi bi-diagram-2"></i> How resources relate</h5>
+        <h5 class="mb-0"><i class="bi bi-layers"></i> Volume, annotation server, annotated volume</h5>
+    </div>
+    <div class="card-body">
+        <p>A VikingXML file mixes images, transforms and sometimes annotations. This site keeps them apart:</p>
+        <ul>
+            <li><a href="#volume"><strong>Volume</strong></a>: the images and transforms, with their mirrors. It has no permissions.</li>
+            <li><a href="#annotation-server"><strong>Annotation server</strong></a>: one annotation database. Its permissions are Read, Annotate and Review.</li>
+            <li><a href="#annotated-volume"><strong>Annotated Volume</strong></a>: a volume plus the annotation database(s) shown on it. It is what a user opens in Viking, and the unit of a project. Its Access permission decides who sees it.</li>
+        </ul>
+        <p class="mb-0">
+            Several annotated volumes may share one volume. An annotated volume may show more than one annotation
+            server, and each server keeps its own permissions.
+        </p>
+    </div>
+</div>
+
+<div class="card card-modern mb-4">
+    <div class="card-header bg-primary text-white">
+        <h5 class="mb-0"><i class="bi bi-diagram-2"></i> How they relate</h5>
     </div>
     <div class="card-body">
         <svg class="rel-diagram" viewBox="0 0 1000 520" role="img" aria-labelledby="relTitle relDesc" xmlns="http://www.w3.org/2000/svg">
-            <title id="relTitle">Relationships between Identity resources</title>
+            <title id="relTitle">How the things on this site relate</title>
             <desc id="relDesc">
-                Organizational units own annotation contexts, annotation servers and services. An annotation context shows one
+                Annotated volumes, annotation servers and services may belong to an organization. An annotated volume shows one
                 volume, reads and writes one or more annotation servers, and may be corrected by a correction service, which
-                refines the volume's image registration using annotations as additional control points. An
-                annotation server names one default annotation context. Users belong to groups; users and groups are granted permissions on annotation
+                refines the volume's image registration using annotations as extra control points. An
+                annotation server names one default annotated volume. Users belong to groups; users and groups are given permissions on annotation
                 servers and services.
             </desc>
             <defs>
@@ -109,15 +130,15 @@
                 <marker id="arrOwn" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" class="dg-head-own"/></marker>
             </defs>
 
-            <!-- Organizational unit and ownership -->
+            <!-- Organization and what it holds -->
             <rect class="dg-box dg-org" x="380" y="16" width="240" height="54" rx="8"/>
-            <text class="dg-title" x="500" y="39" text-anchor="middle">Organizational Unit</text>
-            <text class="dg-sub" x="500" y="57" text-anchor="middle">owns resources · Administrator</text>
+            <text class="dg-title" x="500" y="39" text-anchor="middle">Organization</text>
+            <text class="dg-sub" x="500" y="57" text-anchor="middle">holds resources · Administrator</text>
             <path class="dg-own" d="M500 70 V188" marker-end="url(#arrOwn)"/>
-            <text class="dg-sub" x="508" y="98">owns</text>
+            <text class="dg-sub" x="508" y="98">holds</text>
             <path class="dg-own" d="M620 43 H985 V420 H962" marker-end="url(#arrOwn)"/>
             <path class="dg-own" d="M985 220 H962" marker-end="url(#arrOwn)"/>
-            <text class="dg-sub" x="800" y="36">owns services</text>
+            <text class="dg-sub" x="800" y="36">holds services</text>
 
             <!-- People -->
             <rect class="dg-box dg-people" x="20" y="140" width="150" height="50" rx="8"/>
@@ -128,38 +149,38 @@
             <path class="dg-line" d="M95 190 V268" marker-end="url(#arr)"/>
             <text class="dg-sub" x="103" y="234">member of</text>
 
-            <!-- Grants from users and groups -->
+            <!-- Permissions from users and groups -->
             <path class="dg-line" d="M170 165 H205 V350"/>
             <path class="dg-line" d="M170 295 H205 V350 H448" marker-end="url(#arr)"/>
-            <text class="dg-sub" x="214" y="368">grants: Read / Annotate / Review</text>
+            <text class="dg-sub" x="214" y="368">permissions: Read / Annotate / Review</text>
 
             <rect class="dg-box dg-data" x="250" y="190" width="150" height="60" rx="8"/>
             <text class="dg-title" x="325" y="217" text-anchor="middle">Volume</text>
             <text class="dg-sub" x="325" y="235" text-anchor="middle">images + transforms</text>
 
             <rect class="dg-box dg-data" x="250" y="300" width="150" height="40" rx="8"/>
-            <text class="dg-title" x="325" y="325" text-anchor="middle">Volume Mirror</text>
+            <text class="dg-title" x="325" y="325" text-anchor="middle">Volume mirror</text>
             <path class="dg-line" d="M325 250 V298" marker-end="url(#arr)"/>
-            <text class="dg-sub" x="333" y="278">clones</text>
+            <text class="dg-sub" x="333" y="278">copies</text>
 
             <rect class="dg-box dg-data" x="450" y="190" width="200" height="60" rx="8"/>
-            <text class="dg-title" x="550" y="217" text-anchor="middle">Annotation Context</text>
+            <text class="dg-title" x="550" y="217" text-anchor="middle">Annotated Volume</text>
             <text class="dg-sub" x="550" y="235" text-anchor="middle">what a user opens in Viking</text>
             <path class="dg-line" d="M450 220 H402" marker-end="url(#arr)"/>
             <text class="dg-sub" x="426" y="212" text-anchor="middle">shows</text>
 
             <rect class="dg-box dg-data" x="450" y="320" width="200" height="60" rx="8"/>
-            <text class="dg-title" x="550" y="347" text-anchor="middle">Annotation Server</text>
-            <text class="dg-sub" x="550" y="365" text-anchor="middle">SQL annotation database</text>
+            <text class="dg-title" x="550" y="347" text-anchor="middle">Annotation server</text>
+            <text class="dg-sub" x="550" y="365" text-anchor="middle">one annotation database</text>
             <path class="dg-line" d="M550 250 V318" marker-end="url(#arr)"/>
             <text class="dg-sub" x="558" y="278">reads and writes</text>
             <text class="dg-sub" x="558" y="294">default + alternates</text>
             <path class="dg-line" d="M630 318 V252" marker-end="url(#arr)"/>
-            <text class="dg-sub" x="638" y="300">default context</text>
+            <text class="dg-sub" x="638" y="300">default annotated volume</text>
 
             <!-- Services -->
             <rect class="dg-box dg-service" x="800" y="190" width="160" height="60" rx="8"/>
-            <text class="dg-title" x="880" y="217" text-anchor="middle">Correction Service</text>
+            <text class="dg-title" x="880" y="217" text-anchor="middle">Correction service</text>
             <text class="dg-sub" x="880" y="235" text-anchor="middle">section corrections</text>
             <path class="dg-line" d="M650 220 H798" marker-end="url(#arr)"/>
             <text class="dg-sub" x="724" y="212" text-anchor="middle">corrected by</text>
@@ -168,20 +189,20 @@
             <text class="dg-sub" x="680" y="153" text-anchor="middle">refines registration (annotations as control points)</text>
 
             <rect class="dg-box dg-service" x="800" y="392" width="160" height="56" rx="8"/>
-            <text class="dg-title" x="880" y="417" text-anchor="middle">Segmentation Service</text>
+            <text class="dg-title" x="880" y="417" text-anchor="middle">Segmentation service</text>
             <text class="dg-sub" x="880" y="435" text-anchor="middle">chosen at sign-in</text>
-            <text class="dg-sub" x="800" y="468">services are granted User / Access Manager</text>
+            <text class="dg-sub" x="800" y="468">permissions: User / Access Manager</text>
 
             <!-- Legend -->
             <path class="dg-line" d="M20 496 H60" marker-end="url(#arr)"/>
             <text class="dg-sub" x="68" y="500">refers to / uses</text>
             <path class="dg-own" d="M200 496 H240" marker-end="url(#arrOwn)"/>
-            <text class="dg-sub" x="248" y="500">is owned by (parent organizational unit)</text>
+            <text class="dg-sub" x="248" y="500">belongs to an organization (optional)</text>
         </svg>
         <p class="small text-muted mt-3 mb-0">
-            Effective access to an annotation context is the grants on the context plus the grants on its annotation server,
-            from the user directly and from every group they belong to. Put new grants on the annotation server.
-            The glossary below describes every box.
+            Access on the annotated volume decides who sees it in Viking. Read, Annotate and Review on each annotation
+            server decide what a user can do with its annotations. A user holds the permissions given to them and to
+            every group they belong to. The glossary below describes every box.
         </p>
     </div>
 </div>
@@ -200,11 +221,11 @@
 
         @foreach (var group in sections)
         {
-            <h5 id="@group.Id" class="mt-4">@group.Heading</h5>
+            <h5 id="@group.Id" class="mt-4 glossary-term">@group.Heading</h5>
             <dl class="row">
                 @foreach (var item in group.Items)
                 {
-                    <dt class="col-md-3 glossary-term">
+                    <dt id="@item.Id" class="col-md-3 glossary-term">
                         @item.Term
                         @if (item.Controller != null)
                         {

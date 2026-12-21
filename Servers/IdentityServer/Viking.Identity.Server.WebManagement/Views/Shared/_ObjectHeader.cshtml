@@ -23,6 +23,7 @@
                 Organization:
                 <i class="bi bi-building text-org"></i>
                 <a asp-controller="OrganizationalUnits" asp-action="Details" asp-route-id="@Model.Organization.Id">@Model.Organization.Name</a>
+                <a asp-controller="Help" asp-action="Index" asp-fragment="organization" class="text-decoration-none small" title="Help: Organization"><i class="bi bi-question-circle"></i></a>
             </div>
         }
     </div>
@@ -54,7 +55,7 @@
         {
             <div class="small text-muted mt-1">
                 Created and removed by the Volume Catalog Sync.
-                <a asp-controller="Help" asp-action="Index" asp-fragment="data">Help</a>
+                <a asp-controller="Help" asp-action="Index" asp-fragment="annotation-server">Help</a>
             </div>
         }
     </div>
