@@ -75,39 +75,8 @@ namespace Viking.Identity.Server.WebManagement.Controllers
                 return Forbid();
             }
 
-            // Load volumes in this org
-            var volumes = await _context.AnnotationContexts
-                .Where(v => v.ParentID == id)
-                .Include(v => v.Parent)
-                .Include(v => v.UsersWithPermissions)
-                .Include(v => v.GroupsWithPermissions)
-                .ToListAsync();
-
-            // Load segmentation services in this org
-            var segmentationServices = await _context.SegmentationServices
-                .Where(s => s.ParentID == id)
-                .Include(s => s.Parent)
-                .Include(s => s.UsersWithPermissions)
-                .Include(s => s.GroupsWithPermissions)
-                .ToListAsync();
-
-            // Load child orgs
-            var childOrgs = organizationalUnit.Children
-                .OfType<OrganizationalUnit>()
-                .ToList();
-
-            // Load groups for this org
-            var groups = await _context.Group
-                .Where(g => g.ParentID == id)
-                .Include(g => g.Parent)
-                .Include(g => g.MemberUsers)
-                .Include(g => g.MemberGroups)
-                .ToListAsync();
-
-            ViewData["Volumes"] = volumes.ByName().ToList();
-            ViewData["SegmentationServices"] = segmentationServices.ByName().ToList();
-            ViewData["ChildOrganizations"] = childOrgs.ByName().ToList();
-            ViewData["Groups"] = groups.ByName().ToList();
+            // Children holds every resource whose Parent is this organization, of every type.
+            ViewData["Resources"] = OrganizationResourceGroup.For(organizationalUnit);
 
             return View(organizationalUnit);
         }

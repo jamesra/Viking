@@ -83,7 +83,8 @@ namespace Viking.Identity.Server.WebManagement.Models.UserViewModels
             CanDelete = canDelete,
         };
 
-        private static string IconFor(string resourceTypeId) => resourceTypeId switch
+        /// <summary>Bootstrap icon classes for a resource type, as in the header and the organization's Resources list.</summary>
+        public static string IconFor(string resourceTypeId) => resourceTypeId switch
         {
             nameof(AnnotationContext) => "bi bi-hdd entity-icon-volume",
             nameof(AnnotationServer) => "bi bi-database",
