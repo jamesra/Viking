@@ -8,8 +8,8 @@
     ViewData["Breadcrumbs"] = new List<(string Text, string Url)>
     {
         ("Dashboard", Url.Action("Index", "Home")),
-        ("Volumes", Url.Action("Index", "Volumes")),
-        (Model.Name, Url.Action("Details", "Volumes", new { id = Model.Id })),
+        ("Volumes", Url.Action("Index", "AnnotationContexts")),
+        (Model.Name, Url.Action("Details", "AnnotationContexts", new { id = Model.Id })),
         ("Delete", null)
     };
 }

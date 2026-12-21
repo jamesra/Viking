@@ -298,8 +298,10 @@ namespace Viking.Identity.Server.WebManagement.Controllers
             {
                 case nameof(Identity.Models.OrganizationalUnit):
                     return RedirectToAction(ActionName, "OrganizationalUnits", RouteValues);
-                case nameof(Identity.Models.Volume):
-                    return RedirectToAction(ActionName, "Volumes", RouteValues);
+                case nameof(Identity.Models.AnnotationContext):
+                    return RedirectToAction(ActionName, "AnnotationContexts", RouteValues);
+                case nameof(Identity.Models.AnnotationServer):
+                    return RedirectToAction(ActionName, "AnnotationServers", RouteValues);
                 case nameof(Identity.Models.Group):
                     return RedirectToAction(ActionName, "Groups", RouteValues);
                 case nameof(Identity.Models.SegmentationService):

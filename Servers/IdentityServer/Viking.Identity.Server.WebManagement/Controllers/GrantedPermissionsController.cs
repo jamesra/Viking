@@ -522,8 +522,8 @@ namespace Viking.Identity.Server.WebManagement.Controllers
         {
             return BulkEditResources<AnnotationContext>(
                 ParseIds(volumeIds),
-                "Volumes",
-                "Volumes",
+                "Annotated volumes",
+                "AnnotationContexts",
                 "bi bi-hdd-stack",
                 nameof(BulkEdit));
         }
@@ -535,8 +535,8 @@ namespace Viking.Identity.Server.WebManagement.Controllers
         {
             return ApplyBulkPermissions<AnnotationContext>(
                 model,
-                "Volumes",
-                "Volumes");
+                "Annotated volumes",
+                "AnnotationContexts");
         }
 
         // GET: GrantedPermissions/BulkEditSegmentation
