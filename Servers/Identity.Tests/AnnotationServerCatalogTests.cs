@@ -537,6 +537,21 @@ namespace TestIdentityModel
         }
 
         [Fact]
+        public async Task FindApiFacingResource_ReadsScopeFormHyphensAsSpaces()
+        {
+            await using var db = CatalogDb.Create();
+            var spaced = new AnnotationServer { Name = "Neitz NM Repair", ResourceTypeId = nameof(AnnotationServer), BaseUrl = "https://webann.example/NMRepair" };
+            var hyphenated = new AnnotationServer { Name = "RC2-v2", ResourceTypeId = nameof(AnnotationServer), BaseUrl = "https://webann.example/RC2-v2" };
+            db.AnnotationServers.AddRange(spaced, hyphenated);
+            await db.SaveChangesAsync();
+
+            Assert.Equal(spaced.Id, (await db.FindApiFacingResourceAsync("Neitz-NM-Repair")).Id);
+            Assert.Equal(spaced.Id, (await db.FindApiFacingResourceAsync("Neitz NM Repair")).Id);
+            Assert.Equal(hyphenated.Id, (await db.FindApiFacingResourceAsync("RC2-v2")).Id);
+            Assert.Null(await db.FindApiFacingResourceAsync("No-Such-Server"));
+        }
+
+        [Fact]
         public async Task LaunchAccess_RequiresAccessOnTheContext()
         {
             await using var db = CatalogDb.Create();

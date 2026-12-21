@@ -50,6 +50,8 @@ namespace Viking.Identity.Data
         /// Resolves a resource by numeric id or by name. When looking up by name, prefers
         /// API-facing types so Group/OrgUnit name collisions (e.g. "Yiu") do not win, and among those
         /// prefers AnnotationServer, then Volume, then SegmentationService.
+        /// Clients send names in scope form, with spaces as '-' ("Neitz-NM-Repair" for "Neitz NM Repair"), so a name
+        /// that matches nothing literally is tried again with '-' read as a space.
         /// </summary>
         public static async Task<Resource> FindApiFacingResourceAsync(this ApplicationDbContext context, string resourceIdOrName)
         {
@@ -59,8 +61,17 @@ namespace Viking.Identity.Data
                     r.Id == resourceId && ApiFacingResourceTypeIds.Contains(r.ResourceTypeId));
             }
 
+            var resource = await FindApiFacingResourceByNameAsync(context, resourceIdOrName);
+            if (resource == null && resourceIdOrName != null && resourceIdOrName.Contains('-'))
+                resource = await FindApiFacingResourceByNameAsync(context, resourceIdOrName.Replace('-', ' '));
+
+            return resource;
+        }
+
+        private static async Task<Resource> FindApiFacingResourceByNameAsync(ApplicationDbContext context, string resourceName)
+        {
             var apiFacing = await context.Resource
-                .Where(r => r.Name == resourceIdOrName && ApiFacingResourceTypeIds.Contains(r.ResourceTypeId))
+                .Where(r => r.Name == resourceName && ApiFacingResourceTypeIds.Contains(r.ResourceTypeId))
                 .ToListAsync();
 
             return apiFacing
@@ -68,7 +79,7 @@ namespace Viking.Identity.Data
                 .ThenBy(r => r.Id)
                 .FirstOrDefault()
                 ?? await context.Resource
-                    .Where(r => r.Name == resourceIdOrName)
+                    .Where(r => r.Name == resourceName)
                     .OrderBy(r => r.Id)
                     .FirstOrDefaultAsync();
         }
