@@ -33,6 +33,10 @@ version recorded in Clients/Viking/Viking/Viking.csproj when that work shipped. 
 Documentation/source/Client/versionhistory.rst.
 -->
 
+## not yet released
+
+- New auto-segmentations always shimmer with the sweeping glow. The ripple style and the "Shimmer style" choice in Preferences are gone.
+
 ## 1.2.177 — 2026-12-19 (Viking Test, unsigned)
 
 - Measurement tools now load for a volume whose About.xml is missing or unreadable. Until a scale is known, measurements

@@ -944,7 +944,9 @@ namespace WebAnnotation.UI.AutoPolygonize
 
                 shimmerDurationMs = Global.AnnotationSettings.AutoPolygonizeShimmerDurationMs;
                 shimmerAngle = NextShimmerRandom() * 2.0 * Math.PI;
-                shimmerStyle = ChooseShimmerStyle(Global.AnnotationSettings.AutoPolygonizeShimmerStyle, NextShimmerRandom());
+                // Ripple is kept for later; to offer it again, restore the style combo box in the preferences dialog
+                // and use ChooseShimmerStyle(Global.AnnotationSettings.AutoPolygonizeShimmerStyle, NextShimmerRandom()).
+                shimmerStyle = AutoPolygonizeShimmerStyle.Sweep;
                 shimmerPeakAlpha = (float)Global.AnnotationSettings.AutoPolygonizeShimmerBrightness;
                 shimmerStartTimestamp = Stopwatch.GetTimestamp();
             }
