@@ -11,7 +11,8 @@ paths:
 
 Look at the data before the code. OData is read-only and needs no login; use it for every volume a report names.
 
-- Base URL: `https://websvc.codepharm.net/<Volume>/OData/` (`RC1`, `RC2`, ...). Never write to it; it is a protected
+- Base URL: the OData URL in the environment map (`workstation.md`, private connectomes-environments repo), per
+  volume (`RC1`, `RC2`, ...). Never write to it; it is a protected
   production service.
 - One structure: `Structures(<id>)` (TypeID, ParentID, Label, Username, Created).
 - Its children: `Structures?$filter=ParentID eq <id>`.
