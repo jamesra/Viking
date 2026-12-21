@@ -9,7 +9,7 @@
     <h2><i class="bi bi-people"></i> Users</h2>
     @if (this.User.IsInRole(Special.Roles.Admin))
     {
-        <a asp-action="Create" class="btn btn-primary">
+        <a asp-controller="Account" asp-action="Register" class="btn btn-primary">
             <i class="bi bi-plus-circle"></i> Create User
         </a>
     }

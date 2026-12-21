@@ -68,44 +68,6 @@ namespace Viking.Identity.Server.WebManagement.Controllers
                 */
         }
 
-        // GET: UserRoles/Details/5
-        public ActionResult Details(int id)
-        {
-            return View();
-        }
-        /*
-        // GET: UserRoles/Create
-        public ActionResult Create()
-        {
-            return View();
-        }
-        */
-        /*
-        // POST: UserRoles/Create
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public ActionResult Create(IFormCollection collection)
-        {
-            try
-            {
-                // TODO: Add insert logic here
-
-                return RedirectToAction(nameof(Index));
-            }
-            catch
-            {
-                return View();
-            }
-        }
-        */
-        /*
-        [HttpPost]
-        // GET: UserRoles/Edit/5
-        public ActionResult Edit(string id)
-        {
-            return View();
-        }*/
-
         private bool IsChecked(Microsoft.Extensions.Primitives.StringValues val)
         {
             return val[0] != "false";

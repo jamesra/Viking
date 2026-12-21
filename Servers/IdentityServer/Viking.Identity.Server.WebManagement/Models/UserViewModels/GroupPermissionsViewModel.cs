@@ -3,20 +3,6 @@ using Viking.Identity.Models;
 
 namespace Viking.Identity.Server.WebManagement.Models.UserViewModels
 {
-    public class CreateGrantedResourcePermissionViewModel
-    {
-        public Resource Resource { get; set; }
-
-        /// <summary>
-        /// Permissions the group the user can select
-        /// </summary>
-        public IList<NamedItemSelectedViewModel<string>> Permissions { get; set; }
-
-        public IList<NamedItemSelectedViewModel<string>> Users { get; set; }
-
-        public IList<NamedItemSelectedViewModel<long>> Groups { get; set; }
-    }
-
     public class GrantedResourcePermissionsViewModel
     {
         public Resource Group;
