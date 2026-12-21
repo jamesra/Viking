@@ -161,8 +161,6 @@ Record every answer with its source in `answerSource`: `chat <ISO date>` for an 
 }
 ```
 
-This loop starts a fresh ledger here. The old shared ledger in `Automatic Improvement Reports\.loop` stays where it is as history; read its `rejected`, `deferred`, `proposals`, and open `decisions` for the Client track once at launch and copy those entries into this ledger.
-
 Never hand-edit the ledger (it has a UTF-8 BOM), and do not write ad-hoc read-modify-write code for it. Use [core/ledger.py](core/ledger.py), run with `python -I`: `brief` (compact wake state, STEERING.md directives, `answeredWithoutRecord`), `keys`, `get`, `set`, `append`, `incr`, `update KEY FIELD=VALUE {json}` (merge into matching list entries, for example a commit by `sha` or a decision by `id`), `upsert`, `remove KEY FIELD=VALUE` and `unset`. Keys may be dotted (`countsSincePublish.Viking`). Pass JSON as `@path` to a file in the scratchpad, or `-` for stdin, rather than quoting it on a PowerShell command line. It unwraps `{"value":...}`, keeps the BOM and line endings, copies the old file to `ledger.json.bak`, and writes a temp file then renames; `update` and `remove` fail when nothing matches. Its known keys are in [ledger_schema.json](ledger_schema.json); add a new top-level key there in the same commit that starts using it.
 
 ## Model routing
