@@ -23,7 +23,7 @@
 </div>
 
 <div class="alert @(problems > 0 ? "alert-warning" : "alert-success")">
-    @Model.Count volume(s) read. @Model.Count(r => r.Status == CatalogSyncStatus.Linked) linked to an annotation server,
+    @Model.Count annotated volume(s) read. @Model.Count(r => r.Status == CatalogSyncStatus.Linked) linked to an annotation server,
     @created new annotation server(s), @Model.Count(r => r.Status == CatalogSyncStatus.ImageOnly) image-only,
     @problems need attention.
 </div>
@@ -31,9 +31,9 @@
 <table class="table table-modern">
     <thead>
         <tr>
-            <th>Volume</th>
+            <th>Annotated volume</th>
             <th>Status</th>
-            <th>Annotation Server</th>
+            <th>Annotation server</th>
             <th>Message</th>
         </tr>
     </thead>

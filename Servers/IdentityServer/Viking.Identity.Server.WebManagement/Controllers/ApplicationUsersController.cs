@@ -88,8 +88,9 @@ namespace Viking.Identity.Server.WebManagement.Controllers
                 .Include(v => v.UsersWithPermissions.Where(gup => gup.UserId == id))
                 .ToListAsync();
 
-            ViewBag.RecursiveGroups = recursiveGroups.Where(g => g != null).ByName().ToList();
-            ViewBag.UserGroups = applicationUser.GroupAssignments?.Select(ga => ga.Group).Where(g => g != null).ByName().ToList() ?? new List<Group>();
+            // One Groups tab: every group the user is in, directly or through nested groups; direct ones are marked.
+            ViewBag.Groups = recursiveGroups.Where(g => g != null).ByName().ToList();
+            ViewBag.DirectGroupIds = applicationUser.GroupAssignments?.Select(ga => ga.GroupId).ToHashSet() ?? new HashSet<long>();
             ViewBag.AnnotationContexts = volumes.ByOrganization().ToList();
 
             return View(applicationUser);

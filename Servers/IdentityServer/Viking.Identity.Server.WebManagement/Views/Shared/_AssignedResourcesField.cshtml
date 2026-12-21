@@ -6,10 +6,10 @@
     checklistData.TemplateInfo.HtmlFieldPrefix = Viking.Identity.Server.WebManagement.Models.UserViewModels.ResourceSelectedViewModelExtensions.AssignedResourceListPrefix;
 }
 <div class="mb-3">
-    <label class="form-label fw-bold">Assigned resources</label>
+    <label class="form-label fw-bold">Assigned annotated volumes</label>
     <small class="form-text text-muted d-block mb-2">
-        @ViewData["AssignedHelp"] A context counts directly, a group through its member resources and groups, an
-        organizational unit through everything it owns.
+        @ViewData["AssignedHelp"] An annotated volume counts directly, a group through its members, an
+        organization through everything it holds.
     </small>
     <div class="border rounded p-2" style="max-height: 400px; overflow-y: auto;">
         <partial name="~/Views/Shared/_ResourceChecklistPartialView.cshtml" model="Model" view-data="checklistData" />

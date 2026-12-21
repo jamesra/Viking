@@ -21,7 +21,7 @@
             </a>
         }
         <a asp-action="Index" class="btn btn-outline-secondary">
-            <i class="bi bi-arrow-left"></i> Back to List
+            <i class="bi bi-arrow-left"></i> Back to Organizations
         </a>
     </div>
 </div>
@@ -35,7 +35,7 @@
     </li>
     <li class="nav-item" role="presentation">
         <button class="nav-link" id="volumes-tab" data-bs-toggle="tab" data-bs-target="#volumes" type="button" role="tab" aria-controls="volumes" aria-selected="false">
-            <i class="bi bi-hdd-stack"></i> Volumes
+            <i class="bi bi-hdd-stack"></i> Annotated Volumes
             @if (volumes.Any())
             {
                 <span class="badge bg-success ms-1">@volumes.Count</span>
@@ -103,7 +103,7 @@
                     
                     @if (Model.Parent != null)
                     {
-                        <dt class="col-sm-3">Parent Organization</dt>
+                        <dt class="col-sm-3">Organization</dt>
                         <dd class="col-sm-9">
                             <i class="bi bi-building text-org"></i>
                             <a asp-action="Details" asp-route-id="@Model.Parent.Id">@Model.Parent.Name</a>
@@ -120,7 +120,7 @@
                         <span class="badge bg-primary">@childOrgs.Count</span>
                     </dd>
                     
-                    <dt class="col-sm-3">Volumes</dt>
+                    <dt class="col-sm-3">Annotated Volumes</dt>
                     <dd class="col-sm-9">
                         <span class="badge bg-success">@volumes.Count</span>
                     </dd>
@@ -216,7 +216,7 @@
         {
             <div class="mb-3">
                 <a asp-controller="AnnotationContexts" asp-action="Create" asp-route-parentOrgId="@Model.Id" class="btn btn-primary">
-                    <i class="bi bi-plus-circle"></i> Create Volume
+                    <i class="bi bi-plus-circle"></i> Create Annotated Volume
                 </a>
             </div>
         }
@@ -248,7 +248,7 @@
                                             </button>
                                         </div>
                                         <a href="@volume.Endpoint" target="_blank" class="btn btn-sm btn-success">
-                                            <i class="bi bi-box-arrow-up-right"></i> Access Volume
+                                            <i class="bi bi-box-arrow-up-right"></i> Open VikingXML
                                         </a>
                                         <a asp-controller="VikingLaunch" asp-action="CreateCode" asp-route-volume="@(volume.Endpoint?.ToString())" class="btn btn-sm btn-primary">
                                             <i class="bi bi-box-arrow-up-right"></i> Open in Viking
@@ -282,7 +282,7 @@
                                 {
                                     <div class="mt-auto pt-3 d-flex justify-content-end">
                                         <a asp-controller="AnnotationContexts" asp-action="Delete" asp-route-id="@volume.Id"
-                                           class="btn btn-sm btn-outline-danger" title="Delete volume">
+                                           class="btn btn-sm btn-outline-danger" title="Delete annotated volume">
                                             <i class="bi bi-trash"></i>
                                         </a>
                                     </div>
@@ -296,10 +296,10 @@
         else
         {
             <div class="alert alert-info">
-                <i class="bi bi-info-circle"></i> This organization doesn't have any volumes yet.
+                <i class="bi bi-info-circle"></i> This organization doesn't have any annotated volumes yet.
                 @if (canEdit)
                 {
-                    <a asp-controller="AnnotationContexts" asp-action="Create" class="alert-link">Create a new volume</a>
+                    <a asp-controller="AnnotationContexts" asp-action="Create" class="alert-link">Create an annotated volume</a>
                 }
             </div>
         }
@@ -461,12 +461,12 @@
         <div class="tab-pane fade" id="permissions" role="tabpanel" aria-labelledby="permissions-tab">
             <div class="card card-modern">
                 <div class="card-header bg-primary text-white">
-                    <h5 class="mb-0"><i class="bi bi-shield-check"></i> Organization Permissions</h5>
+                    <h5 class="mb-0"><i class="bi bi-shield-check"></i> Permissions</h5>
                 </div>
                 <div class="card-body">
                     <p class="text-muted">Manage who can administer this organization and its resources.</p>
                     <a asp-controller="GrantedPermissions" asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-primary">
-                        <i class="bi bi-shield-check"></i> Manage Permissions
+                        <i class="bi bi-shield-check"></i> Permissions
                     </a>
                 </div>
             </div>

@@ -12,7 +12,7 @@
             @if (Model.AccessibleAnnotationContexts.Any())
             {
                 <span class="badge bg-success">
-                    <i class="bi bi-hdd-stack"></i> @Model.AccessibleAnnotationContexts.Count volume(s)
+                    <i class="bi bi-hdd-stack"></i> @Model.AccessibleAnnotationContexts.Count annotated volume(s)
                 </span>
             }
             @if (Model.AccessibleSegmentationServices.Any())
@@ -28,7 +28,7 @@
 @if (Model.IsAuthenticated)
 {
     <div class="alert alert-info">
-        <i class="bi bi-info-circle"></i> Welcome, <strong>@Model.Username</strong>! Below are the volumes and segmentation services you have access to and your permissions for each.
+        <i class="bi bi-info-circle"></i> Welcome, <strong>@Model.Username</strong>! Below are the annotated volumes and segmentation services you have access to and your permissions for each.
     </div>
 }
 else
@@ -48,7 +48,7 @@ else
                 <div class="col-md-6">
                     <div class="input-group">
                         <span class="input-group-text"><i class="bi bi-search"></i></span>
-                        <input type="text" id="volumeSearch" class="form-control" placeholder="Search volumes...">
+                        <input type="text" id="volumeSearch" class="form-control" placeholder="Search annotated volumes...">
                     </div>
                 </div>
                 <div class="col-md-6">
@@ -64,7 +64,7 @@ else
         </div>
     </div>
 
-<!-- Volumes grouped by organization (if we had org info, for now just show all) -->
+<!-- Annotated volumes grouped by organization (if we had org info, for now just show all) -->
     <div id="volumesContainer">
         <div class="row">
             @foreach (var volume in Model.AccessibleAnnotationContexts.ByName(v => v.Name))
@@ -113,7 +113,7 @@ else
                                         </button>
                                     </div>
                                     <a href="@volume.Endpoint" target="_blank" class="btn btn-sm btn-success w-100">
-                                        <i class="bi bi-box-arrow-up-right"></i> Access Volume
+                                        <i class="bi bi-box-arrow-up-right"></i> Open VikingXML
                                     </a>
                                     <div class="mt-2">
                                         @await Html.PartialAsync("_VolumeSbfsemToolsLink", volume.Name)
@@ -136,21 +136,21 @@ else
         </div>
         
         <div id="noResults" class="alert alert-info" style="display: none;">
-            <i class="bi bi-info-circle"></i> No volumes match your search criteria.
+            <i class="bi bi-info-circle"></i> No annotated volumes match your search criteria.
         </div>
     </div>
 }
 else
 {
     <div class="alert alert-info">
-        <h4><i class="bi bi-info-circle"></i> No Accessible Volumes</h4>
+        <h4><i class="bi bi-info-circle"></i> No Accessible Annotated Volumes</h4>
         @if (Model.IsAuthenticated)
         {
-            <p>You don't currently have access to any volumes, or there may be an issue retrieving your permissions. Please contact your administrator if you believe this is an error.</p>
+            <p>You don't currently have access to any annotated volumes, or there may be an issue retrieving your permissions. Please contact your administrator if you believe this is an error.</p>
         }
         else
         {
-            <p>As a guest user, you don't have access to any volumes. Please <a asp-controller="Account" asp-action="Login">log in</a> to see your volume access.</p>
+            <p>As a guest user, you don't have access to any annotated volumes. Please <a asp-controller="Account" asp-action="Login">log in</a> to see your access.</p>
         }
     </div>
 }
@@ -264,7 +264,7 @@ else
             <h5 class="mb-0"><i class="bi bi-info-circle"></i> About Your Access</h5>
         </div>
         <div class="card-body">
-            <p>This page shows the resources you have been granted access to and the specific permissions you have for each volume or segmentation service. If you need additional access or have questions about your permissions, please contact your administrator.</p>
+            <p>This page shows the resources you have been granted access to and the specific permissions you have for each annotated volume or segmentation service. If you need additional access or have questions about your permissions, please contact your administrator.</p>
         </div>
     </div>
 }

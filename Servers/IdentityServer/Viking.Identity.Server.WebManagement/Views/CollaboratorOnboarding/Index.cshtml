@@ -31,7 +31,7 @@
                     </button>
                 </div>
                 <span asp-validation-for="VikingXmlUrl" class="text-danger"></span>
-                <small class="form-text text-muted">Fetch volume name and notes from the first section of the VikingXML.</small>
+                <small class="form-text text-muted">Fetch the annotated volume name and notes from the first section of the VikingXML.</small>
             </div>
         </div>
     </div>
@@ -48,7 +48,7 @@
 
     <div class="card card-modern mb-4">
         <div class="card-header bg-info text-white">
-            <h5 class="mb-0"><i class="bi bi-hdd-stack"></i> Volume</h5>
+            <h5 class="mb-0"><i class="bi bi-hdd-stack"></i> Annotated Volume</h5>
         </div>
         <div class="card-body">
             <input type="hidden" name="Volume.ResourceTypeId" value="@nameof(AnnotationContext)" />
@@ -90,7 +90,7 @@
 
     <div class="form-group mb-5">
         <button type="submit" formaction="@Url.Action("Create")" class="btn btn-primary btn-lg">
-            <i class="bi bi-check-circle"></i> Create Org, Volume &amp; Invite
+            <i class="bi bi-check-circle"></i> Create Organization, Annotated Volume &amp; Invite
         </button>
         <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary btn-lg ms-2">Cancel</a>
     </div>

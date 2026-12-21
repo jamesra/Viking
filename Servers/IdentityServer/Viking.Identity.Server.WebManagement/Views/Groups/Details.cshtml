@@ -43,7 +43,7 @@
             }
         }
         <a asp-action="Index" class="btn btn-outline-secondary">
-            <i class="bi bi-arrow-left"></i> Back to List
+            <i class="bi bi-arrow-left"></i> Back to Groups
         </a>
     </div>
 </div>
@@ -132,7 +132,7 @@
                     
                     @if (Model.Parent != null)
                     {
-                        <dt class="col-sm-3">Parent Organization</dt>
+                        <dt class="col-sm-3">Organization</dt>
                         <dd class="col-sm-9">
                             <i class="bi bi-building text-org"></i>
                             <a asp-controller="OrganizationalUnits" asp-action="Details" asp-route-id="@Model.Parent.Id">@Model.Parent.Name</a>
@@ -244,12 +244,12 @@
                 </div>
             </div>
 
-            <!-- Member Resources -->
+            <!-- Other members -->
             <div class="col-12 mb-4">
                 <div class="card card-modern">
                     <div class="card-header bg-secondary text-white">
                         <h5 class="mb-0">
-                            <i class="bi bi-collection"></i> Member Resources
+                            <i class="bi bi-collection"></i> Other Members
                             <span class="badge bg-light text-dark ms-2">@Model.MemberResources.Count</span>
                         </h5>
                     </div>
@@ -283,7 +283,7 @@
                 <div class="card card-modern">
                     <div class="card-header bg-info text-white">
                         <h5 class="mb-0">
-                            <i class="bi bi-people-fill"></i> Permissions Granted to Groups
+                            <i class="bi bi-people-fill"></i> Groups with Permissions
                         </h5>
                     </div>
                     <div class="card-body">
@@ -325,7 +325,7 @@
                 <div class="card card-modern">
                     <div class="card-header bg-success text-white">
                         <h5 class="mb-0">
-                            <i class="bi bi-person"></i> Permissions Granted to Users
+                            <i class="bi bi-person"></i> Users with Permissions
                         </h5>
                     </div>
                     <div class="card-body">
@@ -369,7 +369,7 @@
             <div class="card card-modern">
                 <div class="card-body">
                     <a asp-action="Edit" asp-controller="GrantedPermissions" asp-route-id="@Model.Id" class="btn btn-primary">
-                        <i class="bi bi-shield-check"></i> Manage Permissions
+                        <i class="bi bi-shield-check"></i> Permissions
                     </a>
                 </div>
             </div>

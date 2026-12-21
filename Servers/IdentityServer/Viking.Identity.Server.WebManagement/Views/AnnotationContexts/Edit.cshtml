@@ -3,11 +3,11 @@
 @using Viking.Identity.Server.Extensions.Services
 
 @{
-    ViewData["Title"] = "Edit Volume";
+    ViewData["Title"] = "Edit Annotated Volume";
     ViewData["Breadcrumbs"] = new List<(string Text, string Url)>
     {
         ("Dashboard", Url.Action("Index", "Home")),
-        ("Annotation Contexts", Url.Action("Index", "AnnotationContexts")),
+        ("Annotated Volumes", Url.Action("Index", "AnnotationContexts")),
         (Model.Name, Url.Action("Details", "AnnotationContexts", new { id = Model.Id })),
         ("Edit", null)
     };
@@ -20,7 +20,7 @@
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3">
-    <h2><i class="bi bi-hdd-stack"></i> Edit Volume: @Model.Name</h2>
+    <h2><i class="bi bi-hdd-stack"></i> Edit Annotated Volume: @Model.Name</h2>
     <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-outline-secondary">
         <i class="bi bi-arrow-left"></i> Back to Details
     </a>
@@ -28,7 +28,7 @@
 
 <div class="card card-modern">
     <div class="card-header bg-success text-white">
-        <h5 class="mb-0"><i class="bi bi-info-circle"></i> Volume Information</h5>
+        <h5 class="mb-0"><i class="bi bi-info-circle"></i> Annotated Volume Information</h5>
     </div>
     <div class="card-body">
         <form asp-action="Edit" id="editVolumeForm">
@@ -51,11 +51,11 @@
                 <span asp-validation-for="Endpoint" class="text-danger"></span>
                 <small class="form-text text-muted">
                     VikingXML URL of the preferred mirror. Changing it re-reads the VikingXML and adds the URL as the
-                    preferred mirror. Manage other hosts under Image Set and Mirrors.
+                    preferred mirror. Manage other hosts under Volume and mirrors.
                 </small>
             </div>
             <div class="mb-3">
-                <label asp-for="AnnotationServerId" class="form-label">Annotation Server</label>
+                <label asp-for="AnnotationServerId" class="form-label">Annotation server</label>
                 <select asp-for="AnnotationServerId" class="form-select">
                     <option value="" selected="@(selectedServerId == null)">
                         Use VikingXML@(Model.AnnotationServer != null && !Model.AnnotationServerPinned ? $" ({Model.AnnotationServer.Name})" : "")
@@ -67,8 +67,8 @@
                 </select>
                 <span asp-validation-for="AnnotationServerId" class="text-danger"></span>
                 <small class="form-text text-muted">
-                    Choose a server to override the one named by <code>VolumeToEndpoint</code> in the VikingXML. The choice is
-                    kept when the catalog syncs. Select "Use VikingXML" to return to the automatic link; images-only contexts
+                    Choose an annotation server to override the one named by <code>VolumeToEndpoint</code> in the VikingXML. The choice is
+                    kept when the catalog syncs. Select "Use VikingXML" to return to the automatic link; images-only annotated volumes
                     then have no annotation server.
                     @if (Model.AnnotationServer != null)
                     {
@@ -79,7 +79,7 @@
                 {
                     <div class="border rounded p-3 mt-2">
                         <p class="small text-muted mb-2">
-                            Also offer these servers: when more than one is linked, the user can pick another at login.
+                            Also offer these annotation servers: when more than one is linked, the user can pick another at login.
                         </p>
                         @foreach (var server in allServers.ByName(s => s.Name))
                         {
@@ -101,12 +101,12 @@
                 <input asp-for="RegistrationName" class="form-control" placeholder="VikingXML default" />
                 <span asp-validation-for="RegistrationName" class="text-danger"></span>
                 <small class="form-text text-muted">
-                    StosGroup that aligns these images with the annotation database. Leave empty for the VikingXML
+                    StosGroup that aligns these images with the annotation server. Leave empty for the VikingXML
                     default; use <code>None</code> when the images are already in volume space.
                 </small>
             </div>
             <div class="mb-3">
-                <label asp-for="Parent" class="form-label"></label>
+                <label asp-for="Parent" class="form-label">Organization</label>
                 <select asp-for="ParentID" asp-items="@ViewBag.AvailableParents" class="form-select">
                     <option value="">None</option>
                 </select>

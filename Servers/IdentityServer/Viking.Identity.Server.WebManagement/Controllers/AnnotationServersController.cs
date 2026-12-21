@@ -137,7 +137,7 @@ namespace Viking.Identity.Server.WebManagement.Controllers
             // A name shared with an unrelated volume would make {Name}.Annotate scopes ambiguous.
             var linkedVolumeIds = existing.AnnotationContexts.Select(v => v.Id).ToList();
             if (await _context.AnnotationContexts.AnyAsync(v => v.Name == input.Name && !linkedVolumeIds.Contains(v.Id)))
-                ModelState.AddModelError(nameof(input.Name), $"A volume named {input.Name} uses a different annotation database");
+                ModelState.AddModelError(nameof(input.Name), $"An annotated volume named {input.Name} uses a different annotation server");
 
             var baseUrl = AnnotationServiceUrls.ToBaseUrl(input.BaseUrl);
             if (string.IsNullOrWhiteSpace(baseUrl))
@@ -149,7 +149,7 @@ namespace Viking.Identity.Server.WebManagement.Controllers
 
             if (input.DefaultAnnotationContextId is long defaultContextId
                 && !await _context.Set<AnnotationContextServer>().AnyAsync(l => l.AnnotationServerId == id && l.AnnotationContextId == defaultContextId))
-                ModelState.AddModelError(nameof(input.DefaultAnnotationContextId), "The default context must be one of the contexts linked to this annotation database.");
+                ModelState.AddModelError(nameof(input.DefaultAnnotationContextId), "The default annotated volume must be one of the annotated volumes linked to this annotation server.");
 
             if (!ModelState.IsValid)
             {

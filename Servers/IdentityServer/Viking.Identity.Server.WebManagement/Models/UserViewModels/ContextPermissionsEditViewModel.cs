@@ -27,7 +27,7 @@ namespace Viking.Identity.Server.WebManagement.Models.UserViewModels
         public ResourcePermissionsEditGridViewModel Database { get; set; }
 
         /// <summary>True when the context has a server whose grants this user may not edit.</summary>
-        [Display(Name = "Database permissions hidden")]
+        [Display(Name = "Annotation server permissions hidden")]
         public bool DatabaseNotEditable { get; set; }
     }
 }

@@ -11,14 +11,14 @@
         @if ((await AuthorizationService.IsParentOrgUnitAdminAsync(User, Model)))
         {
             <a asp-controller="GrantedPermissions" asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-primary">
-                <i class="bi bi-shield-check"></i> Manage Permissions
+                <i class="bi bi-shield-check"></i> Permissions
             </a>
             <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-primary">
                 <i class="bi bi-pencil"></i> Edit
             </a>
         }
         <a asp-action="Index" class="btn btn-outline-secondary">
-            <i class="bi bi-arrow-left"></i> Back to List
+            <i class="bi bi-arrow-left"></i> Back to Annotated Volumes
         </a>
     </div>
 </div>
@@ -27,7 +27,7 @@
     <div class="col-md-8">
         <div class="card card-modern card-volume mb-4">
             <div class="card-header bg-success text-white">
-                <h5 class="mb-0"><i class="bi bi-info-circle"></i> Volume Information</h5>
+                <h5 class="mb-0"><i class="bi bi-info-circle"></i> Annotated Volume Information</h5>
             </div>
             <div class="card-body">
                 <dl class="row">
@@ -65,7 +65,7 @@
                         <dt class="col-sm-3">Endpoint</dt>
                         <dd class="col-sm-9">
                             <a href="@Model.Endpoint" target="_blank" class="btn btn-success btn-sm">
-                                <i class="bi bi-box-arrow-up-right"></i> Open Volume
+                                <i class="bi bi-box-arrow-up-right"></i> Open VikingXML
                             </a>
                             <a asp-controller="VikingLaunch" asp-action="CreateCode" asp-route-volume="@(Model.Endpoint?.ToString())" class="btn btn-primary btn-sm">
                                 <i class="bi bi-box-arrow-up-right"></i> Open in Viking
@@ -139,11 +139,11 @@
                         else
                         {
                             <span class="badge bg-secondary"><i class="bi bi-slash-circle"></i> No annotations</span>
-                            <em class="text-muted ms-1">No annotation server is linked, so this volume has images only.</em>
+                            <em class="text-muted ms-1">No annotation server is linked, so this annotated volume has images only.</em>
                         }
                     </dd>
 
-                    <dt class="col-sm-3">Image Set</dt>
+                    <dt class="col-sm-3">Volume</dt>
                     <dd class="col-sm-9">
                         @if (Model.Volume != null)
                         {
@@ -195,7 +195,7 @@
                         {
                             <span class="text-muted">None</span>
                         }
-                        <div class="small text-muted">Services are assigned contexts on their own pages.</div>
+                        <div class="small text-muted">Services are assigned annotated volumes on their own pages.</div>
                     </dd>
 
                     <dt class="col-sm-3">Member of Groups</dt>
@@ -231,7 +231,7 @@
                             </button>
                         </form>
                         <a asp-action="Mirrors" asp-route-id="@Model.Id" class="btn btn-outline-secondary btn-sm">
-                            <i class="bi bi-globe"></i> Image Set and Mirrors
+                            <i class="bi bi-globe"></i> Volume and mirrors
                         </a>
                     </div>
                 }
@@ -242,28 +242,28 @@
         {
             <div class="card card-modern">
                 <div class="card-header bg-primary text-white">
-                    <h5 class="mb-0"><i class="bi bi-shield-check"></i> Permission Management</h5>
+                    <h5 class="mb-0"><i class="bi bi-shield-check"></i> Permissions</h5>
                 </div>
                 <div class="card-body">
                     @if (Model.AnnotationServer != null)
                     {
                         <p class="text-muted">
-                            <strong>Access</strong> decides who sees this volume in Viking.
-                            Read, Annotate and Review are granted on its annotation database, <strong>@Model.AnnotationServer.Name</strong>,
-                            and cover every volume that shares it. Both are edited on one page.
+                            <strong>Access</strong> decides who sees this annotated volume in Viking.
+                            Read, Annotate and Review are granted on its annotation server, <strong>@Model.AnnotationServer.Name</strong>,
+                            and cover every annotated volume that shares it. Both are edited on one page.
                         </p>
                         <a asp-controller="GrantedPermissions" asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-primary">
-                            <i class="bi bi-shield-check"></i> Manage Permissions
+                            <i class="bi bi-shield-check"></i> Permissions
                         </a>
                     }
                     else
                     {
                         <p class="text-muted">
-                            This volume has no annotation server and so no annotations. <strong>Access</strong> is its only
-                            permission: it decides who sees the volume in Viking.
+                            This annotated volume has no annotation server and so no annotations. <strong>Access</strong> is its only
+                            permission: it decides who sees the annotated volume in Viking.
                         </p>
                         <a asp-controller="GrantedPermissions" asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-primary">
-                            <i class="bi bi-shield-check"></i> Manage Access to this Volume
+                            <i class="bi bi-shield-check"></i> Permissions
                         </a>
                     }
                 </div>
@@ -280,7 +280,7 @@
                 @if (!string.IsNullOrEmpty(Model.Endpoint?.ToString()))
                 {
                     <a href="@Model.Endpoint" target="_blank" class="list-group-item list-group-item-action">
-                        <i class="bi bi-box-arrow-up-right"></i> Open Volume
+                        <i class="bi bi-box-arrow-up-right"></i> Open VikingXML
                     </a>
                     <a asp-controller="VikingLaunch" asp-action="CreateCode" asp-route-volume="@(Model.Endpoint?.ToString())" class="list-group-item list-group-item-action">
                         <i class="bi bi-box-arrow-up-right"></i> Open in Viking
@@ -301,13 +301,13 @@
                 @if ((await AuthorizationService.IsParentOrgUnitAdminAsync(User, Model)))
                 {
                     <a asp-controller="GrantedPermissions" asp-action="Edit" asp-route-id="@Model.Id" class="list-group-item list-group-item-action">
-                        <i class="bi bi-shield-check"></i> Manage Permissions
+                        <i class="bi bi-shield-check"></i> Permissions
                     </a>
                     <a asp-action="Edit" asp-route-id="@Model.Id" class="list-group-item list-group-item-action">
-                        <i class="bi bi-pencil"></i> Edit Volume
+                        <i class="bi bi-pencil"></i> Edit
                     </a>
                     <a asp-action="Delete" asp-route-id="@Model.Id" class="list-group-item list-group-item-action text-danger">
-                        <i class="bi bi-trash"></i> Delete Volume
+                        <i class="bi bi-trash"></i> Delete
                     </a>
                 }
             </div>

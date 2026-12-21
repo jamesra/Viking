@@ -108,7 +108,7 @@ namespace Viking.Identity.Server.WebManagement.Controllers
         {
             if (_context.IsResourceNameTaken(model.Name, nameof(AnnotationContext)))
             {
-                ModelState.AddModelError(nameof(model.Name), $"A volume named {model.Name} already exists");
+                ModelState.AddModelError(nameof(model.Name), $"An annotated volume named {model.Name} already exists");
             }
 
             if (model.AnnotationServerId.HasValue
@@ -147,7 +147,7 @@ namespace Viking.Identity.Server.WebManagement.Controllers
                     await _context.SaveChangesAsync();
                 }
                 var sync = await _catalogSync.SyncVolumeAsync(volume.Id, HttpContext.RequestAborted);
-                TempData["SuccessMessage"] = $"Created volume {volume.Name}. {sync.Message}";
+                TempData["SuccessMessage"] = $"Created annotated volume {volume.Name}. {sync.Message}";
                 return RedirectToAction(nameof(Details), new { id = volume.Id });
             }
 
@@ -227,7 +227,7 @@ namespace Viking.Identity.Server.WebManagement.Controllers
 
             if (_context.IsResourceNameTaken(context.Name, nameof(AnnotationContext), context.Id))
             {
-                ModelState.AddModelError(nameof(context.Name), $"A context named {context.Name} already exists");
+                ModelState.AddModelError(nameof(context.Name), $"An annotated volume named {context.Name} already exists");
             }
 
             if (context.AnnotationServerId.HasValue
@@ -368,7 +368,7 @@ namespace Viking.Identity.Server.WebManagement.Controllers
 
             if (string.IsNullOrWhiteSpace(name))
             {
-                TempData["ErrorMessage"] = "Image set name is required.";
+                TempData["ErrorMessage"] = "Volume name is required.";
                 return RedirectToAction(nameof(Mirrors), new { id });
             }
 
@@ -377,7 +377,7 @@ namespace Viking.Identity.Server.WebManagement.Controllers
             context.Volume.PixelSpace = pixelSpace;
             await _context.SaveChangesAsync();
 
-            TempData["SuccessMessage"] = "Image set updated.";
+            TempData["SuccessMessage"] = "Volume updated.";
             return RedirectToAction(nameof(Mirrors), new { id });
         }
 
@@ -401,7 +401,7 @@ namespace Viking.Identity.Server.WebManagement.Controllers
 
             if (context.Volume.Mirrors.Any(m => AnnotationServerCatalogSync.SameUrl(m.VikingXmlUrl, mirrorUrl)))
             {
-                TempData["ErrorMessage"] = "That URL is already a mirror of this image set.";
+                TempData["ErrorMessage"] = "That URL is already a mirror of this volume.";
                 return RedirectToAction(nameof(Mirrors), new { id });
             }
 
@@ -488,7 +488,7 @@ namespace Viking.Identity.Server.WebManagement.Controllers
 
             if (context.Volume == null)
             {
-                TempData["ErrorMessage"] = "This context has no image set yet. Run Resync to create it from the VikingXML.";
+                TempData["ErrorMessage"] = "This annotated volume has no volume yet. Re-read the VikingXML to create it.";
                 return (null, RedirectToAction(nameof(Mirrors), new { id }));
             }
 

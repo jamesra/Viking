@@ -1,7 +1,7 @@
 @model Viking.Identity.Server.WebManagement.Models.UserViewModels.ResourcePermissionsEditGridViewModel
 
 @{
-    ViewData["Title"] = "Permissions Granted";
+    ViewData["Title"] = "Permissions";
     Layout = "~/Views/Shared/_Layout.cshtml";
     var resourceId = ViewBag.ResourceId as long?;
     var resourceName = ViewBag.ResourceName as string ?? "Resource";
@@ -14,7 +14,7 @@
         @if (resourceId.HasValue)
         {
             <a asp-action="Edit" asp-route-id="@resourceId.Value" class="btn btn-primary">
-                <i class="bi bi-pencil"></i> Edit Permissions
+                <i class="bi bi-pencil"></i> Edit
             </a>
         }
         <a href="javascript:history.back()" class="btn btn-outline-secondary ms-2">
@@ -32,7 +32,7 @@
 }
 
 <div class="alert alert-info mb-3">
-    <i class="bi bi-info-circle"></i> <strong>Viewing permissions:</strong> This is a read-only view of the current permissions. Click "Edit Permissions" to make changes.
+    <i class="bi bi-info-circle"></i> <strong>Viewing permissions:</strong> This is a read-only view of the current permissions. Click "Edit" to make changes.
 </div>
 
 <div class="permissions-readonly">
@@ -43,7 +43,7 @@
 {
     <div class="form-group mt-4">
         <a asp-action="Edit" asp-route-id="@resourceId.Value" class="btn btn-primary btn-lg">
-            <i class="bi bi-pencil"></i> Edit Permissions
+            <i class="bi bi-pencil"></i> Edit
         </a>
         <a href="javascript:history.back()" class="btn btn-outline-secondary btn-lg ms-2">
             <i class="bi bi-arrow-left"></i> Back

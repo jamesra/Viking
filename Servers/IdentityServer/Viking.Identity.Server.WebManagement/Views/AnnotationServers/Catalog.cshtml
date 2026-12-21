@@ -15,40 +15,40 @@
 <div class="card card-modern mb-4">
     <div class="card-body">
         <p>
-            The sync reads each volume's VikingXML. The annotation endpoint in <code>VolumeToEndpoint</code> picks
-            (or creates) the volume's annotation server, and the VikingXML URL becomes the first mirror of the
-            volume's image set. Volumes are never merged.
+            The sync reads each annotated volume's VikingXML. The annotation endpoint in <code>VolumeToEndpoint</code> picks
+            (or creates) the annotated volume's annotation server, and the VikingXML URL becomes the first mirror of its
+            volume. Volumes are never merged.
         </p>
         <p class="text-muted small">
             Run it only after every Identity service (IdentityServerStandalone, WebApi, WebManagement) is on the
             release that knows the AnnotationServer type. Older services cannot read annotation server rows.
         </p>
         <div class="d-flex gap-2">
-            <form asp-action="SyncAll" method="post" onsubmit="return confirm('Read the VikingXML of every volume now? This can take a few minutes.');">
+            <form asp-action="SyncAll" method="post" onsubmit="return confirm('Read the VikingXML of every annotated volume now? This can take a few minutes.');">
                 <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-arrow-repeat"></i> Sync all volumes
+                    <i class="bi bi-arrow-repeat"></i> Sync all annotated volumes
                 </button>
             </form>
         </div>
     </div>
 </div>
 
-<h4>Volumes without an annotation server (@Model.UnlinkedAnnotationContexts.Count)</h4>
+<h4>Annotated volumes without an annotation server (@Model.UnlinkedAnnotationContexts.Count)</h4>
 @if (!Model.UnlinkedAnnotationContexts.Any())
 {
-    <p class="text-muted">Every volume is linked.</p>
+    <p class="text-muted">Every annotated volume is linked.</p>
 }
 else
 {
     <p class="text-muted small">
-        These have no annotation server, so users can open them with Access but hold no annotation rights. Image-only volumes are expected here; fetch failures usually mean
+        These have no annotation server, so users can open them with Access but hold no annotation rights. Image-only annotated volumes are expected here; fetch failures usually mean
         the host is unreachable from the server or is on a private network that is not listed in
         <code>VikingXmlCatalog:AllowedInternalHosts</code>.
     </p>
     <table class="table table-modern">
         <thead>
             <tr>
-                <th>Volume</th>
+                <th>Annotated volume</th>
                 <th>Organization</th>
                 <th>VikingXML</th>
                 <th>Last sync</th>
@@ -73,13 +73,13 @@ else
 <h4 class="mt-4">Possible clones (@Model.CloneSuggestions.Count)</h4>
 @if (!Model.CloneSuggestions.Any())
 {
-    <p class="text-muted">No two image sets have the same VikingXML content.</p>
+    <p class="text-muted">No two volumes have the same VikingXML content.</p>
 }
 else
 {
     <p class="text-muted small">
-        These image sets have identical VikingXML apart from the host path. If they serve the same files, add the
-        other hosts as mirrors of one set (AnnotationContext &rarr; Mirrors) so clients can load-balance between them.
+        These volumes have identical VikingXML apart from the host path. If they serve the same files, add the
+        other hosts as mirrors of one volume (Annotated volume &rarr; Volume and mirrors) so clients can load-balance between them.
     </p>
     @foreach (var suggestion in Model.CloneSuggestions)
     {
@@ -91,7 +91,7 @@ else
                     {
                         <li>
                             <strong>@imageSet.Name</strong>
-                            (@imageSet.Mirrors.Count mirror(s); volumes:
+                            (@imageSet.Mirrors.Count mirror(s); annotated volumes:
                             @foreach (var volume in imageSet.AnnotationContexts)
                             {
                                 <a asp-controller="AnnotationContexts" asp-action="Mirrors" asp-route-id="@volume.Id" class="me-1">@volume.Name</a>

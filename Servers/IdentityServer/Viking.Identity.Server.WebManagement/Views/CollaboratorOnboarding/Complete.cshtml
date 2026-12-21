@@ -11,9 +11,9 @@
 }
 
 <div class="alert alert-success" role="alert">
-    <h4 class="alert-heading"><i class="bi bi-check-circle"></i> Lab resources created</h4>
+    <h4 class="alert-heading"><i class="bi bi-check-circle"></i> Organization and annotated volume created</h4>
     <p class="mb-0">
-        Organization <strong>@Model.OrganizationalUnitName</strong> and volume <strong>@Model.AnnotationContextName</strong>
+        Organization <strong>@Model.OrganizationalUnitName</strong> and annotated volume <strong>@Model.AnnotationContextName</strong>
         are ready.
     </p>
 </div>
@@ -27,7 +27,7 @@
                     @Model.OrganizationalUnitName
                 </a>
             </dd>
-            <dt class="col-sm-3">Volume</dt>
+            <dt class="col-sm-3">Annotated Volume</dt>
             <dd class="col-sm-9">
                 <a asp-controller="AnnotationContexts" asp-action="Details" asp-route-id="@Model.AnnotationContextId">
                     @Model.AnnotationContextName
@@ -42,7 +42,7 @@
 @if (Model.ExistingUserGranted)
 {
     <div class="alert alert-info">
-        An existing account with this email was found. Org administrator and full volume access were granted immediately.
+        An existing account with this email was found. Organization administrator and full annotated volume access were granted immediately.
         No invite email was sent.
     </div>
 }

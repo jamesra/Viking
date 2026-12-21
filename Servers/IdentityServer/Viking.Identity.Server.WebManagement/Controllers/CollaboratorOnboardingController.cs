@@ -113,10 +113,10 @@ namespace Viking.Identity.Server.WebManagement.Controllers
             }
 
             if (_context.IsResourceNameTaken(model.Org.Name, nameof(OrganizationalUnit)))
-                ModelState.AddModelError("Org.Name", $"An organizational unit named {model.Org.Name} already exists");
+                ModelState.AddModelError("Org.Name", $"An organization named {model.Org.Name} already exists");
 
             if (_context.IsResourceNameTaken(model.Volume.Name, nameof(AnnotationContext)))
-                ModelState.AddModelError("Volume.Name", $"A volume named {model.Volume.Name} already exists");
+                ModelState.AddModelError("Volume.Name", $"An annotated volume named {model.Volume.Name} already exists");
 
             if (!ModelState.IsValid)
             {

@@ -2,25 +2,25 @@
 @using Viking.Identity.Models
 
 @{
-    ViewData["Title"] = "Create Volume";
+    ViewData["Title"] = "Create Annotated Volume";
     ViewData["Breadcrumbs"] = new List<(string Text, string Url)>
     {
         ("Dashboard", Url.Action("Index", "Home")),
-        ("Volumes", Url.Action("Index", "AnnotationContexts")),
-        ("Create Volume", null)
+        ("Annotated Volumes", Url.Action("Index", "AnnotationContexts")),
+        ("Create Annotated Volume", null)
     };
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3">
-    <h2><i class="bi bi-hdd-stack"></i> Create Volume</h2>
+    <h2><i class="bi bi-hdd-stack"></i> Create Annotated Volume</h2>
     <a asp-action="Index" class="btn btn-outline-secondary">
-        <i class="bi bi-arrow-left"></i> Back to List
+        <i class="bi bi-arrow-left"></i> Back to Annotated Volumes
     </a>
 </div>
 
 <div class="card card-modern">
     <div class="card-header bg-success text-white">
-        <h5 class="mb-0"><i class="bi bi-info-circle"></i> Volume Details</h5>
+        <h5 class="mb-0"><i class="bi bi-info-circle"></i> Annotated Volume Details</h5>
     </div>
     <div class="card-body">
         <form asp-action="Create" id="createVolumeForm">
@@ -33,11 +33,11 @@
                 <label asp-for="URL" class="form-label"></label>
                 <input asp-for="URL" class="form-control" placeholder="https://example.com/volume" />
                 <span asp-validation-for="URL" class="text-danger"></span>
-                <small class="form-text text-muted">Enter the endpoint URL for this volume</small>
+                <small class="form-text text-muted">Enter the VikingXML URL for this annotated volume</small>
             </div>
 
             <div class="mb-3">
-                <label asp-for="AnnotationServerId" class="form-label"></label>
+                <label asp-for="AnnotationServerId" class="form-label">Annotation server</label>
                 <select asp-for="AnnotationServerId" class="form-select">
                     <option value="">Use VikingXML</option>
                     @foreach (var server in ((IEnumerable<AnnotationServer>)(ViewBag.AvailableAnnotationServers ?? Array.Empty<AnnotationServer>())).ByName(s => s.Name))
@@ -47,14 +47,14 @@
                 </select>
                 <span asp-validation-for="AnnotationServerId" class="text-danger"></span>
                 <small class="form-text text-muted">
-                    Choose a server to override the one named by <code>VolumeToEndpoint</code> in the VikingXML. The choice is
+                    Choose an annotation server to override the one named by <code>VolumeToEndpoint</code> in the VikingXML. The choice is
                     kept when the catalog syncs.
                 </small>
             </div>
 
             <div class="form-group mt-4">
                 <button type="submit" class="btn btn-primary btn-lg">
-                    <i class="bi bi-plus-circle"></i> Create Volume
+                    <i class="bi bi-plus-circle"></i> Create Annotated Volume
                 </button>
                 <a asp-action="Index" class="btn btn-outline-secondary btn-lg ms-2">
                     <i class="bi bi-x-circle"></i> Cancel

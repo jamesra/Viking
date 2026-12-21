@@ -39,7 +39,7 @@
             
             @if (Model.Parent != null)
             {
-                <dt class="col-sm-3">@Html.DisplayNameFor(model => model.Parent)</dt>
+                <dt class="col-sm-3">Organization</dt>
                 <dd class="col-sm-9">
                     <i class="bi bi-building text-org"></i>
                     <a asp-action="Details" asp-route-id="@Model.Parent.Id">@Html.DisplayFor(model => model.Parent.Name)</a>
@@ -54,7 +54,7 @@
             <input type="hidden" asp-for="Id" />
             <div class="form-group mt-4">
                 <button type="submit" class="btn btn-danger btn-lg">
-                    <i class="bi bi-trash"></i> Delete Organization
+                    <i class="bi bi-trash"></i> Delete
                 </button>
                 <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-outline-secondary btn-lg ms-2">
                     <i class="bi bi-x-circle"></i> Cancel

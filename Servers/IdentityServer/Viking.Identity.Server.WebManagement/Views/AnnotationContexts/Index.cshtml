@@ -2,12 +2,12 @@
 @model IEnumerable<Viking.Identity.Models.AnnotationContext>
 
 @{
-    ViewData["Title"] = "Volumes";
+    ViewData["Title"] = "Annotated Volumes";
     var volumesByOrg = Model.GroupedByOrganization();
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3">
-    <h2><i class="bi bi-hdd-stack"></i> Volumes</h2>
+    <h2><i class="bi bi-hdd-stack"></i> Annotated Volumes</h2>
     <div class="btn-group" role="group">
         @if (this.User.IsInRole(Special.Roles.Admin))
         {
@@ -38,18 +38,18 @@
             <div class="card-header bg-volume text-white d-flex justify-content-between align-items-center">
                 <h5 class="mb-0">
                     <i class="bi bi-building"></i> @orgGroup.Key
-                    <span class="badge bg-light text-dark ms-2">@orgGroup.Count() volume(s)</span>
+                    <span class="badge bg-light text-dark ms-2">@orgGroup.Count() annotated volume(s)</span>
                 </h5>
                 @if (this.User.IsInRole(Special.Roles.Admin) && orgGroup.First().Parent != null)
                 {
                     <a asp-action="Create" asp-route-parentOrgId="@orgGroup.First().Parent.Id" class="btn btn-light btn-sm">
-                        <i class="bi bi-plus-circle"></i> Create Volume
+                        <i class="bi bi-plus-circle"></i> Create Annotated Volume
                     </a>
                 }
                 else if (this.User.IsInRole(Special.Roles.Admin) && orgGroup.Key == "No Organization")
                 {
                     <a asp-action="Create" class="btn btn-light btn-sm">
-                        <i class="bi bi-plus-circle"></i> Create Volume
+                        <i class="bi bi-plus-circle"></i> Create Annotated Volume
                     </a>
                 }
             </div>
@@ -92,7 +92,7 @@
                                                 </button>
                                             </div>
                                             <a href="@volume.Endpoint" target="_blank" class="btn btn-sm btn-success">
-                                                <i class="bi bi-box-arrow-up-right"></i> Access Volume
+                                                <i class="bi bi-box-arrow-up-right"></i> Open VikingXML
                                             </a>
                                             @await Html.PartialAsync("_VolumeSbfsemToolsLink", volume.Name)
                                         </div>
@@ -122,7 +122,7 @@
                                     {
                                         <div class="mt-auto pt-3 d-flex justify-content-end">
                                             <a asp-action="Delete" asp-route-id="@volume.Id"
-                                               class="btn btn-sm btn-outline-danger" title="Delete volume">
+                                               class="btn btn-sm btn-outline-danger" title="Delete annotated volume">
                                                 <i class="bi bi-trash"></i>
                                             </a>
                                         </div>
@@ -258,7 +258,7 @@
                 }).get();
 
                 if (selectedIds.length === 0) {
-                    alert('Please select at least one volume.');
+                    alert('Please select at least one annotated volume.');
                     return;
                 }
 

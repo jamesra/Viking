@@ -4,8 +4,8 @@
     ViewData["Title"] = $"{Model.GivenName} {Model.FamilyName}";
     Layout = "~/Views/Shared/_Layout.cshtml";
     var canEdit = this.User.IsInRole(Special.Roles.Admin) || this.User.Identity.Name == Model.UserName;
-    var recursiveGroups = ViewBag.RecursiveGroups as IEnumerable<Viking.Identity.Models.Group> ?? new List<Viking.Identity.Models.Group>();
-    var userGroups = ViewBag.UserGroups as IEnumerable<Viking.Identity.Models.Group> ?? new List<Viking.Identity.Models.Group>();
+    var groups = ViewBag.Groups as List<Viking.Identity.Models.Group> ?? new List<Viking.Identity.Models.Group>();
+    var directGroupIds = ViewBag.DirectGroupIds as HashSet<long> ?? new HashSet<long>();
     var volumes = ViewBag.AnnotationContexts as List<Viking.Identity.Models.AnnotationContext> ?? new List<Viking.Identity.Models.AnnotationContext>();
 }
 
@@ -31,7 +31,7 @@
             </a>
         }
         <a asp-action="Index" class="btn btn-outline-secondary">
-            <i class="bi bi-arrow-left"></i> Back to List
+            <i class="bi bi-arrow-left"></i> Back to Users
         </a>
     </div>
 </div>
@@ -46,20 +46,11 @@
         </button>
     </li>
     <li class="nav-item" role="presentation">
-        <button class="nav-link" id="organizations-tab" data-bs-toggle="tab" data-bs-target="#organizations" type="button" role="tab" aria-controls="organizations" aria-selected="false">
-            <i class="bi bi-building"></i> Organizations
-            @if (recursiveGroups.Any())
-            {
-                <span class="badge bg-primary ms-1">@recursiveGroups.Count()</span>
-            }
-        </button>
-    </li>
-    <li class="nav-item" role="presentation">
         <button class="nav-link" id="groups-tab" data-bs-toggle="tab" data-bs-target="#groups" type="button" role="tab" aria-controls="groups" aria-selected="false">
             <i class="bi bi-people-fill"></i> Groups
-            @if (userGroups.Any())
+            @if (groups.Any())
             {
-                <span class="badge bg-group ms-1">@userGroups.Count()</span>
+                <span class="badge bg-group ms-1">@groups.Count</span>
             }
         </button>
     </li>
@@ -167,14 +158,14 @@
         </div>
     </div>
 
-    <!-- Organizations Tab -->
-    <div class="tab-pane fade" id="organizations" role="tabpanel" aria-labelledby="organizations-tab">
-        @if (recursiveGroups.Any())
+    <!-- Groups Tab -->
+    <div class="tab-pane fade" id="groups" role="tabpanel" aria-labelledby="groups-tab">
+        @if (groups.Any())
         {
             <div class="card card-modern">
-                <div class="card-header bg-primary text-white">
+                <div class="card-header bg-group text-white">
                     <h5 class="mb-0">
-                        <i class="bi bi-building"></i> Organizational Memberships
+                        <i class="bi bi-people-fill"></i> Groups
                         @if (canEdit)
                         {
                             <a asp-action="EditOrganizations" asp-route-id="@Model.Id" class="btn btn-sm btn-light float-end">
@@ -184,14 +175,23 @@
                     </h5>
                 </div>
                 <div class="card-body">
+                    <p class="text-muted small">Groups this user belongs to, directly or through nested groups.</p>
                     <div class="list-group">
-                        @foreach (var group in recursiveGroups.ByName(g => g.Name))
+                        @foreach (var group in groups)
                         {
                             <a asp-controller="Groups" asp-action="Details" asp-route-id="@group.Id" class="list-group-item list-group-item-action">
                                 <div class="d-flex w-100 justify-content-between">
                                     <h6 class="mb-1">
-                                        <i class="bi bi-building text-org"></i> @group.Name
+                                        <i class="bi bi-people-fill entity-icon-group"></i> @group.Name
                                     </h6>
+                                    @if (directGroupIds.Contains(group.Id))
+                                    {
+                                        <span class="badge bg-group">Direct</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-light text-dark">Inherited</span>
+                                    }
                                 </div>
                                 @if (!string.IsNullOrEmpty(group.Description))
                                 {
@@ -206,52 +206,11 @@
         else
         {
             <div class="alert alert-info">
-                <i class="bi bi-info-circle"></i> This user is not a member of any organizations.
+                <i class="bi bi-info-circle"></i> This user is not a member of any groups.
                 @if (canEdit)
                 {
-                    <a asp-action="EditOrganizations" asp-route-id="@Model.Id" class="alert-link">Assign to organizations</a>
+                    <a asp-action="EditOrganizations" asp-route-id="@Model.Id" class="alert-link">Edit</a>
                 }
-            </div>
-        }
-    </div>
-
-    <!-- Groups Tab -->
-    <div class="tab-pane fade" id="groups" role="tabpanel" aria-labelledby="groups-tab">
-        @if (userGroups.Any())
-        {
-            <div class="card card-modern">
-                <div class="card-header bg-group text-white">
-                    <h5 class="mb-0"><i class="bi bi-people-fill"></i> Group Memberships</h5>
-                </div>
-                <div class="card-body">
-                    <div class="row">
-                        @foreach (var group in userGroups.ByName(g => g.Name))
-                        {
-                            <div class="col-md-6 mb-3">
-                                <div class="card card-modern card-group">
-                                    <div class="card-body">
-                                        <h6 class="card-title">
-                                            <i class="bi bi-people-fill entity-icon-group"></i> @group.Name
-                                        </h6>
-                                        @if (!string.IsNullOrEmpty(group.Description))
-                                        {
-                                            <p class="card-text text-muted small">@group.Description</p>
-                                        }
-                                        <a asp-controller="Groups" asp-action="Details" asp-route-id="@group.Id" class="btn btn-sm btn-outline-info">
-                                            <i class="bi bi-info-circle"></i> View Details
-                                        </a>
-                                    </div>
-                                </div>
-                            </div>
-                        }
-                    </div>
-                </div>
-            </div>
-        }
-        else
-        {
-            <div class="alert alert-info">
-                <i class="bi bi-info-circle"></i> This user is not a member of any groups.
             </div>
         }
     </div>
@@ -262,10 +221,10 @@
         {
             <div class="card card-modern">
                 <div class="card-header bg-success text-white">
-                    <h5 class="mb-0"><i class="bi bi-shield-check"></i> Accessible Volumes</h5>
+                    <h5 class="mb-0"><i class="bi bi-shield-check"></i> Accessible Annotated Volumes</h5>
                 </div>
                 <div class="card-body">
-                    <p class="text-muted">Volumes this user has been granted direct access to.</p>
+                    <p class="text-muted">Annotated volumes this user has been granted direct access to.</p>
                     <div class="row">
                         @foreach (var volume in volumes.ByName(v => v.Name))
                         {
@@ -322,7 +281,7 @@
         else
         {
             <div class="alert alert-info">
-                <i class="bi bi-info-circle"></i> This user doesn't have direct access to any volumes. They may have access through group memberships.
+                <i class="bi bi-info-circle"></i> This user doesn't have direct access to any annotated volumes. They may have access through group memberships.
             </div>
         }
     </div>

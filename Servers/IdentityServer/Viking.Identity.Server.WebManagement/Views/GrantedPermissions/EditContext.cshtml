@@ -1,12 +1,12 @@
 @model Viking.Identity.Server.WebManagement.Models.UserViewModels.ContextPermissionsEditViewModel
 
 @{
-    ViewData["Title"] = "Permissions Granted";
+    ViewData["Title"] = "Permissions";
     Layout = "~/Views/Shared/_Layout.cshtml";
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3">
-    <h2><i class="bi bi-shield-check"></i> Manage Permissions: @Model.ContextName</h2>
+    <h2><i class="bi bi-shield-check"></i> Permissions: @Model.ContextName</h2>
     <a asp-controller="AnnotationContexts" asp-action="Details" asp-route-id="@Model.ContextId" class="btn btn-outline-secondary">
         <i class="bi bi-arrow-left"></i> Back
     </a>
@@ -30,7 +30,7 @@
     <input type="hidden" asp-for="DatabaseId" />
     <input type="hidden" asp-for="DatabaseName" />
 
-    <h3 class="h5 mb-2"><i class="bi bi-hdd-stack"></i> Access to this volume</h3>
+    <h3 class="h5 mb-2"><i class="bi bi-hdd-stack"></i> Access to this annotated volume</h3>
     <p class="text-muted small">
         <strong>Access</strong> decides who sees <strong>@Model.ContextName</strong> in Viking and may open it.
     </p>
@@ -41,27 +41,27 @@
     @if (Model.Database != null)
     {
         <h3 class="h5 mb-2">
-            <i class="bi bi-database"></i> Annotation database:
+            <i class="bi bi-database"></i> Annotation server:
             <a asp-controller="AnnotationServers" asp-action="Details" asp-route-id="@Model.DatabaseId">@Model.DatabaseName</a>
         </h3>
         <p class="text-muted small">
-            <strong>Read</strong>, <strong>Annotate</strong> and <strong>Review</strong> apply to every volume that stores its
-            annotations in this database, and Annotate or Review also allows viewing the images.
+            <strong>Read</strong>, <strong>Annotate</strong> and <strong>Review</strong> apply to every annotated volume that stores its
+            annotations in this annotation server, and Annotate or Review also allows viewing the images.
         </p>
         <partial name="~/Views/Shared/_ResourcePermissionsGridViewPartialView.cshtml" for="@Model.Database" />
     }
     else if (Model.DatabaseNotEditable)
     {
-        <h3 class="h5 mb-2"><i class="bi bi-database"></i> Annotation database: @Model.DatabaseName</h3>
+        <h3 class="h5 mb-2"><i class="bi bi-database"></i> Annotation server: @Model.DatabaseName</h3>
         <div class="alert alert-secondary">
-            <i class="bi bi-lock"></i> You cannot edit the permissions of this volume's annotation database.
+            <i class="bi bi-lock"></i> You cannot edit the permissions of this annotated volume's annotation server.
         </div>
     }
     else
     {
-        <h3 class="h5 mb-2"><i class="bi bi-database"></i> Annotation database</h3>
+        <h3 class="h5 mb-2"><i class="bi bi-database"></i> Annotation server</h3>
         <div class="alert alert-secondary">
-            <i class="bi bi-slash-circle"></i> This volume has no annotation database, so it has no annotations. <strong>Access</strong> is its only permission.
+            <i class="bi bi-slash-circle"></i> This annotated volume has no annotation server, so it has no annotations. <strong>Access</strong> is its only permission.
         </div>
     }
 

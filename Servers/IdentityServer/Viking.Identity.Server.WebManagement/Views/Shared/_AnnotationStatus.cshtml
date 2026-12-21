@@ -6,14 +6,14 @@
 }
 @if (server != null)
 {
-    <span class="badge bg-success" title="Annotations are stored in annotation database @database">
+    <span class="badge bg-success" title="Annotations are stored in database @database">
         <i class="bi bi-database"></i> Has annotations
     </span>
     <a asp-controller="AnnotationServers" asp-action="Details" asp-route-id="@server.Id" class="small ms-1">@server.Name</a>
 }
 else
 {
-    <span class="badge bg-secondary" title="No annotation server is linked, so this volume has images only">
+    <span class="badge bg-secondary" title="No annotation server is linked, so this annotated volume has images only">
         <i class="bi bi-slash-circle"></i> No annotations
     </span>
     <span class="small text-muted ms-1">images only</span>

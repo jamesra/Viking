@@ -16,7 +16,7 @@ namespace Viking.Identity.Server.WebManagement.Models.UserViewModels
         /// <summary>
         /// All users in the database, the selected property is true if they are a member of the organization
         /// </summary>
-        [Display(Name = "Organizations")]
+        [Display(Name = "Groups")]
         public List<GroupSelectedViewModel> Organizations { get; set; }
     }
 }

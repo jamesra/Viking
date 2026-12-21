@@ -12,9 +12,9 @@
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3">
-    <h2><i class="bi bi-diagram-3"></i> Edit Correction Service</h2>
+    <h2><i class="bi bi-rulers"></i> Edit Correction Service</h2>
     <a asp-action="Index" class="btn btn-outline-secondary">
-        <i class="bi bi-arrow-left"></i> Back to List
+        <i class="bi bi-arrow-left"></i> Back to Correction Services
     </a>
 </div>
 
@@ -41,9 +41,9 @@
             </div>
 
             <div class="mb-3">
-                <label class="form-label">Organizational Unit</label>
+                <label class="form-label">Organization</label>
                 <select asp-for="ParentID" class="form-select" asp-items="ViewBag.AvailableParents">
-                    <option value="">No Organization</option>
+                    <option value="">None</option>
                 </select>
                 <span asp-validation-for="ParentID" class="text-danger"></span>
             </div>
@@ -56,7 +56,7 @@
 
             <partial name="~/Views/Shared/_AssignedResourcesField.cshtml"
                      model="(IList<Viking.Identity.Server.WebManagement.Models.UserViewModels.ResourceSelectedViewModel>)ViewBag.AssignedResourceList"
-                     view-data='@(new ViewDataDictionary(ViewData) { ["AssignedHelp"] = "Viking is sent this service's URL for every annotation context reached from these. A context can have only one correction service." })' />
+                     view-data='@(new ViewDataDictionary(ViewData) { ["AssignedHelp"] = "Viking is sent this service's URL for every annotated volume reached from these. An annotated volume can have only one correction service." })' />
 
             <div class="form-group mt-4">
                 <button type="submit" class="btn btn-primary btn-lg">

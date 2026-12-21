@@ -22,7 +22,7 @@ namespace Viking.Identity.Server.WebManagement.Models.UserViewModels
         /// <summary>
         /// Resources other than groups (contexts, services, organizational units), the selected property is true if they are a member of the Group
         /// </summary>
-        [Display(Name = "Member Resources")]
+        [Display(Name = "Members")]
         public IList<ResourceSelectedViewModel> ResourceList { get; set; }
     }
 

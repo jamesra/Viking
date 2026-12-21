@@ -18,7 +18,7 @@ namespace Viking.Identity.Server.WebManagement.Models.UserViewModels
         [Display(Name = "Resource Type")]
         public virtual string ResourceTypeId { get; set; }
 
-        [Display(Name = "Organizational Unit")]
+        [Display(Name = "Organization")]
         public long? ParentId { get; set; }
     }
 
@@ -39,14 +39,14 @@ namespace Viking.Identity.Server.WebManagement.Models.UserViewModels
     {
         public override string ResourceTypeId => nameof(AnnotationContext);
 
-        [Display(Name = "URL of volume")]
+        [Display(Name = "VikingXML URL")]
         public virtual Uri URL { get; set; }
 
         /// <summary>
         /// The annotation server chosen on the form, kept when the catalog syncs; null uses the one the VikingXML's
         /// VolumeToEndpoint names.
         /// </summary>
-        [Display(Name = "Annotation Server")]
+        [Display(Name = "Annotation server")]
         public long? AnnotationServerId { get; set; }
     }
 

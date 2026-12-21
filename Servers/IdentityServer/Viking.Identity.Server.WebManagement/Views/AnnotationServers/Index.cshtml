@@ -22,13 +22,13 @@
 
 <p class="text-muted">
     Each annotation server is one annotation database. Read, Annotate, and Review granted here apply to every
-    volume that stores its annotations in it, and Annotate or Review also allows viewing the images.
+    annotated volume that stores its annotations in it, and Annotate or Review also allows viewing the images.
 </p>
 
 @if (!Model.Any())
 {
     <div class="alert alert-info">
-        No annotation servers yet. They are created when the volume catalog sync reads each volume's VikingXML.
+        No annotation servers yet. They are created when the volume catalog sync reads each annotated volume's VikingXML.
     </div>
 }
 else
@@ -40,8 +40,8 @@ else
                 <th>Name</th>
                 <th>Base URL</th>
                 <th>Organization</th>
-                <th>Volumes</th>
-                <th>Grants</th>
+                <th>Annotated volumes</th>
+                <th>Permissions</th>
                 <th>Actions</th>
             </tr>
         </thead>
@@ -61,7 +61,7 @@ else
                         <a asp-action="Details" asp-route-id="@server.Id">@server.Name</a>
                         @if (!string.IsNullOrEmpty(server.AnnotationDatabaseName) && server.AnnotationDatabaseName != server.Name)
                         {
-                            <div class="small text-muted">Database: @server.AnnotationDatabaseName</div>
+                            <div class="small text-muted">Database name: @server.AnnotationDatabaseName</div>
                         }
                     </td>
                     <td class="small"><code>@server.BaseUrl</code></td>

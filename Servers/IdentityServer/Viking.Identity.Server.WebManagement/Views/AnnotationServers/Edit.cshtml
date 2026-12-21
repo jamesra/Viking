@@ -37,7 +37,7 @@
                 <span asp-validation-for="Name" class="text-danger"></span>
                 <small class="form-text text-muted">
                     The name is the token scope prefix (<code>Name.Annotate</code>). Renaming changes the scopes
-                    clients request by this name; volume names keep working.
+                    clients request by this name; annotated volume names keep working.
                 </small>
             </div>
 
@@ -48,21 +48,21 @@
             </div>
 
             <div class="mb-3">
-                <label class="form-label">Organizational Unit</label>
+                <label class="form-label">Organization</label>
                 <select asp-for="ParentID" class="form-select" asp-items="ViewBag.AvailableParents">
-                    <option value="">No Organization</option>
+                    <option value="">None</option>
                 </select>
                 <span asp-validation-for="ParentID" class="text-danger"></span>
             </div>
 
             <div class="mb-3">
-                <label asp-for="DefaultAnnotationContextId" class="form-label"></label>
+                <label asp-for="DefaultAnnotationContextId" class="form-label">Default annotated volume</label>
                 <select asp-for="DefaultAnnotationContextId" class="form-select" asp-items="ViewBag.LinkedContexts">
-                    <option value="">No Default</option>
+                    <option value="">None</option>
                 </select>
                 <span asp-validation-for="DefaultAnnotationContextId" class="text-danger"></span>
                 <small class="form-text text-muted">
-                    The context services such as the annotation gallery work in when several contexts read this database.
+                    The annotated volume that services such as the annotation gallery work in when several annotated volumes read this annotation server.
                 </small>
             </div>
 

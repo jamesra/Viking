@@ -54,7 +54,7 @@
             </div>
 
             <div class="mb-3">
-                <label asp-for="Group.Parent" class="form-label"></label>
+                <label asp-for="Group.Parent" class="form-label">Organization</label>
                 <select asp-for="Group.ParentID" asp-items="@ViewBag.AvailableParents" class="form-select">
                     <option value="">None</option>
                 </select>
