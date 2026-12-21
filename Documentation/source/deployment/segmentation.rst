@@ -139,11 +139,11 @@ Sam2Trainer ``SegmentationServer/README.md``.
 Local tilesets
 ==============
 
-A container can read the tiles of some annotation contexts itself instead of asking the Viking
+A container can read the tiles of some annotated volumes itself instead of asking the Viking
 client to render and upload every cell. In the Identity management site, give the container's
-SegmentationService resource **Assigned resources**: annotation contexts, or the groups and
-organizational units that hold them (a group can hold resources, so group contexts by where their
-storage is). Correction services are assigned the same way. Then set, in the run env:
+Segmentation service **Assigned annotated volumes**: annotated volumes, or the groups and
+organizations that hold them (a group can hold resources, so group annotated volumes by where
+their storage is). Correction services are assigned the same way. Then set, in the run env:
 
 - nothing for the ``segmentation`` client's secret: ``VIKING_SEGMENTATION_CLIENT_SECRET`` is generated once by
   ``stack.ps1 secrets new viking-identity`` into the host secrets.env (``Run/_host/secrets/secrets.env``),

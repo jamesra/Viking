@@ -27,11 +27,11 @@ Identity setup
    secrets.env (``Run/_host/secrets/secrets.env``); restart Identity to register the ``correction`` client.
    viking-corrections reads the same name, so there is nothing to copy (on another host:
    ``stack.ps1 secrets copy``).
-#. In the management site create a Correction Service resource, name it in
-   ``CorrectionService__Name`` and give it **Assigned resources** on its Edit page: annotation
-   contexts, or the groups and organizational units that hold them, as for a segmentation service.
-   A context has one correction service, so the page refuses an assignment that reaches a context
-   another correction service already has.
+#. In the management site create a Correction service, name it in
+   ``CorrectionService__Name`` and give it **Assigned annotated volumes** on its Edit page:
+   annotated volumes, or the groups and organizations that hold them, as for a segmentation
+   service. An annotated volume has one correction service, so the page refuses an assignment that
+   reaches an annotated volume another correction service already has.
 
 SQL: ``AnnotationConnections__<Database>`` (or ``AnnotationConnectionTemplate``) gives direct SQL per
 annotation database; without it the service reads through the OData endpoint Identity reports
