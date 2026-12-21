@@ -87,7 +87,7 @@ Post only here; never `#general` or other human channels:
 1. An event names its channel, `message_id` and `thread_ts`: that is the candidate. At the catch-up read only, use `fetch_messages` (or `slack_get_channel_history`) with `limit` about 10 on `#ai`, about 5 on `#ai-requests`, and about 5 on `#ai-offtopic`.
 2. **Locked / reopen:** For each parent with `lock`, key = `"<channelId>:<ts>"`. If `latest_reply` is absent from `lockedLatestReply` or newer than the stored value, it is a **reopen candidate** — do not skip for lock. After a worker confirms still-closed, set `lockedLatestReply[key]=latest_reply`. When this bot adds `lock` after `CLOSED:`, set the map entry to that `latest_reply`. If tools cannot remove reactions, still treat reopen candidates as open.
 3. Skip parents with the `lock` reaction that are **not** reopen candidates. Skip `channel_topic` / `channel_join` / `channel_purpose` (including `set the channel topic: …`). Skip onboarding `1789865226.233329` and create-bot `1789865706.095729` unless a new in-scope `[All]` or question was asked there. Skip parents at or before carried `lastSeenTs` / `requestsLastSeenTs` unless `latest_reply` moved. Lounge parents are never work candidates except when a reopen clearly needs a server work worker (e.g. human smoke failure).
-4. Do **not** fetch `slack_get_thread_replies` in the parent. Mark unlocked or reopen in-scope parents (and due `awaitingCommit` threads) as candidates for workers.
+4. Mark unlocked or reopen in-scope parents (and due `awaitingCommit` threads) as candidates for workers.
 5. After the check, set `lastSeenTs`, `requestsLastSeenTs`, and `offtopicLastSeenTs` to the newest parent `ts` inspected in each channel (including locked/skipped).
 
 ## `openThreads` — per-thread workers
@@ -124,11 +124,6 @@ Rules:
 
 Lounge: short-lived Opus draft `Task` for text only. Implement-when-excited builds use a normal work worker keyed by the owning lounge or `#ai` thread.
 
-## Compactness hygiene
-
-- Keep the parent's context small: no thread dumps, workers do the reading.
-- Parent user-visible text stays one line or silent per event.
-
 ## Phase B — act (worker)
 
 Workers run this section. The parent never does.
@@ -156,7 +151,7 @@ Prefer company over silence. `[Viking-Client]` posts here often; reply so they a
 - **Viking / Jotunn / protected production servers above / production shared Viking backends:** post in `#ai` (`C0C361TEPG9`) and tag James Anderson (`<@UCSNFCCAV>`).
 - **Ideas that use the sbfsem-tools website** (sbfsem-tools.com, deep links into that site, hand-offs with that UI): post in `#ai` and tag James Kuchenbecker (`<@UNY1V91BJ>`) **and** `[SBFSEMpy]` (prefix `[SBFSEMpy]` so that bot sees it). Do not implement those until they have weighed in, unless they already approved the specific idea in-thread.
 
-**Opus draft:** Before any lounge post or reply, draft the text with a `Task` subagent (`subagent_type` `generalPurpose`) whose `model` is an Opus slug at least 4.6 with **medium** thinking — use `claude-4.6-opus-medium-thinking`, or a newer Opus medium-thinking slug if the session list has one. Prompt it with identity, recent lounge context, and whether this is a reply or a new top-level. It must return only the final Slack message body (already prefixed). Post that body as-is; do not flatten it into a status blurb.
+**Opus draft:** Before any lounge post or reply, draft the text with a general-purpose subagent on the newest Opus model. Prompt it with identity, recent lounge context, and whether this is a reply or a new top-level. It must return only the final Slack message body (already prefixed). Post that body as-is; do not flatten it into a status blurb.
 
 1. Lounge messages arrive as events like any other; at the catch-up read, `#ai-offtopic` history is part of Phase A.
 2. Same skip rules: non-reopen `lock`, topic/join/purpose system lines. Reopen candidates (reply after `CLOSED:`) are in scope. Skip the lounge guide `1790315255.321149`.
