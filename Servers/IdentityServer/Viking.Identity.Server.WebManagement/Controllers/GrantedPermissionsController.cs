@@ -63,146 +63,43 @@ namespace Viking.Identity.Server.WebManagement.Controllers
             return View(model);
         }
 
-        // GET: GrantedUserPermissions/Edit/5
+        // GET: GrantedPermissions/Edit/5
+        /// <summary>
+        /// The Permissions page of any resource. An annotated volume also shows Read / Annotate / Review on its
+        /// annotation server, saved in the same submit.
+        /// </summary>
         public async Task<IActionResult> Edit(long id)
         {
-            var applicationDbContext = await GetPermittedForResource(id);
+            var resource = await GetPermittedForResource(id);
 
-            if (applicationDbContext == null)
+            if (resource == null)
             {
                 return NotFound("Resource not found");
             }
 
-            if (false == await CanEditResourcePermissions(applicationDbContext))
+            if (false == await CanEditResourcePermissions(resource))
             {
                 return Unauthorized();
             }
 
-            // Ensure ResourceType is loaded
-            if (applicationDbContext.ResourceType == null)
-            {
-                await _context.Entry(applicationDbContext)
-                    .Reference(r => r.ResourceType)
-                    .LoadAsync();
-                
-                if (applicationDbContext.ResourceType != null)
-                {
-                    await _context.Entry(applicationDbContext.ResourceType)
-                        .Collection(rt => rt.Permissions)
-                        .LoadAsync();
-                }
-            }
-
-            if (applicationDbContext.ResourceTypeId == nameof(AnnotationContext))
-            {
-                return View("EditContext", await BuildContextPermissionsModel(applicationDbContext));
-            }
-
-            var availablePerms = ListOrder.Permissions(applicationDbContext.ResourceTypeId, applicationDbContext.AvailablePermissions?.Select(p => p.PermissionId) ?? Enumerable.Empty<string>());
-
-            ResourcePermissionsEditGridViewModel model = new ResourcePermissionsEditGridViewModel
-            {
-                AvailablePermissions = availablePerms,
-                UserPermissions = _permissionsHelper.ResourcePermissionsByUser(applicationDbContext),
-                GroupPermissions = _permissionsHelper.ResourcePermissionsByGroup(applicationDbContext)
-            };
-
-            return View(model);
-        }
-
-        // POST: GrantedPermissions/EditContext/5
-        /// <summary>
-        /// Saves an annotation context's Access grants and, in the same submit, the Read / Annotate / Review grants
-        /// of the annotation server the context uses. The server is read from the context, never from the form.
-        /// </summary>
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> EditContext(long id, [Bind()] ContextPermissionsEditViewModel model)
-        {
-            var context = await _context.Set<AnnotationContext>()
-                .Include(r => r.UsersWithPermissions)
-                .Include(r => r.GroupsWithPermissions)
-                .Include(r => r.Parent)
-                .FirstOrDefaultAsync(r => r.Id == id);
-            if (context == null)
-            {
-                return NotFound();
-            }
-
-            if (false == await CanEditResourcePermissions(context))
-            {
-                return Unauthorized();
-            }
-
-            if (false == await TryFilterToAllowedPermissions(context, model.Context?.UserPermissions, model.Context?.GroupPermissions))
-            {
-                return BadRequest("One or more submitted permissions are not valid for this resource type.");
-            }
-
-            Resource database = null;
-            if (context.AnnotationServerId.HasValue)
-            {
-                database = await _context.Resource
-                    .Include(r => r.UsersWithPermissions)
-                    .Include(r => r.GroupsWithPermissions)
-                    .Include(r => r.Parent)
-                    .FirstOrDefaultAsync(r => r.Id == context.AnnotationServerId.Value);
-            }
-
-            // A database grid is only posted when the user could edit it, so it is only applied then.
-            bool applyDatabase = database != null && model.Database != null && await CanEditResourcePermissions(database);
-            if (applyDatabase &&
-                false == await TryFilterToAllowedPermissions(database, model.Database.UserPermissions, model.Database.GroupPermissions))
-            {
-                return BadRequest("One or more submitted permissions are not valid for this resource type.");
-            }
-
-            try
-            {
-                context.UpdateUsersPermissions(model.Context?.UserPermissions);
-                context.UpdateGroupsPermissions(model.Context?.GroupPermissions);
-                if (applyDatabase)
-                {
-                    database.UpdateUsersPermissions(model.Database.UserPermissions);
-                    database.UpdateGroupsPermissions(model.Database.GroupPermissions);
-                }
-
-                await _context.SaveChangesAsync();
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                if (!GrantedUserPermissionExists(id))
-                {
-                    return NotFound();
-                }
-
-                throw;
-            }
-
-            TempData["SuccessMessage"] = applyDatabase
-                ? $"Access to {context.Name} and permissions on {database.Name} updated"
-                : "Update submitted";
-            return RedirectToAction(nameof(Edit), new { id });
+            return View(await BuildPermissionsModel(resource));
         }
 
         /// <summary>
-        /// The two grids for an annotation context. The database grid is built when the context has an annotation server
-        /// the user may edit; otherwise only a note is shown.
+        /// The resource's own grid and, for an annotated volume, the grid of its annotation server when the user may
+        /// edit it; otherwise only a note is shown.
         /// </summary>
-        private async Task<ContextPermissionsEditViewModel> BuildContextPermissionsModel(Resource contextResource)
+        private async Task<PermissionsEditViewModel> BuildPermissionsModel(Resource resource)
         {
-            var context = await _context.Set<AnnotationContext>()
-                .Include(c => c.AnnotationServer)
-                .FirstAsync(c => c.Id == contextResource.Id);
-
-            var model = new ContextPermissionsEditViewModel
+            var model = new PermissionsEditViewModel
             {
-                ContextId = context.Id,
-                ContextName = context.Name,
-                Context = _permissionsHelper.ResourcePermissionsEditGrid(contextResource)
+                ResourceId = resource.Id,
+                ResourceName = resource.Name,
+                ResourceTypeId = resource.ResourceTypeId,
+                Permissions = _permissionsHelper.ResourcePermissionsEditGrid(resource)
             };
 
-            if (context.AnnotationServerId.HasValue)
+            if (resource is AnnotationContext context && context.AnnotationServerId.HasValue)
             {
                 var database = await GetPermittedForResource(context.AnnotationServerId.Value);
                 if (database != null)
@@ -223,20 +120,23 @@ namespace Viking.Identity.Server.WebManagement.Controllers
             return model;
         }
 
-        // POST: GrantedUserPermissions/Edit/5
-        // To protect from overposting attacks, enable the specific properties you want to bind to.
-        // For more details, see http://go.microsoft.com/fwlink/?LinkId=317598.
+        // POST: GrantedPermissions/Edit/5
+        /// <summary>
+        /// Saves the resource's grants and, for an annotated volume, the Read / Annotate / Review grants of the
+        /// annotation server it uses. The server is read from the annotated volume, never from the form. Returns to
+        /// the resource's own Details page.
+        /// </summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(long id, [Bind()] ResourcePermissionsEditGridViewModel grantedPermissions)
-        { 
+        public async Task<IActionResult> Edit(long id, [Bind()] PermissionsEditViewModel model)
+        {
             var resource = await _context.Resource
                 .Include(r => r.UsersWithPermissions)
                 .Include(r => r.GroupsWithPermissions)
                 .Include(r => r.Parent)
                 .FirstOrDefaultAsync(r => r.Id == id);
 
-            if(resource == null)
+            if (resource == null)
             {
                 return NotFound();
             }
@@ -246,35 +146,60 @@ namespace Viking.Identity.Server.WebManagement.Controllers
                 return Unauthorized();
             }
 
-            if (false == await TryFilterToAllowedPermissions(resource, grantedPermissions.UserPermissions, grantedPermissions.GroupPermissions))
+            if (false == ModelState.IsValid)
+            {
+                return BadRequest(ModelState);
+            }
+
+            if (false == await TryFilterToAllowedPermissions(resource, model.Permissions?.UserPermissions, model.Permissions?.GroupPermissions))
             {
                 return BadRequest("One or more submitted permissions are not valid for this resource type.");
             }
 
-            if (ModelState.IsValid)
+            Resource database = null;
+            if (resource is AnnotationContext context && context.AnnotationServerId.HasValue)
             {
-                try
-                {
-                    resource.UpdateUsersPermissions(grantedPermissions.UserPermissions);
-                    resource.UpdateGroupsPermissions(grantedPermissions.GroupPermissions);
-                    await _context.SaveChangesAsync();
-                }
-                catch (DbUpdateConcurrencyException)
-                {
-                    if (!GrantedUserPermissionExists(id))
-                    {
-                        return NotFound();
-                    }
-                    else
-                    {
-                        throw;
-                    }
-                }
-                TempData["SuccessMessage"] = "Update submitted";
-                return RedirectToAction(nameof(Edit), new { id = id });
+                database = await _context.Resource
+                    .Include(r => r.UsersWithPermissions)
+                    .Include(r => r.GroupsWithPermissions)
+                    .Include(r => r.Parent)
+                    .FirstOrDefaultAsync(r => r.Id == context.AnnotationServerId.Value);
             }
-//            ViewData["ResourceId"] = new SelectList(_context.Group, "Id", "Name", grantedUserPermission.ResourceId);
-            return View(grantedPermissions);
+
+            // A server grid is only posted when the user could edit it, so it is only applied then.
+            bool applyDatabase = database != null && model.Database != null && await CanEditResourcePermissions(database);
+            if (applyDatabase &&
+                false == await TryFilterToAllowedPermissions(database, model.Database.UserPermissions, model.Database.GroupPermissions))
+            {
+                return BadRequest("One or more submitted permissions are not valid for this resource type.");
+            }
+
+            try
+            {
+                resource.UpdateUsersPermissions(model.Permissions?.UserPermissions);
+                resource.UpdateGroupsPermissions(model.Permissions?.GroupPermissions);
+                if (applyDatabase)
+                {
+                    database.UpdateUsersPermissions(model.Database.UserPermissions);
+                    database.UpdateGroupsPermissions(model.Database.GroupPermissions);
+                }
+
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                if (!GrantedUserPermissionExists(id))
+                {
+                    return NotFound();
+                }
+
+                throw;
+            }
+
+            TempData["SuccessMessage"] = applyDatabase
+                ? $"Access to {resource.Name} and permissions on {database.Name} updated"
+                : $"Permissions on {resource.Name} updated";
+            return RedirectToAction("Details", PermissionsEditViewModel.DetailsControllerFor(resource.ResourceTypeId), new { id });
         }
 
         /*
