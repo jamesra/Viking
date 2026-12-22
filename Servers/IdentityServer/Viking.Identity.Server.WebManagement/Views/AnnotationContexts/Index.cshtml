@@ -4,6 +4,7 @@
 @{
     ViewData["Title"] = "Annotated Volumes";
     var volumesByOrg = Model.GroupedByOrganization();
+    var orgIndex = 0;
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -34,25 +35,34 @@
 <div id="cardViewContainer">
     @foreach (var orgGroup in volumesByOrg)
     {
-        <div class="card card-modern mb-4">
+        var orgBodyId = $"orgVolumes_{orgIndex++}";
+        <div class="card card-modern mb-4 overflow-hidden">
             <div class="card-header bg-volume text-white d-flex justify-content-between align-items-center">
                 <h5 class="mb-0">
                     <i class="bi bi-building"></i> @orgGroup.Key
                     <span class="badge bg-light text-dark ms-2">@orgGroup.Count() annotated volume(s)</span>
                 </h5>
-                @if (this.User.IsInRole(Special.Roles.Admin) && orgGroup.First().Parent != null)
-                {
-                    <a asp-action="Create" asp-route-parentOrgId="@orgGroup.First().Parent.Id" class="btn btn-light btn-sm">
-                        <i class="bi bi-plus-circle"></i> Create Annotated Volume
-                    </a>
-                }
-                else if (this.User.IsInRole(Special.Roles.Admin) && orgGroup.Key == "No Organization")
-                {
-                    <a asp-action="Create" class="btn btn-light btn-sm">
-                        <i class="bi bi-plus-circle"></i> Create Annotated Volume
-                    </a>
-                }
+                <div class="d-flex align-items-center gap-2">
+                    @if (this.User.IsInRole(Special.Roles.Admin) && orgGroup.First().Parent != null)
+                    {
+                        <a asp-action="Create" asp-route-parentOrgId="@orgGroup.First().Parent.Id" class="btn btn-light btn-sm">
+                            <i class="bi bi-plus-circle"></i> Create Annotated Volume
+                        </a>
+                    }
+                    else if (this.User.IsInRole(Special.Roles.Admin) && orgGroup.Key == "No Organization")
+                    {
+                        <a asp-action="Create" class="btn btn-light btn-sm">
+                            <i class="bi bi-plus-circle"></i> Create Annotated Volume
+                        </a>
+                    }
+                    <button type="button" class="btn btn-sm text-white collapse-toggle d-none"
+                            data-bs-toggle="collapse" data-bs-target="#@orgBodyId"
+                            aria-expanded="true" aria-controls="@orgBodyId" aria-label="Show or hide the volumes of @orgGroup.Key">
+                        <i class="bi bi-chevron-down"></i>
+                    </button>
+                </div>
             </div>
+            <div class="collapse show" id="@orgBodyId">
             <div class="card-body">
                 <div class="row">
                     @foreach (var volume in orgGroup.ByName())
@@ -133,9 +143,27 @@
                     }
                 </div>
             </div>
+            </div>
         </div>
     }
 </div>
+<script>
+    // Collapse the organizations, unless there is only one or everything fits in two screen heights.
+    // Runs here, not in the Scripts section, so the page is not drawn expanded first.
+    (function () {
+        var container = document.getElementById('cardViewContainer');
+        var toggles = container.querySelectorAll('.collapse-toggle');
+        if (toggles.length < 2 || container.offsetHeight <= 2 * window.innerHeight) {
+            return;
+        }
+        toggles.forEach(function (toggle) {
+            toggle.classList.remove('d-none');
+            toggle.classList.add('collapsed');
+            toggle.setAttribute('aria-expanded', 'false');
+            document.getElementById(toggle.getAttribute('aria-controls')).classList.remove('show');
+        });
+    })();
+</script>
 
 <!-- Table View -->
 <div id="tableViewContainer" style="display: none;">

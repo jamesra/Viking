@@ -125,6 +125,16 @@
     transform: translateY(-2px);
 }
 
+/* Down arrow of a collapsible card; points up while the card is open */
+.collapse-toggle .bi {
+    display: inline-block;
+    transition: transform 0.2s ease;
+}
+
+.collapse-toggle[aria-expanded="true"] .bi {
+    transform: rotate(180deg);
+}
+
 .card-modern.card-org {
     border-left: 4px solid var(--color-org);
 }
