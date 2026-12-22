@@ -174,7 +174,7 @@ namespace Viking.UI.WPF.Forms
             {
                 // Clamp to valid range
                 double clampedValue = Clamp(value, MinAcceleration, MaxAcceleration);
-                if (Math.Abs(_sectionNumberOverlayAcceleration - clampedValue) > 0.0001)
+                if (Math.Abs(_sectionNumberOverlayAcceleration - clampedValue) > Viking.Common.MathUtils.SettingChangeTolerance)
                 {
                     _sectionNumberOverlayAcceleration = clampedValue;
                     OnPropertyChanged();
@@ -312,7 +312,7 @@ namespace Viking.UI.WPF.Forms
             set
             {
                 double clampedValue = Clamp(value, MinIntegralGain, MaxIntegralGain);
-                if (Math.Abs(_pidIntegralGain - clampedValue) > 0.0001)
+                if (Math.Abs(_pidIntegralGain - clampedValue) > Viking.Common.MathUtils.SettingChangeTolerance)
                 {
                     _pidIntegralGain = clampedValue;
                     OnPropertyChanged();

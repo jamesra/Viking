@@ -101,6 +101,26 @@ namespace WebAnnotation.UI.Commands.Segmentation
     internal static class SegmentationEdgeSnap
     {
         /// <summary>
+        /// Search windows tried per ring: the full window, then each later try shrinks the outward and inward reach by
+        /// <see cref="RetryWindowReduction"/>. PROVISIONAL: no recorded source; the count of rings that succeed only on a
+        /// later try, over a set of captures, would settle both values.
+        /// </summary>
+        private const int RefineAttempts = 3;
+
+        /// <summary>Factor the search reach shrinks by on each retry (halving). PROVISIONAL with <see cref="RefineAttempts"/>.</summary>
+        private const double RetryWindowReduction = 0.5;
+
+        /// <summary>
+        /// Largest edge reward, in units of the reference edge strength above the floor, so one very strong edge cannot
+        /// outweigh the prior and smoothness terms. PROVISIONAL: no recorded source; snapping on captures with very
+        /// strong membranes next to the outline would settle it.
+        /// </summary>
+        private const double MaxEdgeReward = 1.5;
+
+        /// <summary>Guard for the reward denominator when the floor reaches the reference edge strength; far below any real span.</summary>
+        private const double MinRewardSpan = 1e-9;
+
+        /// <summary>
         /// The polygon with its exterior and hole rings moved onto image edges, or <paramref name="polygon"/> itself when
         /// nothing could be improved or the result would be invalid.
         /// </summary>
@@ -134,7 +154,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
                 return polygon;
 
             double reduction = 1.0;
-            for (int attempt = 0; attempt < 3; attempt++, reduction *= 0.5)
+            for (int attempt = 0; attempt < RefineAttempts; attempt++, reduction *= RetryWindowReduction)
             {
                 EdgeSnapOptions tried = attempt == 0
                     ? settings
@@ -257,14 +277,14 @@ namespace WebAnnotation.UI.Commands.Segmentation
 
             double[,] edge = EdgeStrength(points, outward, tangents, offsets, brightness, worldPerPixel, options);
             double floor = options.EdgeFloorFraction * options.ReferenceEdgeLevelsPerPixel;
-            double span = Math.Max(1e-9, options.ReferenceEdgeLevelsPerPixel - floor);
+            double span = Math.Max(MinRewardSpan, options.ReferenceEdgeLevelsPerPixel - floor);
             double[,] cost = new double[count, levels];
             bool anySalientEdge = false;
             for (int i = 0; i < count; i++)
             {
                 for (int k = 0; k < levels; k++)
                 {
-                    double reward = Math.Min(1.5, Math.Max(0.0, (edge[i, k] - floor) / span));
+                    double reward = Math.Min(MaxEdgeReward, Math.Max(0.0, (edge[i, k] - floor) / span));
                     anySalientEdge |= reward > 0;
                     double prior = offsets[k] / options.PriorScalePixels;
                     cost[i, k] = (-options.EdgeWeight * reward) + (options.PriorWeight * prior * prior);
@@ -429,7 +449,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
                     double after = profile[i, Math.Min(levels - 1, k + 1)];
                     smooth[k] = double.IsNaN(here) || double.IsNaN(before) || double.IsNaN(after)
                         ? double.NaN
-                        : ((before + (2 * here) + after) / 4);
+                        : Binomial121(before, here, after);
                 }
 
                 for (int k = 0; k < levels; k++)
@@ -511,13 +531,16 @@ namespace WebAnnotation.UI.Commands.Segmentation
             return choice;
         }
 
+        /// <summary>The 1-2-1 binomial smoothing weight of three neighbouring values.</summary>
+        private static double Binomial121(double before, double here, double after) => (before + (2 * here) + after) / 4;
+
         /// <summary>One pass of 1-2-1 smoothing around a closed ring of values.</summary>
         internal static double[] SmoothCircular(double[] values)
         {
             int n = values.Length;
             double[] output = new double[n];
             for (int i = 0; i < n; i++)
-                output[i] = (values[(i - 1 + n) % n] + (2 * values[i]) + values[(i + 1) % n]) / 4;
+                output[i] = Binomial121(values[(i - 1 + n) % n], values[i], values[(i + 1) % n]);
 
             return output;
         }

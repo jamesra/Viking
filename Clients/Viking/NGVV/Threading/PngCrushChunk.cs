@@ -18,7 +18,6 @@ namespace Viking
     {
         private const string Keyword = "nornir_crush";
         private const int MaxTextChunkBytes = 64 * 1024;
-        private static readonly byte[] Signature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
         private static readonly Regex NumberField = new("\"(?<key>[A-Za-z_]+)\"\\s*:\\s*(?<value>[-+0-9.eE]+)", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
         /// <summary>
@@ -47,15 +46,12 @@ namespace Viking
 
         private static TileCrushChunk? Read(Stream stream)
         {
-            byte[] header = new byte[8];
-            if (!ReadFully(stream, header, 8))
+            byte[] header = new byte[Viking.Common.PngSignature.Length];
+            if (!ReadFully(stream, header, header.Length))
                 return null;
 
-            for (int i = 0; i < Signature.Length; i++)
-            {
-                if (header[i] != Signature[i])
-                    return null;
-            }
+            if (!Viking.Common.PngSignature.IsPrefixOf(header))
+                return null;
 
             // The chunk sits after IHDR, before the pixel data, so stop at the first IDAT.
             while (ReadFully(stream, header, 8))

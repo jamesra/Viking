@@ -5,6 +5,16 @@ namespace WebAnnotation.UI.Commands.Segmentation
     /// </summary>
     internal static class CapturedPng
     {
+        // PNG layout (PNG specification, sections 5.2-5.3 and 11.2.2): the 8-byte signature, then the IHDR chunk as a
+        // 4-byte length, the 4-byte type "IHDR", and the width and height as big-endian 4-byte integers.
+        private const int IhdrTypeOffset = Viking.Common.PngSignature.Length + 4;
+        private const int IhdrWidthOffset = IhdrTypeOffset + 4;
+        private const int IhdrHeightOffset = IhdrWidthOffset + 4;
+        private const int HeaderLength = IhdrHeightOffset + 4;
+
+        /// <summary>Leading signature bytes ("\x89PNG") enough to call data a PNG in a diagnostic line.</summary>
+        private const int DiagnosticSignatureBytes = 4;
+
         /// <summary>
         /// Checks the PNG signature and that the header dimensions equal what the render target held.
         /// The bytes come from our own encoder, so the header is the only thing that can disagree with the render
@@ -16,9 +26,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
             if (pngData is null || pngData.Length == 0)
                 return (false, "Image validation failed: null or empty data");
 
-            if (pngData.Length < 8 ||
-                pngData[0] != 0x89 || pngData[1] != 0x50 || pngData[2] != 0x4E || pngData[3] != 0x47 ||
-                pngData[4] != 0x0D || pngData[5] != 0x0A || pngData[6] != 0x1A || pngData[7] != 0x0A)
+            if (!Viking.Common.PngSignature.IsPrefixOf(pngData))
             {
                 return (false, "Image validation failed: invalid PNG signature");
             }
@@ -45,25 +53,29 @@ namespace WebAnnotation.UI.Commands.Segmentation
         {
             width = 0;
             height = 0;
-            if (pngData is null || pngData.Length < 24)
+            if (pngData is null || pngData.Length < HeaderLength)
                 return false;
 
-            // Bytes 12-15 are the chunk type: "IHDR".
-            if (pngData[12] != 0x49 || pngData[13] != 0x48 || pngData[14] != 0x44 || pngData[15] != 0x52)
+            // The first chunk's type must be "IHDR".
+            if (pngData[IhdrTypeOffset] != 0x49 || pngData[IhdrTypeOffset + 1] != 0x48 ||
+                pngData[IhdrTypeOffset + 2] != 0x44 || pngData[IhdrTypeOffset + 3] != 0x52)
                 return false;
 
-            width = (pngData[16] << 24) | (pngData[17] << 16) | (pngData[18] << 8) | pngData[19];
-            height = (pngData[20] << 24) | (pngData[21] << 16) | (pngData[22] << 8) | pngData[23];
+            width = ReadInt32BigEndian(pngData, IhdrWidthOffset);
+            height = ReadInt32BigEndian(pngData, IhdrHeightOffset);
             return true;
         }
+
+        private static int ReadInt32BigEndian(byte[] data, int offset) =>
+            (data[offset] << 24) | (data[offset + 1] << 16) | (data[offset + 2] << 8) | data[offset + 3];
 
         /// <summary>
         /// "WxH" from the IHDR for diagnostics, or "invalid" when the data is not a PNG with a readable header.
         /// </summary>
         public static string DescribeDimensions(byte[] pngData)
         {
-            if (pngData is null || pngData.Length < 24 ||
-                pngData[0] != 0x89 || pngData[1] != 0x50 || pngData[2] != 0x4E || pngData[3] != 0x47)
+            if (pngData is null || pngData.Length < HeaderLength ||
+                !Viking.Common.PngSignature.IsPrefixOf(pngData, DiagnosticSignatureBytes))
             {
                 return "invalid";
             }

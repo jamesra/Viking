@@ -108,7 +108,19 @@ namespace WebAnnotation.UI.Commands.Segmentation
         /// grown at can land a few ulps (about 1e-7 at the usual magnitudes) below it. 1e-4 absorbs that and equals the dead
         /// band of the <c>SegmentationMaskThreshold</c> setter, which treats a smaller change as no change.
         /// </summary>
-        public const double GrowthThresholdTolerance = 1e-4;
+        public const double GrowthThresholdTolerance = Viking.Common.MathUtils.SettingChangeTolerance;
+
+        /// <summary>
+        /// Two mask thresholds (logits) closer than this are the same threshold, so a decoded or cached answer is reused.
+        /// PROVISIONAL: no recorded source; far below <see cref="GrowthThresholdTolerance"/>, so it only absorbs rounding.
+        /// </summary>
+        internal const double ThresholdMatchTolerance = 1e-6;
+
+        /// <summary>
+        /// Gaussian kernel half-width in standard deviations: ±3σ holds 99.7% of the kernel's weight, so the truncated
+        /// tail changes a smoothed logit by well under 1%.
+        /// </summary>
+        private const int GaussianKernelRadiusSigmas = 3;
 
         /// <summary>
         /// True when a field grown down to <paramref name="growthThreshold"/> can be drawn at <paramref name="threshold"/>
@@ -186,7 +198,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
         /// </summary>
         internal static byte[] Recentre(byte[] soft, double fromIso, double toIso)
         {
-            if (soft is null || double.IsNaN(fromIso) || double.IsNaN(toIso) || Math.Abs(toIso - fromIso) < 1e-6)
+            if (soft is null || double.IsNaN(fromIso) || double.IsNaN(toIso) || Math.Abs(toIso - fromIso) < ThresholdMatchTolerance)
                 return soft!;
 
             double offset = (fromIso - toIso) * SoftBytesPerLogit;
@@ -217,7 +229,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
             if (sigma <= 0 || width <= 0 || height <= 0 || logits.Length != width * height)
                 return logits;
 
-            int radius = Math.Max(1, (int)Math.Ceiling(3 * sigma));
+            int radius = Math.Max(1, (int)Math.Ceiling(GaussianKernelRadiusSigmas * sigma));
             float[] kernel = new float[(2 * radius) + 1];
             double total = 0;
             for (int i = -radius; i <= radius; i++)
@@ -241,7 +253,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
                     {
                         int sx = Math.Min(width - 1, Math.Max(0, x + k));
                         float value = logits[row + sx];
-                        sum += kernel[k + radius] * (float.IsNaN(value) ? -20f : value);
+                        sum += kernel[k + radius] * (float.IsNaN(value) ? AutoPolygonize.OverlapResolution.OverlapLogitAssignment.MissingLogit : value);
                     }
 
                     horizontal[row + x] = sum;

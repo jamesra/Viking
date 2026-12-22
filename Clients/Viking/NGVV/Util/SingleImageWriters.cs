@@ -237,14 +237,37 @@ namespace Viking.Common
     /// Writes an image of any size as one 8-bit RGB PNG, row by row, so only one row is in memory. Alpha is dropped. Very
     /// large PNGs are slow to open, since PNG is not tiled; TIFF suits those better.
     /// </summary>
+    /// <summary>The 8-byte signature every PNG file starts with (PNG specification, section 5.2).</summary>
+    public static class PngSignature
+    {
+        /// <summary>Length of the signature; the first chunk (IHDR) starts right after it.</summary>
+        public const int Length = 8;
+
+        internal static readonly byte[] Bytes = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+
+        /// <summary>True when the first <paramref name="count"/> bytes of <paramref name="data"/> match the signature's.</summary>
+        public static bool IsPrefixOf(byte[] data, int count = Length)
+        {
+            if (data is null || data.Length < count)
+                return false;
+
+            for (int i = 0; i < count; i++)
+            {
+                if (data[i] != Bytes[i])
+                    return false;
+            }
+
+            return true;
+        }
+    }
+
     public static class StreamingPngWriter
     {
-        private static readonly byte[] Signature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
         public static void Write(string path, CaptureTileSpool source, double? pixelsPerMetre)
         {
             using FileStream file = new(path, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16);
-            file.Write(Signature, 0, Signature.Length);
+            file.Write(PngSignature.Bytes, 0, PngSignature.Length);
 
             byte[] header = new byte[13];
             PutUInt32(header, 0, (uint)source.Width);

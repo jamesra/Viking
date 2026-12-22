@@ -144,7 +144,7 @@ namespace RoundCurve
         protected Microsoft.Xna.Framework.Vector4[] translationData;
 
         //public int NumLinesDrawn;
-        public float DefaultBlurThreshold = 0.97f;
+        public float DefaultBlurThreshold = RoundLineCode.RoundLineManager.InitialBlurThreshold;
 
         public float DashLength
         {

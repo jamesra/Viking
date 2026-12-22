@@ -735,7 +735,7 @@ namespace WebAnnotation
                         value,
                         MIN_SEGMENTATION_MASK_THRESHOLD,
                         MAX_SEGMENTATION_MASK_THRESHOLD);
-                    if (Math.Abs(Properties.Settings.Default.SegmentationMaskThreshold - clamped) < 0.0001)
+                    if (Math.Abs(Properties.Settings.Default.SegmentationMaskThreshold - clamped) < MathUtils.SettingChangeTolerance)
                         return;
 
                     Properties.Settings.Default.SegmentationMaskThreshold = clamped;
@@ -776,7 +776,7 @@ namespace WebAnnotation
                 set
                 {
                     double clamped = MathUtils.Clamp(value, 0, MAX_SEGMENTATION_MIN_FEATURE_NANOMETERS);
-                    if (Math.Abs(Properties.Settings.Default.SegmentationMinFeatureNanometers - clamped) < 0.0001)
+                    if (Math.Abs(Properties.Settings.Default.SegmentationMinFeatureNanometers - clamped) < MathUtils.SettingChangeTolerance)
                         return;
 
                     Properties.Settings.Default.SegmentationMinFeatureNanometers = clamped;
@@ -812,7 +812,7 @@ namespace WebAnnotation
                 set
                 {
                     double clamped = MathUtils.Clamp(value, 0, MAX_SEGMENTATION_SMOOTHING_SIGMA);
-                    if (Math.Abs(Properties.Settings.Default.SegmentationSmoothingSigma - clamped) < 0.0001)
+                    if (Math.Abs(Properties.Settings.Default.SegmentationSmoothingSigma - clamped) < MathUtils.SettingChangeTolerance)
                         return;
 
                     Properties.Settings.Default.SegmentationSmoothingSigma = clamped;
@@ -1593,6 +1593,12 @@ namespace WebAnnotation
         private static XRoot? _userSettingsDoc;
         private static Task? _loadUserPreferencesTask = null;
 
+        /// <summary>
+        /// Time allowed to load the user's preferences from the server before the load is cancelled. PROVISIONAL: no recorded
+        /// source; preference load times logged on slow links would settle it.
+        /// </summary>
+        private static readonly TimeSpan UserPreferencesLoadTimeout = TimeSpan.FromSeconds(10);
+
         public static string EndpointName
         {
             get;
@@ -1982,7 +1988,7 @@ namespace WebAnnotation
 
             // Create a new task with timeout
             CancellationTokenSource cts = new();
-            cts.CancelAfter(TimeSpan.FromSeconds(10));
+            cts.CancelAfter(UserPreferencesLoadTimeout);
 
             _loadUserPreferencesTask = LoadUserPreferencesAsyncInternal(cts.Token);
 

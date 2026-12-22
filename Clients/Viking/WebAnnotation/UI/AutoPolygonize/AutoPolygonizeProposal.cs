@@ -25,6 +25,12 @@ namespace WebAnnotation.UI.AutoPolygonize
     /// </summary>
     internal sealed class AutoPolygonizeMaskOverlay
     {
+        /// <summary>
+        /// Smallest world extent (mosaic or volume pixels) a mask's bounds are given before dividing by them, so a point or
+        /// a degenerate box yields a finite scale. Far below one pixel, it never changes a real mask's bounds.
+        /// </summary>
+        internal const double MinWorldExtent = 1e-6;
+
         public byte[] MaskData { get; }
 
         /// <summary>
@@ -109,7 +115,7 @@ namespace WebAnnotation.UI.AutoPolygonize
         /// </summary>
         public AutoPolygonizeMaskOverlay AtThreshold(double threshold)
         {
-            if (double.IsNaN(Threshold) || double.IsNaN(threshold) || Math.Abs(threshold - Threshold) < 1e-6)
+            if (double.IsNaN(Threshold) || double.IsNaN(threshold) || Math.Abs(threshold - Threshold) < SegmentationLogitField.ThresholdMatchTolerance)
                 return this;
 
             return new AutoPolygonizeMaskOverlay(
@@ -207,11 +213,11 @@ namespace WebAnnotation.UI.AutoPolygonize
             for (int i = 1; i < masks.Count; i++)
                 bounds = Geometry.Rectangle.Union(bounds, masks[i].WorldBounds);
 
-            double worldWidth = Math.Max(bounds.Width, 1e-6);
-            double worldHeight = Math.Max(bounds.Height, 1e-6);
+            double worldWidth = Math.Max(bounds.Width, MinWorldExtent);
+            double worldHeight = Math.Max(bounds.Height, MinWorldExtent);
             static double Density(AutoPolygonizeMaskOverlay mask) =>
-                Math.Max(mask.Width / Math.Max(mask.WorldBounds.Width, 1e-6),
-                    mask.Height / Math.Max(mask.WorldBounds.Height, 1e-6));
+                Math.Max(mask.Width / Math.Max(mask.WorldBounds.Width, MinWorldExtent),
+                    mask.Height / Math.Max(mask.WorldBounds.Height, MinWorldExtent));
             AutoPolygonizeMaskOverlay finest = masks.OrderByDescending(Density).First();
             double pixelsPerWorld = Density(finest);
 
@@ -267,8 +273,8 @@ namespace WebAnnotation.UI.AutoPolygonize
         private static byte Sample(AutoPolygonizeMaskOverlay mask, byte[] data, double worldX, double worldY)
         {
             Geometry.Rectangle bounds = mask.WorldBounds;
-            double w = Math.Max(bounds.Width, 1e-6);
-            double h = Math.Max(bounds.Height, 1e-6);
+            double w = Math.Max(bounds.Width, MinWorldExtent);
+            double h = Math.Max(bounds.Height, MinWorldExtent);
             double nx = (worldX - bounds.Left) / w;
             double ny = (bounds.Top - worldY) / h;
             if (nx < 0 || ny < 0 || nx >= 1 || ny >= 1)
@@ -1063,8 +1069,8 @@ namespace WebAnnotation.UI.AutoPolygonize
 
             List<Geometry.Vector2[]> rings = [polygon.ExteriorRing, .. polygon.InteriorRings];
             Geometry.Rectangle bounds = overlay.WorldBounds;
-            double worldWidth = Math.Max(bounds.Width, 1e-6);
-            double worldHeight = Math.Max(bounds.Height, 1e-6);
+            double worldWidth = Math.Max(bounds.Width, AutoPolygonizeMaskOverlay.MinWorldExtent);
+            double worldHeight = Math.Max(bounds.Height, AutoPolygonizeMaskOverlay.MinWorldExtent);
             List<double> crossings = [];
 
             for (int y = 0; y < height; y++)

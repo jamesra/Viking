@@ -62,8 +62,8 @@ namespace VikingXNAGraphics
         /// <summary>Times finer than the picture the edge is measured at.</summary>
         private const int Supersample = 2;
 
-        /// <summary>A coverage at or above this counts as inside the icon.</summary>
-        private const byte InsideThreshold = 128;
+        /// <summary>A coverage at or above this counts as inside the icon (the same edge rule as labels).</summary>
+        private const byte InsideThreshold = LabelOutlineMap.InsideThreshold;
 
         /// <summary>
         /// Builds the picture from <paramref name="source"/>, <paramref name="width"/> x <paramref name="height"/> RGBA bytes whose R is the

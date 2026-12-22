@@ -912,7 +912,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
             double threshold = WebAnnotation.Global.AnnotationSettings.SegmentationMaskThreshold;
             DecodedFieldSlot slot = decodedFields.GetOrCreateValue(segment);
             SegmentField? decoded = Volatile.Read(ref slot.Field);
-            if (decoded is not null && Math.Abs(decoded.Threshold - threshold) < 1e-6)
+            if (decoded is not null && Math.Abs(decoded.Threshold - threshold) < SegmentationLogitField.ThresholdMatchTolerance)
                 return decoded;
 
             decoded = SegmentationLogitField.Decode(

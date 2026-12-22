@@ -153,7 +153,14 @@ namespace RoundLineCode
         protected Vector4[] shapeData;
 
         //public int NumLinesDrawn;
-        public float DefaultBlurThreshold = 0.97f;
+        /// <summary>
+        /// Starting value of <see cref="DefaultBlurThreshold"/> for round lines and round curves: the fraction of the line's
+        /// radius past which the shader fades the edge. PROVISIONAL: no recorded source (it matches the RoundLine XNA sample
+        /// this code descends from, unverified); comparing edge smoothness at nearby values would settle it.
+        /// </summary>
+        public const float InitialBlurThreshold = 0.97f;
+
+        public float DefaultBlurThreshold = InitialBlurThreshold;
 
         public float DashLength
         {

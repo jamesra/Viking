@@ -528,7 +528,7 @@ namespace WebAnnotation.WPF.Forms
             get => _segmentationHoleDropFraction;
             set
             {
-                if (Math.Abs(_segmentationHoleDropFraction - value) > 0.0001)
+                if (Math.Abs(_segmentationHoleDropFraction - value) > MathUtils.SettingChangeTolerance)
                 {
                     _segmentationHoleDropFraction = MathUtils.Clamp(value, 0.0, 1.0);
                     OnPropertyChanged();
@@ -573,7 +573,7 @@ namespace WebAnnotation.WPF.Forms
             set
             {
                 double clampedValue = MathUtils.Clamp(value, MinSegmentationMaskThreshold, MaxSegmentationMaskThreshold);
-                if (Math.Abs(_segmentationMaskThreshold - clampedValue) > 0.0001)
+                if (Math.Abs(_segmentationMaskThreshold - clampedValue) > MathUtils.SettingChangeTolerance)
                 {
                     _segmentationMaskThreshold = clampedValue;
                     OnPropertyChanged();
@@ -619,7 +619,7 @@ namespace WebAnnotation.WPF.Forms
             set
             {
                 double clampedValue = MathUtils.Clamp(value, 0, MaxSegmentationMinFeatureNanometers);
-                if (Math.Abs(_segmentationMinFeatureNanometers - clampedValue) > 0.0001)
+                if (Math.Abs(_segmentationMinFeatureNanometers - clampedValue) > MathUtils.SettingChangeTolerance)
                 {
                     _segmentationMinFeatureNanometers = clampedValue;
                     OnPropertyChanged();
@@ -646,7 +646,7 @@ namespace WebAnnotation.WPF.Forms
             set
             {
                 double clampedValue = MathUtils.Clamp(value, 0, MaxSegmentationSmoothingSigma);
-                if (Math.Abs(_segmentationSmoothingSigma - clampedValue) > 0.0001)
+                if (Math.Abs(_segmentationSmoothingSigma - clampedValue) > MathUtils.SettingChangeTolerance)
                 {
                     _segmentationSmoothingSigma = clampedValue;
                     OnPropertyChanged();
@@ -782,7 +782,7 @@ namespace WebAnnotation.WPF.Forms
             set
             {
                 double clampedValue = MathUtils.Clamp(value, MinAutoPolygonizeShimmerBrightness, MaxAutoPolygonizeShimmerBrightness);
-                if (Math.Abs(_autoPolygonizeShimmerBrightness - clampedValue) > 0.0001)
+                if (Math.Abs(_autoPolygonizeShimmerBrightness - clampedValue) > MathUtils.SettingChangeTolerance)
                 {
                     _autoPolygonizeShimmerBrightness = clampedValue;
                     OnPropertyChanged();
@@ -957,7 +957,7 @@ namespace WebAnnotation.WPF.Forms
             set
             {
                 double clampedValue = MathUtils.Clamp(value, MinAutoPolygonizeButtonOpacity, MaxAutoPolygonizeButtonOpacity);
-                if (Math.Abs(_autoPolygonizeButtonOpacity - clampedValue) > 0.0001)
+                if (Math.Abs(_autoPolygonizeButtonOpacity - clampedValue) > MathUtils.SettingChangeTolerance)
                 {
                     _autoPolygonizeButtonOpacity = clampedValue;
                     OnPropertyChanged();
@@ -1009,7 +1009,7 @@ namespace WebAnnotation.WPF.Forms
             set
             {
                 double clampedValue = MathUtils.Clamp(value, MinAutoPolygonizeButtonConfirmTimeoutSeconds, MaxAutoPolygonizeButtonConfirmTimeoutSeconds);
-                if (Math.Abs(_autoPolygonizeButtonConfirmTimeoutSeconds - clampedValue) > 0.0001)
+                if (Math.Abs(_autoPolygonizeButtonConfirmTimeoutSeconds - clampedValue) > MathUtils.SettingChangeTolerance)
                 {
                     _autoPolygonizeButtonConfirmTimeoutSeconds = clampedValue;
                     OnPropertyChanged();
@@ -1186,7 +1186,7 @@ namespace WebAnnotation.WPF.Forms
             get => _nanometersPerPixel;
             set
             {
-                if (Math.Abs(_nanometersPerPixel - value) > 0.0001)
+                if (Math.Abs(_nanometersPerPixel - value) > MathUtils.SettingChangeTolerance)
                 {
                     _nanometersPerPixel = value;
                     OnPropertyChanged();
@@ -1218,7 +1218,7 @@ namespace WebAnnotation.WPF.Forms
             set
             {
                 double clamped = MathUtils.Clamp(value, 0.0, 1.0);
-                if (Math.Abs(_polygonPointOpacity - clamped) > 0.0001)
+                if (Math.Abs(_polygonPointOpacity - clamped) > MathUtils.SettingChangeTolerance)
                 {
                     _polygonPointOpacity = clamped;
                     OnPropertyChanged();

@@ -20,8 +20,11 @@ namespace VikingXNAGraphics
         /// <summary>Pixels of padding around the text, which is also the largest distance the picture can represent.</summary>
         public const int DefaultRange = 24;
 
-        /// <summary>A coverage at or above this counts as inside the text when measuring distance.</summary>
-        private const byte InsideThreshold = 128;
+        /// <summary>
+        /// A coverage at or above this counts as inside the text (or icon) when measuring distance: the midpoint of 8-bit
+        /// coverage, where the antialiased edge lies.
+        /// </summary>
+        internal const byte InsideThreshold = 128;
 
         /// <summary>
         /// Builds the picture from <paramref name="coverage"/>, <paramref name="width"/> x <paramref name="height"/> bytes (0 outside the text,

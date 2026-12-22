@@ -7,6 +7,13 @@ namespace Viking.Common
     public static class MathUtils
     {
         /// <summary>
+        /// Dead band of a preference setter: a new value closer than this to the current one counts as no change, so a
+        /// slider or a round trip through a float does not raise a change. PROVISIONAL: no recorded source; it sits well
+        /// below the smallest slider step of the preferences that use it, which a survey of their steps would confirm.
+        /// </summary>
+        public const double SettingChangeTolerance = 1e-4;
+
+        /// <summary>
         /// Clamps an integer value between min and max (inclusive).
         /// </summary>
         /// <param name="value">The value to clamp</param>
