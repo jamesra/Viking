@@ -375,9 +375,18 @@
     margin-bottom: 0;
 }
 
-/* Fix for fixed navbar */
-body {
-    padding-top: 76px; /* Height of navbar + spacing */
+/* The navbar is sticky-top, so it takes its own height in the flow and the page starts below it at any height. */
+.navbar {
+    margin-bottom: 1rem;
+}
+
+/* Each menu label stays on one line; when the row is full, whole items move to a second row. */
+.navbar-nav {
+    flex-wrap: wrap;
+}
+
+.navbar-nav .nav-link {
+    white-space: nowrap;
 }
 
 /* Improved button styling */
