@@ -268,6 +268,28 @@ namespace WebAnnotationTests.Actions
             Assert.IsTrue(result[0].NewMosaicPolygon.Area > 10000, $"the grown outline is larger than the square ({result[0].NewMosaicPolygon.Area})");
         }
 
+        /// <summary>
+        /// The stored hole has two vertices that coincide once mapped to the volume. Mapping it threw "Exterior polygon ring must
+        /// be valid" while the pen was moving, so the outline could not be edited (Slack, Becca, 2026-12-22).
+        /// </summary>
+        [TestMethod]
+        public void ARetraceIsOfferedWhenAHolesVerticesMergeInTheVolume()
+        {
+            Polygon drawn = new(Square(0, 100));
+            drawn.AddInteriorRing(new Polygon([new(40, 40), new(60, 40), new(60, 60), new(40, 60), new(40, 40)]));
+            LocationObj location = LocationVolumeGeometryTests.NewLocation(LocationType.POLYGON,
+                SqlGeometry.STGeomFromText(new System.Data.SqlTypes.SqlChars(
+                    "POLYGON ((0 0, 200 0, 200 200, 0 200, 0 0), (80 80, 80 120, 120 120, 120 80.0015, 120 80, 80 80))"), 0));
+            Vector2[] path = [new(30, 10), new(30, -10), new(70, -10), new(70, 10)];
+            PolygonIndex first = drawn.IntersectingSegmentIndices(path.ToLineSegments()).First().Value;
+
+            List<Change2DContourAction> result = PolygonCut.BuildRetraceActions(location, new ScaleTransform(0.5, Vector2.Zero), drawn, path, first,
+                enterIsFirstInteraction: false, PenTolerance, ReduceTolerance);
+
+            Assert.AreEqual(1, result.Count, "one grow choice");
+            Assert.AreEqual(1, result[0].NewMosaicPolygon.InteriorPolygons.Count, "the hole is kept");
+        }
+
         [TestMethod]
         public void BothSidesValidChoosesTheLarger()
         {

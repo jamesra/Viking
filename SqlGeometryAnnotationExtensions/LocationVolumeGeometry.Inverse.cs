@@ -248,9 +248,9 @@ namespace Viking.VolumeModel
             // ring that is still not a polygon is a failure, never a throw (Slack, Becca, Test 1.2.161).
             try
             {
-                Polygon mapped = new(CleanRing(exterior));
+                Polygon mapped = new(exterior.CleanRing());
                 foreach (Vector2[] hole in holes)
-                    mapped.AddInteriorRing(new Polygon(CleanRing(hole)));
+                    mapped.AddInteriorRing(new Polygon(hole.CleanRing()));
 
                 mosaicPolygon = mapped;
                 return true;
@@ -260,28 +260,6 @@ namespace Viking.VolumeModel
                 failure = $"The edited outline is not a valid polygon in section coordinates: {e.Message}.";
                 return false;
             }
-        }
-
-        /// <summary>
-        /// A mapped closed ring without points that coincide with the one before them (within <see cref="Tolerance.Epsilon"/>),
-        /// closed on its exact first point.
-        /// </summary>
-        internal static Vector2[] CleanRing(Vector2[] closedRing)
-        {
-            if (closedRing.Length < 2)
-                return closedRing;
-
-            List<Vector2> open = [];
-            for (int i = 0; i < closedRing.Length - 1; i++)
-            {
-                if (open.Count == 0 || open[open.Count - 1] != closedRing[i])
-                    open.Add(closedRing[i]);
-            }
-
-            while (open.Count > 1 && open[open.Count - 1] == open[0])
-                open.RemoveAt(open.Count - 1);
-
-            return [.. open, open[0]];
         }
 
         /// <summary>

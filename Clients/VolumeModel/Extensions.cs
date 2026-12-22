@@ -143,7 +143,7 @@ namespace Viking.VolumeModel
         /// <summary>
         /// Maps a section-space polygon, including its holes, into volume space.
         /// </summary>
-        /// <returns>The volume-space polygon, or null when any vertex of the exterior ring or of any interior ring cannot be mapped.</returns>
+        /// <returns>The volume-space polygon, or null when any vertex of the exterior ring or of any interior ring cannot be mapped, or a mapped ring is not a valid polygon.</returns>
         public static Polygon TryMapShapeSectionToVolume(this Viking.VolumeModel.IVolumeToSectionTransform mapper, Polygon shape)
         {
             bool[] mappedPosition = mapper.TrySectionToVolume(shape.ExteriorRing, out var VolumePositions);
@@ -154,13 +154,13 @@ namespace Viking.VolumeModel
             }
 
             Polygon[] innerPolygons = [.. shape.InteriorPolygons.Select(ip => mapper.TryMapShapeSectionToVolume(ip))];
-            return innerPolygons.Any(ip => ip is null) ? null : WithInteriorRings(new Polygon(VolumePositions), innerPolygons);
+            return innerPolygons.Any(ip => ip is null) ? null : TryBuildMappedPolygon(VolumePositions, innerPolygons);
         }
 
         /// <summary>
         /// Maps a volume-space polygon, including its holes, into section space.
         /// </summary>
-        /// <returns>The section-space polygon, or null when any vertex of the exterior ring or of any interior ring cannot be mapped.</returns>
+        /// <returns>The section-space polygon, or null when any vertex of the exterior ring or of any interior ring cannot be mapped, or a mapped ring is not a valid polygon.</returns>
         public static Polygon TryMapShapeVolumeToSection(this Viking.VolumeModel.IVolumeToSectionTransform mapper, Polygon shape)
         {
             bool[] mappedPosition = mapper.TryVolumeToSection(shape.ExteriorRing, out var SectionPositions);
@@ -171,7 +171,7 @@ namespace Viking.VolumeModel
             }
 
             Polygon[] innerPolygons = [.. shape.InteriorPolygons.Select(ip => mapper.TryMapShapeVolumeToSection(ip))];
-            return innerPolygons.Any(ip => ip is null) ? null : WithInteriorRings(new Polygon(SectionPositions), innerPolygons);
+            return innerPolygons.Any(ip => ip is null) ? null : TryBuildMappedPolygon(SectionPositions, innerPolygons);
         }
 
         /// <summary>
@@ -200,14 +200,49 @@ namespace Viking.VolumeModel
             return null;
         }
 
-        private static Polygon WithInteriorRings(Polygon exterior, Polygon[] innerPolygons)
+        /// <summary>
+        /// A mapped closed ring without points that coincide with the one before them (within <see cref="Tolerance.Epsilon"/>),
+        /// closed on its exact first point.
+        /// </summary>
+        public static Vector2[] CleanRing(this Vector2[] closedRing)
         {
-            foreach (Polygon inner_poly in innerPolygons)
+            if (closedRing.Length < 2)
+                return closedRing;
+
+            List<Vector2> open = [];
+            for (int i = 0; i < closedRing.Length - 1; i++)
             {
-                exterior.AddInteriorRing(inner_poly);
+                if (open.Count == 0 || open[open.Count - 1] != closedRing[i])
+                    open.Add(closedRing[i]);
             }
 
-            return exterior;
+            while (open.Count > 1 && open[open.Count - 1] == open[0])
+                open.RemoveAt(open.Count - 1);
+
+            return [.. open, open[0]];
+        }
+
+        /// <summary>
+        /// The polygon of a mapped exterior ring and its mapped holes, or null when they do not make a valid polygon. Mapping can
+        /// move two neighbouring vertices to within Vector2's equality tolerance, which the Polygon constructor refuses.
+        /// </summary>
+        private static Polygon TryBuildMappedPolygon(Vector2[] mappedExterior, Polygon[] innerPolygons)
+        {
+            try
+            {
+                Polygon mapped = new(mappedExterior.CleanRing());
+                foreach (Polygon inner_poly in innerPolygons)
+                {
+                    mapped.AddInteriorRing(inner_poly);
+                }
+
+                return mapped;
+            }
+            catch (ArgumentException e)
+            {
+                Trace.WriteLine("Mapped polygon is not valid: " + e.Message, "WebAnnotation");
+                return null;
+            }
         }
 
         public static Polyline TryMapShapeSectionToVolume(this Viking.VolumeModel.IVolumeToSectionTransform mapper, Polyline shape)

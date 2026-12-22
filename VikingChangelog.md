@@ -11,7 +11,7 @@ Notes for whoever updates this file. Comments like this one are not shown in Vik
   changes, rename the unreleased heading to the new version; when a version ships, replace "not yet released" with the date
   and channel, for example "2026-10-26 (Viking Test, unsigned)".
 
-Committed application version: 1.2.177.0. Last Viking Test build: 1.2.177 (2026-12-19).
+Committed application version: 1.2.178.0. Last Viking Test build: 1.2.178 (2026-12-22).
 Viking Test builds 1.2.153 to 1.2.157 and the 1.2.158 changes were folded into the 1.2.158 release on 2026-12-07, grouped
 by what an annotator does (### subheadings); none of their fixes was marked as a bug only those test builds had. The two
 Split bullets became one with the final behaviour; the 1.2.156 GrpcTrust bullet was dropped because that change was reverted.
@@ -33,8 +33,9 @@ version recorded in Clients/Viking/Viking/Viking.csproj when that work shipped. 
 Documentation/source/Client/versionhistory.rst.
 -->
 
-## not yet released
+## 1.2.178 — 2026-12-22 (Viking Test, unsigned)
 
+- **Fix: redrawing the outline of a polygon with a hole no longer stops with an error.** Some holes made Viking report "Exterior polygon ring must be valid" while you were drawing. The edit now works. <!-- Becca 2026-12-22. TryMapShapeSectionToVolume(Polygon) threw when two hole vertices merged under Vector2 epsilon once mapped; rings are cleaned (CleanRing) and an invalid one returns null. -->
 - New auto-segmentations always shimmer with the sweeping glow. The ripple style and the "Shimmer style" choice in Preferences are gone.
 - The Sections list follows the section you are viewing: it selects that section and scrolls it into view when a volume opens and whenever you change section (+, -, or any other way), instead of staying at the first section.
 
