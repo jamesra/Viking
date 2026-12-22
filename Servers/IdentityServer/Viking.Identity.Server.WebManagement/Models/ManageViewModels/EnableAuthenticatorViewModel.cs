@@ -1,4 +1,5 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿using Viking.Identity.Server.WebManagement.Models;
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace Viking.Identity.Server.WebManagement.Models.ManageViewModels
@@ -6,7 +7,7 @@ namespace Viking.Identity.Server.WebManagement.Models.ManageViewModels
     public class EnableAuthenticatorViewModel
     {
             [Required]
-            [StringLength(7, ErrorMessage = "The {0} must be at least {2} and at max {1} characters long.", MinimumLength = 6)]
+            [StringLength(FieldLimits.AuthenticatorCodeMaxLength, ErrorMessage = FieldLimits.LengthMessage, MinimumLength = FieldLimits.AuthenticatorCodeMinLength)]
             [DataType(DataType.Text)]
             [Display(Name = "Verification Code")]
             public string Code { get; set; }

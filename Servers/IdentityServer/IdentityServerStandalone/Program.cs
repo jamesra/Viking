@@ -257,13 +257,14 @@ namespace Viking.Identity.Server.Standalone
             AddConfigurationStores(builder, serverOptions);
 
             Log.Information("Adding Operational Store...");
+            const int TokenCleanupIntervalSeconds = 3600; // Duende operational store default (seconds).
             builder.AddOperationalStore(options =>
             {
                 options.ConfigureDbContext = builder =>
                     builder.UseSqlServer(persistedGrantConnectionString,
                         sql => sql.MigrationsAssembly(migrationsAssembly));
                 options.EnableTokenCleanup = true;
-                options.TokenCleanupInterval = 3600;
+                options.TokenCleanupInterval = TokenCleanupIntervalSeconds;
             });
 
             Log.Information("Adding remaining services...");

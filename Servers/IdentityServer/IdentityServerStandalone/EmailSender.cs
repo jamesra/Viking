@@ -16,7 +16,7 @@ namespace Viking.Identity.Server.Standalone
     public class EmailOptions
     {
         public string Server { get; set; } = "smtp.gmail.com";
-        public int Port { get; set; } = 587;
+        public int Port { get; set; } = 587; // SMTP submission port with STARTTLS (RFC 6409).
         public string Username { get; set; } = "";
         public string Password { get; set; } = "";
         public string FromEmail { get; set; } = "noreply@yourdomain.com";

@@ -8,9 +8,12 @@ namespace ConnectomeDataModel
 {
     public partial class ConnectomeEntities
     {
+        /// <param name="minLocations">At least 1; the caller's default is <c>AnnotationVizLib.NeighborResidualField.MinStructureLocations</c>.</param>
         public IQueryable<Location> SelectResidualFieldCandidateLocations(int minLocations)
         {
-            int min = minLocations < 1 ? 3 : minLocations;
+            if (minLocations < 1)
+                throw new System.ArgumentOutOfRangeException(nameof(minLocations), minLocations, "At least one location.");
+            int min = minLocations;
             if (Database.Connection.State != ConnectionState.Open)
                 Database.Connection.Open();
 

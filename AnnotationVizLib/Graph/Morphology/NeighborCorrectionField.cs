@@ -16,10 +16,30 @@ namespace AnnotationVizLib
     /// </summary>
     public sealed class NeighborResidualField
     {
+        // Parameters of the published correction lattice: every published set was built with them (its manifest records
+        // pitch, kernel radius and votes), so a change needs a rebuild of every set.
+        // PROVISIONAL: no survey recorded; a sweep of pitch and radius against held-out residuals on RC1 would settle them.
+        // SectionVectorField and PublishedCorrectionSet repeat 2000, 8000 and 3 as fallbacks for files without them.
+
+        /// <summary>Lattice node spacing, nm. PROVISIONAL (see above).</summary>
         public const double GridSizeNm = 2000.0;
+        /// <summary>Reach of a node's residual votes, nm. PROVISIONAL (see above).</summary>
         public const double KernelRadiusNm = 8000.0;
+        /// <summary>Votes a node needs before it is published. PROVISIONAL (see above).</summary>
         public const int MinAnnotationVotes = 3;
+        /// <summary>Residuals longer than this, nm, are treated as tracing errors and dropped. PROVISIONAL: no survey recorded.</summary>
         public const double MaxResidualMagnitudeNm = 5000.0;
+        /// <summary>Gaussian vote weight sigma as a fraction of <see cref="KernelRadiusNm"/>. PROVISIONAL: no survey recorded.</summary>
+        const double KernelSigmaFraction = 0.5;
+        /// <summary>Weight of a one-sided (process tip) residual relative to a two-sided one. PROVISIONAL: no survey recorded.</summary>
+        const double OneSidedVoteWeight = 0.5;
+
+        /// <summary>
+        /// Smallest structure, in locations, the correction builder loads (SQL prefilter <c>dbo.ResidualFieldCandidateLocations</c>).
+        /// PROVISIONAL: a leave-one-out residual needs the node plus a neighbour on at least one side; check that no
+        /// structure with fewer locations contributes a vote before treating 3 as sourced.
+        /// </summary>
+        public const int MinStructureLocations = 3;
 
         readonly Dictionary<(int Z, int Gx, int Gy), Vector2> _offset;
         readonly Dictionary<(int Z, int Gx, int Gy), int> _annotationVotes;
@@ -310,10 +330,10 @@ namespace AnnotationVizLib
                     continue;
 
                 // Gaussian weight; one-sided extrapolations get half weight.
-                double sigma = KernelRadiusNm * 0.5;
+                double sigma = KernelRadiusNm * KernelSigmaFraction;
                 double w = Math.Exp(-d2 / (2.0 * sigma * sigma));
                 if (sample.OneSided)
-                    w *= 0.5;
+                    w *= OneSidedVoteWeight;
                 if (w <= Tolerance.Epsilon)
                     continue;
 

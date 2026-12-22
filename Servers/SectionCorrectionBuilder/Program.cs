@@ -1,3 +1,4 @@
+using AnnotationVizLib;
 using CommandLine;
 using System;
 using System.Threading;
@@ -78,7 +79,7 @@ namespace Viking.SectionCorrectionBuilder
         [Option("skip-quiver", Default = false, HelpText = "Do not write preview/*.quiver.svg or preview/index.png.")]
         public bool SkipQuiver { get; set; }
 
-        [Option("min-locations", Default = 3, HelpText = "SQL prefilter: structure must have at least this many locations.")]
+        [Option("min-locations", Default = NeighborResidualField.MinStructureLocations, HelpText = "SQL prefilter: structure must have at least this many locations.")]
         public int MinLocations { get; set; }
 
         [Option("display-pitch-nm", Default = 1000.0, HelpText = "Quiver sampling pitch in nm.")]

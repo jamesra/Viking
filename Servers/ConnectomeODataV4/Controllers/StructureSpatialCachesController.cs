@@ -33,7 +33,7 @@ namespace ConnectomeODataV4.Controllers
         private readonly ILogger<StructureSpatialCachesController> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
         // GET: odata/StructureSpatialCaches
-        [EnableQuery(PageSize = 2048)]
+        [EnableQuery(PageSize = WebApiConfig.StructurePageSize)]
         public IQueryable<StructureSpatialCache> GetStructureSpatialCaches()
         {
             try

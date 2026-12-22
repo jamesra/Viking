@@ -72,6 +72,7 @@ refresh_hostnames
 
 TLS_MODE="${TLS_MODE:-manual}"
 TLS_CERT_NAME="${TLS_CERT_NAME:-viking}"
+# Twice a day: Let's Encrypt's recommended renewal check frequency.
 TLS_RENEW_INTERVAL_HOURS="${TLS_RENEW_INTERVAL_HOURS:-12}"
 TLS_RETRY_MINUTES="${TLS_RETRY_MINUTES:-10}"
 TLS_MANUAL_POLL_SECONDS="${TLS_MANUAL_POLL_SECONDS:-300}"

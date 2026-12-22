@@ -197,7 +197,7 @@ namespace Viking.Identity.Server.WebManagement
             services.AddScoped<IAuthorizationHandler, ResourcePermissionsAuthorizationHandler>();
 
             // Configure SSL and HTTPS redirection 
-            var https_port = configuration.GetValue<int>("IDENTITY_MANAGEMENT_CONTAINER_HTTPS_PORT", 443); 
+            var https_port = configuration.GetValue<int>(ManagementHttpsPortSetting, DefaultManagementHttpsPort); 
             services.AddHttpsRedirection(options =>
             {
                 options.RedirectStatusCode = StatusCodes.Status308PermanentRedirect;
@@ -263,13 +263,18 @@ namespace Viking.Identity.Server.WebManagement
             services.Configure<Viking.Identity.Server.Services.EmailOptions>(configuration.GetSection("Email"));
         }
 
+        const string ManagementHttpsPortSetting = "IDENTITY_MANAGEMENT_CONTAINER_HTTPS_PORT";
+        /// <summary>The management site's HTTPS port when the setting is unset; the same default as the Dockerfile health
+        /// check, docker-compose-all.yml and .env.All.</summary>
+        const int DefaultManagementHttpsPort = 4001;
+
         private static void ConfigureKestrel(IWebHostBuilder webHostBuilder, IConfiguration configuration)
         {
             webHostBuilder.ConfigureKestrel(options =>
             {
                 // Configure HTTPS with custom certificate
                 var sslOptions = configuration.GetSection("SSL").Get<SSLOptions>();
-                var https_port = configuration.GetValue<int>("IDENTITY_MANAGEMENT_CONTAINER_HTTPS_PORT", 443);
+                var https_port = configuration.GetValue<int>(ManagementHttpsPortSetting, DefaultManagementHttpsPort);
 
                 Log.Information("Configuring Kestrel to listen on HTTPS port {HttpsPort} only", https_port);
 

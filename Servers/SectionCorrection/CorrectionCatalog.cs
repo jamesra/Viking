@@ -143,7 +143,7 @@ namespace Viking.SectionCorrection
         {
             // Watcher events arrive concurrently on pooled threads, and can arrive after Dispose, where
             // Change is a no-op on .NET Core (.NET Framework would throw; no consumer targets it).
-            _reloadDebounce.Change(750, Timeout.Infinite);
+            _reloadDebounce.Change(VolumeCorrectionCatalog.ReloadDebounceMs, Timeout.Infinite);
         }
 
         void ReloadAfterDebounce(object state)

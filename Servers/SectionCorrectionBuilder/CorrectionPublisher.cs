@@ -22,7 +22,7 @@ namespace Viking.SectionCorrectionBuilder
         public string CachePath { get; set; }
         public bool Force { get; set; }
         public bool SkipQuiver { get; set; }
-        public int MinLocations { get; set; } = 3;
+        public int MinLocations { get; set; } = NeighborResidualField.MinStructureLocations;
         public double DisplayPitchNm { get; set; } = 1000.0;
         public string PublicVolumeUrl { get; set; }
         public string StosGroups { get; set; }
@@ -199,7 +199,7 @@ namespace Viking.SectionCorrectionBuilder
             IReadOnlyCollection<int> damagedSections = null)
         {
             string dest = Path.Combine(options.OutputDirectory, stosGroup);
-            int minLocations = options.MinLocations < 1 ? 3 : options.MinLocations;
+            int minLocations = options.MinLocations < 1 ? NeighborResidualField.MinStructureLocations : options.MinLocations;
             JointRegistrationOptions joint = (options.Joint ?? new JointRegistrationOptions()).Clone();
             joint.DamagedSections = damagedSections ?? [];
 

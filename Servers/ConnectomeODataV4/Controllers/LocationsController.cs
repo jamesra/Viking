@@ -214,7 +214,7 @@ namespace ConnectomeODataV4.Controllers
                 System.Web.HttpContext.Current.Request.Url.GetLeftPart(System.UriPartial.Path),
                 "Locations",
                 Request.GetRequestContainer());
-            return _db.SelectResidualFieldCandidateLocations(MinLocations < 1 ? 3 : MinLocations);
+            return _db.SelectResidualFieldCandidateLocations(MinLocations < 1 ? AnnotationVizLib.NeighborResidualField.MinStructureLocations : MinLocations);
         }
 
         // No need for Dispose override - DI container handles disposal

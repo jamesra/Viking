@@ -72,10 +72,17 @@ namespace ConnectomeDataModel
 
     public partial class ConnectomeEntities
     {
+        /// <summary>SQL command timeout for read-only OData queries, s. PROVISIONAL: not measured; the slowest legitimate
+        /// OData query on RC1 would settle it.</summary>
+        const int ReadOnlyCommandTimeoutSeconds = 90;
+
+        /// <summary>Earliest date passed to SQL: the server has no data before 2007, and SQL datetime starts at 1753.</summary>
+        static readonly DateTime MinValidDate = new DateTime(2000, 1, 1);
+
         public void ConfigureAsReadOnly()
         {
             //Note, disabling LazyLoading breaks loading of children and links unless they have been populated previously.
-            this.Database.CommandTimeout = 90;
+            this.Database.CommandTimeout = ReadOnlyCommandTimeoutSeconds;
             this.Configuration.LazyLoadingEnabled = false;
             this.Configuration.UseDatabaseNullSemantics = true;
             this.Configuration.AutoDetectChangesEnabled = false;
@@ -84,7 +91,7 @@ namespace ConnectomeDataModel
         public void ConfigureAsReadOnlyWithLazyLoading()
         {
             //Note, disabling LazyLoading breaks loading of children and links unless they have been populated previously.
-            this.Database.CommandTimeout = 90;
+            this.Database.CommandTimeout = ReadOnlyCommandTimeoutSeconds;
             this.Configuration.LazyLoadingEnabled = true;
             this.Configuration.UseDatabaseNullSemantics = true;
             this.Configuration.AutoDetectChangesEnabled = false;
@@ -100,8 +107,8 @@ namespace ConnectomeDataModel
             if (input.HasValue == false)
                 return input;
 
-            if (input < new DateTime(2000, 1, 1))
-                return new DateTime(2000, 1, 1);
+            if (input < MinValidDate)
+                return MinValidDate;
             else
                 return input;
         }

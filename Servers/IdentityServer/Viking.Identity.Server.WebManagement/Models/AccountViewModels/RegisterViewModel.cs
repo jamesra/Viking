@@ -1,11 +1,12 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿using Viking.Identity.Server.WebManagement.Models;
+using System.ComponentModel.DataAnnotations;
 
 namespace Viking.Identity.Server.WebManagement.Models.AccountViewModels
 {
     public class RegisterViewModel
     {
         [Required]
-        [StringLength(100, ErrorMessage = "The {0} must be at least {2} and at max {1} characters long.", MinimumLength = 6)]
+        [StringLength(FieldLimits.UsernameMaxLength, ErrorMessage = FieldLimits.LengthMessage, MinimumLength = FieldLimits.UsernameMinLength)]
         [Display(Name = "Username")]
         public string Username { get; set; }
 
@@ -15,7 +16,7 @@ namespace Viking.Identity.Server.WebManagement.Models.AccountViewModels
         public string Email { get; set; }
 
         [Required]
-        [StringLength(100, ErrorMessage = "The {0} must be at least {2} and at max {1} characters long.", MinimumLength = 6)]
+        [StringLength(FieldLimits.PasswordMaxLength, ErrorMessage = FieldLimits.LengthMessage, MinimumLength = FieldLimits.PasswordMinLength)]
         [DataType(DataType.Password)]
         [Display(Name = "Password")]
         public string Password { get; set; }

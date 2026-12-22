@@ -155,6 +155,7 @@ namespace Viking.Identity.Server.Extensions.Services
                 await EnsureHostIsPublicAsync(current.Host, cancellationToken);
 
                 var response = await _httpClient.GetAsync(current, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+                // 3xx: RFC 9110 redirection class.
                 if ((int)response.StatusCode < 300 || (int)response.StatusCode > 399)
                     return response;
 

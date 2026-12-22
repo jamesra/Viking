@@ -29,6 +29,8 @@ public static class RequestBodyIds
     /// <summary>The largest request body accepted, in bytes.</summary>
     public const int MaxBodyBytes = 200 * 1024;
 
+    static readonly byte[] Utf8Bom = { 0xEF, 0xBB, 0xBF }; // UTF-8 byte-order mark (Unicode standard).
+
     /// <summary>The largest number of structure IDs accepted in a single request.</summary>
     public const int MaxIdCount = 50_000;
 
@@ -147,9 +149,9 @@ public static class RequestBodyIds
         }
 
         int start = 0;
-        if (total >= 3 && buffer[0] == 0xEF && buffer[1] == 0xBB && buffer[2] == 0xBF)
+        if (total >= Utf8Bom.Length && buffer[0] == Utf8Bom[0] && buffer[1] == Utf8Bom[1] && buffer[2] == Utf8Bom[2])
         {
-            start = 3;
+            start = Utf8Bom.Length;
         }
 
         try

@@ -57,6 +57,10 @@ namespace gRPCAnnotationService
     /// </summary>
     public class Startup
     {
+        /// <summary>Longest wait for the annotation database health check. PROVISIONAL: keep below the container health
+        /// check's timeout; not measured.</summary>
+        static readonly TimeSpan DatabaseHealthCheckTimeout = TimeSpan.FromSeconds(10);
+
         /// <summary>Scope a caller must hold to reach any annotation service.</summary>
         public const string AnnotationScope = "Viking.Annotation";
 
@@ -113,7 +117,7 @@ namespace gRPCAnnotationService
             // One database check behind both the gRPC health service and GET /health (Configure).
             services.AddGrpcHealthChecks()
                     .AddCheck<AnnotationDatabaseHealthCheck>(AnnotationDatabaseHealthCheck.Name,
-                                                             timeout: TimeSpan.FromSeconds(10));
+                                                             timeout: DatabaseHealthCheckTimeout);
 
             // The issuer URL and the introspection client's secret use the host-wide names every Viking container
             // reads (VIKING_IDENTITY_URL, VIKING_<CLIENT>_CLIENT_SECRET); the client id and HTTP switches stay in

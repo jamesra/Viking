@@ -44,6 +44,17 @@ namespace gRPCAnnotationService
         public int Number { get; }
         public StatusCode Code { get; }
 
+        // THROW numbers of the dbo.SharedStructureType_* / dbo.SharedPermittedStructureLink_* procedures and the
+        // guard triggers; each matches the THROW number in the procedure or trigger named beside it.
+        private const int FirstCatalogNumber = 50001;
+        private const int LastCatalogNumber = 50009;
+        private const int ParentMissing = 50001;   // SharedStructureType_Create and _Update: parent type does not exist.
+        private const int NameDuplicate = 50002;   // SharedStructureType_Create and _Update: name already used.
+        private const int TypeMissing = 50003;     // SharedStructureType_Update and _SetObsolete, SharedPermittedStructureLink_Insert: type does not exist.
+        private const int ParentCycle = 50004;     // SharedStructureType_Update: the parent is the type or one of its descendants.
+        private const int LinkExists = 50008;      // SharedPermittedStructureLink_Insert: the rule exists.
+        private const int LinkMissing = 50009;     // SharedPermittedStructureLink_Update and _Delete: the rule does not exist.
+
         public SharedCatalogRefusal(int number, string message, Exception inner = null) : base(message, inner)
         {
             Number = number;
@@ -57,14 +68,14 @@ namespace gRPCAnnotationService
         /// </summary>
         public static StatusCode CodeFor(int number) => number switch
         {
-            50001 or 50003 or 50009 => StatusCode.NotFound,
-            50002 or 50008 => StatusCode.AlreadyExists,
-            50004 => StatusCode.InvalidArgument,
+            ParentMissing or TypeMissing or LinkMissing => StatusCode.NotFound,
+            NameDuplicate or LinkExists => StatusCode.AlreadyExists,
+            ParentCycle => StatusCode.InvalidArgument,
             _ => StatusCode.FailedPrecondition,
         };
 
         /// <summary>True for the THROW numbers the catalog procedures and guard triggers use (50001-50009).</summary>
-        public static bool IsCatalogNumber(int number) => number is >= 50001 and <= 50009;
+        public static bool IsCatalogNumber(int number) => number is >= FirstCatalogNumber and <= LastCatalogNumber;
     }
 
     /// <summary>

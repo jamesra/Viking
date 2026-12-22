@@ -33,7 +33,10 @@ namespace Viking.Identity.Server.WebManagement.Controllers
         private readonly ApplicationDbContext _context;
         private readonly VikingIdentityServerOptions _identityServerOptions;
 
+        // 6 digits: RFC 6238 default, the format authenticator apps expect.
         private const string AuthenticatorUriFormat = "otpauth://totp/{0}:{1}?secret={2}&issuer={0}&digits=6";
+        const int RecoveryCodeCount = 10; // ASP.NET Core Identity template value.
+        const int KeyGroupSize = 4; // Display grouping, chosen by eye.
         private const string RecoveryCodesKey = nameof(RecoveryCodesKey);
 
         public ManageController(
@@ -542,7 +545,7 @@ namespace Viking.Identity.Server.WebManagement.Controllers
 
             await _userManager.SetTwoFactorEnabledAsync(user, true);
             _logger.LogInformation("User with ID {UserId} has enabled 2FA with an authenticator app.", user.Id);
-            var recoveryCodes = await _userManager.GenerateNewTwoFactorRecoveryCodesAsync(user, 10);
+            var recoveryCodes = await _userManager.GenerateNewTwoFactorRecoveryCodesAsync(user, RecoveryCodeCount);
             TempData[RecoveryCodesKey] = recoveryCodes.ToArray();
 
             return RedirectToAction(nameof(ShowRecoveryCodes));
@@ -616,7 +619,7 @@ namespace Viking.Identity.Server.WebManagement.Controllers
                 throw new ApplicationException($"Cannot generate recovery codes for user with ID '{user.Id}' as they do not have 2FA enabled.");
             }
 
-            var recoveryCodes = await _userManager.GenerateNewTwoFactorRecoveryCodesAsync(user, 10);
+            var recoveryCodes = await _userManager.GenerateNewTwoFactorRecoveryCodesAsync(user, RecoveryCodeCount);
             _logger.LogInformation("User with ID {UserId} has generated new 2FA recovery codes.", user.Id);
 
             var model = new ShowRecoveryCodesViewModel { RecoveryCodes = recoveryCodes.ToArray() };
@@ -638,10 +641,10 @@ namespace Viking.Identity.Server.WebManagement.Controllers
         {
             var result = new StringBuilder();
             int currentPosition = 0;
-            while (currentPosition + 4 < unformattedKey.Length)
+            while (currentPosition + KeyGroupSize < unformattedKey.Length)
             {
-                result.Append(unformattedKey.Substring(currentPosition, 4)).Append(' ');
-                currentPosition += 4;
+                result.Append(unformattedKey.Substring(currentPosition, KeyGroupSize)).Append(' ');
+                currentPosition += KeyGroupSize;
             }
             if (currentPosition < unformattedKey.Length)
             {

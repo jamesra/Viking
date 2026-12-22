@@ -12,10 +12,16 @@ namespace gRPCAnnotationService
     public static class LongKeyExtensions
     {
         /// <summary>
+        /// IDs per <c>Contains</c> query: SQL Server allows 2100 parameters per request, and 2000 leaves room for the
+        /// query's other parameters.
+        /// </summary>
+        public const int DefaultChunkSize = 2000;
+
+        /// <summary>
         /// Same as <see cref="CollectionExtensions{T}.Chunk"/>, including its buffer-reuse contract.
         /// Called with no size argument, this binds here rather than to <c>Enumerable.Chunk</c>, which has no default size.
         /// </summary>
-        public static IEnumerable<long[]> Chunk(this long[] input, int Chunksize = 2000)
+        public static IEnumerable<long[]> Chunk(this long[] input, int Chunksize = LongKeyExtensions.DefaultChunkSize)
         {
             return CollectionExtensions<long>.Chunk(input, Chunksize);
         }
@@ -28,7 +34,7 @@ namespace gRPCAnnotationService
         /// <param name="ids">IDs in request order; the first occurrence of each is kept.</param>
         /// <param name="Chunksize">Maximum IDs per chunk; must be positive.</param>
         /// <returns>Chunks whose concatenation is <c>ids.Distinct()</c>; one empty chunk for empty input.</returns>
-        public static IEnumerable<long[]> DistinctChunk(this IEnumerable<long> ids, int Chunksize = 2000)
+        public static IEnumerable<long[]> DistinctChunk(this IEnumerable<long> ids, int Chunksize = LongKeyExtensions.DefaultChunkSize)
         {
             return CollectionExtensions<long>.Chunk(ids.Distinct().ToArray(), Chunksize);
         }
@@ -41,7 +47,7 @@ namespace gRPCAnnotationService
     public static class CollectionExtensions<T>
     {
         /// <summary>
-        /// Splits ID lists so SQL IN / Contains stays under the parameter limit. Default 2000 matches the services.
+        /// Splits ID lists so SQL IN / Contains stays under the parameter limit. Default <see cref="LongKeyExtensions.DefaultChunkSize"/>.
         /// </summary>
         /// <param name="input">Array to split. Not modified.</param>
         /// <param name="ChunkSize">Maximum elements per chunk; must be positive.</param>
@@ -54,7 +60,7 @@ namespace gRPCAnnotationService
         /// finish using each chunk (for example, run its query with <c>ToListAsync</c>) before advancing,
         /// and must copy a chunk they need to keep. Pinned by <c>CollectionExtensionsChunkTests</c>.
         /// </remarks>
-        public static IEnumerable<T[]> Chunk(T[] input, int ChunkSize = 2000)
+        public static IEnumerable<T[]> Chunk(T[] input, int ChunkSize = LongKeyExtensions.DefaultChunkSize)
         { 
             if (input.Length <= ChunkSize)
             { 

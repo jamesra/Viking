@@ -73,7 +73,7 @@ namespace Viking.SectionCorrectionBuilder
             int minLocations,
             Action<string> log = null)
         {
-            int min = minLocations < 1 ? 3 : minLocations;
+            int min = minLocations < 1 ? NeighborResidualField.MinStructureLocations : minLocations;
             // Inline equivalent of dbo.ResidualFieldCandidateLocations so DBs without schema v85 still work.
             List<CandidateRow> candidates = await db.Database
                 .SqlQuery<CandidateRow>($@"

@@ -613,7 +613,8 @@ namespace gRPCAnnotationService
                 }
 
                 // One query per chunk of pairs; sources x targets can over-fetch, so match each row to its pair.
-                foreach (var pairs in requested.Keys.ToArray().Chunk(1000))
+                // Each pair adds up to two parameters (source and target), so a chunk holds half the ID chunk size.
+                foreach (var pairs in requested.Keys.ToArray().Chunk(LongKeyExtensions.DefaultChunkSize / 2))
                 {
                     var sources = pairs.Select(p => p.Source).Distinct().ToArray();
                     var targets = pairs.Select(p => p.Target).Distinct().ToArray();

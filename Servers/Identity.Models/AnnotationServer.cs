@@ -13,7 +13,8 @@ namespace Viking.Identity.Models
     public class AnnotationServer : Resource
     {
         /// <summary>
-        /// Maximum stored length. Kept short enough for a unique index on SQL Server.
+        /// Maximum stored length. Kept short enough for a unique index on SQL Server:
+        /// 400 nvarchar chars = 800 bytes, under SQL Server's 900-byte clustered index key limit.
         /// </summary>
         public const int MaxEndpointLength = 400;
 

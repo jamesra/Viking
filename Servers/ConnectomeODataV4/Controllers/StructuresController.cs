@@ -33,7 +33,7 @@ namespace ConnectomeODataV4.Controllers
         private readonly ILogger<StructuresController> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
         // GET: odata/Structures
-        [EnableQuery(PageSize = 2048)]
+        [EnableQuery(PageSize = WebApiConfig.StructurePageSize)]
         public IQueryable<Structure> GetStructures()
         {
             try

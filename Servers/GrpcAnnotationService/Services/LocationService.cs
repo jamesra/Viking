@@ -583,6 +583,8 @@ namespace gRPCAnnotationService
 
         #region Helpers
 
+        /// <summary>Locations per streamed region message. PROVISIONAL: not measured; the largest serialized batch against
+        /// gRPC's 4 MB default message limit would settle it. Sets chunking only, not results.</summary>
         private const int RegionStreamBatchSize = 128;
 
         /// <summary>Mosaic pixels within which two stored points are the same point.</summary>

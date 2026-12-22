@@ -17,6 +17,12 @@ namespace Viking.SectionCorrection
         Dictionary<(string Volume, string StosGroup), PublishedCorrectionSet> _sets =
             new(VolumeStosComparer.Instance);
         FileSystemWatcher _watcher;
+        /// <summary>
+        /// Wait after the last file-system event before reloading, ms, so a publish's renames finish first.
+        /// PROVISIONAL: not measured; the longest gap between a publish's renames would settle it.
+        /// </summary>
+        internal const int ReloadDebounceMs = 750;
+
         readonly Timer _reloadDebounce;
         readonly string _root;
 
@@ -191,7 +197,7 @@ namespace Viking.SectionCorrection
         {
             // Watcher events arrive concurrently on pooled threads, and can arrive after Dispose, where
             // Change is a no-op on .NET Core (.NET Framework would throw; no consumer targets it).
-            _reloadDebounce.Change(750, Timeout.Infinite);
+            _reloadDebounce.Change(ReloadDebounceMs, Timeout.Infinite);
         }
 
         void ReloadAfterDebounce(object state)

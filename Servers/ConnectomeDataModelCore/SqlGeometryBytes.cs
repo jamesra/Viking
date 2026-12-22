@@ -16,36 +16,47 @@ namespace Viking.DataModel.Annotation
         const byte SinglePoint = 0x08;
         const byte SingleLineSegment = 0x10;
 
+        // Header offsets and sizes follow the SQL Server CLR geometry serialization format, [MS-SSCLRT].
+        const int VersionOffset = 4;            // After the 4-byte SRID.
+        const int PropertiesOffset = 5;         // The byte after the version.
+        const int HeaderLength = 6;             // SRID + version + properties; a single point or segment starts here.
+        const int PointCountOffset = 6;         // Point count (uint32) follows the header.
+        const int PointsAfterCountOffset = 10;  // Points follow the 4-byte point count.
+        const int PointSize = 16;               // One (x, y) pair of little-endian doubles.
+        const int YOffsetInPoint = 8;           // y follows the 8-byte x.
+        const byte VersionOne = 1;
+        const byte VersionTwo = 2;
+
         /// <summary>Reads the first point of a serialized geometry.</summary>
         /// <returns>False when the bytes are too short, an unknown version, or hold no points.</returns>
         public static bool TryReadFirstPoint(byte[] bytes, out double x, out double y)
         {
             x = y = 0;
-            if (bytes == null || bytes.Length < 6)
+            if (bytes == null || bytes.Length < HeaderLength)
                 return false;
 
-            byte version = bytes[4];
-            if (version != 1 && version != 2)
+            byte version = bytes[VersionOffset];
+            if (version != VersionOne && version != VersionTwo)
                 return false;
 
-            byte properties = bytes[5];
+            byte properties = bytes[PropertiesOffset];
             int offset;
             if ((properties & (SinglePoint | SingleLineSegment)) != 0)
             {
-                offset = 6;
+                offset = HeaderLength;
             }
             else
             {
-                if (bytes.Length < 10 || BitConverter.ToUInt32(bytes, 6) == 0)
+                if (bytes.Length < PointsAfterCountOffset || BitConverter.ToUInt32(bytes, PointCountOffset) == 0)
                     return false;
-                offset = 10;
+                offset = PointsAfterCountOffset;
             }
 
-            if (bytes.Length < offset + 16)
+            if (bytes.Length < offset + PointSize)
                 return false;
 
             x = BitConverter.ToDouble(bytes, offset);
-            y = BitConverter.ToDouble(bytes, offset + 8);
+            y = BitConverter.ToDouble(bytes, offset + YOffsetInPoint);
             return true;
         }
     }
