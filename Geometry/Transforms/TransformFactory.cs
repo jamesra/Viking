@@ -163,6 +163,10 @@ namespace Geometry.Transforms
                 || status == System.Net.HttpStatusCode.GatewayTimeout;
         }
 
+        // One client for every .stos, so its connections are reused. A volume has thousands of small .stos files, and a
+        // client per file leaves each connection's port in TIME_WAIT until the machine runs out and refuses connections.
+        private static readonly HttpClient StosHttpClient = new();
+
         public static async Task<ITransform> ParseStos(Uri stosURI, XElement elem, System.Net.NetworkCredential UserCredentials)
         {
             if (elem is null)
@@ -178,11 +182,12 @@ namespace Geometry.Transforms
 
             int nRetries = 5;
 
-            using HttpClient client = new();
-            HttpResponseMessage? response = null;
+            System.Net.HttpStatusCode? lastStatus = null;
             while (nRetries >= 0)
             {
-                response = await client.GetAsync(stosURI, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
+                // Disposed on every path: an unread response keeps its connection out of the pool.
+                using HttpResponseMessage response = await StosHttpClient.GetAsync(stosURI, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
+                lastStatus = response.StatusCode;
                 if (false == response.IsSuccessStatusCode)
                 {
                     if (IsTransientStosStatus(response.StatusCode))
@@ -210,7 +215,7 @@ namespace Geometry.Transforms
                 return await ParseStos(memStream, info, pixelSpacing).ConfigureAwait(false);
             }
 
-            Trace.WriteLine($"Failure loading .stos from server: {response.StatusCode}");
+            Trace.WriteLine($"Failure loading .stos from server: {lastStatus}");
             return null;
 
 
