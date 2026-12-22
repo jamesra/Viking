@@ -168,13 +168,19 @@ namespace WebAnnotation.ReviewFeed
         }
 
         /// <summary>
+        /// Time allowed for one OData backfill request. PROVISIONAL: no recorded source; the duration of the largest backfill
+        /// queries would settle it.
+        /// </summary>
+        static readonly TimeSpan DownloadTimeout = TimeSpan.FromSeconds(60);
+
+        /// <summary>
         /// GET the OData URL with the signed-in volume credentials and bearer token when one exists.
         /// Called from the backfill worker, not the UI thread.
         /// </summary>
         static string Download(Uri query)
         {
             using HttpClient client = HttpClientFactory.CreateClient(query, State.UserCredentials, "ReviewFeed");
-            client.Timeout = TimeSpan.FromSeconds(60);
+            client.Timeout = DownloadTimeout;
             client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
 
             string? token = State.UserBearerToken?.AccessToken;

@@ -44,6 +44,12 @@ namespace Viking.VolumeModel
             }
         }
 
+        /// <summary>
+        /// Linear backoff while another writer holds the cache file: retry n waits n times this. PROVISIONAL: no recorded
+        /// source; the time a transform cache write takes would settle it.
+        /// </summary>
+        private const int ReadRetryBackoffMilliseconds = 25;
+
         public static T TryLoad<T>(string path, Func<Stream, T> readBody, out Exception lastError)
         {
             lastError = null;
@@ -70,7 +76,7 @@ namespace Viking.VolumeModel
                     string partPath = path + ".part";
                     if (File.Exists(partPath) && attempt < maxAttempts - 1)
                     {
-                        Thread.Sleep(25 * (attempt + 1));
+                        Thread.Sleep(ReadRetryBackoffMilliseconds * (attempt + 1));
                         continue;
                     }
 
@@ -81,7 +87,7 @@ namespace Viking.VolumeModel
                 catch (Exception ex) when (IsTransient(ex) && attempt < maxAttempts - 1)
                 {
                     lastError = ex;
-                    Thread.Sleep(25 * (attempt + 1));
+                    Thread.Sleep(ReadRetryBackoffMilliseconds * (attempt + 1));
                 }
                 catch (Exception ex)
                 {

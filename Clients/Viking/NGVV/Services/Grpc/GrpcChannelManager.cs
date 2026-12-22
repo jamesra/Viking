@@ -63,6 +63,12 @@ namespace Viking.Services.Grpc
         internal const int MaxMessageBytes = 64 * 1024 * 1024;
 
         /// <summary>
+        /// How long a channel or environment shutdown may take before it is reported as timed out. PROVISIONAL: no recorded
+        /// source; the exit watchdog allows 3 s for all of teardown. Shutdown times logged at exit would settle it.
+        /// </summary>
+        private static readonly TimeSpan ShutdownWait = TimeSpan.FromSeconds(5);
+
+        /// <summary>
         /// How often the channel pings a connection that has carried no data (6 minutes). Keep it above the server's
         /// grpc.http2.min_recv_ping_interval_without_data_ms (gRPC's default, 5 minutes, which the segmentation server keeps):
         /// a server receiving pings more often than that while it sends nothing counts strikes and, after two, closes the
@@ -153,10 +159,10 @@ namespace Viking.Services.Grpc
         {
             try
             {
-                bool finished = GrpcEnvironment.ShutdownChannelsAsync().Wait(TimeSpan.FromSeconds(5));
+                bool finished = GrpcEnvironment.ShutdownChannelsAsync().Wait(ShutdownWait);
                 Trace.WriteLine(finished
                     ? "gRPC environment shut down successfully"
-                    : "gRPC environment shutdown timed out after 5 s; a call is probably still in flight");
+                    : $"gRPC environment shutdown timed out after {ShutdownWait.TotalSeconds:0} s; a call is probably still in flight");
             }
             catch (Exception ex)
             {
@@ -188,10 +194,10 @@ namespace Viking.Services.Grpc
                 Task shutdown = channel.ShutdownAsync();
                 if (wait)
                 {
-                    bool finished = shutdown.Wait(TimeSpan.FromSeconds(5));
+                    bool finished = shutdown.Wait(ShutdownWait);
                     Trace.WriteLine(finished
                         ? "Shared gRPC channel shut down successfully"
-                        : "Shared gRPC channel shutdown timed out after 5 s");
+                        : $"Shared gRPC channel shutdown timed out after {ShutdownWait.TotalSeconds:0} s");
                     return;
                 }
 

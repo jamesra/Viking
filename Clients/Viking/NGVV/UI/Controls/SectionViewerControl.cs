@@ -1320,12 +1320,19 @@ namespace Viking.UI.Controls
                 this.Section = sections[target];
         }
 
+        /// <summary>Largest texture side of the XNA/MonoGame HiDef graphics profile (the profile's documented limit).</summary>
+        internal const int HiDefMaxTextureSide = 4096;
+
+        /// <summary>Largest texture side of the XNA/MonoGame Reach graphics profile (the profile's documented limit).</summary>
+        internal const int ReachMaxTextureSide = 2048;
+
         /// <summary>
-        /// The largest texture side this viewer's graphics device can create: 4096 for the HiDef profile, 2048 for Reach. Anything drawn
-        /// as one texture, such as a mask being edited, is downsampled to fit.
+        /// The largest texture side this viewer's graphics device can create: <see cref="HiDefMaxTextureSide"/> for the HiDef
+        /// profile, <see cref="ReachMaxTextureSide"/> for Reach. Anything drawn as one texture, such as a mask being edited, is
+        /// downsampled to fit.
         /// </summary>
         public int MaxTextureSide =>
-            graphicsDeviceService?.GraphicsDevice?.GraphicsProfile == GraphicsProfile.HiDef ? 4096 : 2048;
+            graphicsDeviceService?.GraphicsDevice?.GraphicsProfile == GraphicsProfile.HiDef ? HiDefMaxTextureSide : ReachMaxTextureSide;
 
         /// <summary>
         /// Exports the volume-space rectangle <paramref name="MyRect"/> of section <paramref name="Z"/> as an image named
@@ -1352,7 +1359,7 @@ namespace Viking.UI.Controls
             Debug.Assert(MyRect.Left < MyRect.Right);
             Debug.Assert(MyRect.Bottom < MyRect.Top);
 
-            int TileCaptureMaxSize = Device.Adapter.IsProfileSupported(GraphicsProfile.HiDef) ? 4096 : 2048;
+            int TileCaptureMaxSize = Device.Adapter.IsProfileSupported(GraphicsProfile.HiDef) ? HiDefMaxTextureSide : ReachMaxTextureSide;
             FrameExportPlan plan = new(MyRect.Center.X, MyRect.Center.Y, MyRect.Width, MyRect.Height, Downsample, TileCaptureMaxSize);
             bool singleImage = CaptureFiles.WritesSingleImage(plan, SingleImage);
             System.Drawing.Imaging.ImageFormat tileFormat = CaptureFiles.IsTiff(Filename)

@@ -223,7 +223,13 @@ namespace Viking
         }
 
         /// <summary>
-        /// If teardown has not finished 3 seconds after the main window is destroyed, write an
+        /// Time teardown may take after the main window is destroyed before the exit watchdog dumps and kills the process.
+        /// PROVISIONAL: no recorded source; exit teardown times logged across sessions would settle it.
+        /// </summary>
+        private static readonly TimeSpan ExitTeardownLimit = TimeSpan.FromSeconds(3);
+
+        /// <summary>
+        /// If teardown has not finished <see cref="ExitTeardownLimit"/> after the main window is destroyed, write an
         /// <see cref="ExitStallDump"/> and kill the process. Covers <see cref="ShutdownRuntime"/>, a WinForms loop that
         /// never returns (dispatcher or gRPC still pumping), and <see cref="ShutdownAfterMessageLoop"/>. Uses
         /// <see cref="ProcessTermination"/>, not <see cref="Environment.Exit(int)"/>: Exit runs Grpc.Core's ProcessExit
@@ -233,8 +239,8 @@ namespace Viking
         {
             Thread watchdog = new(() =>
             {
-                Thread.Sleep(3000);
-                TryTrace("Viking exit watchdog: teardown did not finish in 3 s; writing exit-stall dump");
+                Thread.Sleep(ExitTeardownLimit);
+                TryTrace($"Viking exit watchdog: teardown did not finish in {ExitTeardownLimit.TotalSeconds:0} s; writing exit-stall dump");
                 string? dumpPath = ExitStallDump.TryCapture();
                 TryTrace(dumpPath is null
                     ? "Viking exit watchdog: no dump written; terminating process"

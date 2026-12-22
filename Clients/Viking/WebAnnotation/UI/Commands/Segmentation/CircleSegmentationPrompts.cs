@@ -467,6 +467,12 @@ namespace WebAnnotation.UI.Commands.Segmentation
                 new Vector2(center.X + halfSide, center.Y + halfSide));
 
         /// <summary>
+        /// Exterior vertices tried for an interior point when the centroid is outside. PROVISIONAL: no recorded source; a
+        /// survey of concave outlines that return no interior point would settle it.
+        /// </summary>
+        private const int InteriorPointCandidates = 16;
+
+        /// <summary>
         /// The centroid when it lies inside the polygon. A concave ring can put it outside, so then the
         /// midpoint between the centroid and an exterior vertex is tried until one is inside.
         /// </summary>
@@ -476,7 +482,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
             if (polygon.Contains(centroid))
                 return centroid;
 
-            foreach (Vector2 vertex in SubsampleClosedRing(polygon.ExteriorRing, 16))
+            foreach (Vector2 vertex in SubsampleClosedRing(polygon.ExteriorRing, InteriorPointCandidates))
             {
                 Vector2 midpoint = (centroid + vertex) * 0.5f;
                 if (polygon.Contains(midpoint))

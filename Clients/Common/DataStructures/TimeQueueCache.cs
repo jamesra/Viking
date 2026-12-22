@@ -40,7 +40,11 @@ namespace Viking.Common
         where FETCHTYPE : class
     {
         //        static public long MaxCacheSize = 17179869184;// = 2 << 34;
-        public Int64 MaxCacheSize = 2 << 23; //128 MB
+        /// <summary>
+        /// Limit on the summed entry sizes, in the unit each subclass's entries report (bytes for tile and texture caches,
+        /// a count for section caches); subclasses set their own. The default, 2 &lt;&lt; 23, is 16 Mi units.
+        /// </summary>
+        public Int64 MaxCacheSize = 2 << 23;
 
         protected Int64 TotalCacheSize = 0;
 

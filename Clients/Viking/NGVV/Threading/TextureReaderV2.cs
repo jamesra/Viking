@@ -417,6 +417,16 @@ class TextureReaderV2 : IDisposable
     readonly SemaphoreSlim LoadTextureSemaphore = new(1, 1);
 
     /// <summary>
+    /// Tile width, in pixels, whose request count the auto limit is scaled against: the limit is
+    /// <see cref="AutoRequestsPerReferenceWidth"/> × (this / tile width). PROVISIONAL: no recorded source; tile load
+    /// throughput measured at several tile widths and limits would settle both values.
+    /// </summary>
+    internal const int AutoReferenceTileWidth = 4096;
+
+    /// <summary>Requests per <see cref="AutoReferenceTileWidth"/> of tile width in the auto limit. PROVISIONAL (see there).</summary>
+    internal const int AutoRequestsPerReferenceWidth = 2;
+
+    /// <summary>
     /// Concurrent HTTP limit for a tile pixel width: (4096 / tileWidth) × 2, at least 1 and at most
     /// <see cref="TextureRequestQueue.MaxSupportedWorkers"/> (tiles narrower than 256 pixels hit that cap).
     /// Used when the user preference is 0 (Auto).
@@ -424,7 +434,7 @@ class TextureReaderV2 : IDisposable
     public static int GetAutoMaxConcurrentRequests(int tileWidth)
     {
         int safeWidth = Math.Max(1, tileWidth);
-        return Math.Max(1, Math.Min((4096 / safeWidth) * 2, TextureRequestQueue.MaxSupportedWorkers));
+        return Math.Max(1, Math.Min((AutoReferenceTileWidth / safeWidth) * AutoRequestsPerReferenceWidth, TextureRequestQueue.MaxSupportedWorkers));
     }
 
     /// <summary>

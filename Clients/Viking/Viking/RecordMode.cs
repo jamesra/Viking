@@ -164,6 +164,12 @@ namespace Viking
         internal static readonly TimeSpan UiStallTimeout = TimeSpan.FromSeconds(90);
 
         /// <summary>
+        /// How often the UI watchdog asks the UI thread to answer. Much shorter than <see cref="UiStallTimeout"/>, so a stall
+        /// is noticed within this much of the timeout.
+        /// </summary>
+        private static readonly TimeSpan UiWatchdogPoll = TimeSpan.FromSeconds(5);
+
+        /// <summary>
         /// Ends the recording with <see cref="ExitStepFailed"/> when the UI thread stops answering for
         /// <see cref="UiStallTimeout"/>. A GPU readback that never returns (Texture2D.GetData in a frame save) blocks the UI
         /// thread, so the recorder's own frame timeout never runs and the process would hang until something killed it.
@@ -176,7 +182,7 @@ namespace Viking
             {
                 while (true)
                 {
-                    Thread.Sleep(5000);
+                    Thread.Sleep(UiWatchdogPoll);
                     try
                     {
                         ui.BeginInvoke(new Action(() => Interlocked.Exchange(ref lastAnswer, Stopwatch.GetTimestamp())));

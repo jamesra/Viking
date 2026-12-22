@@ -33,6 +33,12 @@ namespace Viking
     /// </summary>
     class LocalTextureCache : TimeQueueCache<string, LocalTextureCacheEntry, byte[], FileStream>
     {
+        /// <summary>
+        /// Size limit of the on-disk texture cache: 1 GiB. PROVISIONAL: no recorded source; an operator decision or the
+        /// disk use of a typical annotation session would settle it.
+        /// </summary>
+        private const long MaxCacheBytes = 1L << 30;
+
         public LocalTextureCache()
         {
             //Create the cache directory if it does not exist
@@ -43,8 +49,7 @@ namespace Viking
             //            string[] dirs = System.IO.Directory.GetDirectories(State.CachePath);
 
             //Have a bigger cache on disk for textures
-            this.MaxCacheSize = 1;
-            this.MaxCacheSize <<= 30;
+            this.MaxCacheSize = MaxCacheBytes;
         }
 
         public async Task PopulateCache(string Path, CancellationToken token) => await _PopulateCacheThreadStart(Path, token);//Action<string> checkAction = new Action<string>(_PopulateCacheThreadStart);//checkAction.BeginInvoke(Path, null, null); 

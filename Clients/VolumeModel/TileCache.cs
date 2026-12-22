@@ -27,9 +27,15 @@ namespace Viking.VolumeModel
     /// </summary>
     public class TileCache : TimeQueueCache<TileUniqueKey, TileCacheEntry, TileViewModel, TileViewModel>
     {
+        /// <summary>
+        /// Size limit of the tile model cache (2 Mi in the unit its entries report). PROVISIONAL: no recorded source;
+        /// memory use of the viewer and the volume benchmarks would settle it.
+        /// </summary>
+        private const long MaxCacheUnits = 1L << 21;
+
         public TileCache()
         {
-            this.MaxCacheSize = 1 << 21;
+            this.MaxCacheSize = MaxCacheUnits;
         }
 
         protected override TileViewModel Fetch(TileCacheEntry key)

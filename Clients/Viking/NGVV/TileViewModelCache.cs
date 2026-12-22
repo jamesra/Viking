@@ -41,10 +41,16 @@ namespace Viking
     internal class TileViewModelCache : TimeQueueCache<TileUniqueKey, TileViewModelCacheEntry, TileView, TileView>
     {
 
-        /// <summary>Creates an empty cache limited to 256 MiB (<c>1 &lt;&lt; 28</c>).</summary>
+        /// <summary>
+        /// Size limit of the tile view cache: 256 MiB. PROVISIONAL: no recorded source; the viewer's memory use while
+        /// panning a large section would settle it.
+        /// </summary>
+        private const long MaxCacheBytes = 1L << 28;
+
+        /// <summary>Creates an empty cache limited to <see cref="MaxCacheBytes"/>.</summary>
         public TileViewModelCache() : base()
         {
-            this.MaxCacheSize = 1 << 28;
+            this.MaxCacheSize = MaxCacheBytes;
         }
 
         /// <summary>Returns the cached view for <paramref name="key"/> and marks it used for the current checkpoint, or null when absent.</summary>

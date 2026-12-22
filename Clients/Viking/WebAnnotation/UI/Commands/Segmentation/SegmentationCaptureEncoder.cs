@@ -18,6 +18,19 @@ namespace WebAnnotation.UI.Commands.Segmentation
         /// <summary>Inclusive high percentile used by the luminance stretch.</summary>
         internal const int HighPercentile = 99;
 
+        // Luma weights of ITU-R BT.601 (0.299, 0.587, 0.114) in 8-bit fixed point: each times 256, summing to 256, so
+        // a right shift by LumaShift divides by 256.
+        private const int LumaRed = 77;
+        private const int LumaGreen = 150;
+        private const int LumaBlue = 29;
+        private const int LumaShift = 8;
+
+        /// <summary>
+        /// Age after which debug captures are deleted (debug builds only). PROVISIONAL: no recorded source; one day keeps a
+        /// working session's captures for review. Settled by how long reviews of captures actually take.
+        /// </summary>
+        private static readonly TimeSpan CaptureRetention = TimeSpan.FromHours(24);
+
         public static string CaptureDirectory { get; } =
             Path.Combine(Path.GetTempPath(), "VikingSegmentation");
 
@@ -129,7 +142,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
                 lock (CaptureSaveGate)
                 {
                     Directory.CreateDirectory(CaptureDirectory);
-                    DeleteCapturesOlderThan(TimeSpan.FromHours(24));
+                    DeleteCapturesOlderThan(CaptureRetention);
                     File.WriteAllBytes(LatestCapturePath, pngData);
                     Debug.WriteLine($"[SegmentationProfile] Saved capture for review: {LatestCapturePath}");
 
@@ -198,7 +211,7 @@ namespace WebAnnotation.UI.Commands.Segmentation
         }
 
         private static byte Luminance(Color color)
-            => (byte)((color.R * 77 + color.G * 150 + color.B * 29) >> 8);
+            => (byte)((color.R * LumaRed + color.G * LumaGreen + color.B * LumaBlue) >> LumaShift);
 
         private static byte PercentileFromHistogram(int[] histogram, int targetCount)
         {

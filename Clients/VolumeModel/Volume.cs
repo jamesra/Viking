@@ -618,6 +618,12 @@ namespace Viking.VolumeModel
         private const int VolumeXmlRequestTimeoutSeconds = 60;
         private const int VolumeXmlMaxRetries = 3;
 
+        /// <summary>
+        /// Linear retry backoff: retry n waits n times this. PROVISIONAL: no recorded source, like the retry count; the
+        /// recovery time of failed volume XML loads would settle both.
+        /// </summary>
+        private const int VolumeXmlRetryBackoffMilliseconds = 1000;
+
         private static async Task<string> DownloadHttpXmlTextAsync(string path, System.Net.NetworkCredential userCredentials, CancellationToken token)
         {
             Uri pathURI = new(path);
@@ -631,7 +637,7 @@ namespace Viking.VolumeModel
                 if (attempt > 0)
                 {
                     Trace.WriteLine($"Volume XML load retry {attempt}/{VolumeXmlMaxRetries} for {path}");
-                    await Task.Delay(1000 * attempt, token).ConfigureAwait(false);
+                    await Task.Delay(VolumeXmlRetryBackoffMilliseconds * attempt, token).ConfigureAwait(false);
                 }
 
                 // New handler per attempt: disposing HttpClient also disposes its handler by default.
