@@ -36,6 +36,7 @@ Documentation/source/Client/versionhistory.rst.
 ## not yet released
 
 - New auto-segmentations always shimmer with the sweeping glow. The ripple style and the "Shimmer style" choice in Preferences are gone.
+- The Sections list follows the section you are viewing: it selects that section and scrolls it into view when a volume opens and whenever you change section (+, -, or any other way), instead of staying at the first section.
 
 ## 1.2.177 — 2026-12-19 (Viking Test, unsigned)
 

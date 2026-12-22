@@ -184,6 +184,19 @@ namespace Viking.UI.BaseClasses
             return null;
         }
 
+        /// <summary>Selects the object's row and scrolls it into view. Does nothing when the list doesn't hold it.</summary>
+        public void ShowObject(object Object)
+        {
+            ListViewItem? item = ItemForObject(Object);
+            if (item is null)
+                return;
+
+            this.SelectedItems.Clear();
+            item.Selected = true;
+            item.Focused = true;
+            item.EnsureVisible();
+        }
+
         private void AddObjectEvents(object Object)
         {
             IUIObject? uiObj = Object as IUIObject;
