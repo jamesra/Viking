@@ -25,9 +25,7 @@ namespace SectionCorrection.Tests
             BuiltUtc = DateTime.UtcNow,
             AnnotationWatermark = DateTime.UtcNow,
             PitchNm = 2000,
-            KernelRadiusNm = 8000,
-            MinAnnotationVotes = 3,
-            ResidualWindow = new ResidualWindowDto { MinBoth = 2, MaxBoth = 3, MinOne = 5, MaxOne = 7 }
+            KernelRadiusNm = 8000
         };
 
         [TestMethod]

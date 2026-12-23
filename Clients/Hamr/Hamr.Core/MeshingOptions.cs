@@ -128,14 +128,6 @@ namespace Hamr.Core
         public CorrectionMode Correction { get; set; } = CorrectionMode.Neighbor;
 
         /// <summary>
-        /// XY search radius in nanometres when neighbor correction runs. Pads the loaded cells' AABB
-        /// to discover neighboring structures on each occupied section.
-        /// </summary>
-        [Option("correction-radius", Default = 2000.0,
-            HelpText = "Neighbor search radius in nm for --correction neighbor|all (default 2000). Used only without a published field (no --correction-url or --corrections-dir).")]
-        public double CorrectionRadiusNm { get; set; } = 2000.0;
-
-        /// <summary>
         /// Optional cap on each registration translation magnitude in nm. Omitted = no ClampProcessOffset.
         /// </summary>
         [Option("correction-max-offset-nm", Required = false,
@@ -155,7 +147,7 @@ namespace Hamr.Core
         /// <summary>
         /// Live AnnotateSectionCorrections gRPC base URL (Identity CorrectionServiceUrl). Preferred over
         /// <see cref="CorrectionsDirectory"/> so mesh runs use the same published maps as Viking/Jotunn.
-        /// Defaults to the public host; pass an empty value to fall back to <c>--corrections-dir</c> or OData neighbors.
+        /// Defaults to the public host; pass an empty value to fall back to <c>--corrections-dir</c>.
         /// </summary>
         [Option("correction-url", Default = "https://corrections.codepharm.net/",
             HelpText = "Correction service URL (gRPC). Downloads the published residual field for --correction neighbor|all. Preferred over --corrections-dir. Default https://corrections.codepharm.net/.")]

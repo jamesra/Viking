@@ -80,9 +80,6 @@ namespace AnnotationVizLibTests
             return a.Length == 0 ? double.NaN : a[a.Length / 2];
         }
 
-        static NeighborResidualField LegacyFieldFromTraining(IEnumerable<MorphologyGraph> cells) =>
-            NeighborResidualField.Build(NeighborResidualField.CollectResiduals(cells.Where(c => !JointRegistrationSolver.IsHeldOut(c.StructureID, 15))));
-
         [TestMethod]
         public void EverySectionJittered_HeldOutStructuresBecomeSmooth()
         {
@@ -100,12 +97,10 @@ namespace AnnotationVizLibTests
                 Vector2 a = t.A - s.TrueShift(t.ZA, t.A), b = t.B - s.TrueShift(t.ZB, t.B), c = t.C - s.TrueShift(t.ZC, t.C);
                 return (b - a * (1 - t.Alpha) - c * t.Alpha).Magnitude;
             }));
-            double legacy = JointRegistrationSolver.HeldOutMedian(LegacyFieldFromTraining(s.Cells), held);
-            Console.WriteLine($"held-out second difference median: raw {raw:F1}, joint {corrected:F1}, legacy {legacy:F1}, floor {floor:F1} nm");
+            Console.WriteLine($"held-out second difference median: raw {raw:F1}, joint {corrected:F1}, floor {floor:F1} nm");
 
             Assert.IsTrue(corrected < 0.5 * raw, $"joint {corrected:F1} should at least halve raw {raw:F1}");
             Assert.IsTrue(corrected < 1.6 * floor, $"joint {corrected:F1} should approach the noise floor {floor:F1}");
-            Assert.IsTrue(corrected < 0.8 * legacy, $"joint {corrected:F1} should beat the leave-one-out residual field {legacy:F1}");
         }
 
         [TestMethod]
@@ -315,8 +310,7 @@ namespace AnnotationVizLibTests
         /// <summary>
         /// Opt-in check on real volumes. Set JOINT_REG_SVCPOS to one or more ';'-separated JSON files of service volume
         /// positions ({"pos": {"locationId": [structureId, z, xNm, yNm]}, "links": [[a, b], ...]}, as written by
-        /// CorrectStructures(NONE)). Prints held-out carry and smoothness for uncorrected, the leave-one-out residual
-        /// field, and the joint fit; asserts the joint fit is no worse than uncorrected on held-out smoothness.
+        /// CorrectStructures(NONE)). Prints held-out carry and smoothness for uncorrected and the joint fit; asserts the joint fit is no worse than uncorrected on held-out smoothness.
         /// </summary>
         [TestMethod]
         public void RealVolumes_HeldOutScores()
@@ -342,7 +336,6 @@ namespace AnnotationVizLibTests
                     opts.PitchNm = double.Parse(pt, CultureInfo.InvariantCulture);
                 JointRegistrationResult result = JointRegistrationSolver.Solve(cells, opts, msg => Console.WriteLine($"{name}: {msg}"));
                 double seconds = (DateTime.UtcNow - t0).TotalSeconds;
-                NeighborResidualField legacy = LegacyFieldFromTraining(cells);
                 NeighborResidualField joint = result.SelectionField ?? result.Field;
                 List<ProcessTriple> held = HeldOutTriples(cells);
                 List<(Vector2 S, int Zs, Vector2 T, int Zt)> pairs = [.. links
@@ -354,9 +347,9 @@ namespace AnnotationVizLibTests
                     return (p.S + fs - ft - p.T).Magnitude;
                 }));
                 double Smooth(NeighborResidualField f) => f is null ? Median(held.Select(t => t.SecondDifference.Magnitude)) : JointRegistrationSolver.HeldOutMedian(f, held);
-                string line = $"{name}: {seconds:F0}s pitch {opts.PitchNm} spatial {result.ChosenSpatial} ridge {result.ChosenRidge} identity {result.Identity} | held-out carry median nm: raw {Carry(null):F1} legacy {Carry(legacy):F1} joint {Carry(joint):F1}" +
-                              $" | held-out second difference median nm: raw {Smooth(null):F1} legacy {Smooth(legacy):F1} joint {Smooth(joint):F1}";
-                line += $" | shared (fixable) part after correction, <3 um: raw {Shared(held, null)} legacy {Shared(held, legacy)} joint {Shared(held, joint)}";
+                string line = $"{name}: {seconds:F0}s pitch {opts.PitchNm} spatial {result.ChosenSpatial} ridge {result.ChosenRidge} identity {result.Identity} | held-out carry median nm: raw {Carry(null):F1} joint {Carry(joint):F1}" +
+                              $" | held-out second difference median nm: raw {Smooth(null):F1} joint {Smooth(joint):F1}";
+                line += $" | shared (fixable) part after correction, <3 um: raw {Shared(held, null)} joint {Shared(held, joint)}";
                 Console.WriteLine(line);
                 string report = Environment.GetEnvironmentVariable("JOINT_REG_REPORT");
                 if (!string.IsNullOrWhiteSpace(report))

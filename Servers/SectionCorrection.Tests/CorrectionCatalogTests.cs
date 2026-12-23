@@ -22,8 +22,7 @@ namespace SectionCorrection.Tests
             BuiltUtc = DateTime.UtcNow,
             AnnotationWatermark = DateTime.UtcNow,
             PitchNm = 2000,
-            KernelRadiusNm = 8000,
-            MinAnnotationVotes = 3
+            KernelRadiusNm = 8000
         };
 
         static SectionVectorField Field(long z) =>

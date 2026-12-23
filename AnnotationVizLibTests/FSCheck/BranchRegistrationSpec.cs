@@ -12,7 +12,7 @@ namespace AnnotationVizLibTests.FSCheck
 {
     /// <summary>
     /// Property: a branch never feeds the registration estimate.  Every process of a Y split here is a straight
-    /// line in Z, so perfectly registered sections must produce zero second differences and zero residuals.  The
+    /// line in Z, so perfectly registered sections must produce zero second differences.  The
     /// branch node sits off the daughters' lines (it is the merged area) and, by a random lobe shift, off the parent's
     /// line too, so any triple or curve that still runs through it reports a misregistration that is not there.
     /// </summary>
@@ -34,19 +34,6 @@ namespace AnnotationVizLibTests.FSCheck
                     return triples.Count > 0 && triples.All(t => t.SecondDifference.Magnitude < Tolerance);
                 }),
                 nameof(CollectTriples_StraightYSplit_HasNoSecondDifference));
-
-        [TestMethod]
-        public void CollectResiduals_StraightYSplit_HasNoResidual() =>
-            CurveFitCheck.Run(
-                Prop.ForAll(Arb.From(GenSplit()), split =>
-                {
-                    // Process tips included: a one-sided prediction extends the process's trend, so a tip of a straight
-                    // slanted process reads zero too.
-                    List<NeighborResidualField.ResidualSample> residuals = NeighborResidualField.CollectResiduals([Build(split)]);
-                    return residuals.Any(r => r.OneSided)
-                        && residuals.All(r => Math.Abs(r.DX) < Tolerance && Math.Abs(r.DY) < Tolerance);
-                }),
-                nameof(CollectResiduals_StraightYSplit_HasNoResidual));
 
         static Gen<YSplit> GenSplit() =>
             from parentLength in Gen.Choose(3, 10)

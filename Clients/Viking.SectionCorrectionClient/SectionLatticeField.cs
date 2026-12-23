@@ -14,10 +14,10 @@ namespace Viking.SectionCorrectionClient
     /// </remarks>
     public sealed class SectionLatticeField
     {
-        /// <summary>Pitch the service uses when a set does not state one.</summary>
+        /// <summary>Pitch assumed when a set does not state one. The service always states it.</summary>
         public const double DefaultPitchNm = 2000.0;
 
-        /// <summary>Kernel radius the service uses when a set does not state one.</summary>
+        /// <summary>Kernel radius assumed when a set does not state one. The service always states it.</summary>
         public const double DefaultKernelRadiusNm = 8000.0;
 
         readonly Dictionary<(int Gx, int Gy), (double Dx, double Dy)> _nodes;

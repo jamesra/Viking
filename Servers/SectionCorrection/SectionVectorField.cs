@@ -19,10 +19,10 @@ namespace Viking.SectionCorrection
             IEnumerable<LatticeNode> nodes)
         {
             Z = z;
-            // Fallbacks for files without pitch or radius: the published lattice defaults, AnnotationVizLib
-            // PooledFieldParameters.GridSizeNm and KernelRadiusNm (this project does not reference it).
-            PitchNm = pitchNm > 0 ? pitchNm : 2000.0;
-            KernelRadiusNm = kernelRadiusNm > 0 ? kernelRadiusNm : 8000.0;
+            if (!(pitchNm > 0) || !(kernelRadiusNm > 0))
+                throw new ArgumentOutOfRangeException(nameof(pitchNm), $"Section {z}: a correction lattice needs a positive pitch and kernel radius, got {pitchNm} and {kernelRadiusNm} nm.");
+            PitchNm = pitchNm;
+            KernelRadiusNm = kernelRadiusNm;
             _nodes = [];
             if (nodes != null)
             {

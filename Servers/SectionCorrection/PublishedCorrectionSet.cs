@@ -141,14 +141,12 @@ namespace Viking.SectionCorrection
         {
             Dictionary<string, NumpyArray> arrays = NumpyNpz.Read(path);
             long z = arrays.TryGetValue("z", out NumpyArray zArr) ? zArr.ToInt64()[0] : fallbackZ;
-            // Fallbacks for older files: PooledFieldParameters.GridSizeNm, KernelRadiusNm and MinAnnotationVotes
-            // (AnnotationVizLib, not referenced here). PROVISIONAL there.
             double pitch = arrays.TryGetValue("pitch_nm", out NumpyArray pitchArr)
                 ? pitchArr.ToFloat64()[0]
-                : provenance?.PitchNm ?? 2000;
+                : provenance?.PitchNm ?? throw new InvalidDataException($"{path} states no lattice pitch.");
             double kernel = arrays.TryGetValue("kernel_radius_nm", out NumpyArray kernelArr)
                 ? kernelArr.ToFloat64()[0]
-                : provenance?.KernelRadiusNm ?? 8000;
+                : provenance?.KernelRadiusNm ?? throw new InvalidDataException($"{path} states no kernel radius.");
             double[] origin = arrays.TryGetValue("origin_xy_nm", out NumpyArray originArr)
                 ? originArr.ToFloat64()
                 : [0, 0];

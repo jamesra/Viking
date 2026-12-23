@@ -256,9 +256,7 @@
         "-l",
         "--invert-z",
         "--correction",
-        "all",
-        "--correction-radius",
-        "2000"
+        "all"
       ],
       "cwd": "${workspaceFolder}/Clients/Hamr/Hamr/bin/x64/Debug/net10.0-windows",
       "console": "integratedTerminal",
@@ -280,9 +278,7 @@
         "-l",
         "--invert-z",
         "--correction",
-        "all",
-        "--correction-radius",
-        "2000"
+        "all"
       ],
       "cwd": "${workspaceFolder}/Clients/Hamr/Hamr/bin/x64/Release/net10.0-windows",
       "console": "integratedTerminal",
@@ -304,9 +300,7 @@
         "-l",
         "--invert-z",
         "--correction",
-        "all",
-        "--correction-radius",
-        "2000"
+        "all"
       ],
       "cwd": "${workspaceFolder}/Clients/Hamr/Hamr/bin/x64/Debug/net10.0-windows",
       "console": "integratedTerminal",
@@ -328,9 +322,7 @@
         "-l",
         "--invert-z",
         "--correction",
-        "all",
-        "--correction-radius",
-        "2000"
+        "all"
       ],
       "cwd": "${workspaceFolder}/Clients/Hamr/Hamr/bin/x64/Release/net10.0-windows",
       "console": "integratedTerminal",
@@ -352,9 +344,7 @@
         "-l",
         "--invert-z",
         "--correction",
-        "all",
-        "--correction-radius",
-        "2000"
+        "all"
       ],
       "cwd": "${workspaceFolder}/Clients/Hamr/Hamr/bin/x64/Debug/net10.0-windows",
       "console": "integratedTerminal",
@@ -376,9 +366,7 @@
         "-l",
         "--invert-z",
         "--correction",
-        "all",
-        "--correction-radius",
-        "2000"
+        "all"
       ],
       "cwd": "${workspaceFolder}/Clients/Hamr/Hamr/bin/x64/Release/net10.0-windows",
       "console": "integratedTerminal",
@@ -403,9 +391,7 @@
         "--invert-z",
         "--timings",
         "--correction",
-        "all",
-        "--correction-radius",
-        "2000"
+        "all"
       ],
       "cwd": "${workspaceFolder}/Clients/Hamr/Hamr/bin/x64/Release/net10.0-windows",
       "console": "integratedTerminal",

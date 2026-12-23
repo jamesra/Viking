@@ -21,7 +21,8 @@ namespace Hamr.Core
     /// Runs the <see cref="CorrectionMode"/> flags on a morphology graph before SliceGraph.Create.
     /// Each flag is an independent fix; the default is <see cref="CorrectionMode.Neighbor"/>, what the correction service
     /// applies. <see cref="CorrectionMode.CurveFit"/> is opt-in here only; the service dropped it on 2026-10-27.
-    /// Residual fields prefer a live correction-service URL, then a local <c>--corrections-dir</c>, then OData neighbors.
+    /// Residual fields prefer a live correction-service URL, then a local <c>--corrections-dir</c>.
+    /// Without either, positions stay as registered.
     /// </summary>
     /// <remarks>
     /// One instance per set of <see cref="MeshingOptions"/>: the field it downloads or loads is kept on the instance,
@@ -126,7 +127,7 @@ namespace Hamr.Core
             {
                 LogCorrectionService(
                     "Correction service omitted (--correction-url empty). " +
-                    "Residual field will use --corrections-dir if set, otherwise OData neighbor rebuild.");
+                    "The field comes from --corrections-dir if set; otherwise none is applied.");
                 return false;
             }
 
@@ -135,7 +136,7 @@ namespace Hamr.Core
             {
                 LogCorrectionService(
                     "Correction service not used: no StosGroup given (pass the group the positions are in). " +
-                    "Residual field will use --corrections-dir if set, otherwise OData neighbor rebuild.");
+                    "The field comes from --corrections-dir if set; otherwise none is applied.");
                 return false;
             }
 
@@ -183,7 +184,7 @@ namespace Hamr.Core
                 {
                     LogCorrectionService(
                         $"Correction service cannot be used: no section lattices for '{set.VolumeName}' '{set.StosGroup}' at {serviceUrl}. " +
-                        "Falling back to --corrections-dir or OData neighbors.");
+                        "Falling back to --corrections-dir if set.");
                     return false;
                 }
 
@@ -196,7 +197,7 @@ namespace Hamr.Core
             {
                 LogCorrectionService(
                     $"Correction service cannot be used ({serviceUrl}): {ex.GetType().Name}: {ex.Message}. " +
-                    "Falling back to --corrections-dir or OData neighbors.");
+                    "Falling back to --corrections-dir if set.");
                 return false;
             }
         }
@@ -236,12 +237,8 @@ namespace Hamr.Core
             return null;
         }
 
-        static NeighborResidualField ToNeighborField(PublishedCorrectionSet set)
-        {
-            double pitch = set.Provenance?.PitchNm > 0 ? set.Provenance.PitchNm : PooledFieldParameters.GridSizeNm;
-            double kernel = set.Provenance?.KernelRadiusNm > 0 ? set.Provenance.KernelRadiusNm : PooledFieldParameters.KernelRadiusNm;
-            return NeighborResidualField.FromLattice(set.EnumerateLattice(), pitch, kernel);
-        }
+        static NeighborResidualField ToNeighborField(PublishedCorrectionSet set) =>
+            NeighborResidualField.FromLattice(set.EnumerateLattice(), set.Provenance.PitchNm, set.Provenance.KernelRadiusNm);
 
         static NeighborResidualField ToNeighborField(DownloadedCorrectionSet set)
         {
@@ -251,9 +248,8 @@ namespace Hamr.Core
         }
 
         /// <summary>
-        /// Spatial mean displacement field from neighboring process curve-residuals (predicted − actual).
-        /// Corrects the smoothly varying leftover registration after Stos. Skipped when the neighbor
-        /// corpus is too small; that is not a reason to run CurveFit unless that flag is also set.
+        /// Applies the published correction field, which removes the registration error left after Stos. With no published
+        /// field to be had, positions stay as registered; that is not a reason to run CurveFit unless that flag is also set.
         /// </summary>
         async Task ApplyResidualFieldAsync(MorphologyGraph graph, MeshingOptions options)
         {
@@ -285,22 +281,9 @@ namespace Hamr.Core
                 return;
             }
 
-            Uri neighborEndpoint = options.EndpointUri ?? DataSource.EndpointMap[Endpoint.RC1];
-            double radiusNm = options.CorrectionRadiusNm;
             LogCorrectionService(
-                $"Residual field: OData neighbor rebuild radius={radiusNm:F0} nm at {neighborEndpoint} " +
-                "(correction service not used).");
-
-            using (MeshPhaseTimings.Measure(MeshPhase.NeighborCorrection))
-            {
-                MorphologyGraph neighborSources = await AnnotationVizLib.OData.ODataMorphologyFactory
-                    .LoadNeighborHopSourcesAsync(graph, neighborEndpoint, radiusNm)
-                    .ConfigureAwait(false);
-                MorphologyGraph.ApplyNeighborCorrection(
-                    graph,
-                    neighborSources?.Subgraphs.Values,
-                    options.CorrectionMaxOffsetNm);
-            }
+                "Residual field: NOT APPLIED. Neither the correction service nor --corrections-dir gave a published field, " +
+                "so positions stay as registered.");
         }
 
         /// <summary>

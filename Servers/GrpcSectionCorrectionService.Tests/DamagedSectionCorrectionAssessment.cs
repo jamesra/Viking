@@ -105,8 +105,8 @@ namespace GrpcSectionCorrectionService.Tests
                 Console.WriteLine($"{volume.Name}: set {set.StosGroup}, builder {manifest.BuilderVersion}, built {manifest.Provenance?.BuiltUtc:u}, " +
                                   $"damaged in set: {(manifest.Provenance?.DamagedSections is { } d ? d.Count.ToString(CultureInfo.InvariantCulture) : "not recorded")}");
                 NeighborResidualField field = NeighborResidualField.FromLattice(set.EnumerateLattice(),
-                    set.Provenance?.PitchNm > 0 ? set.Provenance.PitchNm : PooledFieldParameters.GridSizeNm,
-                    set.Provenance?.KernelRadiusNm > 0 ? set.Provenance.KernelRadiusNm : PooledFieldParameters.KernelRadiusNm);
+                    set.Provenance.PitchNm,
+                    set.Provenance.KernelRadiusNm);
 
                 Uri odata = ODataEndpointCatalog.EndpointMap[volume.Endpoint];
                 List<ulong> cellIds = await CellsOnDamagedSections(odata, damaged, maxCells);

@@ -15,8 +15,11 @@ namespace AnnotationVizLib
         /// </summary>
         public const int MinStructureLocations = 3;
 
-        /// <summary>Lattice spacing of the unknown per-section shifts. Nodes sit at (gx * Pitch, gy * Pitch).</summary>
-        public double PitchNm { get; set; } = 4000.0;
+        /// <summary>
+        /// Lattice spacing of the unknown per-section shifts. Nodes sit at (gx * Pitch, gy * Pitch). James's decision,
+        /// 2026-12-23, on the held-out measurements (q002326): 6000 is as good as 4000 or better on all four volumes.
+        /// </summary>
+        public double PitchNm { get; set; } = 6000.0;
 
         /// <summary>
         /// Weights of the membrane penalty between neighbouring lattice nodes on one section, tried per volume
@@ -70,36 +73,5 @@ namespace AnnotationVizLib
 
         /// <summary>A copy that can be given a volume's own <see cref="DamagedSections"/> without changing this one.</summary>
         public JointRegistrationOptions Clone() => (JointRegistrationOptions)MemberwiseClone();
-    }
-
-    /// <summary>
-    /// Parameters of the older pooled leave-one-out field (<see cref="NeighborResidualField.Build"/>), which Hamr uses when it
-    /// builds a field in process. The grid, radius and votes are also the fallbacks for correction files that don't record
-    /// their own; SectionVectorField and PublishedCorrectionSet repeat them (that project does not reference this one).
-    /// PROVISIONAL: the measurements in <c>Documentation/source/server/section-correction-parameters.md</c> don't support this
-    /// field. It left held-out processes rougher than no correction on RC1, RC2 and RPC1.
-    /// </summary>
-    public static class PooledFieldParameters
-    {
-        /// <summary>Lattice node spacing, nm.</summary>
-        public const double GridSizeNm = 2000.0;
-
-        /// <summary>Reach of a node's residual votes, nm.</summary>
-        public const double KernelRadiusNm = 8000.0;
-
-        /// <summary>Votes a node needs before it is kept.</summary>
-        public const int MinAnnotationVotes = 3;
-
-        /// <summary>
-        /// Residuals longer than this, nm, are dropped as bad links. Measured: residuals are under 2.5 um or over 20 um, with
-        /// almost nothing between.
-        /// </summary>
-        public const double MaxResidualMagnitudeNm = 5000.0;
-
-        /// <summary>Gaussian vote weight sigma as a fraction of <see cref="KernelRadiusNm"/>.</summary>
-        public const double KernelSigmaFraction = 0.5;
-
-        /// <summary>Weight of a one-sided (process tip) residual relative to a two-sided one. The data can't tell 0 from 1.</summary>
-        public const double OneSidedVoteWeight = 0.5;
     }
 }

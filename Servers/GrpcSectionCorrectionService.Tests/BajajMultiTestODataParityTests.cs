@@ -23,7 +23,7 @@ namespace GrpcSectionCorrectionService.Tests
 {
     /// <summary>
     /// BajajMultiTest load of RC1 structure 180 versus the section-correction service.
-    /// Oracle A–C compare CorrectPoints. Leave-one-out neighbor correction is Oracle B (median cap, not bit equality).
+    /// Oracle C checks CorrectPoints on a published catalog.
     /// <see cref="CorrectStructuresMatchesBajajCenters"/> compares final centers after the published field (BajajMultiTest's
     /// default <c>--correction neighbor</c>; the service never applies CurveFit).
     /// </summary>
@@ -31,143 +31,12 @@ namespace GrpcSectionCorrectionService.Tests
     public class BajajMultiTestODataParityTests
     {
         const long StructureId = 180;
-        const double NeighborRadiusNm = 2000;
         const string VolumeName = "RC1";
         const string StosGroup = "SliceToVolume";
-        const double OracleBMedianCapNm = 250;
+        const double CenterMedianCapNm = 250;
         const int MinTrustedSamples = 10;
 
         static readonly Uri Rc1Endpoint = ODataEndpointCatalog.EndpointMap[Endpoint.RC1];
-
-        [TestMethod]
-        [TestCategory("LiveData")]
-        [Timeout(600000)]
-        public async Task OracleA_CorrectPointsMatchesGlobalODataField()
-        {
-            MorphologyGraph graph;
-            MorphologyGraph neighbors;
-            try
-            {
-                graph = await AnnotationVizLib.OData.ODataMorphologyFactory.FromODataAsync(
-                    [StructureId], include_children: true, Rc1Endpoint);
-                neighbors = await AnnotationVizLib.OData.ODataMorphologyFactory.LoadNeighborHopSourcesAsync(
-                    graph, Rc1Endpoint, NeighborRadiusNm);
-            }
-            catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or TimeoutException)
-            {
-                Assert.Inconclusive($"RC1 OData unreachable: {ex.Message}");
-                return;
-            }
-
-            List<MorphologyGraph> cells = ResidualCells(graph, neighbors);
-            if (cells.Count < 2)
-                Assert.Inconclusive("Need at least two cells in the OData residual corpus.");
-
-            NeighborResidualField field = NeighborResidualField.Build(NeighborResidualField.CollectResiduals(cells));
-            PublishedCorrectionSet published = CorrectionPublisher.FromResidualField(
-                StosGroup, DateTime.UtcNow, field, MorphologyGraph.ResidualWindowOptions.Default, "");
-
-            string root = Path.Combine(Path.GetTempPath(), "odata-corr-" + Guid.NewGuid().ToString("N"));
-            string dest = Path.Combine(root, VolumeName, StosGroup);
-            Directory.CreateDirectory(dest);
-            try
-            {
-                published.WriteDirectory(dest);
-                using VolumeCorrectionCatalog catalog = new(root);
-                catalog.Load();
-                SectionCorrectionsServiceV2 service = CreateService(catalog);
-
-                List<(int Z, Vector2 Xy)> queries = TargetCentroids(graph);
-                Assert.IsTrue(queries.Count > 0, "structure 180 had no location centroids");
-
-                List<IGrouping<int, (int Z, Vector2 Xy)>> grouped =
-                    [.. queries.GroupBy(q => q.Z).OrderBy(g => g.Key)];
-                CorrectPointsResponse response = await service.CorrectPoints(ToRequest(queries), null);
-                Assert.AreEqual(grouped.Count, response.Sections.Count);
-                for (int s = 0; s < grouped.Count; s++)
-                {
-                    List<(int Z, Vector2 Xy)> group = [.. grouped[s]];
-                    SectionOffsets section = response.Sections[s];
-                    Assert.AreEqual(group.Count, section.Points.Count);
-                    for (int p = 0; p < group.Count; p++)
-                    {
-                        (int z, Vector2 xy) = group[p];
-                        PointOffset actual = section.Points[p];
-                        (Vector2 expected, bool trusted) = field.SampleAlways(xy, z);
-                        Assert.AreEqual(trusted, actual.Trusted, $"trusted mismatch z={z} {xy}");
-                        // The published set stores offsets as float32 (about 7 significant digits), so compare to 1e-4.
-                        Assert.AreEqual(expected.X, actual.Offset.X, 1e-4, $"dx mismatch z={z} {xy}");
-                        Assert.AreEqual(expected.Y, actual.Offset.Y, 1e-4, $"dy mismatch z={z} {xy}");
-                    }
-                }
-            }
-            finally
-            {
-                Directory.Delete(root, true);
-            }
-        }
-
-        [TestMethod]
-        [TestCategory("LiveData")]
-        [Timeout(600000)]
-        public async Task OracleB_LeaveOneOutOffsetsStayNearGlobalField()
-        {
-            MorphologyGraph graph;
-            MorphologyGraph neighbors;
-            try
-            {
-                graph = await AnnotationVizLib.OData.ODataMorphologyFactory.FromODataAsync(
-                    [StructureId], include_children: true, Rc1Endpoint);
-                neighbors = await AnnotationVizLib.OData.ODataMorphologyFactory.LoadNeighborHopSourcesAsync(
-                    graph, Rc1Endpoint, NeighborRadiusNm);
-            }
-            catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or TimeoutException)
-            {
-                Assert.Inconclusive($"RC1 OData unreachable: {ex.Message}");
-                return;
-            }
-
-            List<MorphologyGraph> cells = ResidualCells(graph, neighbors);
-            if (cells.Count < 2)
-                Assert.Inconclusive("Need at least two cells in the OData residual corpus.");
-
-            NeighborResidualField global = NeighborResidualField.Build(NeighborResidualField.CollectResiduals(cells));
-
-            List<(ulong Id, int Z, Vector2 Before)> before = [];
-            foreach (MorphologyGraph cell in ResidualCells(graph, null))
-            {
-                foreach (MorphologyNode node in cell.Nodes.Values)
-                    before.Add((node.Key, (int)Math.Round(node.UnscaledZ), node.Center.XY()));
-            }
-
-            NeighborCorrectionResult applied = MorphologyGraph.ApplyNeighborCorrection(
-                graph,
-                neighbors?.Subgraphs.Values);
-            if (!applied.Applied)
-                Assert.Inconclusive("ApplyNeighborCorrection skipped (corpus too small).");
-
-            List<double> magnitudes = [];
-            foreach ((ulong id, int z, Vector2 xy) in before)
-            {
-                if (!applied.HandledLocationIds.Contains(id))
-                    continue;
-                MorphologyNode node = FindNode(graph, id);
-                if (node is null)
-                    continue;
-                Vector2 loo = node.Center.XY() - xy;
-                (Vector2 published, bool trusted) = global.SampleAlways(xy, z);
-                if (!trusted)
-                    continue;
-                magnitudes.Add((loo - published).Magnitude);
-            }
-
-            Assert.IsTrue(magnitudes.Count >= MinTrustedSamples,
-                $"too few trusted LOO samples ({magnitudes.Count}); need {MinTrustedSamples}");
-            magnitudes.Sort();
-            double median = magnitudes[magnitudes.Count / 2];
-            Assert.IsTrue(median <= OracleBMedianCapNm,
-                $"median |LOO − global field| {median:F1} nm exceeds {OracleBMedianCapNm} nm cap");
-        }
 
         [TestMethod]
         [TestCategory("LiveData")]
@@ -274,9 +143,7 @@ namespace GrpcSectionCorrectionService.Tests
                 return;
             }
 
-            double pitch = published.Provenance?.PitchNm > 0 ? published.Provenance.PitchNm : PooledFieldParameters.GridSizeNm;
-            double kernel = published.Provenance?.KernelRadiusNm > 0 ? published.Provenance.KernelRadiusNm : PooledFieldParameters.KernelRadiusNm;
-            NeighborResidualField field = NeighborResidualField.FromLattice(published.EnumerateLattice(), pitch, kernel);
+            NeighborResidualField field = NeighborResidualField.FromLattice(published.EnumerateLattice(), published.Provenance.PitchNm, published.Provenance.KernelRadiusNm);
             MorphologyGraph.ApplyResidualField(graph, field);
 
             Dictionary<long, (long Z, Vector2 Xy)> bajaj = [];
@@ -325,8 +192,8 @@ namespace GrpcSectionCorrectionService.Tests
 
             string detail = $"missing={missing.Count} matched={deltas.Count} median={median:F1} nm p95={p95:F1} nm max={max:F1} nm\n{worst}";
             Assert.AreEqual(0, missing.Count, "OData locations absent from CorrectStructures. " + detail);
-            Assert.IsTrue(deltas.Count > 0 && median <= OracleBMedianCapNm,
-                $"median |Bajaj − CorrectStructures| {median:F1} nm exceeds {OracleBMedianCapNm} nm. {detail}");
+            Assert.IsTrue(deltas.Count > 0 && median <= CenterMedianCapNm,
+                $"median |Bajaj − CorrectStructures| {median:F1} nm exceeds {CenterMedianCapNm} nm. {detail}");
         }
 
         static void CollectCenters(MorphologyGraph graph, Dictionary<long, (long Z, Vector2 Xy)> into)
@@ -358,24 +225,6 @@ namespace GrpcSectionCorrectionService.Tests
                 new RebuildStatusStore(),
                 NullLogger<SectionCorrectionsServiceV2>.Instance);
 
-        static List<MorphologyGraph> ResidualCells(MorphologyGraph root, MorphologyGraph neighbors)
-        {
-            List<MorphologyGraph> cells = [.. root.Subgraphs.Values.Where(sg => sg.StructureID != 0)];
-            if (cells.Count == 0 && root.StructureID != 0)
-                cells.Add(root);
-            if (neighbors != null)
-            {
-                HashSet<ulong> seen = [.. cells.Select(c => c.StructureID)];
-                foreach (MorphologyGraph n in neighbors.Subgraphs.Values)
-                {
-                    if (n.StructureID != 0 && seen.Add(n.StructureID))
-                        cells.Add(n);
-                }
-            }
-
-            return cells;
-        }
-
         static List<(int Z, Vector2 Xy)> TargetCentroids(MorphologyGraph root)
         {
             List<(int Z, Vector2 Xy)> points = [];
@@ -406,19 +255,6 @@ namespace GrpcSectionCorrectionService.Tests
             }
 
             return request;
-        }
-
-        static MorphologyNode FindNode(MorphologyGraph root, ulong id)
-        {
-            if (root.Nodes.TryGetValue(id, out MorphologyNode node))
-                return node;
-            foreach (MorphologyGraph cell in root.Subgraphs.Values)
-            {
-                if (cell.Nodes.TryGetValue(id, out node))
-                    return node;
-            }
-
-            return null;
         }
 
         sealed class TestCallContext : ServerCallContext

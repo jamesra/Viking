@@ -77,10 +77,9 @@ namespace AnnotationVizLib
     /// (Jacobi-preconditioned conjugate gradients on the normal equations); X and Y are independent.
     /// </para>
     /// <para>
-    /// Replaces the per-section leave-one-out residual field (<see cref="NeighborResidualField.Build"/>), which
-    /// measured each section against curves through uncorrected neighbouring sections. With registration error on
-    /// every section that estimate is e(z) minus the mean of its neighbours' errors: adjacent sections come out
-    /// anti-correlated (about -0.5 on RPC1, RPC2, RC2) and the published field made held-out structures less smooth.
+    /// A field that measures each section against its uncorrected neighbours does not work: with registration error on
+    /// every section it estimates e(z) minus the mean of its neighbours' errors, so adjacent sections come out
+    /// anti-correlated (about -0.5 on RPC1, RPC2, RC2) and held-out structures get less smooth. Hence one joint solve.
     /// </para>
     /// </summary>
     public static class JointRegistrationSolver

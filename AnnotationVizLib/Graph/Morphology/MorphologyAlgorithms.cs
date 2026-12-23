@@ -704,28 +704,6 @@ namespace AnnotationVizLib
         }
 
         /// <summary>
-        /// Admission and window caps for residual-field leave-one-out sampling.
-        /// Shorter both-sided windows than <see cref="DefaultCurveFitHalfWindow"/> so horizontal travel stays in the curve.
-        /// </summary>
-        public readonly struct ResidualWindowOptions
-        {
-            public static ResidualWindowOptions Default => new(2, 3, 5, 7);
-
-            public ResidualWindowOptions(int minBoth, int maxBoth, int minOne, int maxOne)
-            {
-                MinBoth = minBoth < 1 ? 1 : minBoth;
-                MaxBoth = maxBoth < MinBoth ? MinBoth : maxBoth;
-                MinOne = minOne < 1 ? 1 : minOne;
-                MaxOne = maxOne < MinOne ? MinOne : maxOne;
-            }
-
-            public int MinBoth { get; }
-            public int MaxBoth { get; }
-            public int MinOne { get; }
-            public int MaxOne { get; }
-        }
-
-        /// <summary>
         /// Catmull-Rom evaluation at <paramref name="i"/> using up to <paramref name="halfWindow"/> neighbors
         /// on each side, excluding the node itself so its jitter does not enter the fit.
         /// Used by <see cref="CurveFitProcesses"/>; always returns a prediction (may copy a lone neighbor).
@@ -819,66 +797,6 @@ namespace AnnotationVizLib
             }
 
             return isControl;
-        }
-
-        /// <summary>
-        /// Leave-one-out Catmull-Rom with asymmetric admission for residual-field samples.
-        /// Both sides require <see cref="ResidualWindowOptions.MinBoth"/> each; one-sided requires
-        /// <see cref="ResidualWindowOptions.MinOne"/>. Returns null when the sample is not admitted
-        /// (unlike <see cref="EvaluateLeaveOneOutCentroid"/>, which always returns a value).
-        /// </summary>
-        public static Vector2? TryEvaluateAsymmetricLeaveOneOut(
-            Vector2[] centroids,
-            double[] z,
-            int i,
-            ResidualWindowOptions options = default)
-        {
-            if (centroids is null || z is null || centroids.Length != z.Length)
-                return null;
-            if (i < 0 || i >= centroids.Length)
-                return null;
-
-            if (options.MinBoth < 1 && options.MaxBoth < 1 && options.MinOne < 1 && options.MaxOne < 1)
-                options = ResidualWindowOptions.Default;
-
-            int belowAvailable = i;
-            int aboveAvailable = centroids.Length - 1 - i;
-
-            List<int> controlIdx = [];
-            if (belowAvailable >= 1 && aboveAvailable >= 1)
-            {
-                if (belowAvailable < options.MinBoth || aboveAvailable < options.MinBoth)
-                    return null;
-
-                int takeBelow = Math.Min(belowAvailable, options.MaxBoth);
-                int takeAbove = Math.Min(aboveAvailable, options.MaxBoth);
-                for (int j = i - takeBelow; j < i; j++)
-                    controlIdx.Add(j);
-                for (int j = i + 1; j <= i + takeAbove; j++)
-                    controlIdx.Add(j);
-            }
-            else if (belowAvailable == 0 && aboveAvailable >= options.MinOne)
-            {
-                int takeAbove = Math.Min(aboveAvailable, options.MaxOne);
-                for (int j = i + 1; j <= i + takeAbove; j++)
-                    controlIdx.Add(j);
-            }
-            else if (aboveAvailable == 0 && belowAvailable >= options.MinOne)
-            {
-                int takeBelow = Math.Min(belowAvailable, options.MaxOne);
-                for (int j = i - takeBelow; j < i; j++)
-                    controlIdx.Add(j);
-            }
-            else
-            {
-                return null;
-            }
-
-            // Need at least two controls for a real curve (not a point copy).
-            if (controlIdx.Count < 2)
-                return null;
-
-            return FitLeaveOneOutAtZ(centroids, z, i, controlIdx);
         }
 
         /// <summary>

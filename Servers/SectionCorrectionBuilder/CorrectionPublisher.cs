@@ -327,7 +327,6 @@ namespace Viking.SectionCorrectionBuilder
 
             // Joint fit over every section (JointRegistrationSolver). The former per-section leave-one-out residual
             // field measured each section against uncorrected neighbours and made held-out structures less smooth.
-            MorphologyGraph.ResidualWindowOptions window = MorphologyGraph.ResidualWindowOptions.Default;
             JointRegistrationResult joint = JointRegistrationSolver.Solve(load.Cells, jointOptions, msg => Log(options, $"{stosGroup}: {msg}"));
             NeighborResidualField field = joint.Field;
             Log(options, $"{stosGroup}: {load.Cells.Count} structures, {joint.Triples} process triples, spatial {joint.ChosenSpatial} ridge {joint.ChosenRidge}, " +
@@ -337,7 +336,7 @@ namespace Viking.SectionCorrectionBuilder
                 Log(options, $"  {line}");
 
             PublishedCorrectionSet published = FromResidualField(
-                stosGroup, watermark, field, window, options.PublicVolumeUrl ?? "", joint, jointOptions, minLocations);
+                stosGroup, watermark, field, options.PublicVolumeUrl ?? "", joint, jointOptions, minLocations);
             published.Manifest.SectionFingerprints = fingerprints;
             published.Manifest.Provenance.DamagedSections = damagedSections is null ? null : [.. damagedSections.OrderBy(z => z)];
             Dictionary<long, SectionVectorField> sections = published.Sections as Dictionary<long, SectionVectorField>
@@ -423,7 +422,6 @@ namespace Viking.SectionCorrectionBuilder
             string stosGroup,
             DateTime watermark,
             NeighborResidualField field,
-            MorphologyGraph.ResidualWindowOptions window,
             string volumeUrl,
             JointRegistrationResult joint = null,
             JointRegistrationOptions jointOptions = null,
@@ -448,15 +446,7 @@ namespace Viking.SectionCorrectionBuilder
                     AnnotationWatermark = watermark,
                     PitchNm = field.PitchNm,
                     KernelRadiusNm = field.PublishedKernelRadiusNm,
-                    MinAnnotationVotes = PooledFieldParameters.MinAnnotationVotes,
                     MinLocations = minLocations,
-                    ResidualWindow = new ResidualWindowDto
-                    {
-                        MinBoth = window.MinBoth,
-                        MaxBoth = window.MaxBoth,
-                        MinOne = window.MinOne,
-                        MaxOne = window.MaxOne
-                    },
                     Method = joint is null ? null : JointMethod,
                     Joint = joint is null ? null : new JointFitDto
                     {

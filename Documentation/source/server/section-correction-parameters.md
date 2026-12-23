@@ -48,7 +48,7 @@ smooths the left-out structures best.
 
 ## Does it help?
 
-Measured on 2026-12-22 on database backups of four volumes. A separate 20% of structures was set aside, and never used
+Measured on 2026-12-22 on database backups of four volumes, with the lattice pitch at 4000 nm. A separate 20% of structures was set aside, and never used
 for fitting or tuning. The error is the median second difference of their annotations. Part of it is the real shape of the
 process, so it can't reach zero.
 
@@ -63,13 +63,14 @@ The 95th percentile falls too: 346 to 337, 326 to 315, 301 to 291 and 318 to 270
 
 ## Parameters of the published correction
 
-`JointRegistrationOptions`. Ranges in brackets are 95% intervals from resampling sections.
+`JointRegistrationOptions`. The charts and the evidence compare each value with the settings of 2026-12-22, when the pitch
+was 4000 nm. Ranges in brackets are 95% intervals from resampling sections.
 
 ![Six charts, one per parameter, of the change in error when that parameter varies on the four volumes](section-correction/published-settings.png)
 
 | Parameter | Value | Verdict | Evidence |
 |---|---|---|---|
-| `PitchNm` | 4000 nm | 6000 is as good or better | 2000 is worse everywhere (+1.3 to +9.6 nm). 6000 against 4000: RC1 −0.2, RC2 −0.7 [−0.9, −0.4], RPC1 +0.2 (not distinguishable), InferiorMonkey −2.2 [−2.4, −2.0] |
+| `PitchNm` | 6000 nm (4000 until 2026-12-23) | changed on this evidence | 2000 is worse everywhere (+1.3 to +9.6 nm). 6000 against 4000: RC1 −0.2, RC2 −0.7 [−0.9, −0.4], RPC1 +0.2 (not distinguishable), InferiorMonkey −2.2 [−2.4, −2.0] |
 | `KernelRadiusNm` | 2 × pitch | works since 2026-12-23 | See below |
 | `MinSupport` | 1 | justified | 3 is about the same; 10 is 0.1 to 12 nm worse and corrects only 41–75% of annotations |
 | `MaxSecondDifferenceNm` | 5000 nm | justified | 500 to 10,000 differ by at most 0.2 nm; no limit at all costs RPC1 1.1 nm |
@@ -84,22 +85,20 @@ weights, 1/distance² in nm, were compared with a cutoff of 0.001. Points just o
 Sampling the same lattice with the fallback working improves InferiorMonkey by 1.2 nm [1.1, 1.3] and raises the share of
 annotations that get a correction from 89% to 96%. RC1, RC2 and RPC1 don't change measurably.
 
-## Parameters of the older pooled field
+## The older pooled field, removed
 
-`PooledFieldParameters`. Hamr uses this method only when it builds a correction itself instead of asking the service. For
-each annotation it predicts a position from the rest of the process, and averages the differences over a wide area.
+Until 2026-12-23 Hamr could also build a correction itself, without the service. For each annotation it predicted a position
+from the rest of the process, and averaged the differences over a wide area. James retired it on this evidence. Hamr now
+uses the published correction, or none.
 
 ![Six charts of the change in the pooled field's error as each of its parameters varies](section-correction/pooled-settings.png)
 
 ![Histogram of residual sizes: most are under 400 nm, few lie between 2.5 and 20 micrometres, and 2 to 4 percent are over 20 micrometres on RC1, RC2 and RPC1](section-correction/residual-sizes.png)
 
-- **The method makes processes rougher** than no correction: RC1 66 to 80 nm, RC2 74 to 87, RPC1 67 to 77.
-  InferiorMonkey is unchanged. No tested setting beats no correction on RC1 or RPC1.
-- **Kernel radius 8000 nm, 3 votes and sigma 0.5 aren't justified:** a 16,000 nm radius, 5 to 10 votes (except on
-  InferiorMonkey) and sigma 1 all do better.
-- **Grid 2000 nm** is fine for RC1, RC2 and RPC1.
-- **Maximum residual 5000 nm** is justified: residuals are under 2.5 µm or over 20 µm, with almost nothing between.
-- **One-sided weight:** the data can't tell 0 from 1.
+- **It made processes rougher** than no correction: RC1 66 to 80 nm, RC2 74 to 87, RPC1 67 to 77. InferiorMonkey was
+  unchanged.
+- **No tested setting** beat no correction on RC1 or RPC1. The settings that came closest did so by correcting less, or by
+  averaging over a very wide area.
 
 ## Limits of this test
 
@@ -107,7 +106,12 @@ each annotation it predicts a position from the rest of the process, and average
   volume.
 - For InferiorMonkey, and for RC1 and RC2 apart from the pitch, the smoothing weights were held at the ones chosen for the
   current values.
-- The 6000 nm pitch and the working fallback were measured separately, not together.
+
+## Where this came from
+
+An audit of fixed numbers in the code found that no source was recorded for these parameters. James asked for evidence that
+justifies them (2026-12-22), and on 2026-12-23 decided to fix the kernel radius, use a 6000 nm pitch and retire the pooled
+field.
 
 ## When you change a value
 

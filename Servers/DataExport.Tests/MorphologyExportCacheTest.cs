@@ -275,8 +275,8 @@ public class MorphologyExportCacheTest
     private static AnnotationVizLib.NeighborResidualField CreateField() =>
         AnnotationVizLib.NeighborResidualField.FromLattice(
             Array.Empty<(int Z, int Gx, int Gy, Geometry.Vector2 Offset, int Votes)>(),
-            AnnotationVizLib.PooledFieldParameters.GridSizeNm,
-            AnnotationVizLib.PooledFieldParameters.KernelRadiusNm);
+            new AnnotationVizLib.JointRegistrationOptions().PitchNm,
+            new AnnotationVizLib.JointRegistrationOptions().KernelRadiusNm);
 
     /// <summary>A clock the test moves by hand.</summary>
     private sealed class ManualClock : TimeProvider

@@ -383,9 +383,7 @@ namespace Viking.GrpcSectionCorrectionService
 
         static NeighborResidualField ToNeighborField(PublishedCorrectionSet set)
         {
-            double pitch = set.Provenance?.PitchNm > 0 ? set.Provenance.PitchNm : PooledFieldParameters.GridSizeNm;
-            double kernel = set.Provenance?.KernelRadiusNm > 0 ? set.Provenance.KernelRadiusNm : PooledFieldParameters.KernelRadiusNm;
-            return NeighborResidualField.FromLattice(set.EnumerateLattice(), pitch, kernel);
+            return NeighborResidualField.FromLattice(set.EnumerateLattice(), set.Provenance.PitchNm, set.Provenance.KernelRadiusNm);
         }
 
         /// <summary>

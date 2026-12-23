@@ -47,15 +47,9 @@ namespace Viking.SectionCorrection
         [JsonPropertyName("kernel_radius_nm")]
         public double KernelRadiusNm { get; set; }
 
-        [JsonPropertyName("min_annotation_votes")]
-        public int MinAnnotationVotes { get; set; }
-
         /// <summary>Smallest structure (location count) that contributed residuals; 0 when not recorded.</summary>
         [JsonPropertyName("min_locations")]
         public int MinLocations { get; set; }
-
-        [JsonPropertyName("residual_window")]
-        public ResidualWindowDto ResidualWindow { get; set; }
 
         /// <summary>"joint-second-difference-v1" for fields from JointRegistrationSolver; absent for older leave-one-out sets.</summary>
         [JsonPropertyName("method")]
@@ -121,20 +115,5 @@ namespace Viking.SectionCorrection
 
         [JsonPropertyName("damaged_corrected_median_nm")]
         public double? DamagedCorrectedMedianNm { get; set; }
-    }
-
-    public sealed class ResidualWindowDto
-    {
-        [JsonPropertyName("min_both")]
-        public int MinBoth { get; set; }
-
-        [JsonPropertyName("max_both")]
-        public int MaxBoth { get; set; }
-
-        [JsonPropertyName("min_one")]
-        public int MinOne { get; set; }
-
-        [JsonPropertyName("max_one")]
-        public int MaxOne { get; set; }
     }
 }
