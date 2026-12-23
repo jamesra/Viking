@@ -1,5 +1,7 @@
 # Section correction: how it works and why its parameters have their values
 
+*The correction approach was originated by James Anderson.*
+
 Explanation page, for anyone about to change a parameter of the section correction. It describes the method, lists each
 value with the measurement behind it, and says what is still open.
 
