@@ -69,8 +69,9 @@ Same `SKILL.md` format as Claude skills. Read the SKILL.md when the task matches
 | `slack-ai-channel` | Posting/reading Slack #ai with the `[Viking-Server]` protocol |
 | `viking-server-ai-watch` | Launching the Slack #ai server watch (driven by pushed Slack channel events) |
 | `viking-server-improve-loop` | Launching the timed gRPC client / server / SQL improvement loop (branch `dev`) |
+| `viking-hamr-improve-loop` | Launching the timed improvement loop for Hamr (Viking Mesh), focused on user experience before its first release (branch `dev`) |
 
-The two loop skills set `disable-model-invocation: true`, so they are not in the model's skill list: the user launches
+`viking-server-ai-watch` and `viking-server-improve-loop` set `disable-model-invocation: true`, so they are not in the model's skill list: the user launches
 them by typing `/viking-server-ai-watch` or `/viking-server-improve-loop` in a session started in this repo. Their
 client counterparts (`viking-client-ai-loop`, `viking-client-improve-loop`) live in `d:\src\git\Viking-Net4.8`.
 
