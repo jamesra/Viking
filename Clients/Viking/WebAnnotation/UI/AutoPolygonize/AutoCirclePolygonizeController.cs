@@ -741,6 +741,9 @@ namespace WebAnnotation.UI.AutoPolygonize
                 return;
 
             lastCameraChangeUtc = DateTime.UtcNow;
+            if (parent.Section is not null)
+                outlineLookahead.ViewSection(parent.Section.Number);
+
             Interlocked.Increment(ref cameraGeneration);
             CancelUploadPhase();
             CancelProcessPhase();
@@ -1568,7 +1571,7 @@ namespace WebAnnotation.UI.AutoPolygonize
             }
 
             global::WebAnnotation.UI.AnnotationStatusChips.Refresh();
-            outlineLookahead.Cancel();
+            outlineLookahead.Pause();
             try
             {
                 await RunBatchBodyAsync().ConfigureAwait(false);
@@ -1615,6 +1618,7 @@ namespace WebAnnotation.UI.AutoPolygonize
                                 loc.Radius, Global.Scale.X, Global.AnnotationSettings.AutoPolygonizeMinRadiusNanometers))
                         .Select(loc => new CellOutlineLookahead.CellCircle(loc.ID, (int)loc.Section, loc.LastModified));
                 },
+                () => enabled && AutoPolygonizeSelection.TargetCellId == cell && parent.CurrentCommand is not SegmentationCommand,
                 (locationId, token) => session.PrepareLocationAsync(contextId, locationId, token)), "outline look-ahead");
         }
 
