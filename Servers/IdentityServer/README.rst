@@ -159,7 +159,6 @@ The system defines several OAuth2/OIDC clients for different use cases:
       and WebManagement share Data Protection keys and the Identity cookie so authorize on
       ``:5001`` accepts that session.
     - Integration guide for the third party: ``Documentation/source/server/Identity/sbfsem-tools.rst``
-    - Copy-ready reply: ``Documentation/source/server/Identity/sbfsem-tools-reply-2026-09-10.rst``
 
 **Client Secrets**
     Each client has its own secret so that a leaked desktop secret cannot authenticate the others.

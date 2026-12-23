@@ -304,7 +304,7 @@ The management website links volumes with Identity ``name`` values only:
 
     https://sbfsem-tools.com/open?volume=RC1
 
-Use the ``AccessibleVolumes`` ``name`` (``InferiorMonkey``, ``NM``, ``RC1``, …) as ``volume=``.
+Use the ``AccessibleVolumes`` ``name`` (``RC1``, ``RC2``, ``RPC1``, …) as ``volume=``.
 Optional ``cells`` and ``technique`` query parameters are for a future Viking context menu, not the
 management site. Map your renderer ids on your side.
 
@@ -406,8 +406,3 @@ access and redirects to:
 
 Configure the final ``/open`` base with ``SbfsemToolsOptions:OpenUrl`` on
 WebManagement (default ``https://sbfsem-tools.com/open``).
-
-See also :doc:`sbfsem-tools-reply-2026-09-10` for the volume-name mapping
-table, :doc:`sbfsem-tools-reply-2026-09-18-smooth-handoff` for the CreateCode
-login challenge, and :doc:`sbfsem-tools-reply-2026-09-19-open-in-viking` for
-snake_case exchange keys and ``POST /api/viking/launch-code``.
