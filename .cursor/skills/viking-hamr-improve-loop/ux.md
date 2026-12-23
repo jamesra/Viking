@@ -23,7 +23,7 @@ Work through the stages in order; within one, take the problem that stops or mis
 
 ## Finding a problem
 
-1. Build the current tree and **run it**. Go through one stage as the user above would, on RC1 (public). Structure 180 is
+1. Build the current tree and **run it** on a hidden desktop ([gates.md](gates.md), The window). Go through one stage as the user above would, on RC1 (public). Structure 180 is
    small; 410 is large. Never enter a password: test the signed-out path, and read the code for the rest.
 2. Break it on purpose: a wrong ID, an empty box, letters, no network (an endpoint that doesn't answer), a second Mesh
    while one runs, closing the window while meshing, an output folder that can't be written, 100% and 200% display scale.
