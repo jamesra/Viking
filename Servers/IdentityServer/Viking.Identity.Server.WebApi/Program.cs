@@ -223,10 +223,7 @@ public class Program
             builder.Services.AddScoped<IAuthorizationHandler, ResourcePermissionsAuthorizationHandler>();
 
             // API has no interactive cookie UI — IdentityCore avoids registering cookie auth schemes.
-            builder.Services.AddIdentityCore<ApplicationUser>(config =>
-                {
-                    config.SignIn.RequireConfirmedEmail = true;
-                })
+            builder.Services.AddIdentityCore<ApplicationUser>(Viking.Identity.Server.Extensions.IdentityPolicy.Configure)
                 .AddRoles<ApplicationRole>()
                 .AddEntityFrameworkStores<ApplicationDbContext>()
                 .AddDefaultTokenProviders();

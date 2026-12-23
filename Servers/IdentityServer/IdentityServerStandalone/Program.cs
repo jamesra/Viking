@@ -213,10 +213,7 @@ namespace Viking.Identity.Server.Standalone
             services.Configure<VikingIdentityServerOptions>(
                 configuration.GetSection(nameof(VikingIdentityServerOptions)));
               
-            services.AddIdentity<ApplicationUser, ApplicationRole>(config =>
-                {
-                    config.SignIn.RequireConfirmedEmail = true;
-                })
+            services.AddIdentity<ApplicationUser, ApplicationRole>(Viking.Identity.Server.Extensions.IdentityPolicy.Configure)
                 .AddEntityFrameworkStores<ApplicationDbContext>()
                 .AddDefaultTokenProviders();
 

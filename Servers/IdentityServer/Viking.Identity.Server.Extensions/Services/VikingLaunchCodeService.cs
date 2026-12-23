@@ -18,8 +18,8 @@ namespace Viking.Identity.Server.Extensions.Services
     public class VikingLaunchCodeService
     {
         /// <summary>One-use code lifetime. Returned as expires_in seconds on the API. RFC 6749 4.1.2 recommends at
-        /// most 10 minutes for such codes; 5 is James's decision, 2026-12-22 (q002315).</summary>
-        public static readonly TimeSpan CodeLifetime = TimeSpan.FromMinutes(5);
+        /// most 10 minutes for such codes; 10 is James's decision, 2026-12-23 (q002325).</summary>
+        public static readonly TimeSpan CodeLifetime = TimeSpan.FromMinutes(10);
 
         private readonly ApplicationDbContext _context;
         private readonly IAuthorizationService _authorization;

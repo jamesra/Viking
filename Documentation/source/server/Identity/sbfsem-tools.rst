@@ -360,7 +360,7 @@ accepted; a generic ``Viking.Annotation`` desktop token is **403**.
 ================  ==========================================================
 Answer            Meaning
 ================  ==========================================================
-``200``           ``code``, ``expires_in`` (300), ``viking_url``
+``200``           ``code``, ``expires_in`` (600), ``viking_url``
 ``400``           ``volume_name`` missing
 ``401``           token missing or invalid
 ``403``           client is not ``sbfsem-tools``, or the subject cannot open
