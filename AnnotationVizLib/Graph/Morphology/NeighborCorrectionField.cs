@@ -16,9 +16,10 @@ namespace AnnotationVizLib
     /// </summary>
     public sealed class NeighborResidualField
     {
-        // Parameters of the published correction lattice: every published set was built with them (its manifest records
-        // pitch, kernel radius and votes), so a change needs a rebuild of every set.
-        // PROVISIONAL: no survey recorded; a sweep of pitch and radius against held-out residuals on RC1 would settle them.
+        // Parameters of the pooled leave-one-out field (Build), which only an in-process correction uses. Published sets
+        // come from the joint fit and take their lattice from JointRegistrationOptions.
+        // PROVISIONAL: the held-out survey of 2026-12-22 (review question q002326) does not support these values: on RC1,
+        // RC2 and RPC1 the pooled field left held-out processes rougher than no correction. James's answer there settles them.
         // SectionVectorField and PublishedCorrectionSet repeat 2000, 8000 and 3 as fallbacks for files without them.
 
         /// <summary>Lattice node spacing, nm. PROVISIONAL (see above).</summary>
