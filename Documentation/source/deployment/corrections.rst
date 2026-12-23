@@ -5,6 +5,7 @@ Section correction
 ``viking-corrections`` runs ``Servers/GrpcSectionCorrectionService/docker-compose.yml`` on the web
 host. The service builds residual section-correction maps for every annotation volume assigned to
 it in Identity and serves them over gRPC at ``VIKING_HOSTNAME_CORRECTIONS``.
+How the correction works and why its parameters have their values: :doc:`../server/section-correction-parameters`.
 
 =============  ======  ============================================================================
 Container      Host    Use

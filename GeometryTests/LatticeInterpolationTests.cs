@@ -67,6 +67,24 @@ namespace GeometryTests
             Assert.AreEqual(15, offset.X, 1e-9);
         }
 
+        /// <summary>
+        /// At the published lattice's own scale (nm), a point outside the lattice but within the kernel radius of a node has
+        /// support: the weights 1/d² are tiny there, and that must not read as no node.
+        /// </summary>
+        [TestMethod]
+        [DataRow(4100.0)]
+        [DataRow(7900.0)]
+        public void ANodeWithinTheKernelRadiusGivesSupportAtNanometreScale(double distance)
+        {
+            Dictionary<(int, int), Vector2> nodes = new() { [(0, 0)] = new Vector2(10, -4) };
+
+            (Vector2 offset, bool trusted) = LatticeInterpolation.Sample(new Vector2(distance, 0), 4000, 8000, Lookup(nodes));
+
+            Assert.IsTrue(trusted);
+            Assert.AreEqual(10, offset.X, 1e-9);
+            Assert.AreEqual(-4, offset.Y, 1e-9);
+        }
+
         [TestMethod]
         public void FarFromEveryNodeThereIsNoSupport()
         {

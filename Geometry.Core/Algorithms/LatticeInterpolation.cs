@@ -90,7 +90,8 @@ namespace Geometry
                 }
             }
 
-            if (weightSum <= Tolerance.Epsilon)
+            // Every node within the radius adds a positive weight (tiny at nanometre distances), so zero means none was found.
+            if (weightSum == 0)
                 return (Vector2.Zero, false);
 
             return (weighted * (1.0 / weightSum), true);

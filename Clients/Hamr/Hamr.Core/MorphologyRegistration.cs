@@ -238,8 +238,8 @@ namespace Hamr.Core
 
         static NeighborResidualField ToNeighborField(PublishedCorrectionSet set)
         {
-            double pitch = set.Provenance?.PitchNm > 0 ? set.Provenance.PitchNm : NeighborResidualField.GridSizeNm;
-            double kernel = set.Provenance?.KernelRadiusNm > 0 ? set.Provenance.KernelRadiusNm : NeighborResidualField.KernelRadiusNm;
+            double pitch = set.Provenance?.PitchNm > 0 ? set.Provenance.PitchNm : PooledFieldParameters.GridSizeNm;
+            double kernel = set.Provenance?.KernelRadiusNm > 0 ? set.Provenance.KernelRadiusNm : PooledFieldParameters.KernelRadiusNm;
             return NeighborResidualField.FromLattice(set.EnumerateLattice(), pitch, kernel);
         }
 

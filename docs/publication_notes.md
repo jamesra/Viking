@@ -300,6 +300,8 @@ trust for $\rho \le 0.5$, a cosine fall to 0 at $\rho = 0.95$ (`circle_diameter_
     shared function on 100,000 random points over 200 random sparse lattices.
   - **Note:** with the 0.001 weight threshold, the inverse-distance branch only has support within about 31 nm of a
     node. In practice a point is trusted only in a cell with at least one published corner.
+    Fixed 2026-12-23: any node within the kernel radius now gives support. Held-out measurements behind this and the
+    other correction parameters: `Documentation/source/server/section-correction-parameters.md`.
   - Where: `Geometry.Core/Algorithms/LatticeInterpolation.cs`.
 
 - **2026-10-28 CurveFit returns for damaged sections only (service 1.7.0).** In the default mode, `CorrectStructures`

@@ -5,69 +5,6 @@ using System.Linq;
 
 namespace AnnotationVizLib
 {
-    /// <summary>
-    /// Options for <see cref="JointRegistrationSolver"/>. Defaults were chosen on RPC1, RPC2, RC1 and RC2
-    /// (Oct 2026) by scoring structures held out of the fit.
-    /// </summary>
-    public sealed class JointRegistrationOptions
-    {
-        /// <summary>Lattice spacing of the unknown per-section shifts. Nodes sit at (gx * Pitch, gy * Pitch).</summary>
-        public double PitchNm { get; set; } = 4000.0;
-
-        /// <summary>
-        /// Weights of the membrane penalty between neighbouring lattice nodes on one section, tried per volume
-        /// (larger: smoother registration across XY).
-        /// </summary>
-        public double[] SpatialCandidates { get; set; } = [0.3, 3.0, 30.0];
-
-        /// <summary>
-        /// Ridge weights tried per volume (larger: assumes smaller registration errors). Every spatial x ridge pair is
-        /// fit on the non-held-out structures; the pair that best smooths the held-out structures is used.
-        /// </summary>
-        public double[] RidgeCandidates { get; set; } = [0.0001, 0.001, 0.01, 0.1, 1.0];
-
-        /// <summary>Huber threshold on a process's second difference (nm) for the robust reweighting.</summary>
-        public double HuberNm { get; set; } = 150.0;
-
-        public int IrlsIterations { get; set; } = 3;
-
-        /// <summary>Largest section gap between consecutive annotations of a process that still forms a triple.</summary>
-        public int MaxSectionGap { get; set; } = 2;
-
-        /// <summary>Triples whose raw second difference exceeds this are not used (mis-links, branches).</summary>
-        public double MaxSecondDifferenceNm { get; set; } = 5000.0;
-
-        /// <summary>Share of structures (by ID hash) held out to choose the ridge and to check the fit helps.</summary>
-        public int HeldOutPercent { get; set; } = 15;
-
-        /// <summary>Held-out triples needed before the held-out check is trusted; below it the middle ridge is used.</summary>
-        public int MinHeldOutTriples { get; set; } = 500;
-
-        /// <summary>A lattice node is published when at least this many triples touch it.</summary>
-        public int MinSupport { get; set; } = 1;
-
-        public int MaxCgIterations { get; set; } = 4000;
-
-        public double CgRelativeTolerance { get; set; } = 1e-7;
-
-        /// <summary>Section held at zero shift (the identity). Null: the median section of the data.</summary>
-        public int? PinSection { get; set; }
-
-        /// <summary>Published IDW reach for samples outside the bilinear support.</summary>
-        public double KernelRadiusNm => 2.0 * PitchNm;
-
-        /// <summary>
-        /// Damaged sections (the volume block's <c>NonStosSectionNumbers</c>: torn, folded or otherwise left out of
-        /// slice-to-volume registration). A damaged section never corrects another section: the main fit uses no
-        /// annotation on it and bridges the sections either side. Each damaged section's own shift is fitted
-        /// afterwards from its annotations against the corrected sections either side. Empty: no section is damaged.
-        /// </summary>
-        public IReadOnlyCollection<int> DamagedSections { get; set; } = [];
-
-        /// <summary>A copy that can be given a volume's own <see cref="DamagedSections"/> without changing this one.</summary>
-        public JointRegistrationOptions Clone() => (JointRegistrationOptions)MemberwiseClone();
-    }
-
     /// <summary>Score of one (spatial weight, ridge) candidate on the held-out structures.</summary>
     public readonly struct RidgeScore(double spatial, double ridge, double heldOutMedianNm)
     {

@@ -43,13 +43,13 @@ namespace Viking.SectionCorrectionBuilder
         /// <summary>
         /// Loads locations of structures with at least <paramref name="minLocations"/> locations, and the links among them.
         /// </summary>
-        /// <param name="minLocations">Smallest structure size worth correcting; below 1 means <see cref="NeighborResidualField.MinStructureLocations"/>.</param>
+        /// <param name="minLocations">Smallest structure size worth correcting; below 1 means <see cref="JointRegistrationOptions.MinStructureLocations"/>.</param>
         /// <param name="cancellationToken">Checked between pages.</param>
         public Task<(List<SqlMorphologyLoader.CandidateRow> Candidates, List<SqlMorphologyLoader.LinkRow> Links)> LoadRowsAsync(
             int minLocations, CancellationToken cancellationToken) =>
             Task.Run(() =>
             {
-                int min = minLocations < 1 ? NeighborResidualField.MinStructureLocations : minLocations;
+                int min = minLocations < 1 ? JointRegistrationOptions.MinStructureLocations : minLocations;
 
                 // The server's ResidualFieldLocations function is not a typed member of the generated client.
                 DataServiceQuery<Location> query = _container

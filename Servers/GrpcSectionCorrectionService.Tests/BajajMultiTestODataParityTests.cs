@@ -274,8 +274,8 @@ namespace GrpcSectionCorrectionService.Tests
                 return;
             }
 
-            double pitch = published.Provenance?.PitchNm > 0 ? published.Provenance.PitchNm : NeighborResidualField.GridSizeNm;
-            double kernel = published.Provenance?.KernelRadiusNm > 0 ? published.Provenance.KernelRadiusNm : NeighborResidualField.KernelRadiusNm;
+            double pitch = published.Provenance?.PitchNm > 0 ? published.Provenance.PitchNm : PooledFieldParameters.GridSizeNm;
+            double kernel = published.Provenance?.KernelRadiusNm > 0 ? published.Provenance.KernelRadiusNm : PooledFieldParameters.KernelRadiusNm;
             NeighborResidualField field = NeighborResidualField.FromLattice(published.EnumerateLattice(), pitch, kernel);
             MorphologyGraph.ApplyResidualField(graph, field);
 

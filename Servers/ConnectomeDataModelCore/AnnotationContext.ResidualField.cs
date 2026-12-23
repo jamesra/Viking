@@ -8,7 +8,7 @@ namespace Viking.DataModel.Annotation
         /// <summary>
         /// Locations whose own structure has at least <paramref name="minLocations"/> rows.
         /// Lossy prefilter for residual-field admission; does not encode Catmull-Rom.
-        /// The caller chooses the minimum; its default is <c>AnnotationVizLib.NeighborResidualField.MinStructureLocations</c>.
+        /// The caller chooses the minimum; its default is <c>AnnotationVizLib.JointRegistrationOptions.MinStructureLocations</c>.
         /// </summary>
         public IQueryable<Location> ResidualFieldCandidateLocations(int minLocations)
         {

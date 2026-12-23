@@ -141,7 +141,7 @@ namespace Viking.SectionCorrection
         {
             Dictionary<string, NumpyArray> arrays = NumpyNpz.Read(path);
             long z = arrays.TryGetValue("z", out NumpyArray zArr) ? zArr.ToInt64()[0] : fallbackZ;
-            // Fallbacks for older files: NeighborResidualField.GridSizeNm, KernelRadiusNm and MinAnnotationVotes
+            // Fallbacks for older files: PooledFieldParameters.GridSizeNm, KernelRadiusNm and MinAnnotationVotes
             // (AnnotationVizLib, not referenced here). PROVISIONAL there.
             double pitch = arrays.TryGetValue("pitch_nm", out NumpyArray pitchArr)
                 ? pitchArr.ToFloat64()[0]

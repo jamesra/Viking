@@ -20,7 +20,7 @@ namespace Viking.SectionCorrection
         {
             Z = z;
             // Fallbacks for files without pitch or radius: the published lattice defaults, AnnotationVizLib
-            // NeighborResidualField.GridSizeNm and KernelRadiusNm (this project does not reference it). PROVISIONAL there.
+            // PooledFieldParameters.GridSizeNm and KernelRadiusNm (this project does not reference it).
             PitchNm = pitchNm > 0 ? pitchNm : 2000.0;
             KernelRadiusNm = kernelRadiusNm > 0 ? kernelRadiusNm : 8000.0;
             _nodes = [];

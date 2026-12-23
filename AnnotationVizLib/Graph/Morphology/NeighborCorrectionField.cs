@@ -16,32 +16,6 @@ namespace AnnotationVizLib
     /// </summary>
     public sealed class NeighborResidualField
     {
-        // Parameters of the pooled leave-one-out field (Build), which only an in-process correction uses. Published sets
-        // come from the joint fit and take their lattice from JointRegistrationOptions.
-        // PROVISIONAL: the held-out survey of 2026-12-22 (review question q002326) does not support these values: on RC1,
-        // RC2 and RPC1 the pooled field left held-out processes rougher than no correction. James's answer there settles them.
-        // SectionVectorField and PublishedCorrectionSet repeat 2000, 8000 and 3 as fallbacks for files without them.
-
-        /// <summary>Lattice node spacing, nm. PROVISIONAL (see above).</summary>
-        public const double GridSizeNm = 2000.0;
-        /// <summary>Reach of a node's residual votes, nm. PROVISIONAL (see above).</summary>
-        public const double KernelRadiusNm = 8000.0;
-        /// <summary>Votes a node needs before it is published. PROVISIONAL (see above).</summary>
-        public const int MinAnnotationVotes = 3;
-        /// <summary>Residuals longer than this, nm, are treated as tracing errors and dropped. PROVISIONAL: no survey recorded.</summary>
-        public const double MaxResidualMagnitudeNm = 5000.0;
-        /// <summary>Gaussian vote weight sigma as a fraction of <see cref="KernelRadiusNm"/>. PROVISIONAL: no survey recorded.</summary>
-        const double KernelSigmaFraction = 0.5;
-        /// <summary>Weight of a one-sided (process tip) residual relative to a two-sided one. PROVISIONAL: no survey recorded.</summary>
-        const double OneSidedVoteWeight = 0.5;
-
-        /// <summary>
-        /// Smallest structure, in locations, the correction builder loads (SQL prefilter <c>dbo.ResidualFieldCandidateLocations</c>).
-        /// PROVISIONAL: a leave-one-out residual needs the node plus a neighbour on at least one side; check that no
-        /// structure with fewer locations contributes a vote before treating 3 as sourced.
-        /// </summary>
-        public const int MinStructureLocations = 3;
-
         readonly Dictionary<(int Z, int Gx, int Gy), Vector2> _offset;
         readonly Dictionary<(int Z, int Gx, int Gy), int> _annotationVotes;
         readonly double _pitchNm;
@@ -50,13 +24,13 @@ namespace AnnotationVizLib
         NeighborResidualField(
             Dictionary<(int Z, int Gx, int Gy), Vector2> offset,
             Dictionary<(int Z, int Gx, int Gy), int> annotationVotes,
-            double pitchNm = GridSizeNm,
-            double kernelRadiusNm = KernelRadiusNm)
+            double pitchNm = PooledFieldParameters.GridSizeNm,
+            double kernelRadiusNm = PooledFieldParameters.KernelRadiusNm)
         {
             _offset = offset;
             _annotationVotes = annotationVotes;
-            _pitchNm = pitchNm > 0 ? pitchNm : GridSizeNm;
-            _kernelRadiusNm = kernelRadiusNm > 0 ? kernelRadiusNm : KernelRadiusNm;
+            _pitchNm = pitchNm > 0 ? pitchNm : PooledFieldParameters.GridSizeNm;
+            _kernelRadiusNm = kernelRadiusNm > 0 ? kernelRadiusNm : PooledFieldParameters.KernelRadiusNm;
         }
 
         public int CellCount => _offset.Count;
@@ -80,8 +54,8 @@ namespace AnnotationVizLib
         /// </summary>
         public static NeighborResidualField FromLattice(
             IEnumerable<(int Z, int Gx, int Gy, Vector2 Offset, int Votes)> nodes,
-            double pitchNm = GridSizeNm,
-            double kernelRadiusNm = KernelRadiusNm)
+            double pitchNm = PooledFieldParameters.GridSizeNm,
+            double kernelRadiusNm = PooledFieldParameters.KernelRadiusNm)
         {
             Dictionary<(int Z, int Gx, int Gy), Vector2> offset = [];
             Dictionary<(int Z, int Gx, int Gy), int> votes = [];
@@ -90,7 +64,7 @@ namespace AnnotationVizLib
                 foreach ((int Z, int Gx, int Gy, Vector2 Offset, int Votes) node in nodes)
                 {
                     // Published nodes are trusted as published: joint-fit nodes carry their triple support, which
-                    // may be below MinAnnotationVotes (legacy pooled nodes always had at least that many votes).
+                    // may be below PooledFieldParameters.MinAnnotationVotes (legacy pooled nodes always had at least that many votes).
                     if (node.Votes < 1)
                         continue;
                     var key = (node.Z, node.Gx, node.Gy);
@@ -166,7 +140,7 @@ namespace AnnotationVizLib
 
                         Vector2 actual = centroids[i];
                         Vector2 residual = predicted.Value - actual;
-                        if (residual.Magnitude > MaxResidualMagnitudeNm)
+                        if (residual.Magnitude > PooledFieldParameters.MaxResidualMagnitudeNm)
                             continue;
 
                         int below = i;
@@ -225,22 +199,22 @@ namespace AnnotationVizLib
                 int z = sectionGroup.Key;
                 ResidualSample[] sectionResiduals = [.. sectionGroup];
 
-                double minX = sectionResiduals.Min(r => r.X) - KernelRadiusNm;
-                double maxX = sectionResiduals.Max(r => r.X) + KernelRadiusNm;
-                double minY = sectionResiduals.Min(r => r.Y) - KernelRadiusNm;
-                double maxY = sectionResiduals.Max(r => r.Y) + KernelRadiusNm;
+                double minX = sectionResiduals.Min(r => r.X) - PooledFieldParameters.KernelRadiusNm;
+                double maxX = sectionResiduals.Max(r => r.X) + PooledFieldParameters.KernelRadiusNm;
+                double minY = sectionResiduals.Min(r => r.Y) - PooledFieldParameters.KernelRadiusNm;
+                double maxY = sectionResiduals.Max(r => r.Y) + PooledFieldParameters.KernelRadiusNm;
 
-                int gx0 = (int)Math.Floor(minX / GridSizeNm);
-                int gx1 = (int)Math.Floor(maxX / GridSizeNm);
-                int gy0 = (int)Math.Floor(minY / GridSizeNm);
-                int gy1 = (int)Math.Floor(maxY / GridSizeNm);
+                int gx0 = (int)Math.Floor(minX / PooledFieldParameters.GridSizeNm);
+                int gx1 = (int)Math.Floor(maxX / PooledFieldParameters.GridSizeNm);
+                int gy0 = (int)Math.Floor(minY / PooledFieldParameters.GridSizeNm);
+                int gy1 = (int)Math.Floor(maxY / PooledFieldParameters.GridSizeNm);
 
                 for (int gx = gx0; gx <= gx1; gx++)
                 {
                     for (int gy = gy0; gy <= gy1; gy++)
                     {
-                        double cx = (gx + 0.5) * GridSizeNm;
-                        double cy = (gy + 0.5) * GridSizeNm;
+                        double cx = (gx + 0.5) * PooledFieldParameters.GridSizeNm;
+                        double cy = (gy + 0.5) * PooledFieldParameters.GridSizeNm;
                         if (!TryPoolSquare(sectionResiduals, cx, cy, out Vector2 pooled, out int annotationCount))
                             continue;
 
@@ -317,7 +291,7 @@ namespace AnnotationVizLib
         {
             pooled = Vector2.Zero;
             annotationCount = 0;
-            double r2 = KernelRadiusNm * KernelRadiusNm;
+            double r2 = PooledFieldParameters.KernelRadiusNm * PooledFieldParameters.KernelRadiusNm;
 
             List<(Vector2 Vote, double Weight)> votes = [];
 
@@ -331,17 +305,17 @@ namespace AnnotationVizLib
                     continue;
 
                 // Gaussian weight; one-sided extrapolations get half weight.
-                double sigma = KernelRadiusNm * KernelSigmaFraction;
+                double sigma = PooledFieldParameters.KernelRadiusNm * PooledFieldParameters.KernelSigmaFraction;
                 double w = Math.Exp(-d2 / (2.0 * sigma * sigma));
                 if (sample.OneSided)
-                    w *= OneSidedVoteWeight;
+                    w *= PooledFieldParameters.OneSidedVoteWeight;
                 if (w <= Tolerance.Epsilon)
                     continue;
 
                 votes.Add((new Vector2(sample.DX, sample.DY), w));
             }
 
-            if (votes.Count < MinAnnotationVotes)
+            if (votes.Count < PooledFieldParameters.MinAnnotationVotes)
                 return false;
 
             pooled = WeightedMedianVector(votes);
@@ -455,8 +429,8 @@ namespace AnnotationVizLib
                 NeighborResidualField.CollectResiduals(residualSources);
             Console.WriteLine(
                 $"Residual-field correction: {residuals.Count} residuals from {residualSources.Count} cells " +
-                $"({targets.Count} targets) (grid={NeighborResidualField.GridSizeNm}nm, " +
-                $"R={NeighborResidualField.KernelRadiusNm}nm, Nmin={NeighborResidualField.MinAnnotationVotes})");
+                $"({targets.Count} targets) (grid={PooledFieldParameters.GridSizeNm}nm, " +
+                $"R={PooledFieldParameters.KernelRadiusNm}nm, Nmin={PooledFieldParameters.MinAnnotationVotes})");
 
             NeighborResidualField overview = NeighborResidualField.Build(residuals);
             foreach (string line in overview.DescribeSections())

@@ -8,7 +8,7 @@ namespace ConnectomeDataModel
 {
     public partial class ConnectomeEntities
     {
-        /// <param name="minLocations">At least 1; the caller's default is <c>AnnotationVizLib.NeighborResidualField.MinStructureLocations</c>.</param>
+        /// <param name="minLocations">At least 1; the caller's default is <c>AnnotationVizLib.JointRegistrationOptions.MinStructureLocations</c>.</param>
         public IQueryable<Location> SelectResidualFieldCandidateLocations(int minLocations)
         {
             if (minLocations < 1)
