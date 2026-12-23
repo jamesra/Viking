@@ -219,24 +219,55 @@ namespace AnnotationVizLib.OData
             return structures;
         }
 
+        static List<Structure> CountDownloaded(MorphologyLoadProgress progress, List<Structure> structures)
+        {
+            progress?.LocationsDownloaded(structures.Sum(s => s.Locations?.Count ?? 0));
+            return structures;
+        }
+
+        /// <summary>
+        /// Asks how many locations a load will bring, for <paramref name="progress"/> only: a service that cannot count
+        /// leaves the total unknown and the load itself carries on.
+        /// </summary>
+        private static async Task ExpectLocationsAsync(
+            Container container,
+            ICollection<long> structureIDs,
+            bool include_children,
+            MorphologyLoadProgress progress,
+            CancellationToken cancellationToken)
+        {
+            try
+            {
+                int[] counts = await RunThrottledAsync(structureIDs, id => include_children
+                    ? container.Locations.Where(l => l.ParentID == id || l.Parent.ParentID == id).Count()
+                    : container.Locations.Where(l => l.ParentID == id).Count(), cancellationToken);
+                progress.ExpectLocations(counts.Sum(c => (long)c));
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.WriteLine($"Load progress has no total: {ex.Message}");
+            }
+        }
+
         /// <summary>
         /// Loads multiple structures by their IDs
         /// </summary>
         private static async Task<List<Structure>> LoadStructuresByIDsAsync(
             Container container,
             ICollection<long> structureIDs,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default,
+            MorphologyLoadProgress progress = null)
         {
             try
             {
                 List<Structure>[] results = await RunThrottledAsync(structureIDs, id =>
-                    ExecuteStructureQuery(container,
+                    CountDownloaded(progress, ExecuteStructureQuery(container,
                         (DataServiceQuery<Structure>)container.Structures
                             .Expand(s => s.Locations)
                             .Expand(s => s.Type)
                             .Expand(s => s.Children)
                             .Where(s => s.ID == id),
-                        cancellationToken), cancellationToken);
+                        cancellationToken)), cancellationToken);
 
                 List<Structure> allStructures = [];
                 foreach (var list in results)
@@ -260,17 +291,18 @@ namespace AnnotationVizLib.OData
         private static async Task<List<Structure>> LoadChildStructuresAsync(
             Container container,
             long parentID,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default,
+            MorphologyLoadProgress progress = null)
         {
             try
             {
-                return await Task.Run(() => ExecuteStructureQuery(container,
+                return await Task.Run(() => CountDownloaded(progress, ExecuteStructureQuery(container,
                     (DataServiceQuery<Structure>)container.Structures
                         .Expand(s => s.Locations)
                         .Expand(s => s.Type)
                         .Expand(s => s.Children)
                         .Where(s => s.ParentID == parentID),
-                    cancellationToken), cancellationToken).ConfigureAwait(false);
+                    cancellationToken)), cancellationToken).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -348,7 +380,8 @@ namespace AnnotationVizLib.OData
         private static async Task LoadStructureLocationLinksAsync(
             Container container,
             ICollection<Structure> structures,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default,
+            MorphologyLoadProgress progress = null)
         {
             try
             {
@@ -358,6 +391,7 @@ namespace AnnotationVizLib.OData
                                                              (s.Locations is null || s.Locations.Count < 2)))
                 {
                     s.LocationLinks = new DataServiceCollection<LocationLink>(null, TrackingMode.None);
+                    progress?.LocationsLinked(s.Locations?.Count ?? 0);
                 }
 
                 await RunThrottledAsync(
@@ -372,6 +406,7 @@ namespace AnnotationVizLib.OData
                             s.LocationLinks.Add(link);
                         }
 
+                        progress?.LocationsLinked(s.Locations.Count);
                         return true;
                     },
                     cancellationToken);
@@ -425,7 +460,8 @@ namespace AnnotationVizLib.OData
             ICollection<long> StructureIDs,
             bool include_children,
             Uri Endpoint,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default,
+            MorphologyLoadProgress progress = null)
         {
             Container container = new(Endpoint)
             {
@@ -433,7 +469,7 @@ namespace AnnotationVizLib.OData
             };
 
             var scale = await GetScaleAsync(container, cancellationToken);
-            return await FromODataAsync(StructureIDs, include_children, Endpoint, scale, cancellationToken);
+            return await FromODataAsync(StructureIDs, include_children, Endpoint, scale, cancellationToken, progress);
         }
 
         /// <summary>
@@ -535,7 +571,8 @@ namespace AnnotationVizLib.OData
             bool include_children,
             Uri Endpoint,
             UnitsAndScale.Scale scale,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default,
+            MorphologyLoadProgress progress = null)
         {
             Container container = new(Endpoint)
             {
@@ -547,14 +584,18 @@ namespace AnnotationVizLib.OData
             if (StructureIDs is null || StructureIDs.Count == 0)
                 return rootGraph;
 
+            // The count runs beside the load and is not awaited: it only gives the progress bar its total.
+            if (progress is not null)
+                _ = ExpectLocationsAsync(container, StructureIDs, include_children, progress, cancellationToken);
+
             // Load structures in parallel
-            var structures = await LoadStructuresByIDsAsync(container, StructureIDs, cancellationToken);
+            var structures = await LoadStructuresByIDsAsync(container, StructureIDs, cancellationToken, progress);
 
             // Load location links in parallel
-            await LoadStructureLocationLinksAsync(container, structures, cancellationToken);
+            await LoadStructureLocationLinksAsync(container, structures, cancellationToken, progress);
 
             // Build morphology graphs
-            await MorphologyForStructuresAsync(container, rootGraph, structures, include_children, scale, cancellationToken);
+            await MorphologyForStructuresAsync(container, rootGraph, structures, include_children, scale, cancellationToken, progress);
 
             return rootGraph;
         }
@@ -705,7 +746,8 @@ namespace AnnotationVizLib.OData
             ICollection<Structure> structures,
             bool include_children,
             UnitsAndScale.Scale scale,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default,
+            MorphologyLoadProgress progress = null)
         {
             foreach (Structure s in structures)
             {
@@ -721,13 +763,13 @@ namespace AnnotationVizLib.OData
                 {
                     // One paged query for all children: a cell can have over a thousand (RC1 514 has 1235), and a
                     // request per child made the export about eight times slower to load.
-                    var childStructures = await LoadChildStructuresAsync(container, s.ID, cancellationToken);
+                    var childStructures = await LoadChildStructuresAsync(container, s.ID, cancellationToken, progress);
 
                     // Load location links for children
-                    await LoadStructureLocationLinksAsync(container, childStructures, cancellationToken);
+                    await LoadStructureLocationLinksAsync(container, childStructures, cancellationToken, progress);
 
                     // Recursively process children
-                    await MorphologyForStructuresAsync(container, graph, childStructures, include_children, scale, cancellationToken);
+                    await MorphologyForStructuresAsync(container, graph, childStructures, include_children, scale, cancellationToken, progress);
                 }
             }
         }

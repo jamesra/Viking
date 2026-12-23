@@ -36,7 +36,9 @@ namespace Hamr.Core
         /// <summary>
         /// Fetch the structures and the boundary surfaces, overlapping the two requests when both are wanted.
         /// </summary>
-        public static async Task<LoadedStructures> LoadAsync(MeshingOptions options)
+        /// <param name="options">What to load.</param>
+        /// <param name="progress">Told how far the structures have come; null when nobody watches.</param>
+        public static async Task<LoadedStructures> LoadAsync(MeshingOptions options, AnnotationVizLib.OData.MorphologyLoadProgress progress = null)
         {
             ArgumentNullException.ThrowIfNull(options);
 
@@ -59,15 +61,15 @@ namespace Hamr.Core
                     Console.WriteLine(" From command line parameters");
 
                     Uri endpoint = options.EndpointUri;
-                    structure_graph_task = Task.Run(() => AnnotationVizLib.OData.ODataMorphologyFactory.FromOData(
-                        [.. options.StructureIDs.Select(id => (long)id)], options.IncludeChildren, endpoint));
+                    structure_graph_task = Task.Run(() => AnnotationVizLib.OData.ODataMorphologyFactory.FromODataAsync(
+                        [.. options.StructureIDs.Select(id => (long)id)], options.IncludeChildren, endpoint, progress: progress));
                 }
                 else
                 {
                     Console.WriteLine("From hard coded test case (no command line paramters)");
 
-                    structure_graph_task = Task.Run(() => AnnotationVizLib.OData.ODataMorphologyFactory.FromOData(
-                        new long[] { DefaultStructureID }, options.IncludeChildren, DataSource.EndpointMap[Endpoint.RC1]));
+                    structure_graph_task = Task.Run(() => AnnotationVizLib.OData.ODataMorphologyFactory.FromODataAsync(
+                        [DefaultStructureID], options.IncludeChildren, DataSource.EndpointMap[Endpoint.RC1], progress: progress));
                 }
 
                 //Overlap boundary and structure fetches when both are requested.

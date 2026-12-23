@@ -90,6 +90,9 @@ namespace Viking.UI.WPF.Models
         /// </summary>
         public string AnnotationDatabaseName { get; set; }
 
+        /// <summary>OData service root of the context's default annotation server, or null when it has none.</summary>
+        public string ODataEndpoint { get; set; }
+
         public event PropertyChangedEventHandler PropertyChanged;
 
         protected virtual void OnPropertyChanged(string propertyName) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));

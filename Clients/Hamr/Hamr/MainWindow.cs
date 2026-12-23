@@ -9,7 +9,11 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Media;
+using Viking.UI.WPF.Properties;
+using Viking.UI.WPF.PropertyPages;
+using Viking.UI.WPF.ViewModels;
 
 namespace Hamr
 {
@@ -20,23 +24,32 @@ namespace Hamr
     internal sealed class MainWindow : Window
     {
         readonly HamrSceneHost _sceneHost = new();
-        readonly TextBox _endpoint = new();
+        readonly ComboBox _volume = new() { IsEditable = true };
+        readonly TextBlock _signedInAs = new() { Text = "Not signed in", TextWrapping = TextWrapping.Wrap };
+        readonly TextBlock _volumeStatus = new() { Foreground = Brushes.Gray, TextWrapping = TextWrapping.Wrap };
         readonly TextBox _structures = new();
         readonly CheckBox _excludeChildren = new() { Content = "Exclude child structures" };
-        readonly CheckBox _invertZ = new() { Content = "Invert Z" };
+        readonly CheckBox _invertZ = new() { Content = "Invert Z", ToolTip = "Flip the view (I). Exported meshes keep volume Z." };
         readonly TextBox _correction = new();
         readonly TextBox _stosGroup = new();
         readonly TextBox _simplifySpacing = new();
         readonly TextBox _simplifyTolerance = new();
         readonly Button _meshButton = new() { Content = "Mesh", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 8, 0, 0) };
+        readonly TextBlock _pendingText = new() { Text = "Press Mesh to apply the changed settings.", Foreground = Brushes.DarkOrange, TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+        readonly Button _resetCameraButton = new() { Content = "Reset Camera", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 8, 0, 0) };
         readonly ItemsControl _legend = new();
         readonly TextBlock _progressText = new();
         readonly ProgressBar _progress = new() { Width = 200, Height = 14, Minimum = 0, Maximum = 1 };
         readonly TextBlock _failedText = new();
 
         readonly List<(MenuItem Item, Func<BajajMultiAssignmentTest, bool> Get, Action<BajajMultiAssignmentTest, bool> Set)> _checkItems = [];
+        List<MeshVolume> _volumes = [];
+        VolumeSelectionViewModel _volumeSource;
         Task _meshTask;
         int _legendCount = -1;
+
+        /// <summary>The panel's mesh settings as they were when the mesh on screen was started; null before the first.</summary>
+        string _meshedSettings;
 
         public MainWindow(HamrOptions options)
         {
@@ -67,7 +80,14 @@ namespace Hamr
                 if (options.StructureIDs.Count > 0)
                     StartMesh(options);
             };
-            ContentRendered += async (_, _) => await HamrUpdates.CheckAsync(this);
+            ContentRendered += async (_, _) =>
+            {
+                LoginSettingsUpgrade.UpgradeIfNeeded();
+                //Structures on the command line start meshing at once; do not cover them with a dialog.
+                if (options.StructureIDs.Count == 0)
+                    SignIn();
+                await HamrUpdates.CheckAsync(this);
+            };
         }
 
         BajajMultiAssignmentTest CurrentView => _sceneHost.View;
@@ -79,8 +99,12 @@ namespace Hamr
             Menu menu = new();
 
             MenuItem file = new() { Header = "_File" };
+            file.Items.Add(Item("Sign _in...", SignIn));
+            file.Items.Add(new Separator());
             file.Items.Add(Item("_Mesh", () => StartMeshFromPanel()));
             file.Items.Add(Item("_Save Mesh (COLLADA)", SaveMesh, "Ctrl+S"));
+            file.Items.Add(new Separator());
+            file.Items.Add(Item("Se_ttings...", () => PropertySheetService.ShowDialog(HamrSettings.Current, this)));
             file.Items.Add(new Separator());
             file.Items.Add(Item("E_xit", Close));
             menu.Items.Add(file);
@@ -98,7 +122,7 @@ namespace Hamr
             view.Items.Add(Check("Backface _culling", v => v.BackfaceCulling, (v, b) => v.BackfaceCulling = b, "K"));
             view.Items.Add(Check("Invert _Z", v => v.InvertZ, (v, b) => v.InvertZ = b, "I"));
             view.Items.Add(new Separator());
-            view.Items.Add(Item("_Frame mesh", () => CurrentView?.FrameCamera(), "F"));
+            view.Items.Add(Item("_Reset camera", ResetCamera, "F"));
             view.SubmenuOpened += (_, _) => RefreshChecks();
             menu.Items.Add(view);
 
@@ -160,7 +184,18 @@ namespace Hamr
                 stack.Children.Add(input);
             }
 
-            _endpoint.Text = options.EndpointParam ?? "RC1";
+            Button signIn = new() { Content = "Sign in...", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(8, 0, 0, 0) };
+            signIn.Click += (_, _) => SignIn();
+            DockPanel.SetDock(signIn, Dock.Right);
+            _signedInAs.VerticalAlignment = VerticalAlignment.Center;
+            stack.Children.Add(new DockPanel { Children = { signIn, _signedInAs } });
+
+            _volume.DisplayMemberPath = nameof(MeshVolume.Name);
+            FrameworkElementFactory header = new(typeof(TextBlock));
+            header.SetBinding(TextBlock.TextProperty, new Binding(nameof(CollectionViewGroup.Name)));
+            header.SetValue(TextBlock.FontWeightProperty, FontWeights.Bold);
+            _volume.GroupStyle.Add(new GroupStyle { HeaderTemplate = new DataTemplate { VisualTree = header } });
+            _volume.Text = options.EndpointParam ?? "RC1";
             _structures.Text = string.Join(' ', options.StructureIDs);
             _excludeChildren.IsChecked = options.ExcludeChildren;
             _invertZ.IsChecked = options.InvertZ;
@@ -169,11 +204,15 @@ namespace Hamr
             _simplifySpacing.Text = options.ContourSimplifySpacingNm.ToString(CultureInfo.InvariantCulture);
             _simplifyTolerance.Text = options.ContourSimplifyTolNm.ToString(CultureInfo.InvariantCulture);
 
-            Field("Volume or OData endpoint", _endpoint, "A volume name (RC1, RPC1, ...) or an OData URL (-e)");
+            void Heading(string text) =>
+                stack.Children.Add(new TextBlock { Text = text, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 16, 0, 4) });
+
+            Heading("Mesh");
+            Field("Volume or OData endpoint", _volume, "Pick a volume you can see, or type its name or an OData URL (-e)");
+            stack.Children.Add(_volumeStatus);
             Field("Structure IDs", _structures, "IDs or ranges separated by spaces (-s)");
             stack.Children.Add(new Border { Height = 6 });
             stack.Children.Add(_excludeChildren);
-            stack.Children.Add(_invertZ);
             Field("Registration correction", _correction, "none, neighbor, all, ... (--correction); empty keeps the default");
             Field("Stos group", _stosGroup, "Correction service stos group (--stos-group)");
             Field("Contour vertex spacing (nm)", _simplifySpacing, "--contour-simplify-spacing-nm");
@@ -181,8 +220,22 @@ namespace Hamr
 
             _meshButton.Click += (_, _) => StartMeshFromPanel();
             stack.Children.Add(_meshButton);
+            stack.Children.Add(_pendingText);
 
-            stack.Children.Add(new TextBlock { Text = "Legend", FontWeight = FontWeights.Bold, Margin = new Thickness(0, 16, 0, 4) });
+            Heading("View");
+            void ApplyInvertZ(object sender, RoutedEventArgs e)
+            {
+                if (CurrentView is { } v)
+                    v.InvertZ = _invertZ.IsChecked == true;
+            }
+            _invertZ.Checked += ApplyInvertZ;
+            _invertZ.Unchecked += ApplyInvertZ;
+            stack.Children.Add(_invertZ);
+            _resetCameraButton.ToolTip = "Bring the whole mesh back into view (F)";
+            _resetCameraButton.Click += (_, _) => ResetCamera();
+            stack.Children.Add(_resetCameraButton);
+
+            Heading("Legend");
             stack.Children.Add(_legend);
 
             return new ScrollViewer { Content = stack, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
@@ -190,7 +243,74 @@ namespace Hamr
 
         #endregion
 
+        #region Volumes
+
+        /// <summary>Sign in to Identity, or go in as Anonymous, and list the volumes that account can see.</summary>
+        void SignIn()
+        {
+            HamrLoginWindow login = new(this);
+            if (login.ShowDialog() == true)
+                ListVolumes(login.Login);
+        }
+
+        void ListVolumes(LoginViewModel login)
+        {
+            _signedInAs.Text = login.IsAnonymous ? "Anonymous" : $"Signed in as {login.Username}";
+
+            //The view model starts loading in its constructor.  A later sign-in replaces it, and the old answer is dropped.
+            VolumeSelectionViewModel source = new(login.BearerToken, login.IdentityServerUrl);
+            _volumeSource = source;
+            _volumeStatus.Text = source.StatusMessage;
+            source.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(VolumeSelectionViewModel.IsLoading) && !source.IsLoading && source == _volumeSource)
+                    ShowVolumes(MeshVolume.FromTree(source.OrganizationNodes), source.StatusMessage);
+            };
+        }
+
+        void ShowVolumes(List<MeshVolume> volumes, string emptyMessage)
+        {
+            string typed = _volume.Text;
+            _volumes = volumes;
+            ListCollectionView view = new(volumes);
+            view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(MeshVolume.Organization)));
+            _volume.ItemsSource = view;
+            _volume.SelectedItem = MeshVolume.Find(volumes, typed);
+            if (_volume.SelectedItem is null)
+                _volume.Text = typed;
+            _volumeStatus.Text = volumes.Count > 0 ? $"{volumes.Count} volume(s) available" : emptyMessage;
+        }
+
+        /// <summary>Send the run to the volume named in the list, else to a built-in name or OData URL typed there.</summary>
+        void ApplyVolume(HamrOptions options)
+        {
+            string typed = _volume.Text?.Trim();
+            if (MeshVolume.Find(_volumes, typed) is { } volume)
+            {
+                volume.ApplyTo(options);
+                return;
+            }
+
+            options.EndpointParam = string.IsNullOrEmpty(typed) ? null : typed;
+            try
+            {
+                _ = options.EndpointUri;
+            }
+            catch (UriFormatException)
+            {
+                throw new ArgumentException($"'{typed}' is not a volume in the list or an OData URL. Sign in to list the volumes you can see.");
+            }
+        }
+
+        #endregion
+
         #region Meshing
+
+        void ResetCamera()
+        {
+            CurrentView?.FrameCamera();
+            _sceneHost.FocusView();
+        }
 
         /// <summary>
         /// Mesh what the panel describes.  The other options (output folder, correction radius, ...) come from the
@@ -201,7 +321,7 @@ namespace Hamr
             HamrOptions options = Program.ParseStartupOptions();
             try
             {
-                options.EndpointParam = string.IsNullOrWhiteSpace(_endpoint.Text) ? null : _endpoint.Text.Trim();
+                ApplyVolume(options);
                 options.StructureIDParams = _structures.Text.Split((char[])[' ', ',', ';'], StringSplitOptions.RemoveEmptyEntries);
                 options.ExcludeChildren = _excludeChildren.IsChecked == true;
                 options.InvertZ = _invertZ.IsChecked == true;
@@ -226,6 +346,10 @@ namespace Hamr
             StartMesh(options);
         }
 
+        /// <summary>Everything in the panel that only a new mesh can apply.</summary>
+        string MeshSettings() => string.Join('\n', _volume.Text, _structures.Text, _excludeChildren.IsChecked, _correction.Text,
+            _stosGroup.Text, _simplifySpacing.Text, _simplifyTolerance.Text);
+
         void StartMesh(HamrOptions options)
         {
             if (_meshTask is { IsCompleted: false })
@@ -235,6 +359,7 @@ namespace Hamr
             }
 
             Program.UseOptions(options);
+            _meshedSettings = MeshSettings();
             BajajMultiAssignmentTest view = new();
             _sceneHost.View = view;
             _legendCount = -1;
@@ -254,6 +379,11 @@ namespace Hamr
             catch (Exception ex)
             {
                 Trace.WriteLine($"Meshing failed: {ex}");
+                if (!view.Initialized && CurrentView == view)
+                {
+                    _sceneHost.View = null; //It would go on saying it is loading.
+                    _meshedSettings = null;
+                }
                 MessageBox.Show(this, $"Meshing failed: {ex.Message}", Program.AppTitle, MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
@@ -276,18 +406,32 @@ namespace Hamr
         void RefreshStatus()
         {
             BajajMultiAssignmentTest view = CurrentView;
+            _pendingText.Visibility = _meshedSettings is not null && _meshedSettings != MeshSettings() ? Visibility.Visible : Visibility.Collapsed;
             if (view is null)
             {
+                _progress.IsIndeterminate = false;
+                _progress.Value = 0;
                 _progressText.Text = "Enter structure IDs and press Mesh";
                 return;
             }
 
+            if (!view.Initialized)
+            {
+                double? loaded = view.LoadFraction;
+                _progress.IsIndeterminate = loaded is null;
+                _progress.Maximum = 1;
+                _progress.Value = loaded ?? 0;
+                _progressText.Text = view.LoadText;
+                _failedText.Text = "";
+                return;
+            }
+
+            _invertZ.IsChecked = view.InvertZ; //The I key and the View menu change it too.
+            _progress.IsIndeterminate = false;
             (int done, int total) = view.StructureProgress;
             _progress.Maximum = Math.Max(1, total);
             _progress.Value = done;
-            _progressText.Text = !view.Initialized
-                ? "Loading structures..."
-                : done < total ? $"Meshing: {done} of {total} structures" : $"Meshed {total} structures";
+            _progressText.Text = done < total ? $"Meshing: {done} of {total} structures" : $"Meshed {total} structures";
             int failed = view.FailedSliceCount;
             _failedText.Text = failed == 0 ? "No failed slices" : $"{failed} failed slice(s)";
 
@@ -318,8 +462,10 @@ namespace Hamr
             Grid grid = new() { Margin = new Thickness(12) };
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             grid.ColumnDefinitions.Add(new ColumnDefinition());
-            List<HotkeyBinding> rows = [new("Left drag / Right drag / Wheel", "Pan / rotate / dolly the camera"),
-                                        new("W A S D, E C", "Move the camera (Ctrl rotates, Shift is faster)"),
+            List<HotkeyBinding> rows = [new("Left drag / Right drag", "Pan / orbit around the point under the cursor"),
+                                        new("Wheel / Middle click", "Zoom toward the cursor / reset the camera"),
+                                        new("W A S D, E C", "Move the camera (Shift is faster)"),
+                                        new("Arrow keys", "Orbit (Shift is faster)"),
                                         new("Right click", "Slice menu: copy LocationId, open in Viking"),
                                         .. bindings];
             for (int i = 0; i < rows.Count; i++)

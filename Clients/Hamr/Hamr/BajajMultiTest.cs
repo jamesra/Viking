@@ -1,4 +1,5 @@
 using AnnotationVizLib;
+using AnnotationVizLib.OData;
 
 using ColladaIO;
 using Geometry;
@@ -1448,7 +1449,9 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
     //Polygon A;
     //Polygon B;
 
-    readonly Camera3DManipulator Camera3DManipulator = new();
+    readonly MeshCameraControls _cameraControls = new();
+    readonly Stopwatch _frameTime = Stopwatch.StartNew();
+    bool _middleButtonWasDown;
     readonly List<BajajMultiOTVAssignmentView> _wrapViews = [];
 
     /// <summary>
@@ -1490,6 +1493,18 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
 
     bool _initialized = false;
     public bool Initialized => _initialized;
+
+    readonly MorphologyLoadProgress _loadProgress = new();
+    readonly Stopwatch _loadTime = Stopwatch.StartNew();
+    volatile string _loadStep = LoadingStructures;
+    const string LoadingStructures = "Loading structures";
+
+    /// <summary>Download progress from 0 to 1 before <see cref="Initialized"/>; null while it cannot be measured.</summary>
+    public double? LoadFraction => _loadStep == LoadingStructures ? _loadProgress.Fraction : null;
+
+    /// <summary>What the view is waiting for before <see cref="Initialized"/>, with the time so far.</summary>
+    public string LoadText =>
+        _loadStep + (LoadFraction is { } done ? $": {done:P0}" : "...") + $"  ({_loadTime.Elapsed.TotalSeconds:F0} s)";
 
     /// <summary>
     /// Left-button press screen position for click-vs-drag detection. Camera uses left-drag to pan;
@@ -1779,14 +1794,37 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
         }
 
         Stopwatch timer = Stopwatch.StartNew();
+        FindNearestFaces(ray, out BajajMultiOTVAssignmentView hitChildView, out int[] hitChildVerts, out double nearestChild,
+                              out BajajMultiOTVAssignmentView hitTopView, out int[] hitTopVerts, out double nearestTop);
 
-        BajajMultiOTVAssignmentView hitChildView = null;
-        int[] hitChildVerts = null;
-        double nearestChild = double.MaxValue;
+        BajajMultiOTVAssignmentView hitView = hitChildView ?? hitTopView;
+        int[] hitVerts = hitChildView != null ? hitChildVerts : hitTopVerts;
+        double hitDistance = hitChildView != null ? nearestChild : nearestTop;
 
-        BajajMultiOTVAssignmentView hitTopView = null;
-        int[] hitTopVerts = null;
-        double nearestTop = double.MaxValue;
+        timer.Stop();
+        _lastPickMilliseconds = timer.Elapsed.TotalMilliseconds;
+
+        if (hitView is null || hitVerts is null)
+        {
+            ClearMeshSelection();
+            return false;
+        }
+
+        ApplySliceSelectionHighlight(hitView, hitVerts);
+        _selectedHitVerts = hitVerts;
+        _selectedHitVolumePoint = ray.PointAt(hitDistance);
+        _selectionReadout = DescribeHit(hitView, hitVerts, _selectedSliceZ);
+        return true;
+    }
+
+    /// <summary>Nearest face of a nested structure and of a top-level one along <paramref name="ray"/>; a null view is a miss.</summary>
+    void FindNearestFaces(in Geometry.Ray3D ray,
+        out BajajMultiOTVAssignmentView hitChildView, out int[] hitChildVerts, out double nearestChild,
+        out BajajMultiOTVAssignmentView hitTopView, out int[] hitTopVerts, out double nearestTop)
+    {
+        hitChildView = hitTopView = null;
+        hitChildVerts = hitTopVerts = null;
+        nearestChild = nearestTop = double.MaxValue;
 
         foreach (var wrapView in WrapViews)
         {
@@ -1813,25 +1851,17 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
                 hitTopView = wrapView;
             }
         }
+    }
 
-        BajajMultiOTVAssignmentView hitView = hitChildView ?? hitTopView;
-        int[] hitVerts = hitChildView != null ? hitChildVerts : hitTopVerts;
-        double hitDistance = hitChildView != null ? nearestChild : nearestTop;
+    /// <summary>Distance from the camera to the mesh under a pixel, or null over empty space or before a mesh is assembled.</summary>
+    float? SurfaceDistanceAt(Point pixel)
+    {
+        if (!TryBuildVolumeRayAtScreen(pixel.X, pixel.Y, out Geometry.Ray3D ray))
+            return null;
 
-        timer.Stop();
-        _lastPickMilliseconds = timer.Elapsed.TotalMilliseconds;
-
-        if (hitView is null || hitVerts is null)
-        {
-            ClearMeshSelection();
-            return false;
-        }
-
-        ApplySliceSelectionHighlight(hitView, hitVerts);
-        _selectedHitVerts = hitVerts;
-        _selectedHitVolumePoint = ray.PointAt(hitDistance);
-        _selectionReadout = DescribeHit(hitView, hitVerts, _selectedSliceZ);
-        return true;
+        FindNearestFaces(ray, out _, out _, out double child, out _, out _, out double top);
+        double nearest = Math.Min(child, top);
+        return nearest < double.MaxValue ? (float)nearest : null;
     }
 
     /// <summary>
@@ -1970,8 +2000,10 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
         List<(string Label, Action Action, bool Enabled)> items = [];
 
         List<ulong> locationIds = CollectHitLocationIds(_selectedView, _selectedHitVerts, _selectedSliceZ);
-        bool haveVolume = VikingDeeplinkLauncher.TryGetVolumeUrlFromODataEndpoint(
-            Program.options?.EndpointUri, out string volumeUrl);
+        //Viking takes a volume name or URL.  The Identity name is exact: a repair copy shares its original's VikingXML.
+        string volumeUrl = Program.options?.VolumeName;
+        bool haveVolume = volumeUrl is not null
+            || VikingDeeplinkLauncher.TryGetVolumeUrlFromODataEndpoint(Program.options?.EndpointUri, out volumeUrl);
 
         if (locationIds.Count > 0)
         {
@@ -2145,7 +2177,8 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
             await MeshPhaseTimings.RecordCpuSnapshotAsync("pre-OData");
         }
 
-        LoadedStructures loaded = await StructureLoader.LoadAsync(Program.options);
+        LoadedStructures loaded = await StructureLoader.LoadAsync(Program.options, _loadProgress);
+        _loadStep = "Correcting registration";
         graph = loaded.Graph;
         this.boundaryViewModels = loaded.Boundaries;
         this.boundaryView = CreateViewsForBoundaries(this.boundaryViewModels);
@@ -2297,15 +2330,17 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
             Input.CameraManipulator.Update(scene.Camera);
         else if (!_sliceContextMenu.IsOpen && focused)
         {
-            Camera3DManipulator.Update(
-                this.scene3D.Camera,
-                scene3D.Viewport.Width,
-                scene3D.Viewport.Height,
-                keyboardState,
-                mouseState,
-                gamePadState);
+            StandardCameraManipulator.Update(scene3D.Camera);
+            _cameraControls.Update(scene3D.Camera, new Point(scene3D.Viewport.Width, scene3D.Viewport.Height), scene3D.FieldOfView,
+                HamrSettings.Current.Camera, _frameTime.Elapsed.TotalSeconds, keyboardState, mouseState, SurfaceDistanceAt);
+
+            bool middleDown = mouseState.MiddleButton == ButtonState.Pressed;
+            if (middleDown && !_middleButtonWasDown)
+                FrameCamera();
+            _middleButtonWasDown = middleDown;
         }
 
+        _frameTime.Restart();
         UpdateClickPickInput(mouseState);
 
         EnsureHotkeys();
@@ -2597,11 +2632,6 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
         xaxis = Vector3.Normalize(xaxis);
         Vector3 yaxis = Vector3.Normalize(Vector3.Cross(zaxis, xaxis));
 
-        //Project the box half-extents onto the view axes.  The old bounding-sphere fit divided by sin(fov/2),
-        //which backs the camera off by about 2x for compact shapes at the default 60 deg vertical field of view.
-        float extentHorizontal = Math.Abs(halfExtent.X * xaxis.X) + Math.Abs(halfExtent.Y * xaxis.Y) + Math.Abs(halfExtent.Z * xaxis.Z);
-        float extentVertical = Math.Abs(halfExtent.X * yaxis.X) + Math.Abs(halfExtent.Y * yaxis.Y) + Math.Abs(halfExtent.Z * yaxis.Z);
-
         //FieldOfView is vertical. A window wider than it is tall constrains vertically, but a narrow one
         //constrains horizontally, so fit each screen axis separately and take the larger distance.
         float halfFovVertical = scene3D.FieldOfView * 0.5f;
@@ -2611,11 +2641,23 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
         float halfFovHorizontal = (float)Math.Atan(Math.Tan(halfFovVertical) * aspect);
 
         const float FrameMargin = 1.05f;
-        float distanceVertical = extentVertical / (float)Math.Tan(halfFovVertical);
-        float distanceHorizontal = extentHorizontal / (float)Math.Tan(halfFovHorizontal);
-        float distance = Math.Max(Math.Max(distanceVertical, distanceHorizontal), 1f) * FrameMargin;
+        float tanVertical = (float)Math.Tan(halfFovVertical);
+        float tanHorizontal = (float)Math.Tan(halfFovHorizontal);
 
-        float enclosingRadius = Math.Max(extentHorizontal, extentVertical);
+        //Every corner of the box must fit.  One nearer the camera than the centre needs that much more distance.
+        float distance = 1f;
+        for (int corner = 0; corner < 8; corner++)
+        {
+            Vector3 offset = new((corner & 1) == 0 ? halfExtent.X : -halfExtent.X,
+                                 (corner & 2) == 0 ? halfExtent.Y : -halfExtent.Y,
+                                 (corner & 4) == 0 ? halfExtent.Z : -halfExtent.Z);
+            float sideways = Math.Max(Math.Abs(Vector3.Dot(offset, xaxis)) / tanHorizontal,
+                                      Math.Abs(Vector3.Dot(offset, yaxis)) / tanVertical);
+            distance = Math.Max(distance, sideways + Vector3.Dot(offset, zaxis));
+        }
+        distance *= FrameMargin;
+
+        float enclosingRadius = halfExtent.Length();
 
         //Leave the near plane where the scene was configured.  Pulling it out to bracket the geometry buys depth
         //precision but clips away everything in front of the fitted distance, so flying in toward a surface makes
@@ -2624,6 +2666,7 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
 
         scene3D.Camera.Position = center + (direction * distance);
         scene3D.Camera.LookAt = center;
+        _cameraControls.ViewDistance = distance;
     }
 
     public void UnloadContent()

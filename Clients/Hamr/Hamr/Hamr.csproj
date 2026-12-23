@@ -23,7 +23,7 @@
     <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
     <NoWarn>$(NoWarn);CA1416</NoWarn>
     <!-- Velopack pack version (PublishVelopack.ps1 reads it); bump it before each release. -->
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
   </PropertyGroup>
 
   <!-- Unsigned "Hamr Test" channel: pack id HamrTest, feed Software/HamrTest (PublishVelopack.ps1 -TestChannel). -->
@@ -45,6 +45,8 @@
   <ItemGroup>
     <ProjectReference Include="..\Hamr.Core\Hamr.Core.csproj" />
     <ProjectReference Include="..\..\Viking.Scene\Viking.Scene.csproj" />
+    <!-- Identity sign-in and the list of volumes the user can see, shared with Viking. -->
+    <ProjectReference Include="..\..\Viking.UI.WPF\Viking.UI.WPF.csproj" />
     <ProjectReference Include="..\..\Monographics\Monographics.csproj" />
     <ProjectReference Include="..\..\Common\Common.csproj" />
     <ProjectReference Include="..\..\MonogameMathNetExtensions.cs\MonogameMathNetExtensions.csproj" />

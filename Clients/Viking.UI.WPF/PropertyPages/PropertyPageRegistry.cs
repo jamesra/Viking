@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -6,17 +7,19 @@ using Viking.Common;
 
 namespace Viking.UI.WPF.PropertyPages
 {
+    /// <summary>
+    /// Property pages by target: those in this library plus those in the target's own assembly, so an application can
+    /// keep the pages for its own objects beside them.
+    /// </summary>
     internal static class PropertyPageRegistry
     {
-        private static readonly Lazy<IReadOnlyList<PropertyPageDescriptor>> _descriptors =
-            new(LoadDescriptors, isThreadSafe: true);
+        private static readonly ConcurrentDictionary<Assembly, IReadOnlyList<PropertyPageDescriptor>> _descriptors = new();
 
-        private static IReadOnlyList<PropertyPageDescriptor> LoadDescriptors()
+        private static IReadOnlyList<PropertyPageDescriptor> LoadDescriptors(Assembly assembly)
         {
-            Assembly assembly = typeof(PropertyPageRegistry).Assembly;
             List<PropertyPageDescriptor> descriptorList = [];
 
-            foreach (Type type in assembly.GetTypes())
+            foreach (Type type in LoadableTypes(assembly))
             {
                 if (!typeof(IPropertyPageView).IsAssignableFrom(type))
                 {
@@ -37,6 +40,19 @@ namespace Viking.UI.WPF.PropertyPages
             return descriptorList;
         }
 
+        /// <summary>The types that load; an application assembly may reference an optional one that is missing.</summary>
+        private static IEnumerable<Type> LoadableTypes(Assembly assembly)
+        {
+            try
+            {
+                return assembly.GetTypes();
+            }
+            catch (ReflectionTypeLoadException ex)
+            {
+                return ex.Types.Where(t => t != null);
+            }
+        }
+
         public static IEnumerable<PropertyPageDescriptor> GetPagesFor(object target)
         {
             if (target is null)
@@ -46,7 +62,9 @@ namespace Viking.UI.WPF.PropertyPages
 
             Type targetRuntimeType = target.GetType();
 
-            return _descriptors.Value
+            return new[] { typeof(PropertyPageRegistry).Assembly, targetRuntimeType.Assembly }
+                .Distinct()
+                .SelectMany(a => _descriptors.GetOrAdd(a, LoadDescriptors))
                 .Where(d =>
                 {
                     Type pageTarget = d.TargetType;

@@ -476,6 +476,7 @@ namespace Viking.UI.WPF.ViewModels
                 // Present only when Identity assigned a correction service to the context.
                 volumeInfo.CorrectionServiceUrl = TryGetMetadataString(resourcePermissions.Metadata, "CorrectionServiceUrl");
                 volumeInfo.AnnotationDatabaseName = TryGetMetadataString(resourcePermissions.Metadata, "AnnotationDatabaseName");
+                volumeInfo.ODataEndpoint = TryGetMetadataString(resourcePermissions.Metadata, "ODataEndpoint");
             }
 
             System.Diagnostics.Trace.WriteLine($"[VolumeSelection] Converted VolumeInfo: Id={volumeInfo.Id}, Name={volumeInfo.Name}, VolumeXmlUrl={volumeInfo.VolumeXmlUrl ?? "(null)"}, Description={volumeInfo.Description ?? "(null)"}, CorrectionServiceUrl={volumeInfo.CorrectionServiceUrl ?? "(null)"}, AnnotationDatabaseName={volumeInfo.AnnotationDatabaseName ?? "(null)"}");

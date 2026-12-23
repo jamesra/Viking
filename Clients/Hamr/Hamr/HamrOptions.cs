@@ -25,5 +25,11 @@ namespace Hamr
         [Option('l', "log", Required = false,
             HelpText = "Write a log file", Separator = ' ', Default = false)]
         public bool Log { get; set; }
+
+        /// <summary>
+        /// Identity name of the volume picked in the window, for viking:// links; null when an endpoint was typed or
+        /// came from the command line.
+        /// </summary>
+        public string VolumeName { get; set; }
     }
 }

@@ -25,6 +25,8 @@ namespace Hamr
     internal sealed partial class HamrSceneHost : MonoGameHwndHost, IMeshDrawHost
     {
         const int WmMouseWheel = 0x020A;
+        const int WmNcHitTest = 0x0084;
+        const int HtClient = 1;
         const int VkLButton = 0x01;
         const int VkRButton = 0x02;
         const int VkMButton = 0x04;
@@ -44,6 +46,7 @@ namespace Hamr
         public HamrSceneHost()
         {
             Drawing += OnDrawing;
+            Focusable = true;
         }
 
         /// <summary>The view drawn in this control; null shows an empty scene.</summary>
@@ -111,11 +114,45 @@ namespace Hamr
                 view.Update(PollKeyboard(), PollMouse(), GamePad.GetState(PlayerIndex.One));
                 view.Draw(this);
             }
+            else if (view is not null)
+            {
+                DrawCentered(view.LoadText);
+            }
 
             //Meshes arrive from worker threads and the camera follows held keys, so keep drawing.  The host caps
             //presents at about 60 per second.
             RequestRender();
             FrameDrawn?.Invoke(this, EventArgs.Empty);
+        }
+
+        void DrawCentered(string text)
+        {
+            Vector2 room = new(Device.Viewport.Width, Device.Viewport.Height);
+            spriteBatch.Begin();
+            spriteBatch.DrawString(fontArial, text, (room - fontArial.MeasureString(text)) / 2, Color.White);
+            spriteBatch.End();
+        }
+
+        /// <summary>
+        /// Give the view the keyboard, as a click on it does.  WPF must know too: it hands the keyboard back to the
+        /// element it last saw focused, which would otherwise still be a text box.
+        /// </summary>
+        public void FocusView()
+        {
+            Focus();
+            FocusNative();
+        }
+
+        protected override void OnGotKeyboardFocus(System.Windows.Input.KeyboardFocusChangedEventArgs e)
+        {
+            base.OnGotKeyboardFocus(e);
+            FocusNative();
+        }
+
+        void FocusNative()
+        {
+            if (Handle != IntPtr.Zero)
+                SetFocus(Handle);
         }
 
         /// <summary>Keys held while the view itself has focus, so typing in the side panel does not fire hotkeys.</summary>
@@ -137,7 +174,7 @@ namespace Hamr
         }
 
         /// <summary>
-        /// Cursor in this control's pixels.  A button counts as pressed only when it went down over the view and the
+        /// Cursor in the pixels the view draws.  A button counts as pressed only when it went down over the view and the
         /// app is active, so clicks on menus or other windows do not drag the camera; a drag that leaves the view
         /// keeps going until the button is released.
         /// </summary>
@@ -163,16 +200,34 @@ namespace Hamr
                 return down && _buttonHeldFromInside[index] ? ButtonState.Pressed : ButtonState.Released;
             }
 
-            return new MouseState(client.X, client.Y, _wheel,
+            //Windows reports the cursor in physical pixels; the view draws at the unscaled WPF size and is stretched to fit,
+            //so on a scaled display the two differ and picks would land beside the cursor.
+            Point cursor = ToViewPixels(new Point(client.X, client.Y), new Point(rect.Right - rect.Left, rect.Bottom - rect.Top),
+                new Point(Device.Viewport.Width, Device.Viewport.Height));
+            return new MouseState(cursor.X, cursor.Y, _wheel,
                 Button(0, VkLButton), Button(1, VkMButton), Button(2, VkRButton), Button(3, VkXButton1), Button(4, VkXButton2));
         }
 
+        /// <summary>Scale a position in a control of size <paramref name="control"/> to the picture drawn in it.</summary>
+        internal static Point ToViewPixels(Point position, Point control, Point view) =>
+            control.X <= 0 || control.Y <= 0
+                ? position
+                : new Point((int)Math.Floor(position.X * (double)view.X / control.X), (int)Math.Floor(position.Y * (double)view.Y / control.Y));
+
         protected override IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
         {
+            //A "static" window answers HTTRANSPARENT, which sends clicks to the main window behind it, so the text box
+            //there kept the keyboard.  Claim the click; Jotunn's host relies on the pass-through, so this stays here.
+            if (msg == WmNcHitTest)
+            {
+                handled = true;
+                return HtClient;
+            }
+
             if (msg == WmMouseWheel)
                 _wheel += (short)((wParam.ToInt64() >> 16) & 0xFFFF);
             else if (msg == 0x0201 || msg == 0x0204 || msg == 0x0207)
-                SetFocus(hwnd); //A click gives the view the wheel; a static control does not take focus by itself.
+                FocusView();
 
             return base.WndProc(hwnd, msg, wParam, lParam, ref handled);
         }
