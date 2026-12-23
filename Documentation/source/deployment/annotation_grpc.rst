@@ -70,7 +70,7 @@ hostname and proxy upstream if it is reached through the proxy.
    unless ``-EnvFile`` names another; it must be outside the repo because it holds credentials.
    Fill in those keys and the Identity values (see Configuration above). ``-Environment``
    picks the Identity block: ``Test`` keeps the DevTest Identity Server; ``Production`` makes the
-   identity.codepharm.net block active and lists its ``IdentityServer__ClientId`` and
+   production Identity block active and lists its ``IdentityServer__ClientId`` and
    ``VIKING_ANNOTATION_CLIENT_SECRET`` among the keys to fill in. The script passes the env file's
    ``VIKING_IDENTITY_URL`` (unless host.env names an issuer) and ``VIKING_ANNOTATION_CLIENT_SECRET`` to compose.
 3. Run the command again. It refuses to go on while a placeholder is left; otherwise it checks the
@@ -145,10 +145,7 @@ call and fail with a "Refusing to run" message when it is missing or names a dat
 ``GrpcServer:TestDatabases`` (only ``AnnotationTest``), so a test run cannot write to a volume. Never set
 ``TestStack__Enabled`` on a volume.
 
-The test stack never uses the production annotation SQL server. Its two test databases are for people, not the
-automated tests: ``Empty``, an empty database that can be dropped and recreated, and ``Test``, a full clone of RC1
-refreshed rarely by James, which agents may read and write but never drop, wipe or recreate. Touch no other database
-there, never RC1 or RC2.
+The test stack never uses a production annotation SQL server.
 
 The old root ``docker-compose.annotation-db.yml`` overlay is replaced by the ``local-sql`` profile; the
 root ``docker-compose.yml`` now only includes the per-stack files.

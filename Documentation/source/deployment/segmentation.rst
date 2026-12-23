@@ -120,8 +120,7 @@ Caches
 Each container has its own torch inductor and tile-embedding cache under
 ``<root>/Data/viking-segmentation/cache/segmentation-<name>-{inductor,embeddings}``
 (``SEGMENTATION_CACHE_DIR``), because a server deletes other checkpoints' folders in its cache. The
-one-shot ``segmentation-init`` creates the folders and gives them to the image's non-root user. On
-the Windows dev box, set ``SEGMENTATION_CACHE_DIR=D:/Docker/cache`` to keep the old model caches.
+one-shot ``segmentation-init`` creates the folders and gives them to the image's non-root user.
 
 The inductor and embedding folders can be deleted while the container is stopped; they refill. The
 embedding disk cache is off unless ``SEGMENTATION_EMBEDDING_CACHE_MAX_BYTES`` is a positive cap; while it
@@ -235,7 +234,7 @@ What differs from the default setup:
 
 - The server listens on ``<IP>:443`` itself; nothing is published on the host, and the demo page stays
   on the container's loopback.
-- Ask the deploy maintainers for the firewall request for the container's IP.
+- The firewall must allow port 443 to the container's IP.
 - The host cannot reach the container's IP. Test from another machine, e.g.
   ``openssl s_client -connect <IP>:443 -servername segmentation.<domain>``.
 - ``segmentation-server`` uses ``segmentation-net``'s network. If ``segmentation-net`` is restarted on its

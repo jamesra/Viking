@@ -18,7 +18,6 @@ Shared host layout and remote access: `Set up server hosts`_. ``stack.ps1`` comm
    Segmentation <segmentation>
    IIS legacy services <iis_legacy_services>
    SQL <sql>
-   Hardware <hardware.rst>
 
 .. _Set up server hosts: https://connectomes.pitt.edu/how-to/set-up-server-hosts.html
 .. _stack.ps1 command reference: https://connectomes.pitt.edu/reference/stack-commands.html

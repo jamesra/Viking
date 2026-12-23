@@ -2,7 +2,7 @@
 SQL
 ###
 
-All production databases are on an external SQL Server; no Viking stack runs SQL in production.
+Production databases belong on an external SQL Server; no Viking stack runs SQL in production.
 
 ======================  ===============================================  =====================================
 Consumer                Setting                                          Run env
@@ -72,6 +72,5 @@ existing volume. Its test, ``tests/Test-CopyDatabaseUsersAndRoles.ps1``, runs it
 Backups
 =======
 
-There are **no automated backups yet**, for the external databases or the ``local-sql`` volume.
-Until there are, take manual ``BACKUP DATABASE`` copies before migrations and upgrades, and keep
-``<root>/Data/viking-identity/DataProtectionKeys`` with them.
+The stacks don't back up SQL Server: schedule backups on the server itself. Take a ``BACKUP DATABASE`` copy before every
+migration or upgrade, and keep ``<root>/Data/viking-identity/DataProtectionKeys`` with the Identity backups.

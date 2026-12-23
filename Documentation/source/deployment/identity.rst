@@ -57,8 +57,8 @@ see it. The management site and WebApi strip their prefix with ``UsePathBase``
 (``IDENTITY_MANAGEMENT_PATH_BASE`` / ``IDENTITY_WEBAPI_PATH_BASE``), and still answer on their own
 ports without it.
 
-The appsettings files still name ``identity.codepharm.net`` with ports. The compose file overrides
-them from ``VIKING_HOSTNAME_IDENTITY``: the issuer (``IssuerUri``) and the JWT/introspection
+The compose file sets the public URLs, overriding the appsettings files,
+from ``VIKING_HOSTNAME_IDENTITY``: the issuer (``IssuerUri``) and the JWT/introspection
 authorities become ``https://<identity host>/``, ``ManagementPublicUrl`` ``…/manage/`` (so the login
 page is ``…/manage/Account/Login``) and ``WebApiOptions__BaseUrl`` ``…/webapi/``. To go back to
 direct-port URLs set ``VIKING_IDENTITY_URL``, ``VIKING_IDENTITY_API_URL`` and
@@ -79,8 +79,8 @@ Consumers that need the new URLs:
   * ``review-kit``, browser login: authorization code with PKCE, client secret
     ``VIKING_REVIEW_CLIENT_SECRET``, scopes ``openid profile``. Its callback has no default and the
     client is not served until it is set:
-    ``VikingIdentityServerOptions__ReviewKitRedirectUris__0=https://review.codepharm.net/auth/callback``
-    and ``VikingIdentityServerOptions__ReviewKitPostLogoutRedirectUris__0=https://review.codepharm.net/``.
+    ``VikingIdentityServerOptions__ReviewKitRedirectUris__0=https://<review host>/auth/callback``
+    and ``VikingIdentityServerOptions__ReviewKitPostLogoutRedirectUris__0=https://<review host>/``.
   * ``review-kit-agent-workstation`` / ``review-kit-agent-build2``, agents: client credentials only,
     secrets ``VIKING_REVIEW_AGENT_WORKSTATION_CLIENT_SECRET`` / ``VIKING_REVIEW_AGENT_BUILD2_CLIENT_SECRET``, scope
     ``review.api`` only. Their access tokens are JWTs with audience ``review-kit-api`` (the
@@ -103,8 +103,7 @@ Moving an existing instance
    Identity can read none of the stored signing keys; it then deletes nothing and logs an error. If the
    old key ring really is lost, delete the keys by hand (``DELETE FROM Keys`` in the persisted-grant
    database) and restart; everyone must sign in again.
-#. Copy the values from the old ``D:\Docker\Builds\IdentityServer\.env.All`` into the run env and
-   ``secrets.json`` from ``D:\Docker\mounted-configs\IdentityServer``.
+#. Copy the old instance's environment values into the run env, and its ``secrets.json``.
 #. Clients registered with redirect URIs on the old hostname need their URIs updated in the management site.
 
 Changes from the old layout

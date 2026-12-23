@@ -8,14 +8,14 @@ Viking's servers run as *stacks*: one compose project each (plus one IIS deploym
 once in `Set up server hosts`_; the commands are in the `stack.ps1 command reference`_. These pages cover only
 what is specific to Viking.
 
-Topology (``connectomes.pitt.edu``, one subdomain per service, all on port 443 through the proxy):
+An example topology, one subdomain per service, all on port 443 through the proxy:
 
 ==========  =====================================  ===================================================
 Host        OS                                     Viking stacks
 ==========  =====================================  ===================================================
-web         Ubuntu (dedicated hardware)            viking-proxy, viking-certs, viking-identity,
+web         Linux                                  viking-proxy, viking-certs, viking-identity,
                                                    viking-annotation, viking-corrections, (sam2-gallery)
-compute     Ubuntu 26 with GPU                     viking-segmentation (and nornir)
+compute     Linux with GPU                         viking-segmentation (and nornir)
 iis         Windows Server, IIS                    viking-iis (WCF annotation, OData, DataExport, tiles)
 dev box     Windows, Docker Desktop                any of the above, same files
 ==========  =====================================  ===================================================
@@ -23,7 +23,7 @@ dev box     Windows, Docker Desktop                any of the above, same files
 Every hostname is a single label under ``VIKING_DOMAIN`` (``identity.``, ``websvc.``,
 ``annotation.``, ``corrections.``, ``segmentation.``, ``segmentationdemo.``,
 ``gallery.``,
-``gallery-tem.``, ``gallery-sem.``), so one ``*.connectomes.pitt.edu`` certificate can cover all of
+``gallery-tem.``, ``gallery-sem.``), so one ``*.<domain>`` certificate can cover all of
 them. The exception is the segmentation models, each ``<prefix>.segmentation.<domain>``; they need a
 ``*.segmentation.<domain>`` name on the certificate (see :doc:`segmentation`).
 
@@ -31,10 +31,10 @@ Before you start
 ================
 
 #. DNS: an A/CNAME record for every ``VIKING_HOSTNAME_*`` pointing at the **web** host's public
-   address. Ask Pitt IT if the zone is theirs.
-#. Firewall request for the web host: ask the deploy maintainers. Identity's issuer, management site
+   address.
+#. Open ports 80 and 443 to the web host. Identity's issuer, management site
    and WebApi are all served on 443. See `Ports and remote access <https://connectomes.pitt.edu/reference/ports-and-remote-access.html>`_.
-#. Accounts and tokens collected (Duende license, SQL logins, EAB key if using InCommon, SMTP):
+#. Accounts and tokens collected (Duende license, SQL logins, EAB key if your certificate authority needs one, SMTP):
    `Accounts and tokens <https://connectomes.pitt.edu/how-to/accounts-and-tokens.html>`_.
 #. Clone Viking on each Linux host and set ``VIKING_REPO_ROOT_HOST`` to it.
 
@@ -75,7 +75,7 @@ IIS host
 
 #. ``stack.ps1 certs push -From web`` (above) copies ``cert.pfx`` here and runs ``certs install-iis``,
    which calls ``deploy/Install-IisCertificate.ps1``. By hand:
-   ``deploy/Install-IisCertificate.ps1 -PfxPath <file> -HostHeader websvc.connectomes.pitt.edu``.
+   ``deploy/Install-IisCertificate.ps1 -PfxPath <file> -HostHeader websvc.<domain>``.
 #. Deploy or update the services with ``deploy/Deploy-VikingIis.ps1`` (:doc:`iis_legacy_services`).
 
 Verify
@@ -97,7 +97,7 @@ Compose file check
 It reads no env files and starts nothing. Its tests, including mutated compose files that must fail, are
 ``pwsh -c "Invoke-Pester .\Scripts\ValidateDockerSetup.Tests.ps1"``.
 
-SQL has no automated backups yet: see :doc:`sql`.
+SQL Server backups: see :doc:`sql`.
 
 .. _Set up server hosts: https://connectomes.pitt.edu/how-to/set-up-server-hosts.html
 .. _stack.ps1 command reference: https://connectomes.pitt.edu/reference/stack-commands.html

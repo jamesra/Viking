@@ -38,7 +38,7 @@ Certificate
 
 Copy ``cert.pfx`` from the web host's ``<root>/Certs/<TLS_CERT_NAME>/`` after each renewal and run::
 
-   .\deploy\Install-IisCertificate.ps1 -PfxPath C:\certs\viking\cert.pfx -HostHeader websvc.connectomes.pitt.edu
+   .\deploy\Install-IisCertificate.ps1 -PfxPath C:\certs\viking\cert.pfx -HostHeader websvc.<domain>
 
 See :doc:`tls` for the binding rules and the AnnotationService ``serviceCertificate`` serial number.
 

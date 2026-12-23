@@ -47,7 +47,7 @@ Cross-certificates for old gRPC clients
 The released WCF Viking client calls segmentation and annotation servers through Grpc.Core, which trusts only
 its own bundled ``roots.pem`` (Grpc.Core 2.38), not the Windows store. Some CA roots are newer than that
 file: InCommon/CertiNext certificates issued through SSL.com chain to "SSL.com TLS RSA Root CA 2022", which it
-lacks, so Viking showed ``segmentation.connectomes.pitt.edu`` as offline although browsers accepted it.
+lacks, so Viking would show such a server as offline although browsers accept it.
 
 When the last certificate of a chain was issued by such a root, the renewer appends SSL.com's
 cross-certificate for it (the same root, signed by "SSL.com EV Root Certification Authority RSA R2", which
@@ -63,8 +63,7 @@ cross-certificate and needs it added where it is served.
 The Kestrel servers (Identity, the gRPC annotation and section-correction services) send ``fullchain.pem``
 as written, through the one loader they share (``Servers/Shared/KestrelTlsCertificate.cs``). Left to itself,
 .NET rebuilds the chain against the container's trusted roots and drops the root it ends at; the aspnet
-image trusts "SSL.com TLS RSA Root CA 2022", so the cross-certificate was dropped and Identity on HypV1 sent
-only leaf and R1 (2026-12-04).
+image trusts "SSL.com TLS RSA Root CA 2022", so the cross-certificate would be dropped.
 
 Modes
 =====
@@ -79,7 +78,7 @@ Modes
    ``TLS_STAGING=1`` uses the staging CA (untrusted, no rate limits) while testing.
 
 ``acme-eab``
-   Any ACME CA that needs External Account Binding, such as InCommon/Sectigo through Pitt IT.
+   Any ACME CA that needs External Account Binding, such as InCommon/Sectigo.
    Set ``TLS_ACME_SERVER``, ``TLS_EAB_KID`` and ``TLS_EAB_HMAC_KEY`` (or put the key in
    ``Run/viking-certs/secrets/eab_hmac_key``); see ``deploy/examples/example.tls-eab.env``. The same
    webroot answers any HTTP-01 challenge the CA still asks for.
@@ -93,7 +92,7 @@ Modes
 
 ``dns-cloudflare``
    Let's Encrypt with DNS-01 through Cloudflare, for a host where something else owns ports 80 and
-   443 (the workstation, whose legacy proxy does) or for names that don't point at this host. Put a
+   443, or for names that don't point at this host. Put a
    Cloudflare API token with DNS edit rights in ``Run/viking-certs/secrets/cloudflare.ini``
    (``dns_cloudflare_api_token = ...``; the container reads ``CF_DNS_API_CREDENTIALS_FILE``, default
    ``/run/secrets/viking-certs/cloudflare.ini``). ``CF_DNS_PROPAGATION_SECONDS`` (60) is the wait before
@@ -160,7 +159,7 @@ PFX for IIS
 
 ``cert.pfx`` uses 3DES/SHA1 PKCS#12 so older Windows Server builds can import it. On the IIS host::
 
-   .\deploy\Install-IisCertificate.ps1 -PfxPath C:\certs\viking\cert.pfx -HostHeader websvc.connectomes.pitt.edu
+   .\deploy\Install-IisCertificate.ps1 -PfxPath C:\certs\viking\cert.pfx -HostHeader websvc.<domain>
 
 It imports into ``LocalMachine\My``, points the https binding for that host name (or the catch-all
 ``*:443:`` binding; ``-CreateBinding`` adds an SNI binding) at the new certificate and prints its
@@ -173,9 +172,7 @@ Deprecated settings
 
 The stacks no longer have the old per-service renewers (``identity-certbot-renewer``, ``segmentation-certbot-renewer``,
 ``section-correction-certbot-renewer``, ``annotation-gallery-certbot-renewer``) or their ``*-letsencrypt`` volumes.
-The workstation's legacy ``D:\Docker\Builds`` deploys still run all four, with Cloudflare credentials from
-``D:\Docker\Builds\cloudflare.ini``, until those services move to ``stack.ps1``. The stacks also dropped the old
-variable names (``LETSENCRYPT_*``, ``CERTBOT_*``, ``ACME_*``, ``SSL_CERT_PATH``/``SSL_KEY_PATH``): set the
+They also dropped the old variable names (``LETSENCRYPT_*``, ``CERTBOT_*``, ``ACME_*``, ``SSL_CERT_PATH``/``SSL_KEY_PATH``): set the
 ``TLS_*`` names, and label each TLS service ``viking.tls-reload`` instead of naming it.
 
 This page replaces ``Documentation/IdentityServer-cert-renewal.md``.
