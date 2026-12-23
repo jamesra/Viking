@@ -86,6 +86,16 @@ RUN dotnet publish "IdentityManagementWebsite.csproj" -c $BUILD_CONFIGURATION -o
 WORKDIR "/src/IdentityServer/KeyGenerator"
 RUN dotnet publish "KeyGenerator.csproj" -c $BUILD_CONFIGURATION -o /app/publish/keygen /p:UseAppHost=false --runtime linux-x64 --self-contained false
 
+# The common-password list the management site refuses (CommonPasswordValidator): the latest copy at every build, from
+# SecLists (Daniel Miessler and contributors, MIT licence). ADD checks the URL on each build, so an update is picked up.
+# Kept: passwords of 15 characters or more, IdentityPolicy.PasswordMinLength. The build stops when fewer than 3000 are
+# left, the number OWASP ASVS 5.0 asks for, so a broken download never ships.
+FROM build AS common-passwords
+ADD https://raw.githubusercontent.com/danielmiessler/SecLists/master/Passwords/Common-Credentials/xato-net-10-million-passwords-1000000.txt /tmp/list.txt
+RUN tr -d '\r' < /tmp/list.txt | grep -aE '^.{15,}$' > /common-passwords.txt; \
+    n=$(wc -l < /common-passwords.txt); echo "common passwords of 15 or more characters: $n"; \
+    [ "$n" -ge 3000 ] || { echo "The SecLists password list looks wrong: only $n usable entries." >&2; exit 1; }
+
 # App stage: everything the service needs. The targets "final" (default) and "debug" at the end build on it.
 FROM base AS app
 # Pass build arguments to final stage
@@ -108,6 +118,7 @@ RUN mkdir /app/wwwroot/
 COPY --from=publish /app/publish/identity-standalone /app/identity-standalone/
 COPY --from=publish /app/publish/identity-webapi /app/identity-webapi/
 COPY --from=publish /app/publish/identity-server /app/identity-server/
+COPY --from=common-passwords /common-passwords.txt /app/identity-server/common-passwords.txt
 COPY --from=publish /app/publish/keygen /app/keygen/
 
 # Create supervisor configuration

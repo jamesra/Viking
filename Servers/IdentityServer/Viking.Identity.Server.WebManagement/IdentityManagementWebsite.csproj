@@ -72,6 +72,10 @@
 	<ItemGroup>
 		<Folder Include="Properties\" />
 	</ItemGroup>
+	<ItemGroup>
+		<!-- Placeholder; the image build replaces it with the latest list (IdentityServer.Dockerfile). -->
+		<Content Include="common-passwords.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+	</ItemGroup>
 
 	<Target Name="CheckEnvFile" BeforeTargets="Build">
 		<Warning Text="WARNING: .env file not found at ../.env.&#xA;This file is optional for Docker Deployments.&#xA;If you need environment-specific configuration, create this file." Condition="!Exists('../.env')" />

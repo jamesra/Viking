@@ -90,8 +90,6 @@ namespace Client
                 });
 
                 //var tokenResponse = await tokenClient.RequestClientCredentialsAsync("api1");
-                //var tokenResponse = await tokenClient.RequestResourceOwnerPasswordAsync("jander42@hotmail.com", "Wat>com3", "Viking.Annotation openid");
-                //var tokenResponse = await tokenClient.RequestResourceOwnerPasswordAsync("jamesan", "Wat>com3", "openid Viking.Annotation RC1.Read");
 
                 if (tokenResponse.IsError)
                 {

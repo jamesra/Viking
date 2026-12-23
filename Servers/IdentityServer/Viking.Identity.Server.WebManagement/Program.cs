@@ -22,6 +22,7 @@ using Serilog;
 using Viking.Identity.Data;
 using Viking.Identity.Models;
 using Viking.Identity.Server.Authorization;
+using Viking.Identity.Server.Extensions;
 using Viking.Identity.Server.WebManagement.Extensions;
 using Viking.Identity.Server.Services;
 using Viking.Identity.Server.Extensions.Services;
@@ -205,9 +206,13 @@ namespace Viking.Identity.Server.WebManagement
             });
 
             // Configure Identity (after database context)
-            services.AddIdentity<ApplicationUser, ApplicationRole>(Viking.Identity.Server.Extensions.IdentityPolicy.Configure)
+            services.AddIdentity<ApplicationUser, ApplicationRole>(IdentityPolicy.Configure)
                 .AddEntityFrameworkStores<ApplicationDbContext>() 
                 .AddDefaultTokenProviders();
+            // This site is the only app that sets passwords. Read now, so a missing list shows at startup.
+            var commonPasswords = CommonPasswordValidator.FromFile(Path.Combine(AppContext.BaseDirectory, CommonPasswordValidator.FileName));
+            Console.WriteLine($"Common-password check: {commonPasswords.Count} passwords.");
+            services.AddSingleton<IPasswordValidator<ApplicationUser>>(commonPasswords);
 
             services.ConfigureSharedApplicationCookie();
             services.AddTransient<Microsoft.AspNetCore.Authentication.IClaimsTransformation, MapNameIdentifierToSubClaimsTransformation>();

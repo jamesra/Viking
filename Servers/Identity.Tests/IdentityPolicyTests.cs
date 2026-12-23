@@ -28,6 +28,19 @@ namespace Identity.Tests
             Assert.Equal(accepted, result.Succeeded);
         }
 
+        /// <summary>A listed password is refused in any letter case; shorter entries are left to the length rule.</summary>
+        [Theory]
+        [InlineData("passwordpassword", false)]
+        [InlineData("PasswordPassword", false)]
+        [InlineData("passwordpassword1", true)]
+        public async Task ListedPasswordsAreRefused(string password, bool accepted)
+        {
+            CommonPasswordValidator validator = new(["passwordpassword", "123456"]);
+
+            Assert.Equal(1, validator.Count);
+            Assert.Equal(accepted, (await validator.ValidateAsync(null, new ApplicationUser(), password)).Succeeded);
+        }
+
         /// <summary>UserManager needs a store to exist; password validation never calls it.</summary>
         private sealed class NoStore : IUserStore<ApplicationUser>
         {
