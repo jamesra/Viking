@@ -64,6 +64,7 @@ namespace WebAnnotation.UI.AutoPolygonize
         private readonly Action requestAnnotationLoad;
         private readonly AutoPolygonizeCache cache = new();
         private readonly SharedViewportImageLease viewportImageLease = new();
+        private readonly CellOutlineLookahead outlineLookahead = new();
         private readonly Dictionary<long, AutoPolygonizeProposal> proposals = [];
         private readonly object proposalLock = new();
 
@@ -580,6 +581,7 @@ namespace WebAnnotation.UI.AutoPolygonize
             cache.GeometryInvalidated -= OnCacheGeometryInvalidated;
             cache.LocationForgotten -= OnCacheLocationForgotten;
             UnwatchAllLocations();
+            outlineLookahead.Cancel();
             CancelUploadPhase();
             CancelProcessPhase();
             StopSettleTimers();
@@ -1566,6 +1568,7 @@ namespace WebAnnotation.UI.AutoPolygonize
             }
 
             global::WebAnnotation.UI.AnnotationStatusChips.Refresh();
+            outlineLookahead.Cancel();
             try
             {
                 await RunBatchBodyAsync().ConfigureAwait(false);
@@ -1576,7 +1579,57 @@ namespace WebAnnotation.UI.AutoPolygonize
                 global::WebAnnotation.UI.AnnotationStatusChips.Refresh();
                 if (Interlocked.Exchange(ref rerunAfterBatch, 0) == 1 && enabled)
                     Viking.UI.State.MainThreadDispatcher?.BeginInvoke(new Action(RunQueuedRerun));
+                else
+                    StartOutlineLookahead();
             }
+        }
+
+        /// <summary>
+        /// With one target cell set, has the server prepare that cell's outlines on the sections around this one
+        /// (<see cref="CellOutlineLookahead"/>). Only for a volume the server reads itself: elsewhere an outline needs the
+        /// images this client draws, which it has for the viewed section only.
+        /// </summary>
+        private void StartOutlineLookahead()
+        {
+            long contextId = Viking.Common.AccessibleVolumeSession.AnnotationContextId;
+            if (!enabled || AutoPolygonizeSelection.TargetCellId is not long cell || parent.Section is null ||
+                parent.CurrentCommand is SegmentationCommand || !Global.IsSegmentationServiceAvailable ||
+                !SegmentationViewportSession.ServerReadsContext(contextId))
+            {
+                return;
+            }
+
+            SegmentationViewportSession session = new(parent);
+            if (!session.TryInitializeClient())
+                return;
+
+            int section = parent.Section.Number;
+            ObserveFaults(outlineLookahead.RunAsync(
+                section,
+                () =>
+                {
+                    FetchStructureLocations(cell);
+                    return Store.Locations.GetLocalObjectsForStructure(cell)
+                        .Where(loc => loc.TypeCode == LocationType.CIRCLE &&
+                            AutoPolygonizeSelection.MeetsMinRadiusNanometers(
+                                loc.Radius, Global.Scale.X, Global.AnnotationSettings.AutoPolygonizeMinRadiusNanometers))
+                        .Select(loc => new CellOutlineLookahead.CellCircle(loc.ID, (int)loc.Section, loc.LastModified));
+                },
+                (locationId, token) => session.PrepareLocationAsync(contextId, locationId, token)), "outline look-ahead");
+        }
+
+        /// <summary>
+        /// Brings the structure's locations on every section into the store, at most once per
+        /// <see cref="StructureFetchLifetime"/>. Queries the annotation server, so call it on a worker.
+        /// </summary>
+        private void FetchStructureLocations(long structureId)
+        {
+            DateTime now = DateTime.UtcNow;
+            if (structureFetchedUtc.TryGetValue(structureId, out DateTime fetched) && now - fetched <= StructureFetchLifetime)
+                return;
+
+            Store.Locations.GetLocationsForStructure(structureId);
+            structureFetchedUtc[structureId] = now;
         }
 
         /// <summary>
@@ -3110,14 +3163,7 @@ namespace WebAnnotation.UI.AutoPolygonize
             double downsample = GetCurrentDownsample();
             ObserveFaults(Task.Run(() =>
             {
-                DateTime now = DateTime.UtcNow;
-                if (!structureFetchedUtc.TryGetValue(structureId, out DateTime fetched) || now - fetched > StructureFetchLifetime)
-                {
-                    // Brings the structure's circles on every section into the store; most are off screen.
-                    Store.Locations.GetLocationsForStructure(structureId);
-                    structureFetchedUtc[structureId] = now;
-                }
-
+                FetchStructureLocations(structureId);
                 List<AutoPolygonizeSelection.CircleFootprint> near = AutoPolygonizeSelection.CollectMergeCandidates(
                     result,
                     structureId,

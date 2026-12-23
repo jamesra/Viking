@@ -166,6 +166,8 @@
     <Compile Include="Commands\OverlapResolution\OverlapOutlineSpliceTests.cs" />
     <Compile Include="Commands\OverlapResolution\OverlapResolutionQueueTests.cs" />
     <Compile Include="Commands\AutoCirclePolygonizeTests.cs" />
+    <Compile Include="Commands\CellOutlineLookaheadTests.cs" />
+    <Compile Include="Commands\CellPrefetchTests.cs" />
     <Compile Include="Commands\AutoPolygonizeMergeCandidateTests.cs" />
     <Compile Include="Commands\AutoPolygonizeSelectionRulesTests.cs" />
     <Compile Include="Properties\AutoPolygonizeMinRadiusSettingsTests.cs" />

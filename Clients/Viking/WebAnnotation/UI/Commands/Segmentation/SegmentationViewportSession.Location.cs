@@ -105,6 +105,27 @@ namespace WebAnnotation.UI.Commands.Segmentation
         }
 
         /// <summary>
+        /// Has the server segment a saved location and store the answer, for a section the user has not reached
+        /// (<see cref="AutoPolygonize.CellOutlineLookahead"/>). The answer is not drawn, and a failure is only logged: the user
+        /// did not ask for this request. Returns false when it failed.
+        /// </summary>
+        public async Task<bool> PrepareLocationAsync(long annotationContextId, long locationId, CancellationToken cancellationToken)
+        {
+            Stopwatch timer = Stopwatch.StartNew();
+            try
+            {
+                SegmentationResponse response = await SegmentLocationStreamAsync(annotationContextId, locationId, cancellationToken).ConfigureAwait(false);
+                SegmentationDiag.Log($"PrepareLocation location={locationId} cache={(response.Cache is null ? "miss" : "hit")} rpc={timer.ElapsedMilliseconds}ms");
+                return true;
+            }
+            catch (Exception ex) when (ex is RpcException or InvalidOperationException or OperationCanceledException)
+            {
+                SegmentationDiag.Log($"PrepareLocation location={locationId} {(cancellationToken.IsCancellationRequested ? "cancelled" : $"failed: {ex.Message}")}");
+                return false;
+            }
+        }
+
+        /// <summary>
         /// One <c>SegmentLocation</c> call: the start alone, then the request stream is closed, since this client sends no
         /// tiles. Progress messages only keep the idle timer running; the call ends with the result.
         /// </summary>

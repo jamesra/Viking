@@ -33,6 +33,10 @@ version recorded in Clients/Viking/Viking/Viking.csproj when that work shipped. 
 Documentation/source/Client/versionhistory.rst.
 -->
 
+## 1.2.179 — not yet released
+
+- **Auto Polygonize One Cell prepares the sections around you.** While you work on one section, the segmentation server outlines that cell's circles on the 5 sections above and below, nearest first, so their outlines are ready sooner when you get there. It works on volumes whose images the segmentation server reads itself. <!-- Becca Pfeiffer, #ai-requests 2026-12-23. CellOutlineLookahead: SegmentLocation one at a time after each auto-polygonize batch, cancelled when a batch starts; the server's result cache holds the answers. -->
+
 ## 1.2.178 — 2026-12-22 (Viking Test, unsigned)
 
 - **Fix: redrawing the outline of a polygon with a hole no longer stops with an error.** Some holes made Viking report "Exterior polygon ring must be valid" while you were drawing. The edit now works. <!-- Becca 2026-12-22. TryMapShapeSectionToVolume(Polygon) threw when two hole vertices merged under Vector2 epsilon once mapped; rings are cleaned (CleanRing) and an invalid one returns null. -->
