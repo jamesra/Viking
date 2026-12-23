@@ -7,8 +7,9 @@ using System.Threading.Tasks;
 namespace WebAnnotation.UI.AutoPolygonize
 {
     /// <summary>
-    /// While auto-polygonize is limited to one cell, asks the segmentation server for the outlines of that cell's circles on
-    /// the sections around the viewer, so the server has them stored when the user gets there (Becca Pfeiffer, 2026-12-23).
+    /// While auto-polygonize is limited to one cell, asks the segmentation server for the outlines of all that cell's
+    /// circles, outward in Z from the viewed section, so the server has them stored when the user gets there (James
+    /// Anderson, 2026-12-17; Becca Pfeiffer, 2026-12-23).
     /// </summary>
     /// <remarks>
     /// One request at a time, nearest section first. The answers are discarded here: the server keeps them, and the batch on
@@ -17,30 +18,29 @@ namespace WebAnnotation.UI.AutoPolygonize
     /// </remarks>
     internal sealed class CellOutlineLookahead
     {
-        /// <summary>How many sections on each side are prepared: the number Becca Pfeiffer asked for (2026-12-23).</summary>
-        public const int SectionsEachWay = 5;
-
         /// <summary>One of the cell's circles; <paramref name="LastModified"/> tells an edited circle from the one prepared.</summary>
         internal readonly record struct CellCircle(long Id, int Section, DateTime LastModified);
 
-        private readonly HashSet<CellCircle> prepared = [];
+        /// <summary>Circles the server answered, or failed on: neither is asked for again until it is edited.</summary>
+        private readonly HashSet<CellCircle> handled = [];
         private readonly object gate = new();
         private CancellationTokenSource? running;
 
         /// <summary>
-        /// The circles to prepare from <paramref name="section"/>: within <see cref="SectionsEachWay"/> sections, nearest
-        /// first. The section itself is left out; the batch covers it.
+        /// The circles to prepare from <paramref name="section"/>, nearest section first. The section itself is left out;
+        /// the batch covers it.
         /// </summary>
         internal static List<CellCircle> Order(IEnumerable<CellCircle> circles, int section) =>
             [.. circles
-                .Where(circle => circle.Section != section && Math.Abs(circle.Section - section) <= SectionsEachWay)
+                .Where(circle => circle.Section != section)
                 .OrderBy(circle => Math.Abs(circle.Section - section))
                 .ThenBy(circle => circle.Section)
                 .ThenBy(circle => circle.Id)];
 
         /// <summary>
-        /// Prepares the circles around <paramref name="section"/> that are not prepared yet, replacing a run in progress.
-        /// Stops at the first request that fails; the next batch starts it again.
+        /// Prepares the circles that are not handled yet, outward from <paramref name="section"/>, replacing a run in
+        /// progress. Stops at the first request that fails, since the server may be down; the next batch starts it again
+        /// past that circle, so one the server cannot outline does not hold back the rest of the cell.
         /// </summary>
         /// <param name="circles">Reads the cell's circles; called on a worker, since it may query the annotation server.</param>
         /// <param name="request">Asks the server for one location's outline; false when it could not be made.</param>
@@ -61,15 +61,19 @@ namespace WebAnnotation.UI.AutoPolygonize
                     own.Token.ThrowIfCancellationRequested();
                     lock (gate)
                     {
-                        if (prepared.Contains(circle))
+                        if (handled.Contains(circle))
                             continue;
                     }
 
-                    if (!await request(circle.Id, own.Token).ConfigureAwait(false))
-                        return;
+                    bool answered = await request(circle.Id, own.Token).ConfigureAwait(false);
+                    if (!answered)
+                        own.Token.ThrowIfCancellationRequested();
 
                     lock (gate)
-                        prepared.Add(circle);
+                        handled.Add(circle);
+
+                    if (!answered)
+                        return;
                 }
             }
             catch (OperationCanceledException) when (own.IsCancellationRequested)

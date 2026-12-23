@@ -35,7 +35,7 @@ Documentation/source/Client/versionhistory.rst.
 
 ## 1.2.179 — not yet released
 
-- **Auto Polygonize One Cell prepares the sections around you.** While you work on one section, the segmentation server outlines that cell's circles on the 5 sections above and below, nearest first, so their outlines are ready sooner when you get there. It works on volumes whose images the segmentation server reads itself. <!-- Becca Pfeiffer, #ai-requests 2026-12-23. CellOutlineLookahead: SegmentLocation one at a time after each auto-polygonize batch, cancelled when a batch starts; the server's result cache holds the answers. -->
+- **Auto Polygonize One Cell prepares the rest of the cell.** While you work on one section, the segmentation server outlines that cell's circles on every other section, nearest first in both directions, so their outlines are ready sooner when you get there. It works on volumes whose images the segmentation server reads itself. <!-- James Anderson 2026-12-17 (whole cell, nearest first); Becca Pfeiffer, #ai-requests 2026-12-23. CellOutlineLookahead: SegmentLocation one at a time after each auto-polygonize batch, cancelled when a batch starts; the server's result cache holds the answers. -->
 
 ## 1.2.178 — 2026-12-22 (Viking Test, unsigned)
 

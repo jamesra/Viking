@@ -1585,7 +1585,7 @@ namespace WebAnnotation.UI.AutoPolygonize
         }
 
         /// <summary>
-        /// With one target cell set, has the server prepare that cell's outlines on the sections around this one
+        /// With one target cell set, has the server prepare that cell's outlines, outward from this section
         /// (<see cref="CellOutlineLookahead"/>). Only for a volume the server reads itself: elsewhere an outline needs the
         /// images this client draws, which it has for the viewed section only.
         /// </summary>

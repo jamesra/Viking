@@ -10,8 +10,8 @@ using CellCircle = WebAnnotation.UI.AutoPolygonize.CellOutlineLookahead.CellCirc
 namespace WebAnnotationTests.Commands
 {
     /// <summary>
-    /// <see cref="CellOutlineLookahead"/> prepares the target cell's circles around the viewed section: nearest first, one at
-    /// a time, each once until it is edited, and it stops when a batch starts or a request fails.
+    /// <see cref="CellOutlineLookahead"/> prepares all the target cell's circles outward from the viewed section: nearest
+    /// first, one at a time, each once until it is edited, and it stops when a batch starts or a request fails.
     /// </summary>
     [TestClass]
     public class CellOutlineLookaheadTests
@@ -27,23 +27,21 @@ namespace WebAnnotationTests.Commands
             (id, _) => { asked.Add(id); return Task.FromResult(true); };
 
         [TestMethod]
-        public void OrderIsNearestFirstWithinRangeWithoutTheViewedSection()
+        public void OrderIsTheWholeCellNearestFirstWithoutTheViewedSection()
         {
-            int reach = CellOutlineLookahead.SectionsEachWay;
-            List<CellCircle> order = CellOutlineLookahead.Order(OnePerSection(Viewed - reach - 1, Viewed + reach + 1), Viewed);
+            List<CellCircle> cell = OnePerSection(1, 3 * Viewed);
+            List<CellCircle> order = CellOutlineLookahead.Order(cell, Viewed);
 
-            Assert.AreEqual(2 * reach, order.Count);
+            Assert.AreEqual(cell.Count - 1, order.Count);
             Assert.IsFalse(order.Any(circle => circle.Section == Viewed));
             int[] distances = [.. order.Select(circle => Math.Abs(circle.Section - Viewed))];
             CollectionAssert.AreEqual(distances.OrderBy(d => d).ToArray(), distances);
-            Assert.AreEqual(reach, distances.Max());
         }
 
         [TestMethod]
         public async Task ANewSectionAsksOnlyForWhatIsNotPrepared()
         {
-            int reach = CellOutlineLookahead.SectionsEachWay;
-            List<CellCircle> circles = OnePerSection(Viewed - 2 * reach, Viewed + 2 * reach);
+            List<CellCircle> circles = OnePerSection(Viewed - 2, Viewed + 2);
             CellOutlineLookahead lookahead = new();
             await lookahead.RunAsync(Viewed, () => circles, Recorder([]));
 
@@ -51,7 +49,7 @@ namespace WebAnnotationTests.Commands
             await lookahead.RunAsync(Viewed + 1, () => circles, Recorder(asked));
 
             // The section just left was covered by its own batch, not by the look-ahead, so it is asked for once here.
-            CollectionAssert.AreEquivalent(new long[] { Viewed, Viewed + 1 + reach }, asked);
+            CollectionAssert.AreEquivalent(new long[] { Viewed }, asked);
         }
 
         [TestMethod]
@@ -93,12 +91,29 @@ namespace WebAnnotationTests.Commands
         }
 
         [TestMethod]
-        public async Task AFailedRequestStopsTheRun()
+        public async Task ACancelledRequestThatReportsFailureIsAskedForAgain()
         {
             CellOutlineLookahead lookahead = new();
+            List<CellCircle> circles = OnePerSection(Viewed + 1, Viewed + 2);
+            await lookahead.RunAsync(Viewed, () => circles, (_, _) => { lookahead.Cancel(); return Task.FromResult(false); });
+
+            List<long> again = [];
+            await lookahead.RunAsync(Viewed, () => circles, Recorder(again));
+            CollectionAssert.AreEqual(circles.Select(circle => circle.Id).ToArray(), again);
+        }
+
+        [TestMethod]
+        public async Task AFailedRequestStopsTheRunAndTheNextRunGoesPastIt()
+        {
+            CellOutlineLookahead lookahead = new();
+            List<CellCircle> circles = OnePerSection(Viewed + 1, Viewed + 3);
             int calls = 0;
-            await lookahead.RunAsync(Viewed, () => OnePerSection(Viewed + 1, Viewed + 3), (_, _) => { calls++; return Task.FromResult(false); });
+            await lookahead.RunAsync(Viewed, () => circles, (_, _) => { calls++; return Task.FromResult(false); });
             Assert.AreEqual(1, calls);
+
+            List<long> next = [];
+            await lookahead.RunAsync(Viewed, () => circles, Recorder(next));
+            CollectionAssert.AreEqual(new long[] { Viewed + 2, Viewed + 3 }, next);
         }
     }
 }
