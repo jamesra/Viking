@@ -12,8 +12,14 @@ namespace Hamr.Core
     /// Structures loaded from OData for one mesh run: the requested structures (with their children unless
     /// excluded) and, when -b gave boundary type IDs, the boundary surfaces.
     /// </summary>
-    public sealed class LoadedStructures(MorphologyGraph graph, List<BoundarySurfaceViewModel> boundaries)
+    public sealed class LoadedStructures(MorphologyGraph graph, List<BoundarySurfaceViewModel> boundaries, string notFoundNotice = null)
     {
+        /// <summary>
+        /// Plain-words note about requested structures the volume did not return, or null when all came back.  Only set
+        /// when at least one structure was found; when none was, loading throws <see cref="StructuresNotFoundException"/>.
+        /// </summary>
+        public string NotFoundNotice { get; } = notFoundNotice;
+
         /// <summary>Root graph; each requested structure is a subgraph.</summary>
         public MorphologyGraph Graph { get; } = graph;
 
@@ -38,7 +44,9 @@ namespace Hamr.Core
         /// </summary>
         /// <param name="options">What to load.</param>
         /// <param name="progress">Told how far the structures have come; null when nobody watches.</param>
-        public static async Task<LoadedStructures> LoadAsync(MeshingOptions options, AnnotationVizLib.OData.MorphologyLoadProgress progress = null)
+        /// <param name="volumeLabel">The volume's name in messages; the endpoint's name when null.</param>
+        /// <exception cref="StructuresNotFoundException">None of the requested structures was found.</exception>
+        public static async Task<LoadedStructures> LoadAsync(MeshingOptions options, AnnotationVizLib.OData.MorphologyLoadProgress progress = null, string volumeLabel = null)
         {
             ArgumentNullException.ThrowIfNull(options);
 
@@ -89,7 +97,21 @@ namespace Hamr.Core
                 Console.WriteLine("End OData fetch");
             }
 
-            return new LoadedStructures(graph, boundaries);
+            string notice = null;
+            if (options.StructureIDs.Any() && options.EndpointUri != null)
+            {
+                List<ulong> missing = [.. StructureLookup.Missing(options.StructureIDs, StructureLookup.AllIDs(graph))];
+                if (missing.Count > 0)
+                {
+                    volumeLabel ??= MorphologyRegistration.VolumeNameHint(options) ?? options.EndpointParam;
+                    bool anyFound = !graph.Subgraphs.IsEmpty;
+                    notice = StructureLookup.NotFoundMessage(missing, volumeLabel, anyFound);
+                    if (!anyFound)
+                        throw new StructuresNotFoundException(notice);
+                }
+            }
+
+            return new LoadedStructures(graph, boundaries, notice);
         }
     }
 }

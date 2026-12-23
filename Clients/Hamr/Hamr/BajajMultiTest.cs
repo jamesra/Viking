@@ -1502,6 +1502,9 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
     /// <summary>Download progress from 0 to 1 before <see cref="Initialized"/>; null while it cannot be measured.</summary>
     public double? LoadFraction => _loadStep == LoadingStructures ? _loadProgress.Fraction : null;
 
+    /// <summary>Requested structures the volume did not return, in plain words; null when all were found.</summary>
+    public string NotFoundNotice { get; private set; }
+
     /// <summary>What the view is waiting for before <see cref="Initialized"/>, with the time so far.</summary>
     public string LoadText =>
         _loadStep + (LoadFraction is { } done ? $": {done:P0}" : "...") + $"  ({_loadTime.Elapsed.TotalSeconds:F0} s)";
@@ -2177,7 +2180,8 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
             await MeshPhaseTimings.RecordCpuSnapshotAsync("pre-OData");
         }
 
-        LoadedStructures loaded = await StructureLoader.LoadAsync(Program.options, _loadProgress);
+        LoadedStructures loaded = await StructureLoader.LoadAsync(Program.options, _loadProgress, Program.options.VolumeName);
+        NotFoundNotice = loaded.NotFoundNotice;
         _loadStep = "Correcting registration";
         graph = loaded.Graph;
         this.boundaryViewModels = loaded.Boundaries;

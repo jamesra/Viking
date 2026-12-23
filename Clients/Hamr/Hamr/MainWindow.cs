@@ -40,7 +40,7 @@ namespace Hamr
         readonly ItemsControl _legend = new();
         readonly TextBlock _progressText = new();
         readonly ProgressBar _progress = new() { Width = 200, Height = 14, Minimum = 0, Maximum = 1 };
-        readonly TextBlock _failedText = new();
+        readonly TextBlock _failedText = new() { TextWrapping = TextWrapping.Wrap };
 
         readonly List<(MenuItem Item, Func<BajajMultiAssignmentTest, bool> Get, Action<BajajMultiAssignmentTest, bool> Set)> _checkItems = [];
         List<MeshVolume> _volumes = [];
@@ -379,12 +379,14 @@ namespace Hamr
             catch (Exception ex)
             {
                 Trace.WriteLine($"Meshing failed: {ex}");
+                //The not-found message is already a whole sentence for the person at the window.
+                string text = ex is StructuresNotFoundException ? ex.Message : $"Meshing failed: {ex.Message}";
                 if (!view.Initialized && CurrentView == view)
                 {
                     _sceneHost.View = null; //It would go on saying it is loading.
                     _meshedSettings = null;
                 }
-                MessageBox.Show(this, $"Meshing failed: {ex.Message}", Program.AppTitle, MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show(this, text, Program.AppTitle, MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
             {
@@ -433,7 +435,8 @@ namespace Hamr
             _progress.Value = done;
             _progressText.Text = done < total ? $"Meshing: {done} of {total} structures" : $"Meshed {total} structures";
             int failed = view.FailedSliceCount;
-            _failedText.Text = failed == 0 ? "No failed slices" : $"{failed} failed slice(s)";
+            string failedText = failed == 0 ? "No failed slices" : $"{failed} failed slice(s)";
+            _failedText.Text = view.NotFoundNotice is { } notice ? $"{notice}\n{failedText}" : failedText;
 
             IReadOnlyList<LegendEntry> entries = view.LegendEntries;
             if (entries.Count != _legendCount)

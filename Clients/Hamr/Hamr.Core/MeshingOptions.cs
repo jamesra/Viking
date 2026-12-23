@@ -3,6 +3,8 @@ using CommandLine;
 using MorphologyMesh;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -203,93 +205,80 @@ namespace Hamr.Core
         public bool Timings { get; set; }
 
         private static readonly Regex IntegerRegex = IntegerPattern();
-        private static readonly Regex IntegerRangeRegex = new(@"^(\d+)\-(\d+)$");
-        private static readonly Regex IntegerOrIntegerRangeRegex = new(@"^(\d+-\d+|\d+)$");
-
-        /// <summary>
-        /// Convert a number string, or a string of two integers separated by a hyphen, to a list of integers.
-        /// </summary>
-        private static List<ulong> NumberRangeToList(string input)
-        {
-            if (IsInteger(input))
-                return [Convert.ToUInt64(input)];
-
-            Match m = IntegerRangeRegex.Match(input);
-            if (!m.Success)
-                throw new ArgumentException($"'{input}' is not an integer or integer range");
-
-            ulong start = Convert.ToUInt64(m.Groups[1].Value);
-            ulong end = Convert.ToUInt64(m.Groups[2].Value);
-            if (start > end)
-                (start, end) = (end, start);
-
-            var listNumbers = new List<ulong>((int)(end - start) + 1);
-            for (ulong val = start; val <= end; val++)
-                listNumbers.Add(val);
-
-            return listNumbers;
-        }
-
-        private static bool IsIntegerRange(string input) => IntegerRangeRegex.IsMatch(input);
-
         private static bool IsInteger(string input) => IntegerRegex.IsMatch(input);
 
-        private static bool IsIntegerOrIntegerRange(string input) => IntegerOrIntegerRangeRegex.IsMatch(input);
+        private static readonly Regex IntegerRangeRegex = new(@"^(\d+)\-(\d+)$");
+
+        /// <summary>What an ID looks like, said after every complaint about an entry.</summary>
+        const string IdExample = "Enter whole numbers such as 180, or a range such as 180-185.";
 
         /// <summary>
         /// Expand ID arguments: integers, ranges (<c>10-12</c>), comma/semicolon lists and names of files holding more.
         /// </summary>
-        public static List<ulong> InputParameterListToIDs(IEnumerable<string> input) =>
-            [.. (input ?? []).SelectMany(InputParameterListToIDs)];
+        /// <param name="input">The arguments.</param>
+        /// <param name="idKind">What the IDs are called in a message ("structure ID", "location ID").</param>
+        /// <exception cref="ArgumentException">An entry is not a number, a range or an existing file; the message says which.</exception>
+        public static List<ulong> InputParameterListToIDs(IEnumerable<string> input, string idKind = "ID") =>
+            [.. (input ?? []).SelectMany(s => InputParameterListToIDs(s, idKind))];
 
-        public static List<ulong> InputParameterListToIDs(string input)
+        /// <inheritdoc cref="InputParameterListToIDs(IEnumerable{string}, string)"/>
+        public static List<ulong> InputParameterListToIDs(string input, string idKind = "ID")
         {
             List<ulong> listNumbers = [];
 
-            foreach (string chunk in input.Split([',', ';']).Select(s => s.Trim())
+            foreach (string chunk in (input ?? "").Split([',', ';']).Select(s => s.Trim())
                          .Where(s => !string.IsNullOrWhiteSpace(s)))
             {
-                if (IsIntegerOrIntegerRange(chunk))
+                Match range = IntegerRangeRegex.Match(chunk);
+                if (IsInteger(chunk))
                 {
-                    if (IsInteger(chunk))
-                    {
-                        listNumbers.Add(Convert.ToUInt64(chunk));
-                    }
-                    else if (IsIntegerRange(chunk))
-                    {
-                        listNumbers.AddRange(NumberRangeToList(chunk));
-                    }
-                    else
-                    {
-                        throw new ArgumentException($"Unexpected argument in ID list {chunk}");
-                    }
+                    listNumbers.Add(ParseID(chunk, idKind));
+                }
+                else if (range.Success)
+                {
+                    ulong start = ParseID(range.Groups[1].Value, idKind, chunk);
+                    ulong end = ParseID(range.Groups[2].Value, idKind, chunk);
+                    if (start > end)
+                        (start, end) = (end, start);
+
+                    for (ulong id = start; id <= end; id++)
+                        listNumbers.Add(id);
+                }
+                else if (File.Exists(chunk))
+                {
+                    listNumbers.AddRange(ParseFile(chunk, idKind));
                 }
                 else
                 {
-                    listNumbers.AddRange(ParseFile(chunk));
+                    throw new ArgumentException($"'{chunk}' is not a {idKind}. {IdExample}");
                 }
             }
 
             return listNumbers;
         }
 
-        private static List<ulong> ParseFile(string filename)
+        private static ulong ParseID(string digits, string idKind, string entry = null)
+        {
+            if (ulong.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out ulong id))
+                return id;
+
+            throw new ArgumentException($"'{entry ?? digits}' is too large to be a {idKind}. {IdExample}");
+        }
+
+        private static List<ulong> ParseFile(string filename, string idKind)
         {
             List<ulong> results = [];
-            if (!File.Exists(filename))
-                throw new ArgumentException($"File argument {filename} was not found, is it in the path?");
-
             try
             {
                 foreach (string line in File.ReadLines(filename))
                 {
-                    results.AddRange(InputParameterListToIDs(line));
+                    results.AddRange(InputParameterListToIDs(line, idKind));
                 }
             }
             catch (Exception e) when (e is not ArgumentException)
             {
-                Console.WriteLine($"Failed to parse ID file {filename}: {e.Message}");
-                throw;
+                Trace.WriteLine($"Failed to parse ID file {filename}: {e}");
+                throw new ArgumentException($"The ID file '{filename}' could not be read: {e.Message}", e);
             }
 
             return results;
@@ -301,8 +290,8 @@ namespace Hamr.Core
         /// </summary>
         public virtual void ProcessStrings()
         {
-            this.LocationIDs = InputParameterListToIDs(LocationIDParams ?? []);
-            this.StructureIDs = InputParameterListToIDs(StructureIDParams ?? []);
+            this.LocationIDs = InputParameterListToIDs(LocationIDParams ?? [], "location ID");
+            this.StructureIDs = InputParameterListToIDs(StructureIDParams ?? [], "structure ID");
             BoundaryIDs ??= [];
             ExcludeChildren |= ExcludeChildrenAlias;
             ParseCorrection();
