@@ -15,7 +15,8 @@
 ****                       none = start empty (test containers).
 ****      MEMBERS        = the databases that share the tables (review q002049: all of them, test databases too).
 ****                       An empty catalog is seeded from all of them (see the seed below). Listing a database only
-****                       registers it; it starts receiving changes once its own DBVersion step 112 has run.
+****                       registers it; it starts receiving changes once its own DBVersion step 112 has run. Until
+****                       then every run of this script collects the permitted links it needs (see below).
 ****      EDITOR_LOGINS  = the SQL logins of the annotation servers (WCF and gRPC). Each gets a user here in the role
 ****                       StructureTypeEditor, which may run the procedures. The procedures write each member's copy as
 ****                       that login, which already writes these tables in the volumes.
@@ -520,8 +521,6 @@ GO
  - Code, colour and every other field: the chosen row's (RC1's colours win, review q002051).
  - A member's row whose name differs from the chosen row's is reported; DBVersion 112 replaces it in that member if
    nothing there uses it (review q002047), and stops otherwise.
- - Permitted structure links: the union of every member's rules whose two types carry the catalog's names there;
-   Bidirectional if any member says so.
  - Structure templates: one row per distinct name, type and tags among the members, with new IDs.
  Then the IDENTITY columns move past the highest ID any member uses, so a new type never takes an ID some volume
  already has.
@@ -537,7 +536,6 @@ BEGIN
 		MarkupType nvarchar(16) COLLATE DATABASE_DEFAULT NOT NULL, Tags xml NULL, StructureTags xml NULL, Abstract bit NOT NULL,
 		Color int NOT NULL, Code nvarchar(16) COLLATE DATABASE_DEFAULT NOT NULL, HotKey char(1) COLLATE DATABASE_DEFAULT NOT NULL,
 		Username nvarchar(254) COLLATE DATABASE_DEFAULT NOT NULL, LastModified datetime NOT NULL, Created datetime NOT NULL)
-	CREATE TABLE #Links (Db sysname NOT NULL, SourceTypeID bigint NOT NULL, TargetTypeID bigint NOT NULL, Bidirectional bit NOT NULL)
 	CREATE TABLE #Templates (Db sysname NOT NULL, Pref int NOT NULL, ID bigint NOT NULL, Name char(64) COLLATE DATABASE_DEFAULT NOT NULL,
 		StructureTypeID bigint NOT NULL, StructureTags nvarchar(max) COLLATE DATABASE_DEFAULT NOT NULL)
 
@@ -549,7 +547,6 @@ BEGIN
 	BEGIN
 		SET @sql = N'INSERT INTO #Rows SELECT @db, @order, ID, ParentID, RTRIM(Name), CAST(Notes AS nvarchar(max)), RTRIM(MarkupType),
 			Tags, StructureTags, Abstract, Color, RTRIM(Code), HotKey, Username, LastModified, Created FROM ' + QUOTENAME(@db) + N'.dbo.StructureType;
-		INSERT INTO #Links SELECT @db, SourceTypeID, TargetTypeID, Bidirectional FROM ' + QUOTENAME(@db) + N'.dbo.PermittedStructureLink;
 		INSERT INTO #Templates SELECT @db, @order, ID, Name, StructureTypeID, CAST(StructureTags AS nvarchar(max)) FROM ' + QUOTENAME(@db) + N'.dbo.StructureTemplates;'
 		EXEC sp_executesql @sql, N'@db sysname, @order int', @db = @db, @order = @order
 		SET @order += 1
@@ -605,15 +602,6 @@ BEGIN
 	IF @renamed IS NOT NULL
 		PRINT N'Member rows whose ID names another type in the catalog (DBVersion 112 replaces them if unused): ' + @renamed
 
-	INSERT INTO dbo.PermittedStructureLink (SourceTypeID, TargetTypeID, Bidirectional)
-	SELECT l.SourceTypeID, l.TargetTypeID, MAX(CAST(l.Bidirectional AS int))
-	FROM #Links l
-	JOIN #Rows rs ON rs.Db = l.Db AND rs.ID = l.SourceTypeID
-	JOIN #Rows rt ON rt.Db = l.Db AND rt.ID = l.TargetTypeID
-	JOIN dbo.StructureType cs ON cs.ID = l.SourceTypeID AND cs.Name = rs.Name
-	JOIN dbo.StructureType ct ON ct.ID = l.TargetTypeID AND ct.Name = rt.Name
-	GROUP BY l.SourceTypeID, l.TargetTypeID
-
 	INSERT INTO dbo.StructureTemplates (Name, StructureTypeID, StructureTags)
 	SELECT t.Name, t.StructureTypeID, t.StructureTags
 	FROM #Templates t
@@ -622,11 +610,94 @@ BEGIN
 	GROUP BY t.Name, t.StructureTypeID, t.StructureTags
 	ORDER BY MIN(t.Pref), MIN(t.ID)
 
-	DECLARE @types int = (SELECT COUNT(*) FROM dbo.StructureType), @links int = (SELECT COUNT(*) FROM dbo.PermittedStructureLink),
-		@templates int = (SELECT COUNT(*) FROM dbo.StructureTemplates)
-	PRINT N'Seeded ' + CAST(@types AS nvarchar(20)) + N' types, ' + CAST(@links AS nvarchar(20)) + N' permitted links, '
-		+ CAST(@templates AS nvarchar(20)) + N' templates'
+	DECLARE @types int = (SELECT COUNT(*) FROM dbo.StructureType), @templates int = (SELECT COUNT(*) FROM dbo.StructureTemplates)
+	PRINT N'Seeded ' + CAST(@types AS nvarchar(20)) + N' types, ' + CAST(@templates AS nvarchar(20)) + N' templates'
 END
+GO
+
+/********************************************************************************************************************
+ Permitted structure links, on every run, whether the catalog is new or already in use. DBVersion 112 replaces a
+ member's rules with the catalog's, and the gRPC server refuses a new link whose type pair has no rule. So the catalog
+ takes, from each member that has not joined yet (Ready = 0):
+ - the rules someone added there, and
+ - every type pair its stored structure links already use, so no pair in use is left unpermitted.
+ Both only where the two types carry the catalog's names there. A new rule is Bidirectional if any of these members
+ says so. A rule the catalog already has is never changed or removed. A new rule is also copied to the members that
+ have joined. A member that has joined is not read: its rules are the catalog's.
+********************************************************************************************************************/
+DROP TABLE IF EXISTS #Rule
+CREATE TABLE #Rule (SourceTypeID bigint NOT NULL, TargetTypeID bigint NOT NULL, Bidirectional bit NOT NULL)
+DECLARE @db sysname, @sql nvarchar(max)
+DECLARE waiting CURSOR LOCAL FAST_FORWARD FOR
+	SELECT Name FROM dbo.MemberDatabase WHERE Ready = 0 AND HAS_DBACCESS(Name) = 1 ORDER BY Name
+OPEN waiting
+FETCH NEXT FROM waiting INTO @db
+WHILE @@FETCH_STATUS = 0
+BEGIN
+	SET @sql = REPLACE(N'
+WITH used AS (
+	SELECT S.TypeID AS SourceTypeID, T.TypeID AS TargetTypeID, MAX(CAST(L.Bidirectional AS int)) AS Bidirectional
+	FROM {db}.dbo.StructureLink L
+	JOIN {db}.dbo.Structure S ON S.ID = L.SourceID
+	JOIN {db}.dbo.Structure T ON T.ID = L.TargetID
+	GROUP BY S.TypeID, T.TypeID),
+rules AS (
+	SELECT SourceTypeID, TargetTypeID, CAST(Bidirectional AS int) AS Bidirectional FROM {db}.dbo.PermittedStructureLink
+	UNION ALL
+	SELECT SourceTypeID, TargetTypeID, Bidirectional FROM used u
+	WHERE NOT EXISTS (SELECT 1 FROM {db}.dbo.PermittedStructureLink p
+					  WHERE p.SourceTypeID = u.SourceTypeID AND p.TargetTypeID = u.TargetTypeID))
+INSERT INTO #Rule (SourceTypeID, TargetTypeID, Bidirectional)
+SELECT r.SourceTypeID, r.TargetTypeID, r.Bidirectional
+FROM rules r
+JOIN {db}.dbo.StructureType ms ON ms.ID = r.SourceTypeID
+JOIN {db}.dbo.StructureType mt ON mt.ID = r.TargetTypeID
+JOIN dbo.StructureType cs ON cs.ID = ms.ID AND cs.Name = RTRIM(ms.Name) COLLATE DATABASE_DEFAULT
+JOIN dbo.StructureType ct ON ct.ID = mt.ID AND ct.Name = RTRIM(mt.Name) COLLATE DATABASE_DEFAULT', N'{db}', QUOTENAME(@db))
+	EXEC sp_executesql @sql
+	FETCH NEXT FROM waiting INTO @db
+END
+CLOSE waiting
+DEALLOCATE waiting
+
+/* Once only, so removing one of these rules later is not undone: Conventional (34), Ribbon (73) and BC Conventional
+   (189) synapses may link to Glial Adjacency (267), as requested in #ai-requests 1793299387.994199. It waits for a
+   catalog that has the types. */
+DECLARE @glial bit = 0
+IF NOT EXISTS (SELECT 1 FROM dbo.DBVersion WHERE DBVersionID = 2) AND EXISTS (SELECT 1 FROM dbo.StructureType WHERE ID = 267 AND Name = N'Glial Adjacency')
+BEGIN
+	SET @glial = 1
+	PRINT N'VikingShared 2: Conventional, Ribbon and BC Conventional synapses may link to Glial Adjacency'
+	INSERT INTO #Rule (SourceTypeID, TargetTypeID, Bidirectional)
+	SELECT ID, 267, 0 FROM dbo.StructureType WHERE ID IN (34, 73, 189)
+END
+
+DECLARE @source bigint, @target bigint, @bidirectional bit, @added int = 0
+DECLARE additions CURSOR LOCAL STATIC FOR
+	SELECT r.SourceTypeID, r.TargetTypeID, CAST(MAX(CAST(r.Bidirectional AS int)) AS bit) FROM #Rule r
+	WHERE NOT EXISTS (SELECT 1 FROM dbo.PermittedStructureLink p WHERE p.SourceTypeID = r.SourceTypeID AND p.TargetTypeID = r.TargetTypeID)
+	GROUP BY r.SourceTypeID, r.TargetTypeID
+	ORDER BY r.SourceTypeID, r.TargetTypeID
+OPEN additions
+FETCH NEXT FROM additions INTO @source, @target, @bidirectional
+WHILE @@FETCH_STATUS = 0
+BEGIN
+	BEGIN TRANSACTION
+	INSERT INTO dbo.PermittedStructureLink (SourceTypeID, TargetTypeID, Bidirectional) VALUES (@source, @target, @bidirectional)
+	EXEC sp_set_session_context N'Viking.StructureTypeSync', 1
+	EXEC dbo.Shared_Fanout N'PermittedStructureLink', @SourceTypeID = @source, @TargetTypeID = @target
+	EXEC sp_set_session_context N'Viking.StructureTypeSync', NULL
+	COMMIT TRANSACTION
+	SET @added += 1
+	FETCH NEXT FROM additions INTO @source, @target, @bidirectional
+END
+CLOSE additions
+DEALLOCATE additions
+IF @glial = 1
+	INSERT INTO dbo.DBVersion VALUES (2, N'Synapse types 34, 73 and 189 may link to Glial Adjacency (267)', getdate(), USER_ID())
+DROP TABLE #Rule
+DECLARE @links int = (SELECT COUNT(*) FROM dbo.PermittedStructureLink)
+PRINT N'Permitted structure links: ' + CAST(@added AS nvarchar(20)) + N' added, ' + CAST(@links AS nvarchar(20)) + N' in the catalog'
 GO
 
 DECLARE @max bigint = ISNULL((SELECT MAX(ID) FROM dbo.StructureType), 0), @n bigint, @db sysname, @sql nvarchar(max)

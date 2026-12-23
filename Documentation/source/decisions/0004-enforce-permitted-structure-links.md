@@ -6,7 +6,7 @@ Decision id: D-PermittedLinksEnforce, viking-server-improve-loop
 
 ## Context
 
-The `PermittedStructureLink` table lists which structure types may be linked (DBVersion 89 filled it from the links
+The `PermittedStructureLink` table lists which structure types may be linked (`CreateUpdateSharedCatalog.sql` fills it from the links
 already stored). Nothing enforced it: the gRPC `CreateStructureLink` accepted any pair of structures, the gRPC client
 did not check, the WCF annotation service and the SQL schema do not check either, yet the gRPC reference pages and the
 methods paper said the pair must be permitted. Options:

@@ -8526,13 +8526,15 @@ BEGIN TRANSACTION main
 
 	if(not(exists(select (1) from DBVersion where DBVersionID = 86)))
 	begin
-     print N'Stop NetworkStructureIDs hop loop once a hop finds no new cells'
+     print N'NetworkStructureIDs stops once a hop finds no new cells, and keeps its lists in memory'
 	 BEGIN TRANSACTION eightysix
 
 	 /*Version 61 created NetworkStructureIDs with "while @Hops > 0", which runs every requested hop
 	   even after the network is exhausted. @Hops comes from request input (up to Int32.MaxValue),
 	   so one request could spin ~2e9 iterations. Same fix as dbo/Functions/NetworkStructureIDs.sql
-	   in the AnnotationDatabase sqlproj; results are unchanged.*/
+	   in the AnnotationDatabase sqlproj; results are unchanged.
+	   Its working lists are mem_integer_list: 12 to 32% faster on RC1 (1 to 10 hops, 2026-12-23), same results. The
+	   parameter stays integer_list, the type the servers send.*/
 	 EXEC('ALTER FUNCTION [dbo].[NetworkStructureIDs]
 			(
 				-- Add the parameters for the function here
@@ -8554,16 +8556,16 @@ BEGIN TRANSACTION main
 			-- hop finds no new cells: @HopSeedCellsChildStructures is never cleared, so an empty frontier
 			-- re-scans only children whose partners'' parents are already in @CellsInNetwork.
 			BEGIN
-				DECLARE @HopSeedCells integer_list 
+				DECLARE @HopSeedCells mem_integer_list 
 
 				insert into @HopSeedCells select ID from @IDs 
 				insert into @CellsInNetwork select ID from @IDs 
 
 				while @Hops > 0 AND EXISTS (SELECT 1 FROM @HopSeedCells)
 				BEGIN
-					DECLARE @HopSeedCellsChildStructures integer_list
-					DECLARE @ChildStructurePartners integer_list
-					DECLARE @HopCellsFound integer_list
+					DECLARE @HopSeedCellsChildStructures mem_integer_list
+					DECLARE @ChildStructurePartners mem_integer_list
+					DECLARE @HopCellsFound mem_integer_list
 		
 					insert into @HopSeedCellsChildStructures
 						select distinct Child.ID from Structure Parent
@@ -8608,24 +8610,20 @@ BEGIN TRANSACTION main
 		 end
 
 	INSERT INTO DBVersion values (86, 
-		      N'Stop NetworkStructureIDs hop loop once a hop finds no new cells' ,getDate(),User_ID())
+		      N'NetworkStructureIDs stops once a hop finds no new cells, and keeps its lists in memory' ,getDate(),User_ID())
 	 COMMIT TRANSACTION eightysix
 	end
 
 	if(not(exists(select (1) from DBVersion where DBVersionID = 87)))
 	begin
-     print N'SET NOCOUNT ON in RecursiveSelectChildStructureIDs and SelectNetworkDetails; MergeStructures keeps merged notes when the kept Notes is NULL'
+     print N'SET NOCOUNT ON and in-memory lists in RecursiveSelectChildStructureIDs and SelectNetworkDetails'
 	 BEGIN TRANSACTION eightyseven
 
 	 /*Brings the AnnotationDatabase sqlproj fixes to databases built by this script. Each body is its
-	   latest definition here (RecursiveSelectChildStructureIDs step 55, SelectNetworkDetails step 42,
-	   MergeStructures step 66) with only these changes: a header comment, SET NOCOUNT ON in the first two
-	   (their table-variable inserts and deletes sent a row-count message each), and ISNULL(Notes, N'')
-	   in MergeStructures, whose "Notes + @crlf + ..." turned a NULL kept Notes into NULL and lost the
-	   merged notes. CONCAT_NULL_YIELDS_NULL is a session setting, and SqlClient, ODBC and OLE DB
-	   connections turn it ON, so the OFF database default set at creation does not hide that bug; a
-	   session with it OFF cannot run MergeStructures at all (Msg 1934: its UPDATEs touch indexes that
-	   need it ON).*/
+	   latest definition here (RecursiveSelectChildStructureIDs step 55, SelectNetworkDetails step 42) with
+	   a header comment, SET NOCOUNT ON (their table-variable inserts and deletes sent a row-count message each) and
+	   mem_integer_list working lists: RecursiveSelectChildStructureIDs takes about half the time on RC1
+	   (2026-12-23), same results. The parameters stay integer_list, the type the servers send.*/
 	 EXEC('-- RecursiveSelectChildStructureIDs: IDs of every descendant (children, grandchildren, ...) of the
 -- given structures, found one generation per loop pass. The seed IDs themselves are not returned.
 -- Parameters: @IDs, the seed structure IDs.
@@ -8640,8 +8638,8 @@ BEGIN TRANSACTION main
 				SET NOCOUNT ON;
 
 				DECLARE @NumSeedStructures int
-				DECLARE @SeedStructures integer_list
-				DECLARE @ChildStructures integer_list
+				DECLARE @SeedStructures mem_integer_list
+				DECLARE @ChildStructures mem_integer_list
 
 				insert into @SeedStructures select ID from @IDs
 
@@ -8649,7 +8647,7 @@ BEGIN TRANSACTION main
 
 				while @NumSeedStructures > 0
 				BEGIN
-					DECLARE @NewChildStructures integer_list
+					DECLARE @NewChildStructures mem_integer_list
 					insert into @NewChildStructures
 						select distinct Child.ID from Structure Child
 							inner join @SeedStructures Parents on Parents.ID = Child.ParentID
@@ -8688,8 +8686,8 @@ BEGIN TRANSACTION main
 			BEGIN
 				SET NOCOUNT ON;
 
-				DECLARE @CellsInNetwork integer_list
-				DECLARE @ChildrenInNetwork integer_list
+				DECLARE @CellsInNetwork mem_integer_list
+				DECLARE @ChildrenInNetwork mem_integer_list
 
 				insert into @CellsInNetwork exec SelectNetworkStructureIDs @IDs, @Hops
 
@@ -8716,76 +8714,8 @@ BEGIN TRANSACTION main
 		   RETURN
 		 end
 
-	 EXEC('-- MergeStructures: merges structure @MergeStructureID into @KeepStructureID. Moves its locations,
--- child structures and structure links to the keep structure (links between the two are deleted),
--- appends its Notes to the keep structure''s Notes between BEGIN/END MERGE FROM markers (a NULL keep
--- Notes counts as empty), then deletes the merged structure.
--- Callers: gRPC StructureService.Merge (AnnotationContextProcedures.MergeStructuresAsync), WCF
--- AnnotateService.Merge (ConnectomeDataModel).
- ALTER PROCEDURE [dbo].[MergeStructures]
-					-- Add the parameters for the stored procedure here
-					@KeepStructureID bigint,
-					@MergeStructureID bigint
-				AS
-				BEGIN
-					-- SET NOCOUNT ON added to prevent extra result sets from
-					-- interfering with SELECT statements.
-					SET NOCOUNT ON;
-
-					declare @MergeNotes nvarchar(max)
-					set @MergeNotes = (select notes from Structure where ID = @MergeStructureID)
-
-					update Location
-					set ParentID = @KeepStructureID
-					where ParentID = @MergeStructureID
-
-					update Structure
-					set ParentID = @KeepStructureID
-					where ParentID = @MergeStructureID
-
-					IF NOT (@MergeNotes IS NULL OR @MergeNotes = '''')
-					BEGIN
-						declare @crlf nvarchar(2)
-						set @crlf = CHAR(13) + CHAR(10)
-
-						declare @MergeHeader nvarchar(80)
-						declare @MergeFooter nvarchar(80)
-						set @MergeHeader = ''*****BEGIN MERGE FROM '' + CONVERT(nvarchar(80), @MergeStructureID) + ''*****''
-						set @MergeFooter = ''*****END MERGE FROM '' + CONVERT(nvarchar(80), @MergeStructureID) + ''*****''
-
-						update Structure
-						set Notes = ISNULL(Notes, N'''') + @crlf + @MergeHeader + @crlf + @MergeNotes + @crlf + @MergeFooter + @crlf
-						where ID = @KeepStructureID
-					END
-
-					-- Delete any structure links directly between the keep and merge structures, a rare occurrence from incorrect annotations
-					delete StructureLink where SourceID = @KeepStructureID AND TargetID = @MergeStructureID
-					delete StructureLink where TargetID = @KeepStructureID AND SourceID = @MergeStructureID
-
-					update StructureLink
-					set TargetID = @KeepStructureID
-					where TargetID = @MergeStructureID
-
-					update StructureLink
-					set SourceID = @KeepStructureID
-					where SourceID = @MergeStructureID
-
-					update Structure
-					set Notes = ''Merged into structure '' + CONVERT(nvarchar(80), @KeepStructureID)
-					where ID = @MergeStructureID
-
-					delete Structure
-					where ID = @MergeStructureID
-				END   ')
-
-	 if(@@error <> 0)
-		 begin
-		   ROLLBACK TRANSACTION
-		   RETURN
-		 end
-
 	INSERT INTO DBVersion values (87,
-		      N'SET NOCOUNT ON in RecursiveSelectChildStructureIDs and SelectNetworkDetails; MergeStructures keeps merged notes when the kept Notes is NULL' ,getDate(),User_ID())
+		      N'SET NOCOUNT ON and in-memory lists in RecursiveSelectChildStructureIDs and SelectNetworkDetails' ,getDate(),User_ID())
 	 COMMIT TRANSACTION eightyseven
 	end
 
@@ -8867,51 +8797,8 @@ BEGIN TRANSACTION main
 	 COMMIT TRANSACTION eightyeight
 	end
 		   
-	if(not(exists(select (1) from DBVersion where DBVersionID = 89)))
-	begin
-     print N'Prepopulate PermittedStructureLink from the existing structure links and add the glial adjacency (267) links'
-	 BEGIN TRANSACTION eightynine
-
-	 /*PermittedStructureLink was created empty at version 52, so a database has only the permitted links someone added by
-	   hand, and the client refuses any link whose type pair is not listed. First, list every type pair already joined by
-	   a StructureLink, so no existing link is left unpermitted (Bidirectional is set if any link of that pair is
-	   bidirectional). Second, permit Conventional (34), Ribbon (73) and BCS (189) structures to link to Glial Adjacency
-	   (267), as requested in #ai-requests 1793299387.994199. Pairs already listed are skipped, and the second insert is
-	   skipped on a database that lacks any of those structure types.*/
-	 EXEC('INSERT INTO [dbo].[PermittedStructureLink] (SourceTypeID, TargetTypeID, Bidirectional)
-			SELECT S.TypeID, T.TypeID, MAX(CAST(L.Bidirectional AS INT))
-			FROM [dbo].[StructureLink] L
-			INNER JOIN [dbo].[Structure] S ON S.ID = L.SourceID
-			INNER JOIN [dbo].[Structure] T ON T.ID = L.TargetID
-			WHERE NOT EXISTS (SELECT 1 FROM [dbo].[PermittedStructureLink] P
-							  WHERE P.SourceTypeID = S.TypeID AND P.TargetTypeID = T.TypeID)
-			GROUP BY S.TypeID, T.TypeID')
-
-	 if(@@error <> 0)
-	 begin
-	   ROLLBACK TRANSACTION
-	   RETURN
-	 end
-
-	 EXEC('INSERT INTO [dbo].[PermittedStructureLink] (SourceTypeID, TargetTypeID, Bidirectional)
-			SELECT Src.ID, Tgt.ID, 0
-			FROM [dbo].[StructureType] Src
-			INNER JOIN [dbo].[StructureType] Tgt ON Tgt.ID = 267
-			WHERE Src.ID IN (34, 73, 189)
-			AND NOT EXISTS (SELECT 1 FROM [dbo].[PermittedStructureLink] P
-							WHERE P.SourceTypeID = Src.ID AND P.TargetTypeID = Tgt.ID)')
-
-	 if(@@error <> 0)
-	 begin
-	   ROLLBACK TRANSACTION
-	   RETURN
-	 end
-
-	INSERT INTO DBVersion values (89,
-		      N'Prepopulate PermittedStructureLink from existing structure links; permit types 34, 73 and 189 to link to 267' ,getDate(),User_ID())
-	 COMMIT TRANSACTION eightynine
-	end
-
+	--89, 95, 107, 108 and 111 are not used. Later steps replaced everything they did before any database had run them
+	--(2026-12-23): 109 covers 95, 110 covers 107 and 108, 112 covers 111, and CreateUpdateSharedCatalog.sql covers 89.
 	if(not(exists(select (1) from DBVersion where DBVersionID = 90)))
 	begin
      print N'Add DeletedLocations.Z and DeletedLocationLinks; Location_delete logs each deleted location once with its section'
@@ -9315,15 +9202,20 @@ BEGIN TRANSACTION main
 
 	if(not(exists(select (1) from DBVersion where DBVersionID = 94)))
 	begin
-     print N'MergeStructures refuses to merge a structure into itself or into one of its own descendants'
+     print N'MergeStructures refuses to merge a structure into itself or into one of its own descendants, and keeps merged notes when the kept Notes is NULL'
 	 BEGIN TRANSACTION ninetyfour
 
 	 /*MergeStructures moves the merged structure's children to the keep structure. When the keep structure was
 	   one of those children it became its own parent, and when it lay deeper below the merged structure the
 	   move closed a parent cycle (Merge -> A -> Keep left A <-> Keep). A self-merge rewrote the structure's
-	   Notes and then deleted it, or failed on the Location foreign key. The body is its latest definition here (step 87) with only the header comment
-	   and the walk up from @KeepStructureID added: it THROWs 50000 before anything changes when it meets
-	   @MergeStructureID, and stops at a root, a missing structure or a cycle already stored.*/
+	   Notes and then deleted it, or failed on the Location foreign key. The walk up from @KeepStructureID THROWs
+	   50000 before anything changes when it meets @MergeStructureID, and stops at a root, a missing structure or a
+	   cycle already stored.
+	   Also, "Notes + @crlf + ..." turned a NULL kept Notes into NULL and lost the merged notes; ISNULL(Notes, N'')
+	   keeps them. CONCAT_NULL_YIELDS_NULL is a session setting, and SqlClient, ODBC and OLE DB connections turn it
+	   ON, so the OFF database default set at creation does not hide that bug; a session with it OFF cannot run
+	   MergeStructures at all (Msg 1934: its UPDATEs touch indexes that need it ON).
+	   The body is step 66's with a header comment and these two changes.*/
 	 EXEC('-- MergeStructures: merges structure @MergeStructureID into @KeepStructureID. Moves its locations,
 -- child structures and structure links to the keep structure (links between the two are deleted),
 -- appends its Notes to the keep structure''s Notes between BEGIN/END MERGE FROM markers (a NULL keep
@@ -9415,60 +9307,8 @@ BEGIN TRANSACTION main
 		 end
 
 	INSERT INTO DBVersion values (94,
-		      N'MergeStructures refuses to merge a structure into itself or into one of its own descendants' ,getDate(),User_ID())
+		      N'MergeStructures refuses to merge a structure into itself or into one of its own descendants, and keeps merged notes when the kept Notes is NULL' ,getDate(),User_ID())
 	 COMMIT TRANSACTION ninetyfour
-	end
-
-	if(not(exists(select (1) from DBVersion where DBVersionID = 95)))
-	begin
-     print N'SplitStructureAtLocationLink returns the new structure''s ID'
-	 BEGIN TRANSACTION ninetyfive
-
-	 /*SplitStructureAtLocationLink (step 67) called SplitStructure without OUTPUT, so @SplitStructureID stayed 0 and
-	   callers (gRPC StructureService.SplitAtLocationLink) got no ID for the structure the split created, although
-	   the split itself happened. The body is its definition from step 67 with only OUTPUT added.*/
-	 EXEC('ALTER PROCEDURE [dbo].[SplitStructureAtLocationLink]
-				@LocationIDOfKeepStructure bigint,
-				@LocationIDOfSplitStructure bigint,
-				@SplitStructureID bigint OUTPUT
-			AS
-			BEGIN
-				-- SET NOCOUNT ON added to prevent extra result sets from
-				-- interfering with SELECT statements.
-				SET NOCOUNT ON;
-	
-				set @SplitStructureID = 0
-
-				--Ensure that the location IDs of the keep and split locations are a location link.  Remove the link and continue;
-				IF (0 = (select COUNT(A) from LocationLink where (A = @LocationIDOfKeepStructure AND B = @LocationIDOfSplitStructure) OR 
-														  (B = @LocationIDOfKeepStructure AND A = @LocationIDOfSplitStructure)))
-					THROW 50000, N''The Split and Keep Location IDs must be linked'', 1;
-
-				BEGIN TRANSACTION split
-
-					Delete LocationLink where (A = @LocationIDOfKeepStructure AND B = @LocationIDOfSplitStructure) OR 
-												   (B = @LocationIDOfKeepStructure AND A = @LocationIDOfSplitStructure)
-					Exec SplitStructure @LocationIDOfSplitStructure, @SplitStructureID OUTPUT
-
-					if(@@error <> 0)
-					 begin
-						ROLLBACK TRANSACTION 
-						RETURN
-					 end 
-
-				COMMIT TRANSACTION split
-
-			END ')
-
-	 if(@@error <> 0)
-		 begin
-		   ROLLBACK TRANSACTION
-		   RETURN
-		 end
-
-	INSERT INTO DBVersion values (95,
-		      N'SplitStructureAtLocationLink returns the new structure''s ID' ,getDate(),User_ID())
-	 COMMIT TRANSACTION ninetyfive
 	end
 
 	if(not(exists(select (1) from DBVersion where DBVersionID = 96)))
@@ -9558,16 +9398,53 @@ END ')
 
 	if(not(exists(select (1) from DBVersion where DBVersionID = 97)))
 	begin
-     print N'Weighted structure centroids keep full precision'
+     print N'One function calculates the weighted structure centres, with full precision'
 	 BEGIN TRANSACTION ninetyseven
 
-	 /*Step 81 built the centroid point from text, CAST(float AS VARCHAR(20)), which keeps six significant digits:
-	   a volume X of 123457.98 came back as 123458, and from 1e6 the text is scientific notation (1.23457e+006).
-	   geometry::Point takes the two floats as they are. The bodies are step 81's with only the point changed.*/
-	 EXEC('-- WeightedStructureCenters3D: for each structure in @StructureIDs, the volume-space XY centroid and the Z of its
--- locations, each location weighted by its share of the structure''s total MosaicShape area (polygons) or length
--- (lines); points weigh 0. A structure with no locations has no row; one whose weights are all 0 gets POINT(0 0), Z 0.
--- @StructureIDs: Structure.IDs whose locations (Location.ParentID) are averaged.
+	 /*StructureCenters3D holds the weighted centre calculation once; the functions here and the procedures of steps 100
+	   and 103 read it. Step 81 had a copy in each of its three functions, and built the centroid point from text,
+	   CAST(float AS VARCHAR(20)), which keeps six significant digits: a volume X of 123457.98 came back as 123458, and
+	   from 1e6 it was off by up to 5 pixels (1.23457e+006). geometry::Point takes the two floats as they are.
+	   It is an inline function, so a filter on StructureID reaches the ParentID index of Location.*/
+	 EXEC('-- StructureCenters3D: one row per structure that has locations: the volume-space X and Y and the Z of its
+-- locations, each location weighted by its MosaicShape area (polygons) or length (lines); points weigh 0.
+-- A structure whose weights are all 0 gets X, Y and Z 0.
+-- Filter on StructureID; without a filter it reads every row of dbo.Location. For a list of IDs use CROSS APPLY, so
+-- each ID is one index seek.
+-- Callers: WeightedStructureCenters3D, ufnWeightedStructureCentroidXY, ufnWeightedStructureCentroidZ,
+-- SelectChildStructureCenters3D, SelectStructureCenter3D, SelectStructureCenters3D.
+CREATE OR ALTER FUNCTION [dbo].[StructureCenters3D]()
+RETURNS TABLE
+AS
+RETURN
+(
+	SELECT W.ParentID AS StructureID,
+		ISNULL(SUM(W.VolumeX * W.[Weight]) / NULLIF(SUM(W.[Weight]), 0), 0) AS X,
+		ISNULL(SUM(W.VolumeY * W.[Weight]) / NULLIF(SUM(W.[Weight]), 0), 0) AS Y,
+		ISNULL(SUM(W.Z * W.[Weight]) / NULLIF(SUM(W.[Weight]), 0), 0) AS Z
+	FROM (SELECT L.ParentID, L.VolumeX, L.VolumeY, L.Z, A.[Weight]
+		  FROM dbo.Location L
+		  -- MAX over the weight and 0 is the weight. The aggregate makes SQL Server measure each shape once; as a plain
+		  -- column the shape is measured again for every SUM, more than three times slower on RC1.
+		  CROSS APPLY (SELECT MAX(V.[Weight]) AS [Weight] FROM (VALUES
+			(CASE L.VolumeShape.STDimension()
+				WHEN 1 THEN L.MosaicShape.STLength()
+				WHEN 2 THEN L.MosaicShape.STArea()
+				ELSE 0
+			END), (0)) AS V([Weight])) AS A) AS W
+	GROUP BY W.ParentID
+)
+	 ')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 EXEC('-- WeightedStructureCenters3D: StructureCenters3D for the structures in @StructureIDs, with X and Y as a point. A
+-- structure with no locations has no row; one whose weights are all 0 gets POINT(0 0), Z 0.
+-- @StructureIDs: the Structure IDs.
 -- Callers: none in this script or the services.
 CREATE OR ALTER FUNCTION [dbo].[WeightedStructureCenters3D](
 				@StructureIDs mem_integer_list READONLY
@@ -9579,62 +9456,10 @@ CREATE OR ALTER FUNCTION [dbo].[WeightedStructureCenters3D](
 			)
 			AS
 			BEGIN
-				DECLARE @TotalArea TABLE(
-					StructureID bigint NOT NULL PRIMARY KEY,
-					TotalArea float NOT NULL
-				)
-    
-				DECLARE @StructureLocations TABLE(
-					StructureID bigint NOT NULL,
-					Area float NOT NULL,
-					X float NOT NULL,
-					Y float NOT NULL,
-					Z float NOT NULL
-				);
-
-				DECLARE @StructureLocationWeights TABLE(
-					StructureID bigint NOT NULL,
-					[Weight] float NOT NULL,
-					X float NOT NULL,
-					Y float NOT NULL,
-					Z float NOT NULL
-				);
-	 
-				INSERT INTO @StructureLocations 
-				SELECT L.ParentID as StructureID, 
-					CASE L.VolumeShape.STDimension()
-						WHEN 0 THEN 0
-						WHEN 1 THEN L.MosaicShape.STLength()
-						WHEN 2 THEN L.MosaicShape.STArea()
-						ELSE 0
-					END as Area,
-					L.VolumeX as X,
-					L.VolumeY as Y,
-					L.Z as Z 
-				FROM Location L
-				inner join @StructureIDs SIDs ON SIDs.ID = L.ParentID; 
-
-				INSERT INTO @TotalArea 
-				SELECT L.StructureID as StructureID, SUM(L.Area) as TotalArea 
-				FROM @StructureLocations L
-				GROUP BY L.StructureID;
-
-				INSERT INTO @StructureLocationWeights
-				SELECT SL.StructureID, 
-					CASE 
-						WHEN A.TotalArea > 0 THEN SL.Area / A.TotalArea
-						ELSE 0
-					END as [Weight],
-					SL.X, SL.Y, SL.Z
-				FROM @StructureLocations SL
-				INNER JOIN @TotalArea A ON A.StructureID = SL.StructureID;
-
 				INSERT INTO @Result
-				SELECT SLW.StructureID as ID, 
-					geometry::Point(SUM(SLW.X * SLW.[Weight]), SUM(SLW.Y * SLW.[Weight]), 0) as XY,
-					SUM(SLW.Z * SLW.[Weight]) as Z 
-				FROM @StructureLocationWeights SLW
-				GROUP BY SLW.StructureID;
+				SELECT C.StructureID, geometry::Point(C.X, C.Y, 0), C.Z
+				FROM @StructureIDs S
+				CROSS APPLY (SELECT * FROM dbo.StructureCenters3D() WHERE StructureID = S.ID) C;
 
 				RETURN;
 			END;
@@ -9646,8 +9471,7 @@ CREATE OR ALTER FUNCTION [dbo].[WeightedStructureCenters3D](
 		   RETURN
 		 end
 
-	 EXEC('-- ufnWeightedStructureCentroidXY: volume-space XY centroid of structure @StructureID''s locations, each location
--- weighted by its share of the structure''s total MosaicShape area (polygons) or length (lines); points weigh 0.
+	 EXEC('-- ufnWeightedStructureCentroidXY: X and Y of StructureCenters3D for structure @StructureID, as a point.
 -- Returns NULL when the structure has no locations, and POINT(0 0) when every weight is 0.
 -- @StructureID: Structure.ID whose locations (Location.ParentID) are averaged.
 -- Callers: Servers/SQL/UtilityScripts/SelectChildStructureCentroids.sql; no service calls it.
@@ -9655,64 +9479,31 @@ CREATE OR ALTER FUNCTION [dbo].[ufnWeightedStructureCentroidXY]
 	(
 		@StructureID bigint
 	)
-	RETURNS geometry -- The center of the structure annotations in XY, weighted by either area of each location or the length of the location.
-					 --This function cannot return the Z position because it is a scalar valued function
+	RETURNS geometry --A scalar function cannot return Z as well; use StructureCenters3D for X, Y and Z.
 	AS
-	BEGIN 
-    
-    DECLARE @StructureLocations TABLE(
-        StructureID bigint NOT NULL,
-        Area float NOT NULL,
-        X float NOT NULL,
-        Y float NOT NULL,
-        Z float NOT NULL
-    );
+	BEGIN
+		RETURN (SELECT geometry::Point(X, Y, 0) FROM dbo.StructureCenters3D() WHERE StructureID = @StructureID)
+	END
+	 ')
 
-    DECLARE @StructureLocationWeights TABLE(
-        StructureID bigint NOT NULL,
-        [Weight] float NOT NULL,
-        X float NOT NULL,
-        Y float NOT NULL,
-        Z float NOT NULL
-    );
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
 
-    INSERT INTO @StructureLocations 
-    SELECT L.ParentID as StructureID, 
-        CASE L.VolumeShape.STDimension()
-            WHEN 0 THEN 0
-            WHEN 1 THEN L.MosaicShape.STLength()
-            WHEN 2 THEN L.MosaicShape.STArea()
-            ELSE 0
-        END as Area,
-        L.VolumeX as X,
-        L.VolumeY as Y,
-        L.Z as Z 
-    FROM Location L 
-	WHERE L.ParentID = @StructureID
-	;
-
-	DECLARE @TotalArea FLOAT
-	SELECT @TotalArea = SUM(L.Area) 
-					 FROM @StructureLocations L
-					 GROUP BY L.StructureID;
-
-    INSERT INTO @StructureLocationWeights
-    SELECT SL.StructureID, 
-        CASE 
-            WHEN @TotalArea > 0 THEN SL.Area / @TotalArea
-            ELSE 0
-        END as [Weight],
-        SL.X, SL.Y, SL.Z
-    FROM @StructureLocations SL 
-
-	DECLARE @Result Geometry 
-    SELECT @Result = geometry::Point(SUM(SLW.X * SLW.[Weight]), SUM(SLW.Y * SLW.[Weight]), 0)
-    FROM @StructureLocationWeights SLW
-    GROUP BY SLW.StructureID;
-	 
-	-- Return the result of the function
-	RETURN @Result
-
+	 EXEC('-- ufnWeightedStructureCentroidZ: Z of StructureCenters3D for structure @StructureID.
+-- Returns NULL when the structure has no locations, and 0 when every weight is 0.
+-- @StructureID: Structure.ID whose locations (Location.ParentID) are averaged.
+-- Callers: Servers/SQL/UtilityScripts/SelectChildStructureCentroids.sql; no service calls it.
+CREATE OR ALTER FUNCTION [dbo].[ufnWeightedStructureCentroidZ]
+	(
+		@StructureID bigint
+	)
+	RETURNS float
+	AS
+	BEGIN
+		RETURN (SELECT Z FROM dbo.StructureCenters3D() WHERE StructureID = @StructureID)
 	END
 	 ')
 
@@ -9723,7 +9514,7 @@ CREATE OR ALTER FUNCTION [dbo].[ufnWeightedStructureCentroidXY]
 		 end
 
 	INSERT INTO DBVersion values (97,
-		      N'Weighted structure centroids keep full precision' ,getDate(),User_ID())
+		      N'One function calculates the weighted structure centres, with full precision' ,getDate(),User_ID())
 	 COMMIT TRANSACTION ninetyseven
 	end
 
@@ -9834,76 +9625,23 @@ END
 	 BEGIN TRANSACTION onehundred
 
 	 /*The procedure was defined only in the SSDT project (Servers/AnnotationDatabase/dbo/Stored Procedures) and mapped
-	   by the EF model, so a database built or upgraded by this script lacked it and the EF call failed there. The body
-	   is the SSDT project's; its only division already tests the total, as WeightedStructureCenters3D (step 97) does.
+	   by the EF model, so a database built or upgraded by this script lacked it and the EF call failed there. It
+	   reads the shared calculation, StructureCenters3D (step 97).
 	   The SSDT project grants nothing on it, so neither does this step. CREATE OR ALTER keeps the step safe on a
 	   database that already has it from an SSDT deploy or a hand fix.*/
-	 EXEC('-- SelectChildStructureCenters3D: one row per structure that has a parent structure and locations. X, Y and Z
--- are the VolumeX, VolumeY and Z of its locations averaged with each location weighted by its share of the
--- structure''s total MosaicShape area (polygons) or length (lines); points weigh 0. A structure whose weights are
--- all 0 gets X, Y and Z 0, as WeightedStructureCenters3D does.
+	 EXEC('-- SelectChildStructureCenters3D: StructureCenters3D for every structure that has a parent structure: StructureID and
+-- the weighted centre X, Y and Z of its locations.
 -- Parameters: none; reads every location of every structure with a ParentID.
 -- Callers: AnnotationContextProcedures.SelectChildStructureCenters3DAsync (EF Core); no service calls it.
--- SET NOCOUNT ON: the table-variable inserts send no row-count messages; only the result set reaches the client.
 CREATE OR ALTER PROCEDURE [dbo].[SelectChildStructureCenters3D]
 AS
 BEGIN
 	SET NOCOUNT ON;
 
-	declare @TotalArea TABLE(
-		StructureID bigint NOT NULL PRIMARY KEY,
-		TotalArea float NOT NULL
-	);
-	  
-	DECLARE @StructureLocations TABLE(
-		StructureID bigint NOT NULL,
-		Area Float NOT NULL,
-		X Float NOT NULL,
-		Y Float NOT NULL,
-		Z Float NOT NULL
-	);
-
-	DECLARE @StructureLocationWeights TABLE(
-		StructureID bigint NOT NULL,
-		[Weight] Float NOT NULL,
-		X Float NOT NULL,
-		Y Float NOT NULL,
-		Z Float NOT NULL
-	);
-	  
-	insert into @StructureLocations 
-		select L.ParentID as StructureID, 
-			case L.VolumeShape.STDimension()
-				when 0 then 0
-				when 1 then L.MosaicShape.STLength()
-				when 2 then L.MosaicShape.STArea()
-				else 0
-			end as Area,
-			L.VolumeX as X,
-			L.VolumeY as Y,
-			L.Z as Z 
-		from Location L  
-		inner join Structure S ON S.ID = L.ParentID
+	select C.StructureID, C.X, C.Y, C.Z
+		from dbo.StructureCenters3D() C
+		inner join Structure S ON S.ID = C.StructureID
 		where S.ParentID is not NULL
-
-	insert into @TotalArea 
-		Select L.StructureID as StructureID, SUM(L.Area) as TotalArea 
-		from @StructureLocations L
-		group by L.StructureID
-		 
-	insert into @StructureLocationWeights
-		select SL.StructureID, 
-			CASE 
-				WHEN A.TotalArea > 0 THEN SL.Area / A.TotalArea
-				ELSE 0
-			END as [Weight],
-			SL.X, SL.Y, SL.Z
-			from @StructureLocations SL
-			inner join @TotalArea A ON A.StructureID = SL.StructureID
-
-	select SLW.StructureID as StructureID, SUM(SLW.X * SLW.[Weight]) as X,  SUM(SLW.Y * SLW.[Weight]) as Y,  SUM(SLW.Z * SLW.[Weight]) as Z 
-		from @StructureLocationWeights SLW
-		group by SLW.StructureID 
 END
 	 ')
 
@@ -10061,18 +9799,14 @@ END ')
 	 BEGIN TRANSACTION onehundredthree
 
 	 /*Both procedures were defined only in the SSDT project (Servers/AnnotationDatabase/dbo/Stored Procedures), so a
-	   database built or upgraded by this script lacked them. The bodies are the SSDT project's; their only division
-	   already tests the total, as SelectChildStructureCenters3D (step 100) does. SelectStructureCenter3D takes the
+	   database built or upgraded by this script lacked them. They read the shared calculation, StructureCenters3D
+	   (step 97). SelectStructureCenter3D takes the
 	   integer_list type, which step 41 creates. The SSDT project grants nothing on them, so neither does this step.
 	   CREATE OR ALTER keeps the step safe on a database that already has them from an SSDT deploy or a hand fix.*/
-	 EXEC('-- SelectStructureCenter3D: one row per given structure that has locations. X, Y and Z are the
--- VolumeX, VolumeY and Z of its locations averaged with each location weighted by its share of
--- the structure''s total MosaicShape length (lines) or area (polygons); points weigh 0. A
--- structure whose total is 0 gets X = Y = Z = 0. An ID with no locations gets no row.
+	 EXEC('-- SelectStructureCenter3D: StructureCenters3D for each given structure: StructureID and the weighted centre X, Y and Z
+-- of its locations. An ID with no locations gets no row.
 -- Parameters: @IDs (integer_list), the structure IDs.
 -- Callers: none in the services; Servers/SQL/InDevelopment scripts (INSERT ... EXECUTE).
--- SET NOCOUNT ON: the table-variable inserts send no row-count messages; only the result set
--- reaches the client.
 CREATE OR ALTER PROCEDURE [dbo].[SelectStructureCenter3D](
 	@IDs integer_list READONLY
 	)
@@ -10080,60 +9814,9 @@ AS
 BEGIN
 	SET NOCOUNT ON;
 
-	declare @TotalArea TABLE(
-		StructureID bigint NOT NULL PRIMARY KEY,
-		TotalArea float NOT NULL
-	);
-	  
-	DECLARE @StructureLocations TABLE(
-		StructureID bigint NOT NULL,
-		Area Float NOT NULL,
-		X Float NOT NULL,
-		Y Float NOT NULL,
-		Z Float NOT NULL
-	);
-
-	DECLARE @StructureLocationWeights TABLE(
-		StructureID bigint NOT NULL,
-		[Weight] Float NOT NULL,
-		X Float NOT NULL,
-		Y Float NOT NULL,
-		Z Float NOT NULL
-	);
-	  
-	insert into @StructureLocations 
-		select L.ParentID as StructureID, 
-			case L.VolumeShape.STDimension()
-				when 0 then 0
-				when 1 then L.MosaicShape.STLength()
-				when 2 then L.MosaicShape.STArea()
-				else 0
-			end as Area,
-			L.VolumeX as X,
-			L.VolumeY as Y,
-			L.Z as Z 
-		from Location L 
-		inner join @IDs id_set on id_set.ID = L.ParentID
-
-	insert into @TotalArea 
-		Select L.StructureID as StructureID, SUM(L.Area) as TotalArea 
-		from @StructureLocations L
-		group by L.StructureID
-
-	
-	insert into @StructureLocationWeights
-		select SL.StructureID, 
-			CASE 
-				WHEN A.TotalArea > 0 THEN SL.Area / A.TotalArea
-				ELSE 0
-			END as [Weight],
-			SL.X, SL.Y, SL.Z
-			from @StructureLocations SL
-			inner join @TotalArea A ON A.StructureID = SL.StructureID
-
-	select SLW.StructureID as StructureID, SUM(SLW.X * SLW.[Weight]) as X,  SUM(SLW.Y * SLW.[Weight]) as Y,  SUM(SLW.Z * SLW.[Weight]) as Z 
-		from @StructureLocationWeights SLW
-		group by SLW.StructureID 
+	select C.StructureID, C.X, C.Y, C.Z
+		from @IDs I
+		cross apply (select * from dbo.StructureCenters3D() where StructureID = I.ID) C
 END
 	 ')
 
@@ -10143,70 +9826,15 @@ END
 		   RETURN
 		 end
 
-	 EXEC('-- SelectStructureCenters3D: SelectStructureCenter3D for every structure that has locations, one
--- row each.
+	 EXEC('-- SelectStructureCenters3D: StructureCenters3D for every structure that has locations, one row each.
 -- Parameters: none; reads every row of dbo.Location.
 -- Callers: none in the services.
--- SET NOCOUNT ON: the table-variable inserts send no row-count messages; only the result set
--- reaches the client.
 CREATE OR ALTER PROCEDURE [dbo].[SelectStructureCenters3D]
 AS
 BEGIN
 	SET NOCOUNT ON;
 
-	declare @TotalArea TABLE(
-		StructureID bigint NOT NULL PRIMARY KEY,
-		TotalArea float NOT NULL
-	);
-	  
-	DECLARE @StructureLocations TABLE(
-		StructureID bigint NOT NULL,
-		Area Float NOT NULL,
-		X Float NOT NULL,
-		Y Float NOT NULL,
-		Z Float NOT NULL
-	);
-
-	DECLARE @StructureLocationWeights TABLE(
-		StructureID bigint NOT NULL,
-		[Weight] Float NOT NULL,
-		X Float NOT NULL,
-		Y Float NOT NULL,
-		Z Float NOT NULL
-	);
-	  
-	insert into @StructureLocations 
-		select L.ParentID as StructureID, 
-			case L.VolumeShape.STDimension()
-				when 0 then 0
-				when 1 then L.MosaicShape.STLength()
-				when 2 then L.MosaicShape.STArea()
-				else 0
-			end as Area,
-			L.VolumeX as X,
-			L.VolumeY as Y,
-			L.Z as Z 
-		from Location L  
-
-	insert into @TotalArea 
-		Select L.StructureID as StructureID, SUM(L.Area) as TotalArea 
-		from @StructureLocations L
-		group by L.StructureID
-
-	
-	insert into @StructureLocationWeights
-		select SL.StructureID, 
-			CASE 
-				WHEN A.TotalArea > 0 THEN SL.Area / A.TotalArea
-				ELSE 0
-			END as [Weight],
-			SL.X, SL.Y, SL.Z
-			from @StructureLocations SL
-			inner join @TotalArea A ON A.StructureID = SL.StructureID
-
-	select SLW.StructureID as StructureID, SUM(SLW.X * SLW.[Weight]) as X,  SUM(SLW.Y * SLW.[Weight]) as Y,  SUM(SLW.Z * SLW.[Weight]) as Z 
-		from @StructureLocationWeights SLW
-		group by SLW.StructureID 
+	select StructureID, X, Y, Z from dbo.StructureCenters3D()
 END
 	 ')
 
@@ -10612,308 +10240,9 @@ END
 	 COMMIT TRANSACTION onehundredsix
 	end
 
-	if(not(exists(select (1) from DBVersion where DBVersionID = 107)))
-	begin
-     print N'SplitStructure: the new structure does not copy the status tags Done and In Progress'
-	 BEGIN TRANSACTION onehundredseven
-
-	 /*SplitStructure (DBVersion 67) copies the kept structure's label, notes and tags to the new structure. A status
-	   tag (Done, In Progress) describes the tracing of the original cell, not of the piece split off, so the new
-	   structure drops those Attribs; every other tag, the label and the notes are still copied. Names compare
-	   without case. Tags stored as plain text instead of <Structure><Attrib .../></Structure> are copied unchanged.
-	   The body is DBVersion 67's with only the Tags.modify after SCOPE_IDENTITY added.*/
-	 EXEC('ALTER PROCEDURE [dbo].[SplitStructure]
-			-- Add the parameters for the stored procedure here
-			@LocationIDOfSplitStructure bigint,
-			@SplitStructureID bigint OUTPUT
-		AS
-		BEGIN
-			-- SET NOCOUNT ON added to prevent extra result sets from
-			-- interfering with SELECT statements.
-			SET NOCOUNT ON;
-
-			IF OBJECT_ID(''tempdb..#LocationLinkPool'') IS NOT NULL DROP TABLE #LocationLinkPool
-			IF OBJECT_ID(''tempdb..#LocationsInKeepSubGraph'') IS NOT NULL DROP TABLE #LocationsInKeepSubGraph
-			IF OBJECT_ID(''tempdb..#LocationsInSplitSubGraph'') IS NOT NULL DROP TABLE #LocationsInSplitSubGraph
-			IF OBJECT_ID(''tempdb..#ChildStructureLocations'') IS NOT NULL DROP TABLE #ChildStructureLocations
-			IF OBJECT_ID(''tempdb..#StructureLocations'') IS NOT NULL DROP TABLE #StructureLocations
-			IF OBJECT_ID(''tempdb..#DistanceToEachStructure'') IS NOT NULL DROP TABLE #DistanceToEachStructure
-			IF OBJECT_ID(''tempdb..#DistanceToNearestStructure'') IS NOT NULL DROP TABLE #DistanceToNearestStructure
-			IF OBJECT_ID(''tempdb..#ParentIDForChildStructure'') IS NOT NULL DROP TABLE #ParentIDForChildStructure
-
-			set @SplitStructureID = 0
-			DECLARE @KeepStructureID bigint
-
-			set @KeepStructureID = (select ParentID from Location where ID = @LocationIDOfSplitStructure)
-
-			SELECT A,B into #LocationLinkPool from dbo.StructureLocationLinks(@KeepStructureID) order by A
-
-			CREATE TABLE #LocationsInSplitSubGraph(ID bigint)
-			insert into #LocationsInSplitSubGraph (ID) values (@LocationIDOfSplitStructure)
-
-			--Loop over the pool adding to the subgraph until we cannot find any more locations
-			DECLARE @RowsAddedToSubgraph bigint
-			set @RowsAddedToSubgraph = 1
-			While @RowsAddedToSubgraph > 0
-			BEGIN
-				insert into #LocationsInSplitSubGraph (ID)
-					Select B as ID from #LocationLinkPool where A in (select ID from #LocationsInSplitSubGraph)
-					union
-					Select A as ID from #LocationLinkPool where B in (select ID from #LocationsInSplitSubGraph)
-
-				set @RowsAddedToSubgraph = @@ROWCOUNT
-
-				--Remove links we have already added
-				delete LLP from #LocationLinkPool LLP
-				join #LocationsInSplitSubGraph SA ON SA.ID = LLP.A
-				join #LocationsInSplitSubGraph SB ON SB.ID = LLP.B
-			END
-
-			select ID into #LocationsInKeepSubGraph from Location where ParentID = @KeepStructureID AND ID not in (select ID from #LocationsInSplitSubGraph)
-
-			IF ((select COUNT(ID) from #LocationsInKeepSubGraph) = 0)
-				THROW 50000, N''The split structure is connected to the entire keep cell.  Break a location link to create two subgraphs and try again'', 1;
-
-			--We have built the list of annotations to be used for the old and new structure.  Create a new structure for the split and capture the ID
-			INSERT INTO Structure (TypeID, Notes, Verified, Tags, Confidence, ParentID, Created, Label, Username, LastModified)
-				SELECT TypeID, Notes, Verified, Tags, Confidence, ParentID, Created, Label, Username, LastModified from Structure S where
-					S.ID = @KeepStructureID
-			set @SplitStructureID = SCOPE_IDENTITY()
-
-			--Status tags describe the original cell''s tracing, not the piece split off.
-			update Structure set Tags.modify(''delete /Structure/Attrib[lower-case(string(@Name)) = "done" or lower-case(string(@Name)) = "in progress"]'')
-				where ID = @SplitStructureID AND Tags is not NULL
-
-			select VolumeShape, Z, KL.ID, @KeepStructureID as ParentID into  #StructureLocations
-			FROM Location L
-			JOIN #LocationsInKeepSubGraph KL ON KL.ID = L.ID
-			UNION ALL
-			select VolumeShape, Z, SL.ID, @SplitStructureID as ParentID FROM Location L
-			JOIN #LocationsInSplitSubGraph SL ON SL.ID = L.ID
-
-			select ParentID as StructureID, geometry::ConvexHullAggregate(VolumeShape) as Shape, AVG(Z) as Z
-				into #ChildStructureLocations from Location
-				where ParentID in (select ID from Structure where ParentID = @KeepStructureID)
-				group by ParentID
-
-			--Find the nearest location in either the keep or split structure
-			select CSL.StructureID as StructureID, SL.ParentID as NewParentID, MIN(SL.VolumeShape.STDistance(CSL.Shape)) as Distance
-				INTO #DistanceToEachStructure from #ChildStructureLocations CSL
-				join #StructureLocations SL ON SL.Z = CSL.Z
-				Group By CSL.StructureID, SL.ParentID
-				order by CSL.StructureID
-
-			select SL.StructureID as StructureID, MIN(SL.Distance) as Distance
-			INTO #DistanceToNearestStructure from #DistanceToEachStructure SL
-			group by SL.StructureID
-
-			select SD.StructureID as StructureID, SD.NewParentID as NewParentID, SD.Distance as Distance
-			into #ParentIDForChildStructure from #DistanceToEachStructure SD
-			join #DistanceToNearestStructure SN ON SN.StructureID = SD.StructureID AND SN.Distance = SD.Distance
-
-			update Location set ParentID = @SplitStructureID
-			FROM Location L
-				INNER JOIN #LocationsInSplitSubGraph LS ON LS.ID = L.ID
-
-			update Structure set ParentID = PCS.NewParentID
-			FROM Structure S
-				JOIN #ParentIDForChildStructure PCS ON S.ID = PCS.StructureID
-
-			IF OBJECT_ID(''tempdb..#LocationLinkPool'') IS NOT NULL DROP TABLE #LocationLinkPool
-			IF OBJECT_ID(''tempdb..#LocationsInKeepSubGraph'') IS NOT NULL DROP TABLE #LocationsInKeepSubGraph
-			IF OBJECT_ID(''tempdb..#LocationsInSplitSubGraph'') IS NOT NULL DROP TABLE #LocationsInSplitSubGraph
-			IF OBJECT_ID(''tempdb..#ChildStructureLocations'') IS NOT NULL DROP TABLE #ChildStructureLocations
-			IF OBJECT_ID(''tempdb..#StructureLocations'') IS NOT NULL DROP TABLE #StructureLocations
-			IF OBJECT_ID(''tempdb..#DistanceToEachStructure'') IS NOT NULL DROP TABLE #DistanceToEachStructure
-			IF OBJECT_ID(''tempdb..#DistanceToNearestStructure'') IS NOT NULL DROP TABLE #DistanceToNearestStructure
-			IF OBJECT_ID(''tempdb..#ParentIDForChildStructure'') IS NOT NULL DROP TABLE #ParentIDForChildStructure
-
-			RETURN 0
-		END   ')
-
-	 if(@@error <> 0)
-		 begin
-		   ROLLBACK TRANSACTION
-		   RETURN
-		 end
-
-	INSERT INTO DBVersion values (107,
-		      N'SplitStructure: the new structure does not copy the status tags Done and In Progress' ,getDate(),User_ID())
-	 COMMIT TRANSACTION onehundredseven
-	end
-
-	if(not(exists(select (1) from DBVersion where DBVersionID = 108)))
-	begin
-     print N'SplitStructure: each child structure goes to the part with the nearest location in 3D'
-	 BEGIN TRANSACTION onehundredeight
-
-	 /*Until now a child structure (synapse, gap junction, ...) went to the part with the nearest location on one section
-	   only: the child's average section, truncated to a whole number. A child with no part location on that section
-	   stayed with the kept structure whatever the distance. James Anderson, 2026-12-07 (q000968): "nearest-location".
-	   Now the distance between a child location and a part location is
-	     SQRT(STDistance(VolumeShapes)^2 + (section difference * ZScale() / XYScale())^2)
-	   in volume pixels, the section difference converted with the volume's own scale (RC1: 70 / 2.176, about 32 pixels
-	   per section). The child goes to the part holding the location nearest any of its own locations; a tie goes to
-	   the kept structure. A child with no location that has a VolumeShape stays with the kept structure.
-	   To avoid measuring every child location against every part location, each child location first takes a bound:
-	   its nearest distance to the part locations on the nearest section that has any. Part locations further away in Z
-	   than that bound cannot be nearer, so only sections within it are measured.
-	   The body is DBVersion 107's with the child assignment replaced.*/
-	 EXEC('ALTER PROCEDURE [dbo].[SplitStructure]
-			-- Add the parameters for the stored procedure here
-			@LocationIDOfSplitStructure bigint,
-			@SplitStructureID bigint OUTPUT
-		AS
-		BEGIN
-			-- SET NOCOUNT ON added to prevent extra result sets from
-			-- interfering with SELECT statements.
-			SET NOCOUNT ON;
-
-			IF OBJECT_ID(''tempdb..#LocationLinkPool'') IS NOT NULL DROP TABLE #LocationLinkPool
-			IF OBJECT_ID(''tempdb..#LocationsInKeepSubGraph'') IS NOT NULL DROP TABLE #LocationsInKeepSubGraph
-			IF OBJECT_ID(''tempdb..#LocationsInSplitSubGraph'') IS NOT NULL DROP TABLE #LocationsInSplitSubGraph
-			IF OBJECT_ID(''tempdb..#StructureLocations'') IS NOT NULL DROP TABLE #StructureLocations
-			IF OBJECT_ID(''tempdb..#ChildLocations'') IS NOT NULL DROP TABLE #ChildLocations
-			IF OBJECT_ID(''tempdb..#NearestSection'') IS NOT NULL DROP TABLE #NearestSection
-			IF OBJECT_ID(''tempdb..#DistanceBound'') IS NOT NULL DROP TABLE #DistanceBound
-			IF OBJECT_ID(''tempdb..#DistanceToEachStructure'') IS NOT NULL DROP TABLE #DistanceToEachStructure
-			IF OBJECT_ID(''tempdb..#DistanceToNearestStructure'') IS NOT NULL DROP TABLE #DistanceToNearestStructure
-			IF OBJECT_ID(''tempdb..#ParentIDForChildStructure'') IS NOT NULL DROP TABLE #ParentIDForChildStructure
-
-			set @SplitStructureID = 0
-			DECLARE @KeepStructureID bigint
-
-			set @KeepStructureID = (select ParentID from Location where ID = @LocationIDOfSplitStructure)
-
-			SELECT A,B into #LocationLinkPool from dbo.StructureLocationLinks(@KeepStructureID) order by A
-
-			CREATE TABLE #LocationsInSplitSubGraph(ID bigint)
-			insert into #LocationsInSplitSubGraph (ID) values (@LocationIDOfSplitStructure)
-
-			--Loop over the pool adding to the subgraph until we cannot find any more locations
-			DECLARE @RowsAddedToSubgraph bigint
-			set @RowsAddedToSubgraph = 1
-			While @RowsAddedToSubgraph > 0
-			BEGIN
-				insert into #LocationsInSplitSubGraph (ID)
-					Select B as ID from #LocationLinkPool where A in (select ID from #LocationsInSplitSubGraph)
-					union
-					Select A as ID from #LocationLinkPool where B in (select ID from #LocationsInSplitSubGraph)
-
-				set @RowsAddedToSubgraph = @@ROWCOUNT
-
-				--Remove links we have already added
-				delete LLP from #LocationLinkPool LLP
-				join #LocationsInSplitSubGraph SA ON SA.ID = LLP.A
-				join #LocationsInSplitSubGraph SB ON SB.ID = LLP.B
-			END
-
-			select ID into #LocationsInKeepSubGraph from Location where ParentID = @KeepStructureID AND ID not in (select ID from #LocationsInSplitSubGraph)
-
-			IF ((select COUNT(ID) from #LocationsInKeepSubGraph) = 0)
-				THROW 50000, N''The split structure is connected to the entire keep cell.  Break a location link to create two subgraphs and try again'', 1;
-
-			--We have built the list of annotations to be used for the old and new structure.  Create a new structure for the split and capture the ID
-			INSERT INTO Structure (TypeID, Notes, Verified, Tags, Confidence, ParentID, Created, Label, Username, LastModified)
-				SELECT TypeID, Notes, Verified, Tags, Confidence, ParentID, Created, Label, Username, LastModified from Structure S where
-					S.ID = @KeepStructureID
-			set @SplitStructureID = SCOPE_IDENTITY()
-
-			--Status tags describe the original cell''s tracing, not the piece split off.
-			update Structure set Tags.modify(''delete /Structure/Attrib[lower-case(string(@Name)) = "done" or lower-case(string(@Name)) = "in progress"]'')
-				where ID = @SplitStructureID AND Tags is not NULL
-
-			--Volume pixels per section, so section differences and XY distances can be combined.
-			DECLARE @SectionPixels float = dbo.ZScale() / dbo.XYScale()
-
-			select L.VolumeShape, L.Z, L.ID, @KeepStructureID as ParentID into #StructureLocations
-			FROM Location L
-			JOIN #LocationsInKeepSubGraph KL ON KL.ID = L.ID
-			WHERE L.VolumeShape is not NULL
-			UNION ALL
-			select L.VolumeShape, L.Z, L.ID, @SplitStructureID as ParentID FROM Location L
-			JOIN #LocationsInSplitSubGraph SL ON SL.ID = L.ID
-			WHERE L.VolumeShape is not NULL
-
-			CREATE CLUSTERED INDEX IX_StructureLocations_Z ON #StructureLocations (Z)
-
-			select L.ID as LocationID, L.ParentID as StructureID, L.Z, L.VolumeShape into #ChildLocations
-				from Location L
-				where L.ParentID in (select ID from Structure where ParentID = @KeepStructureID) AND L.VolumeShape is not NULL
-
-			--The nearest section that holds a location of either part, for each child location
-			select CL.LocationID, MIN(ABS(SZ.Z - CL.Z)) as SectionDelta into #NearestSection
-				from #ChildLocations CL
-				cross join (select distinct Z from #StructureLocations) SZ
-				group by CL.LocationID
-
-			--An upper bound on each child location''s nearest distance: the nearest part location on that section
-			select CL.LocationID,
-				MIN(SQRT(SQUARE(SL.VolumeShape.STDistance(CL.VolumeShape)) + SQUARE(NS.SectionDelta * @SectionPixels))) as Bound
-				into #DistanceBound
-				from #ChildLocations CL
-				join #NearestSection NS ON NS.LocationID = CL.LocationID
-				join #StructureLocations SL ON SL.Z = CL.Z - NS.SectionDelta OR SL.Z = CL.Z + NS.SectionDelta
-				group by CL.LocationID
-
-			--Nearest distance from each child to each part, measuring only sections within the bound
-			select CL.StructureID as StructureID, SL.ParentID as NewParentID,
-				MIN(SQRT(SQUARE(SL.VolumeShape.STDistance(CL.VolumeShape)) + SQUARE((SL.Z - CL.Z) * @SectionPixels))) as Distance
-				INTO #DistanceToEachStructure
-				from #ChildLocations CL
-				join #DistanceBound DB ON DB.LocationID = CL.LocationID
-				join #StructureLocations SL ON SL.Z BETWEEN CL.Z - (DB.Bound / @SectionPixels) - 0.001 AND CL.Z + (DB.Bound / @SectionPixels) + 0.001
-				group by CL.StructureID, SL.ParentID
-
-			select SD.StructureID as StructureID, MIN(SD.Distance) as Distance
-			INTO #DistanceToNearestStructure from #DistanceToEachStructure SD
-			group by SD.StructureID
-
-			--The part at the nearest distance; a tie goes to the kept structure
-			select SD.StructureID as StructureID,
-				CASE WHEN MIN(CASE WHEN SD.NewParentID = @KeepStructureID THEN 0 ELSE 1 END) = 0
-					THEN @KeepStructureID ELSE @SplitStructureID END as NewParentID
-			into #ParentIDForChildStructure from #DistanceToEachStructure SD
-			join #DistanceToNearestStructure SN ON SN.StructureID = SD.StructureID AND SN.Distance = SD.Distance
-			group by SD.StructureID
-
-			update Location set ParentID = @SplitStructureID
-			FROM Location L
-				INNER JOIN #LocationsInSplitSubGraph LS ON LS.ID = L.ID
-
-			update Structure set ParentID = PCS.NewParentID
-			FROM Structure S
-				JOIN #ParentIDForChildStructure PCS ON S.ID = PCS.StructureID
-				WHERE PCS.NewParentID = @SplitStructureID
-
-			IF OBJECT_ID(''tempdb..#LocationLinkPool'') IS NOT NULL DROP TABLE #LocationLinkPool
-			IF OBJECT_ID(''tempdb..#LocationsInKeepSubGraph'') IS NOT NULL DROP TABLE #LocationsInKeepSubGraph
-			IF OBJECT_ID(''tempdb..#LocationsInSplitSubGraph'') IS NOT NULL DROP TABLE #LocationsInSplitSubGraph
-			IF OBJECT_ID(''tempdb..#StructureLocations'') IS NOT NULL DROP TABLE #StructureLocations
-			IF OBJECT_ID(''tempdb..#ChildLocations'') IS NOT NULL DROP TABLE #ChildLocations
-			IF OBJECT_ID(''tempdb..#NearestSection'') IS NOT NULL DROP TABLE #NearestSection
-			IF OBJECT_ID(''tempdb..#DistanceBound'') IS NOT NULL DROP TABLE #DistanceBound
-			IF OBJECT_ID(''tempdb..#DistanceToEachStructure'') IS NOT NULL DROP TABLE #DistanceToEachStructure
-			IF OBJECT_ID(''tempdb..#DistanceToNearestStructure'') IS NOT NULL DROP TABLE #DistanceToNearestStructure
-			IF OBJECT_ID(''tempdb..#ParentIDForChildStructure'') IS NOT NULL DROP TABLE #ParentIDForChildStructure
-
-			RETURN 0
-		END   ')
-
-	 if(@@error <> 0)
-		 begin
-		   ROLLBACK TRANSACTION
-		   RETURN
-		 end
-
-	INSERT INTO DBVersion values (108,
-		      N'SplitStructure: each child structure goes to the part with the nearest location in 3D' ,getDate(),User_ID())
-	 COMMIT TRANSACTION onehundredeight
-	end
-
 	if(not(exists(select (1) from DBVersion where DBVersionID = 109)))
 	begin
-     print N'SplitStructureAtLocationLink refuses a split whose keep and split locations are still joined by other links'
+     print N'SplitStructureAtLocationLink returns the new structure''s ID and refuses a split whose keep and split locations are still joined by other links'
 	 BEGIN TRANSACTION onehundrednine
 
 	 /*After the link between the keep and split locations is deleted, SplitStructure moves every location still
@@ -10922,7 +10251,9 @@ END
 	   8,723 locations; the "keep side is empty" check did not fire because unlinked fragments stayed behind).
 	   Now the split is refused with error 50000 and rolled back, the deleted link included. Errors from SplitStructure
 	   also roll back the link deletion now, instead of leaving the transaction open.
-	   The body is step 95's with the check and the TRY/CATCH added.*/
+	   SplitStructure was also called without OUTPUT, so @SplitStructureID stayed 0 and callers (gRPC
+	   StructureService.SplitAtLocationLink) got no ID for the structure the split created.
+	   The body is step 67's with OUTPUT, the check and the TRY/CATCH added.*/
 	 EXEC('ALTER PROCEDURE SplitStructureAtLocationLink
 				@LocationIDOfKeepStructure bigint,
 				@LocationIDOfSplitStructure bigint,
@@ -10970,23 +10301,38 @@ END
 		 end
 
 	INSERT INTO DBVersion values (109,
-		      N'SplitStructureAtLocationLink refuses a split whose keep and split locations are still joined by other links' ,getDate(),User_ID())
+		      N'SplitStructureAtLocationLink returns the new structure''s ID and refuses a split whose keep and split locations are still joined by other links' ,getDate(),User_ID())
 	 COMMIT TRANSACTION onehundrednine
 	end
 
 	if(not(exists(select (1) from DBVersion where DBVersionID = 110)))
 	begin
-     print N'SplitStructure: the new structure''s Notes record the split'
+     print N'SplitStructure: child structures go to the nearest part in 3D, the new structure drops the status tags, and its Notes record the split'
 	 BEGIN TRANSACTION onehundredten
 
-	 /*James Anderson, 2026-12-07 (q001110): a split appends a line to the new structure's Notes, in the style of the
-	   merge lines (*****BEGIN MERGE FROM <id>*****):
+	 /*SplitStructure (step 67) with three changes:
+	   1. Status tags. The new structure copies the kept structure's label, notes and tags, but a status tag (Done,
+	   In Progress) describes the tracing of the original cell, not of the piece split off, so those Attribs are
+	   dropped (review q000967). Names compare without case. Tags stored as plain text instead of
+	   <Structure><Attrib .../></Structure> are copied unchanged.
+	   2. Child structures. A child structure (synapse, gap junction, ...) went to the part with the nearest location on
+	   one section only: the child's average section, truncated to a whole number. A child with no part location on that
+	   section stayed with the kept structure whatever the distance. James Anderson, 2026-12-07 (q000968):
+	   "nearest-location". Now the distance between a child location and a part location is
+	     SQRT(STDistance(VolumeShapes)^2 + (section difference * ZScale() / XYScale())^2)
+	   in volume pixels, the section difference converted with the volume's own scale (RC1: 70 / 2.176, about 32 pixels
+	   per section). The child goes to the part holding the location nearest any of its own locations; a tie goes to
+	   the kept structure. A child with no location that has a VolumeShape stays with the kept structure.
+	   To avoid measuring every child location against every part location, each child location first takes a bound:
+	   its nearest distance to the part locations on the nearest section that has any. Part locations further away in Z
+	   than that bound cannot be nearer, so only sections within it are measured.
+	   3. Notes. James Anderson, 2026-12-07 (q001110): a split appends a line to the new structure's Notes, in the style
+	   of the merge lines (*****BEGIN MERGE FROM <id>*****):
 	     *****SPLIT FROM <kept structure ID> at <yyyy-mm-dd hh:mi:ss> UTC by SQL login <login>*****
 	   SplitStructureAtLocationLink calls SplitStructure, so every split path writes it once, and a split it refuses
-	   (DBVersion 109) rolls it back with the rest. Neither procedure gets the caller's user name, so the line names
-	   the SQL login (SUSER_SNAME()). The line is set in the INSERT, so Created, LastModified and Username are still
-	   copied from the kept structure. The kept structure's Notes do not change.
-	   The body is DBVersion 108's with the Notes column of the INSERT replaced.*/
+	   (step 109) rolls it back with the rest. Neither procedure gets the caller's user name, so the line names the SQL
+	   login (SUSER_SNAME()). The line is set in the INSERT, so Created, LastModified and Username are still copied from
+	   the kept structure. The kept structure's Notes do not change.*/
 	 EXEC('ALTER PROCEDURE [dbo].[SplitStructure]
 			-- Add the parameters for the stored procedure here
 			@LocationIDOfSplitStructure bigint,
@@ -11142,92 +10488,8 @@ END
 		 end
 
 	INSERT INTO DBVersion values (110,
-		      N'SplitStructure: the new structure''s Notes record the split' ,getDate(),User_ID())
+		      N'SplitStructure: child structures go to the nearest part in 3D, the new structure drops the status tags, and its Notes record the split' ,getDate(),User_ID())
 	 COMMIT TRANSACTION onehundredten
-	end
-
-	if(not(exists(select (1) from DBVersion where DBVersionID = 111)))
-	begin
-     print N'StructureType Name, MarkupType and Code are nvarchar, without padding'
-	 BEGIN TRANSACTION onehundredeleven
-
-		--nchar pads every value with spaces to the full width, and every reader (OData, Export, gRPC, the WCF client)
-		--got the padding. The lengths stay the same. Converting keeps the spaces, so the update trims them; the
-		--LastModified trigger then marks each type changed, so clients that sync types fetch the trimmed names.
-		--A column with a default cannot change type, so the defaults are saved, dropped, and put back afterwards with
-		--their own names and definitions (the script gives Code and MarkupType one; a hand fix may have named them
-		--differently).
-		CREATE TABLE #StructureTypeDefaults111 (ColumnName sysname NOT NULL, DefaultName sysname NOT NULL, Definition nvarchar(max) NOT NULL)
-		INSERT INTO #StructureTypeDefaults111 (ColumnName, DefaultName, Definition)
-			SELECT c.name, dc.name, dc.definition
-			FROM sys.default_constraints dc
-			JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
-			WHERE dc.parent_object_id = OBJECT_ID(N'dbo.StructureType') AND c.name IN (N'Name', N'MarkupType', N'Code')
-
-		EXEC('DECLARE @Sql nvarchar(max) = N''''
-			SELECT @Sql = @Sql + N''ALTER TABLE [dbo].[StructureType] DROP CONSTRAINT '' + QUOTENAME(DefaultName) + N'';''
-				FROM #StructureTypeDefaults111
-			EXEC sp_executesql @Sql')
-
-	 if(@@error <> 0)
-		 begin
-		   ROLLBACK TRANSACTION
-		   RETURN
-		 end
-
-		EXEC('ALTER TABLE [dbo].[StructureType] ALTER COLUMN [Name] nvarchar(128) NOT NULL')
-
-	 if(@@error <> 0)
-		 begin
-		   ROLLBACK TRANSACTION
-		   RETURN
-		 end
-
-		EXEC('ALTER TABLE [dbo].[StructureType] ALTER COLUMN [MarkupType] nvarchar(16) NOT NULL')
-
-	 if(@@error <> 0)
-		 begin
-		   ROLLBACK TRANSACTION
-		   RETURN
-		 end
-
-		EXEC('ALTER TABLE [dbo].[StructureType] ALTER COLUMN [Code] nvarchar(16) NOT NULL')
-
-	 if(@@error <> 0)
-		 begin
-		   ROLLBACK TRANSACTION
-		   RETURN
-		 end
-
-		EXEC('DECLARE @Sql nvarchar(max) = N''''
-			SELECT @Sql = @Sql + N''ALTER TABLE [dbo].[StructureType] ADD CONSTRAINT '' + QUOTENAME(DefaultName)
-				+ N'' DEFAULT '' + Definition + N'' FOR '' + QUOTENAME(ColumnName) + N'';''
-				FROM #StructureTypeDefaults111
-			EXEC sp_executesql @Sql')
-
-	 if(@@error <> 0)
-		 begin
-		   ROLLBACK TRANSACTION
-		   RETURN
-		 end
-
-		DROP TABLE #StructureTypeDefaults111
-
-		--DATALENGTH counts trailing spaces where = does not, so only padded rows are updated.
-		EXEC('UPDATE [dbo].[StructureType] SET Name = RTRIM(Name), MarkupType = RTRIM(MarkupType), Code = RTRIM(Code)
-			WHERE DATALENGTH(Name) <> DATALENGTH(RTRIM(Name))
-			   OR DATALENGTH(MarkupType) <> DATALENGTH(RTRIM(MarkupType))
-			   OR DATALENGTH(Code) <> DATALENGTH(RTRIM(Code))')
-
-	 if(@@error <> 0)
-		 begin
-		   ROLLBACK TRANSACTION
-		   RETURN
-		 end
-
-	INSERT INTO DBVersion values (111,
-		      N'StructureType Name, MarkupType and Code are nvarchar, without padding' ,getDate(),User_ID())
-	 COMMIT TRANSACTION onehundredeleven
 	end
 
 	if(not(exists(select (1) from DBVersion where DBVersionID = 112)))
@@ -11238,6 +10500,8 @@ END
 	   and the permitted structure links and structure templates are shared too. The VikingShared catalog
 	   (CreateUpdateSharedCatalog.sql in this folder, run first) allocates the IDs; this step makes the local
 	   tables copies of it:
+	   - Name, MarkupType and Code become nvarchar: nchar padded every value with spaces to the full width, and every
+	     reader (OData, Export, gRPC, the WCF client) got the padding. The lengths stay the same.
 	   - The table is rebuilt without IDENTITY, with the new column Obsolete (types are never deleted, review
 	     q002050). Its foreign keys, defaults and permissions are saved and put back under their own names.
 	   - In a member database (listed in VikingShared.dbo.MemberDatabase; review q002049 makes every database one) the

@@ -65,11 +65,11 @@
 					S.ID = @KeepStructureID
 			set @SplitStructureID = SCOPE_IDENTITY()
 
-			--Status tags describe the original cell's tracing, not the piece split off (DBVersion 107).
+			--Status tags describe the original cell's tracing, not the piece split off (DBVersion 110).
 			update Structure set Tags.modify('delete /Structure/Attrib[lower-case(string(@Name)) = "done" or lower-case(string(@Name)) = "in progress"]')
 				where ID = @SplitStructureID AND Tags is not NULL
 
-			--Volume pixels per section, so section differences and XY distances can be combined (DBVersion 108).
+			--Volume pixels per section, so section differences and XY distances can be combined (DBVersion 110).
 			DECLARE @SectionPixels float = dbo.ZScale() / dbo.XYScale()
 
 			select L.VolumeShape, L.Z, L.ID, @KeepStructureID as ParentID into #StructureLocations

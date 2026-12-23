@@ -1,10 +1,5 @@
--- ufnWeightedStructureCentroidXY: volume-space XY centroid of structure @StructureID's locations, each location
--- weighted by its share of the structure's total MosaicShape area (polygons) or length (lines); points weigh 0.
--- Returns NULL when the structure has no locations, and POINT(0 0) when every weight is 0.
--- @StructureID: Structure.ID whose locations (Location.ParentID) are averaged.
--- Callers: Servers/SQL/UtilityScripts/SelectChildStructureCentroids.sql; no service calls it.
 
-	CREATE FUNCTION [dbo].[ufnWeightedStructureCentroidXY]
+		CREATE FUNCTION [dbo].[ufnWeightedStructureCentroidXY]
 	(
 		@StructureID bigint
 	)
@@ -59,7 +54,10 @@
     FROM @StructureLocations SL 
 
 	DECLARE @Result Geometry 
-    SELECT @Result = geometry::Point(SUM(SLW.X * SLW.[Weight]), SUM(SLW.Y * SLW.[Weight]), 0)
+    SELECT @Result = geometry::STPointFromText(
+        'POINT(' + CAST(SUM(SLW.X * SLW.[Weight]) AS VARCHAR(20)) + ' ' +
+        CAST(SUM(SLW.Y * SLW.[Weight]) AS VARCHAR(20)) + ')', 0
+    )
     FROM @StructureLocationWeights SLW
     GROUP BY SLW.StructureID;
 	 
@@ -67,3 +65,4 @@
 	RETURN @Result
 
 	END
+	

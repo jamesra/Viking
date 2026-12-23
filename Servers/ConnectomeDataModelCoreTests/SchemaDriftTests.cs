@@ -144,6 +144,10 @@ namespace ConnectomeDataModelCoreTests
         /// </summary>
         private static readonly Dictionary<string, string> AllowedProcedureListTypeDifferences = new()
         {
+            [$"procedure RecursiveSelectChildStructureIDs list types: integer_list,mem_integer_list in {UpdateScript}, integer_list in {SqlProject}"] =
+                StaleMemoryOptimizedCopy,
+            [$"procedure SelectNetworkDetails list types: integer_list,mem_integer_list in {UpdateScript}, integer_list in {SqlProject}"] =
+                StaleMemoryOptimizedCopy,
             [$"procedure SelectSectionAnnotationsInVolumeBounds list types: mem_integer_list in {UpdateScript}, integer_list in {SqlProject}"] =
                 StaleMemoryOptimizedCopy,
             [$"procedure SelectSectionAnnotationsInMosaicBounds list types: mem_integer_list in {UpdateScript}, integer_list in {SqlProject}"] =
