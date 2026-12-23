@@ -35,7 +35,7 @@ namespace Viking.Identity.Server.Extensions.Services
 
         /// <summary>
         /// Size limit for catalog fetches. Whole-volume VikingXML files are much larger than the
-        /// onboarding limit because they list every section and transform.
+        /// onboarding limit because they list every section and transform. James's decision, 2026-12-22 (q002315).
         /// </summary>
         public long CatalogMaxResponseBytes { get; set; } = 64L * 1024 * 1024;
     }
@@ -54,6 +54,8 @@ namespace Viking.Identity.Server.Extensions.Services
     /// </summary>
     public class VikingXmlMetadataService : IVikingXmlSource
     {
+        // Limits that protect the service from a slow, looping or oversized response. James's decision, 2026-12-22
+        // (q002315): no standard sets a number.
         private const long MaxResponseBytes = 5 * 1024 * 1024;
         private const int MaxRedirects = 5;
         private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(15);

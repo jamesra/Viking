@@ -120,7 +120,7 @@ namespace Viking.Identity.Server.Standalone
             var htmlMessage = $@"
                 <h2>Password Reset Code</h2>
                 <p>Your password reset code is: <strong>{resetCode}</strong></p>
-                <p>This code will expire in 10 minutes.</p>
+                <p>This code will expire in 1 day.</p>
                 <p>If you didn't request this, please ignore this email.</p>";
             
             await SendEmailAsync(email, subject, htmlMessage);

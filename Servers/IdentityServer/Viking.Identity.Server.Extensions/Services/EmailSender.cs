@@ -27,6 +27,11 @@ namespace Viking.Identity.Server.Services
     // For more details see https://go.microsoft.com/fwlink/?LinkID=532713
     public class EmailSender : IEmailSender
     {
+        /// <summary>SMTP submission port with STARTTLS (RFC 6409, RFC 8314), used when the configuration sets none.</summary>
+        private const int DefaultPort = 587;
+        /// <summary>Seconds, used when the configuration sets none. James's decision, 2026-12-22 (q002315).</summary>
+        private const int DefaultTimeoutSeconds = 10;
+
         private readonly ILogger<EmailSender> _logger;
 
         public EmailSender(IOptions<EmailOptions> optionsAccessor, ILogger<EmailSender> logger)
@@ -68,8 +73,8 @@ namespace Viking.Identity.Server.Services
                 throw new ArgumentException("Required Email parameters not configured.  Check the log.");
             }
 
-            var smtpPort = Options.Port ?? 25;
-            var smtpTimeout = Options.Timeout ?? 30;
+            var smtpPort = Options.Port ?? DefaultPort;
+            var smtpTimeout = Options.Timeout ?? DefaultTimeoutSeconds;
             var useSsl = Options.EnableSsl;
             var useCredentials = Options.Username != null && Options.Username.Length > 0;
 
@@ -83,15 +88,8 @@ namespace Viking.Identity.Server.Services
             {
                 using (SmtpClient ss2 = new SmtpClient(Options.Server))
                 {
-                    if (Options.Port.HasValue)
-                    {
-                        ss2.Port = Options.Port.Value;
-                    }
-
-                    if (Options.Timeout.HasValue)
-                    {
-                        ss2.Timeout = Options.Timeout.Value * 1000;
-                    }
+                    ss2.Port = smtpPort;
+                    ss2.Timeout = smtpTimeout * 1000;
 
                     ss2.DeliveryMethod = SmtpDeliveryMethod.Network;
                     ss2.EnableSsl = Options.EnableSsl;

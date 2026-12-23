@@ -42,6 +42,10 @@ public class Program
     /// </summary>
     public const string IntrospectionScheme = "Introspection";
 
+    /// <summary>How long an introspection answer is reused, so also how long a revoked token can still work.
+    /// James's decision, 2026-12-22 (q002315): no standard sets a number.</summary>
+    private static readonly TimeSpan IntrospectionCacheDuration = TimeSpan.FromMinutes(5);
+
     /// <summary>Authorization policy of the volume registration endpoints (scope identity.volumes.create).</summary>
     public const string VolumeRegistrationPolicy = "VolumeRegistration";
 
@@ -175,7 +179,7 @@ public class Program
                     options.ClientSecret = vikingConfig?.GetClientSecret("api");
                     options.ClientCredentialStyle = IdentityModel.Client.ClientCredentialStyle.AuthorizationHeader;
                     options.EnableCaching = true;
-                    options.CacheDuration = TimeSpan.FromMinutes(5);
+                    options.CacheDuration = IntrospectionCacheDuration;
                     options.NameClaimType = "name";
                     options.RoleClaimType = "role";
                 })

@@ -17,6 +17,7 @@ resolver ${PROXY_RESOLVER} valid=30s ipv6=off;
 # Ported from the old proxy's custom/http.conf (tile traffic from the legacy IIS host).
 proxy_buffering on;
 proxy_buffer_size 4k;
+# Buffers sized for image tiles. James's decision, 2026-12-22 (q002315).
 proxy_buffers 10 32k;
 proxy_busy_buffers_size 256k;
 proxy_max_temp_file_size 0;

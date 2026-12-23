@@ -10,11 +10,10 @@ namespace ConnectomeODataV4
 {
     public static class WebApiConfig
     {
-        /// <summary>Rows per OData page. PROVISIONAL: not measured; payload size against latency on RC1 would settle it.</summary>
+        /// <summary>Rows per OData page. James's decision, 2026-12-22 (q002315): no standard sets a number.</summary>
         public const int PageSize = 16384;
 
-        /// <summary>Rows per page for structures and their spatial cache. PROVISIONAL: smaller than <see cref="PageSize"/>,
-        /// no recorded reason.</summary>
+        /// <summary>Rows per page for structures and their spatial cache. James's decision, 2026-12-22 (q002315): no standard sets a number.</summary>
         public const int StructurePageSize = 2048;
 
         public static void Register(HttpConfiguration config)

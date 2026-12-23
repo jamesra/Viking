@@ -72,8 +72,8 @@ namespace ConnectomeDataModel
 
     public partial class ConnectomeEntities
     {
-        /// <summary>SQL command timeout for read-only OData queries, s. PROVISIONAL: not measured; the slowest legitimate
-        /// OData query on RC1 would settle it.</summary>
+        /// <summary>SQL command timeout for read-only OData queries, s. James's decision, 2026-12-22
+        /// (q002315): no standard sets a number.</summary>
         const int ReadOnlyCommandTimeoutSeconds = 90;
 
         /// <summary>Earliest date passed to SQL: the server has no data before 2007, and SQL datetime starts at 1753.</summary>

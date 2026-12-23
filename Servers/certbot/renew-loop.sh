@@ -74,6 +74,7 @@ TLS_MODE="${TLS_MODE:-manual}"
 TLS_CERT_NAME="${TLS_CERT_NAME:-viking}"
 # Twice a day: Let's Encrypt's recommended renewal check frequency.
 TLS_RENEW_INTERVAL_HOURS="${TLS_RENEW_INTERVAL_HOURS:-12}"
+# James's decision, 2026-12-22 (q002315): no standard sets a retry interval.
 TLS_RETRY_MINUTES="${TLS_RETRY_MINUTES:-10}"
 TLS_MANUAL_POLL_SECONDS="${TLS_MANUAL_POLL_SECONDS:-300}"
 TLS_KEY_TYPE="${TLS_KEY_TYPE:-rsa}"

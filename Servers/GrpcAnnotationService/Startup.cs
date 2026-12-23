@@ -57,8 +57,8 @@ namespace gRPCAnnotationService
     /// </summary>
     public class Startup
     {
-        /// <summary>Longest wait for the annotation database health check. PROVISIONAL: keep below the container health
-        /// check's timeout; not measured.</summary>
+        /// <summary>Longest wait for the annotation database health check. James's decision, 2026-12-22 (q002315);
+        /// keep it below the container health check's timeout.</summary>
         static readonly TimeSpan DatabaseHealthCheckTimeout = TimeSpan.FromSeconds(10);
 
         /// <summary>Scope a caller must hold to reach any annotation service.</summary>

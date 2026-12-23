@@ -40,6 +40,7 @@ namespace Viking.Identity.Server.Extensions.Services
     /// </summary>
     public class CollaboratorOnboardingService
     {
+        /// <summary>How long an invitation link works. James's decision, 2026-12-22 (q002315): no standard sets a number.</summary>
         public static readonly TimeSpan DefaultInviteLifetime = TimeSpan.FromDays(14);
 
         private readonly ApplicationDbContext _context;
