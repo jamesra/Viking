@@ -11,7 +11,7 @@ Notes for whoever updates this file. Comments like this one are not shown in Vik
   changes, rename the unreleased heading to the new version; when a version ships, replace "not yet released" with the date
   and channel, for example "2026-10-26 (Viking Test, unsigned)".
 
-Committed application version: 1.2.180.0. Last Viking Test build: 1.2.180 (2026-12-23).
+Committed application version: 1.2.181.0. Last Viking Test build: 1.2.180 (2026-12-23).
 Viking Test builds 1.2.153 to 1.2.157 and the 1.2.158 changes were folded into the 1.2.158 release on 2026-12-07, grouped
 by what an annotator does (### subheadings); none of their fixes was marked as a bug only those test builds had. The two
 Split bullets became one with the final behaviour; the 1.2.156 GrpcTrust bullet was dropped because that change was reverted.
@@ -32,6 +32,10 @@ Some Velopack builds skipped patch numbers in a single bump (for example 1.2.48 
 version recorded in Clients/Viking/Viking/Viking.csproj when that work shipped. Older 1.1.x notes live in
 Documentation/source/Client/versionhistory.rst.
 -->
+
+## 1.2.181 — not yet released
+
+- **Segmentation outlines snap to membranes over the same distance on every volume.** The distance an outline may move to reach an image edge is now measured in nanometres instead of image pixels. Outlines on RC1 at full resolution are unchanged; they can differ on volumes with another pixel size, and when segmenting zoomed out. <!-- James Anderson 2026-12-23, review q002318 item 1. EdgeSnapOptions.ForPixelSize. -->
 
 ## 1.2.180 — 2026-12-23 (Viking Test, unsigned)
 

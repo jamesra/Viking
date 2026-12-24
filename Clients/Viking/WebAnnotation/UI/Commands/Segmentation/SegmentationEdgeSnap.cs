@@ -6,10 +6,46 @@ using System.Linq;
 namespace WebAnnotation.UI.Commands.Segmentation
 {
     /// <summary>
-    /// Tuning of <see cref="SegmentationEdgeSnap"/>. Distances are in image pixels (world units divided by downsample).
+    /// Tuning of <see cref="SegmentationEdgeSnap"/>. Distances are in image pixels (world units divided by downsample); the
+    /// defaults are for an image of <see cref="ReferenceNanometersPerPixel"/>, and <see cref="ForPixelSize"/> gives the same
+    /// tissue distances at another pixel size.
     /// </summary>
     internal sealed record EdgeSnapOptions
     {
+        /// <summary>
+        /// Pixel size the default distances are for, in nanometres: RC1 at full resolution. PROVISIONAL: the pixel size they
+        /// were tuned at was not recorded; every snap logged on the developer's workstation in December 2026 (2480) was at
+        /// full resolution.
+        /// </summary>
+        internal const double ReferenceNanometersPerPixel = 2.18;
+
+        /// <summary>Smallest distance in pixels: the image holds nothing finer.</summary>
+        private const double MinPixels = 1;
+
+        /// <summary>
+        /// The defaults with their distances covering the same tissue at <paramref name="nanometersPerPixel"/> as they do at
+        /// <see cref="ReferenceNanometersPerPixel"/> (James, 2026-12-23, review q002318), none below one pixel. The defaults
+        /// as they are when the pixel size is not known (not above zero).
+        /// </summary>
+        public static EdgeSnapOptions ForPixelSize(double nanometersPerPixel)
+        {
+            EdgeSnapOptions defaults = new();
+            if (!(nanometersPerPixel > 0) || double.IsInfinity(nanometersPerPixel))
+                return defaults;
+
+            double scale = ReferenceNanometersPerPixel / nanometersPerPixel;
+            return defaults with
+            {
+                OutwardPixels = Scaled(defaults.OutwardPixels),
+                InwardPixels = Scaled(defaults.InwardPixels),
+                SpacingPixels = Scaled(defaults.SpacingPixels),
+                AcrossPixels = Scaled(defaults.AcrossPixels),
+                PriorScalePixels = Scaled(defaults.PriorScalePixels)
+            };
+
+            double Scaled(double pixels) => Math.Max(MinPixels, pixels * scale);
+        }
+
         /// <summary>How far a vertex may move away from the object (outward).</summary>
         public double OutwardPixels { get; init; } = 12;
 

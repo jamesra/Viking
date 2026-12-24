@@ -877,17 +877,20 @@ namespace WebAnnotation.UI.Commands.Segmentation
             if (response is null || !responseTileImages.TryGetValue(response, out TileImageSet? images))
                 return null;
 
+            double nanometersPerPixel = images.Downsample * WebAnnotation.Global.Scale.X;
+            EdgeSnapOptions options = EdgeSnapOptions.ForPixelSize(nanometersPerPixel) with { ReferenceEdgeLevelsPerPixel = images.EdgeScale };
             return polygon =>
             {
                 Polygon refined = SegmentationEdgeSnap.Refine(
                     polygon,
                     images.Sample,
                     images.Downsample,
-                    new EdgeSnapOptions { ReferenceEdgeLevelsPerPixel = images.EdgeScale },
+                    options,
                     out EdgeSnapStats stats);
                 SegmentationDiag.Log(
                     $"EdgeSnap rings={stats.Rings} snapped={stats.Snapped} meanOffset={stats.MeanOffsetPixels:+0.0;-0.0}px " +
-                    $"meanAbs={stats.MeanAbsoluteOffsetPixels:0.0}px reducedRange={stats.ReducedRange} edgeScale={images.EdgeScale:0.0}");
+                    $"meanAbs={stats.MeanAbsoluteOffsetPixels:0.0}px reducedRange={stats.ReducedRange} edgeScale={images.EdgeScale:0.0} " +
+                    $"nmPerPixel={nanometersPerPixel:0.##} outward={options.OutwardPixels:0.#}px inward={options.InwardPixels:0.#}px");
                 return refined;
             };
         }

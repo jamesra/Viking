@@ -106,6 +106,52 @@ namespace WebAnnotationTests.Commands
         }
 
         [TestMethod]
+        public void TheReferencePixelSizeOrAnUnknownOneGivesTheDefaults()
+        {
+            EdgeSnapOptions defaults = new();
+            Assert.AreEqual(defaults, EdgeSnapOptions.ForPixelSize(EdgeSnapOptions.ReferenceNanometersPerPixel));
+            Assert.AreEqual(defaults, EdgeSnapOptions.ForPixelSize(0));
+            Assert.AreEqual(defaults, EdgeSnapOptions.ForPixelSize(double.NaN));
+        }
+
+        [TestMethod]
+        [DataRow(0.5)]
+        [DataRow(2.0)]
+        public void DistancesCoverTheSameTissueAtAnotherPixelSize(double relativePixelSize)
+        {
+            EdgeSnapOptions defaults = new();
+            EdgeSnapOptions scaled = EdgeSnapOptions.ForPixelSize(EdgeSnapOptions.ReferenceNanometersPerPixel * relativePixelSize);
+
+            Assert.AreEqual(defaults.OutwardPixels, scaled.OutwardPixels * relativePixelSize, 1e-9);
+            Assert.AreEqual(defaults.InwardPixels, scaled.InwardPixels * relativePixelSize, 1e-9);
+            Assert.AreEqual(defaults.SpacingPixels, scaled.SpacingPixels * relativePixelSize, 1e-9);
+            Assert.AreEqual(defaults.AcrossPixels, scaled.AcrossPixels * relativePixelSize, 1e-9);
+            Assert.AreEqual(defaults.PriorScalePixels, scaled.PriorScalePixels * relativePixelSize, 1e-9);
+        }
+
+        [TestMethod]
+        public void NoDistanceIsBelowOnePixel()
+        {
+            EdgeSnapOptions coarse = EdgeSnapOptions.ForPixelSize(EdgeSnapOptions.ReferenceNanometersPerPixel * 100);
+            foreach (double pixels in new[] { coarse.OutwardPixels, coarse.InwardPixels, coarse.SpacingPixels, coarse.AcrossPixels, coarse.PriorScalePixels })
+                Assert.AreEqual(1.0, pixels);
+        }
+
+        /// <summary>A finer image has more pixels between the trace and the membrane; the snap still reaches it.</summary>
+        [TestMethod]
+        public void AFinerImageIsSearchedOverTheSameTissue()
+        {
+            Polygon traced = Circle(200);   // the membrane is 20 pixels out, past the 12 the defaults reach
+            Func<Vector2, double> image = Membrane(cellRadius: 220, bandWidth: 8);
+            EdgeSnapOptions finer = EdgeSnapOptions.ForPixelSize(EdgeSnapOptions.ReferenceNanometersPerPixel / 2) with
+            {
+                ReferenceEdgeLevelsPerPixel = Options().ReferenceEdgeLevelsPerPixel
+            };
+
+            Assert.AreEqual(220, MeanRadius(SegmentationEdgeSnap.Refine(traced, image, 1.0, finer).ExteriorRing), 3.0);
+        }
+
+        [TestMethod]
         public void AContourStaysPutWhereTheImageHasNoEdge()
         {
             Polygon traced = Circle(100);
