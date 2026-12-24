@@ -11,7 +11,7 @@ Notes for whoever updates this file. Comments like this one are not shown in Vik
   changes, rename the unreleased heading to the new version; when a version ships, replace "not yet released" with the date
   and channel, for example "2026-10-26 (Viking Test, unsigned)".
 
-Committed application version: 1.2.178.0. Last Viking Test build: 1.2.178 (2026-12-22).
+Committed application version: 1.2.180.0. Last Viking Test build: 1.2.179 (2026-12-23).
 Viking Test builds 1.2.153 to 1.2.157 and the 1.2.158 changes were folded into the 1.2.158 release on 2026-12-07, grouped
 by what an annotator does (### subheadings); none of their fixes was marked as a bug only those test builds had. The two
 Split bullets became one with the final behaviour; the 1.2.156 GrpcTrust bullet was dropped because that change was reverted.
@@ -32,6 +32,11 @@ Some Velopack builds skipped patch numbers in a single bump (for example 1.2.48 
 version recorded in Clients/Viking/Viking/Viking.csproj when that work shipped. Older 1.1.x notes live in
 Documentation/source/Client/versionhistory.rst.
 -->
+
+## 1.2.180 — 2026-12-23 (Viking Test, unsigned)
+
+- **Show Mesh is two choices.** **Section → Show Mesh** now opens **Show Source Mesh** (yellow, the points on the section's own mosaic) and **Show Target Mesh** (green, the same points in the volume), so you can show either or both. The lines are see-through (33% opaque), and each point is a solid square with a solid number, so the tissue stays visible under the mesh. A grid is drawn as squares, without the diagonal lines. <!-- James Anderson 2026-12-23 -->
+- **Fix: changing section no longer ends what you are doing.** With the Sections list open, moving to another section ended the active command, such as a segmentation or a measurement. <!-- test-regression: 1.2.178 --> <!-- The list following the viewed section (751071c07) raised a user selection, whose handler deactivates CurrentCommand. -->
 
 ## 1.2.179 — 2026-12-23 (Viking Test, unsigned)
 

@@ -229,9 +229,14 @@ namespace Viking.UI
         public static bool UseSectionSpecificTransform = false;
 
         /// <summary>
-        /// Set to true if we want to display the transform mesh used to create the image
+        /// Set to true to draw the source side of the section-to-volume transform's mesh: its points on the section's own mosaic
         /// </summary>
-        public static bool ShowStosMesh = false;
+        public static bool ShowStosSourceMesh = false;
+
+        /// <summary>
+        /// Set to true to draw the target side of the section-to-volume transform's mesh: its points in the volume
+        /// </summary>
+        public static bool ShowStosTargetMesh = false;
 
         /// <summary>
         /// Set to true if we want to show the mesh for indi

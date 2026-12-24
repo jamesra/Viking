@@ -56,6 +56,8 @@ namespace Viking.UI.Controls
             this.menuSectionChannel = new System.Windows.Forms.ToolStripMenuItem();
             this.menuSectionUseSpecific = new System.Windows.Forms.ToolStripMenuItem();
             this.menuSectionShowMesh = new System.Windows.Forms.ToolStripMenuItem();
+            this.menuSectionShowSourceMesh = new System.Windows.Forms.ToolStripMenuItem();
+            this.menuSectionShowTargetMesh = new System.Windows.Forms.ToolStripMenuItem();
             this.menuSetupChannels = new System.Windows.Forms.ToolStripMenuItem();
             this.menuColorizeTiles = new System.Windows.Forms.ToolStripMenuItem();
             this.menuSectionShowTileMesh = new System.Windows.Forms.ToolStripMenuItem();
@@ -170,10 +172,26 @@ namespace Viking.UI.Controls
             // 
             // menuSectionShowMesh
             // 
+            this.menuSectionShowMesh.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
+            this.menuSectionShowSourceMesh,
+            this.menuSectionShowTargetMesh});
             this.menuSectionShowMesh.Name = "menuSectionShowMesh";
             this.menuSectionShowMesh.Size = new System.Drawing.Size(220, 22);
             this.menuSectionShowMesh.Text = "Show Mesh";
-            this.menuSectionShowMesh.Click += new System.EventHandler(this.menuSectionShowMesh_Click_1);
+            // 
+            // menuSectionShowSourceMesh
+            // 
+            this.menuSectionShowSourceMesh.Name = "menuSectionShowSourceMesh";
+            this.menuSectionShowSourceMesh.Size = new System.Drawing.Size(180, 22);
+            this.menuSectionShowSourceMesh.Text = "Show Source Mesh";
+            this.menuSectionShowSourceMesh.Click += new System.EventHandler(this.menuSectionShowSourceMesh_Click);
+            // 
+            // menuSectionShowTargetMesh
+            // 
+            this.menuSectionShowTargetMesh.Name = "menuSectionShowTargetMesh";
+            this.menuSectionShowTargetMesh.Size = new System.Drawing.Size(180, 22);
+            this.menuSectionShowTargetMesh.Text = "Show Target Mesh";
+            this.menuSectionShowTargetMesh.Click += new System.EventHandler(this.menuSectionShowTargetMesh_Click);
             // 
             // menuSetupChannels
             // 
@@ -280,6 +298,8 @@ namespace Viking.UI.Controls
         private System.Windows.Forms.ToolStripMenuItem menuSectionChannel;
         private System.Windows.Forms.ToolStripMenuItem menuSectionUseSpecific;
         private System.Windows.Forms.ToolStripMenuItem menuSectionShowMesh;
+        private System.Windows.Forms.ToolStripMenuItem menuSectionShowSourceMesh;
+        private System.Windows.Forms.ToolStripMenuItem menuSectionShowTargetMesh;
         private System.Windows.Forms.ToolStripMenuItem menuSetupChannels;
         private System.Windows.Forms.ToolStripMenuItem menuCommands;
         private System.Windows.Forms.ToolStripMenuItem menuGoToLocation;

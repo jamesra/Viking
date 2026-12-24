@@ -583,7 +583,8 @@ namespace Viking.UI.Controls
         /// </summary>
         [System.ComponentModel.Browsable(false)]
         public string CaptureChannelKey => CaptureChannelKeyFor(
-            CurrentChannel, CurrentChannelset, ColorizeTiles, Viking.UI.State.ShowTileMesh, Viking.UI.State.ShowStosMesh);
+            CurrentChannel, CurrentChannelset, ColorizeTiles, Viking.UI.State.ShowTileMesh,
+            Viking.UI.State.ShowStosSourceMesh, Viking.UI.State.ShowStosTargetMesh);
 
         /// <summary>
         /// True when a capture draws only the viewed section's own image, the channel <see cref="CaptureChannelKey"/> names: one
@@ -604,7 +605,8 @@ namespace Viking.UI.Controls
 
         /// <summary><see cref="CaptureChannelKey"/> for the given view state.</summary>
         internal static string CaptureChannelKeyFor(
-            string? channel, ChannelInfo[] channelset, bool colorizeTiles, bool showTileMesh, bool showStosMesh)
+            string? channel, ChannelInfo[] channelset, bool colorizeTiles, bool showTileMesh,
+            bool showStosSourceMesh, bool showStosTargetMesh)
         {
             List<string> parts = [];
             if (channelset.Length == 1)
@@ -623,8 +625,10 @@ namespace Viking.UI.Controls
                 parts.Add("colorize");
             if (showTileMesh)
                 parts.Add("tilemesh");
-            if (showStosMesh)
-                parts.Add("stosmesh");
+            if (showStosSourceMesh)
+                parts.Add("stossourcemesh");
+            if (showStosTargetMesh)
+                parts.Add("stostargetmesh");
             return parts.Count == 0 ? channel ?? "" : $"{channel}[{string.Join(";", parts)}]";
 
             static string Rgba(ChannelInfo c) => $"{c.Color.R},{c.Color.G},{c.Color.B},{c.Color.A}";
@@ -2790,7 +2794,9 @@ namespace Viking.UI.Controls
             }
 
 
-            if (Viking.UI.State.ShowStosMesh)
+            bool showSourceMesh = Viking.UI.State.ShowStosSourceMesh;
+            bool showTargetMesh = Viking.UI.State.ShowStosTargetMesh;
+            if (showSourceMesh || showTargetMesh)
             {
                 ITransform? transform = null;
 
@@ -2806,14 +2812,14 @@ namespace Viking.UI.Controls
                     }
                 }
 
-                if (transform as Geometry.IControlPointTriangulation != null)
+                if (transform is Geometry.IControlPointTriangulation triangulation)
                 {
                     VikingXNAGraphics.DeviceStateManager.SetDepthStencilValue(graphicsDevice, int.MaxValue);
                     graphicsDevice.DepthStencilState = CreateDepthStateForDownsampleLevel(int.MaxValue);
 
-                    using TriangulationViewModel stosMeshViewModel = new(transform as Geometry.IControlPointTriangulation);
-                    stosMeshViewModel.DrawMesh(graphicsDevice, basicEffect);
-                    stosMeshViewModel.DrawLabels(this, scene);
+                    TriangulationViewModel stosMeshViewModel = TriangulationViewModel.For(triangulation);
+                    stosMeshViewModel.DrawMesh(graphicsDevice, basicEffect, scene, showSourceMesh, showTargetMesh);
+                    stosMeshViewModel.DrawLabels(this, scene, showSourceMesh, showTargetMesh);
                 }
             }
 
@@ -3507,7 +3513,8 @@ namespace Viking.UI.Controls
         private void menuSection_DropDownOpening(object sender, EventArgs e)
         {
             menuSectionUseSpecific.Checked = State.UseSectionSpecificTransform;
-            menuSectionShowMesh.Checked = State.ShowStosMesh;
+            menuSectionShowSourceMesh.Checked = State.ShowStosSourceMesh;
+            menuSectionShowTargetMesh.Checked = State.ShowStosTargetMesh;
             menuSectionShowTileMesh.Checked = State.ShowTileMesh;
             // A greyed-out item says why (Docs RC); a dropdown does not show tooltips for disabled items reliably.
             bool canAdjustContrast = CurrentCrushInfo() is { IsSupported: true };
@@ -3618,7 +3625,9 @@ namespace Viking.UI.Controls
 
         private void useSectionSpecificTransformsToolStripMenuItem_Click(object sender, EventArgs e) => State.UseSectionSpecificTransform = !State.UseSectionSpecificTransform;
 
-        private void menuSectionShowMesh_Click_1(object sender, EventArgs e) => State.ShowStosMesh = !State.ShowStosMesh;
+        private void menuSectionShowSourceMesh_Click(object sender, EventArgs e) => State.ShowStosSourceMesh = !State.ShowStosSourceMesh;
+
+        private void menuSectionShowTargetMesh_Click(object sender, EventArgs e) => State.ShowStosTargetMesh = !State.ShowStosTargetMesh;
 
         private async void menuExportFrames_Click(object sender, EventArgs e)
         {
