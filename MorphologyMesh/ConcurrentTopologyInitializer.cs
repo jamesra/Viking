@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace MorphologyMesh
@@ -34,9 +35,12 @@ namespace MorphologyMesh
         /// </summary>
         readonly SliceTopologyReadyHandler OnSliceTopologyReady;
 
-        public ConcurrentTopologyInitializer(SliceGraph graph, SliceTopologyReadyHandler onSliceTopologyReady = null)
+        readonly CancellationToken CancellationToken;
+
+        public ConcurrentTopologyInitializer(SliceGraph graph, SliceTopologyReadyHandler onSliceTopologyReady = null, CancellationToken cancellationToken = default)
         {
             Graph = graph;
+            CancellationToken = cancellationToken;
             OnSliceTopologyReady = onSliceTopologyReady;
             UnprocessedSlices = [.. Graph.Nodes.Keys];
             SliceToTopology = new Dictionary<ulong, SliceTopology>(Graph.Nodes.Count);
@@ -135,7 +139,7 @@ namespace MorphologyMesh
                     Graph.RecordTopologyFailure(slice.Key, sectionText);
                     OnTopologyComplete(slice, new SliceTopology());
                 }
-            });
+            }, CancellationToken); //The adjacent slices start when this one completes, so after a cancel none of them starts either.
         }
 
         /// <summary>
@@ -169,7 +173,7 @@ namespace MorphologyMesh
             if (slicesToStart.Count == 0)
                 AllDone.TrySetResult(SliceToTopology);
 
-            return AllDone.Task;
+            return AllDone.Task.WaitAsync(CancellationToken);
         }
     }
 }

@@ -53,9 +53,9 @@ namespace Hamr.Core
 
                 if (IDListPattern().IsMatch(typed))
                     search.IDs.AddRange(MeshingOptions.InputParameterListToIDs(
-                        RangeDashPattern().Replace(typed, "-").Split((char[])null, StringSplitOptions.RemoveEmptyEntries), "structure ID"));
+                        RangeDashPattern().Replace(typed, "-").Split((char[])null, StringSplitOptions.RemoveEmptyEntries), "structure ID", MeshingOptions.MaxWindowRangeLength));
                 else if (File.Exists(typed))
-                    search.IDs.AddRange(MeshingOptions.InputParameterListToIDs(typed, "structure ID"));
+                    search.IDs.AddRange(MeshingOptions.InputParameterListToIDs(typed, "structure ID", MeshingOptions.MaxWindowRangeLength));
                 else
                     search._labels.Add((typed, LabelPattern(typed)));
             }

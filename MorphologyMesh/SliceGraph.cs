@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using Viking.AnnotationServiceTypes.Interfaces;
 
@@ -314,13 +315,14 @@ namespace MorphologyMesh
         /// without racing corresponding-vertex insertion.  Meshing must still wait for this task: only after every
         /// topology exists are the cached contours final.
         /// </summary>
-        public async Task InitializeTopologyAsync(SliceTopologyReadyHandler onSliceTopologyReady = null)
+        /// <param name="cancellationToken">Starts no more slices and throws; the graph cannot be meshed afterwards.</param>
+        public async Task InitializeTopologyAsync(SliceTopologyReadyHandler onSliceTopologyReady = null, CancellationToken cancellationToken = default)
         {
             if (_topologyInitialized)
                 return;
 
             using var _phase = MeshPhaseTimings.Measure(MeshPhase.TopologyInit, Nodes.Count);
-            await InitializeSliceTopology(_simplify, onSliceTopologyReady).ConfigureAwait(false);
+            await InitializeSliceTopology(_simplify, onSliceTopologyReady, cancellationToken).ConfigureAwait(false);
             _topologyInitialized = true;
         }
 
@@ -427,13 +429,13 @@ namespace MorphologyMesh
         /// <summary>
         /// Populates the lookup table mapping morph nodes to shapes.  Allows user option to simplify shapes.  Ensures all shapes have matching corresponding verticies if they participate in two or more slices
         /// </summary>
-        private async Task InitializeSliceTopology(ContourSimplifyOptions simplify, SliceTopologyReadyHandler onSliceTopologyReady)
+        private async Task InitializeSliceTopology(ContourSimplifyOptions simplify, SliceTopologyReadyHandler onSliceTopologyReady, CancellationToken cancellationToken)
         {
             try
             {
                 this.MorphNodeToShape ??= await SliceGraph.InitializeShapes(this.Graph, TranslationToCenter, simplify);
 
-                ConcurrentTopologyInitializer concurrentInitializer = new(this, onSliceTopologyReady);
+                ConcurrentTopologyInitializer concurrentInitializer = new(this, onSliceTopologyReady, cancellationToken);
 
                 this.SliceToTopology = await concurrentInitializer.InitializeSliceTopologyAsync(0);
 
@@ -453,7 +455,7 @@ namespace MorphologyMesh
                 }
                 */
             }
-            catch (Exception ex)
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
                 Trace.WriteLine($"InitializeSliceTopology failed: {ex}", "SliceGraph");
                 // Log and swallow: a partially built graph is still usable by the callers, and leaving

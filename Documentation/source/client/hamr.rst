@@ -15,6 +15,10 @@ Meshing in the window
 #. In **Structure IDs or labels**, enter what to mesh (for example ``180``).
 #. Press **Mesh**. Slices appear as they are built. A slice is the gap between two neighbouring sections.
 
+While a cell loads or meshes, the **Mesh** button is a **Stop** button. After a stop, the structures that are finished stay
+on screen and can be saved, and the status bar says how many there are, for example "Stopped: 86 of 587 structures are
+finished". When none is finished, the 3D area is empty again. Press **Mesh** to start over.
+
 The structure box takes several entries, separated by commas:
 
 ==========================  ===========================================================================
@@ -26,6 +30,8 @@ Entry                       Finds
 ``"CBb3"``                  Exactly this label
 ``/^CBb[34]$/``             Labels that fit this regular expression
 ==========================  ===========================================================================
+
+A range typed in the window can hold at most 1,000 IDs, because Hamr asks the volume for each one.
 
 Upper and lower case do not matter. When a label fits several cells, Hamr lists them and you choose which to mesh.
 
@@ -76,6 +82,11 @@ To open the mesh in Blender, choose **File > Import > glTF 2.0 (.glb/.gltf)**. X
 Z up.
 
 If you save while structures are still being meshed, Hamr says how many are finished and asks whether to save those.
+After a stop it asks the same.
+
+Windows can keep programs from creating files in Documents, Pictures and Desktop (**Controlled folder access**). When Hamr
+says that Windows may be protecting the folder, save to a folder elsewhere, or allow Hamr in **Windows Security**, under
+**Ransomware protection**. The meshing itself goes on without the report file.
 
 Command line
 ------------
@@ -103,5 +114,9 @@ Option                         Meaning
 ``--odata-concurrent``         Number of simultaneous OData requests
 =============================  ==========================================================
 
-When slices could not be meshed, the status bar says how many and names the report file. They are listed in ``bajajmultitest_failed_slices_<stamp>.txt`` (and
-``bajajmultitest_failed_slices.txt``) in the output folder, or in the working directory when ``-o`` is not given.
+When slices could not be meshed, the status bar says how many and names the report file that lists them. A mesh made in
+the window writes it to ``Documents\Morphology``, named like a saved mesh, for example ``RC1_180_failed_slices.txt``; the
+next mesh of the same cell replaces it. After a stop it holds the failures of the finished structures only, and its last
+line says how many were finished. With ``-o``, and with ``-q``, the lists are
+``bajajmultitest_failed_slices_<stamp>.txt`` and ``bajajmultitest_failed_slices.txt`` in the output folder, or in the
+working directory when ``-o`` is not given.

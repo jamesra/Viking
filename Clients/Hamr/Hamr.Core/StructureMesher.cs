@@ -52,15 +52,19 @@ namespace Hamr.Core
         /// <param name="simplify">Closed-contour simplification for SliceGraph.</param>
         /// <param name="failedSlices">Run-wide failed-slice log; may be null.</param>
         /// <param name="hooks">UI callbacks; may be null.</param>
+        /// <param name="cancellationToken">
+        /// Ends the run like <see cref="StructureMeshHooks.IsCurrent"/> does, and starts no more slices.
+        /// </param>
         public static async Task<MeshAssemblyPlanner> MeshAsync(
             MorphologyGraph graph,
             Geometry.Vector2 sliceOrigin,
             ContourSimplifyOptions simplify,
             FailedSliceReport failedSlices = null,
-            StructureMeshHooks hooks = null)
+            StructureMeshHooks hooks = null,
+            CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(graph);
-            Func<bool> isCurrent = hooks?.IsCurrent ?? (static () => true);
+            bool isCurrent() => !cancellationToken.IsCancellationRequested && hooks?.IsCurrent?.Invoke() != false;
 
             Trace.WriteLine("Begin Slice graph construction");
             //Two-step creation: the plan and the in-progress overlay exist before any topology does, and the
@@ -93,7 +97,7 @@ namespace Hamr.Core
                 if (!isCurrent() || topologyReady is null)
                     return;
                 topologyReady(slice, topology);
-            }).ConfigureAwait(false);
+            }, cancellationToken).ConfigureAwait(false);
             Trace.WriteLine("End Slice graph construction");
 
             if (!isCurrent())
@@ -106,7 +110,7 @@ namespace Hamr.Core
                 if (!isCurrent())
                     return;
                 plan.OnMeshCompleted(slice, mesh, success);
-            }, retainMeshes: false).ConfigureAwait(false);
+            }, retainMeshes: false, cancellationToken).ConfigureAwait(false);
 
             await afterTopology.ConfigureAwait(false);
 

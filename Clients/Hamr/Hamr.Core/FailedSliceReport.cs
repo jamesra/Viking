@@ -13,6 +13,7 @@ namespace Hamr.Core;
 /// for a whole cell meant it usually was not written at all.  The file name carries the run timestamp so runs can
 /// be diffed to see whether a change introduced new failures.  When the run does complete, a sorted copy is also
 /// written under the fixed <see cref="LatestFileName"/> for the launch configurations and skill docs that expect it.
+/// A report of the window is one file instead, named like a saved mesh (<see cref="ForWindow"/>).
 /// </summary>
 public sealed class FailedSliceReport : IDisposable
 {
@@ -20,12 +21,17 @@ public sealed class FailedSliceReport : IDisposable
     public const string LatestFileName = "bajajmultitest_failed_slices.txt";
 
     private readonly object _lock = new();
-    private readonly string _runStamp;
+    private readonly string _started;
+    private readonly bool _sortedCopy;
     private readonly List<FailedSliceReproRecord> _records = [];
     private StreamWriter _writer;
+    private readonly long _headerEnd;
 
     /// <summary>Path of the per-run file being appended to, or null when the file could not be opened.</summary>
     public string Path { get; }
+
+    /// <summary>Why the file could not be opened, for the status bar; null when it was.</summary>
+    public string Problem { get; }
 
     /// <summary>Directory the report files live in.</summary>
     public string Directory { get; }
@@ -42,11 +48,14 @@ public sealed class FailedSliceReport : IDisposable
     /// <param name="directory">Output folder; created when missing.</param>
     /// <param name="runStamp">Timestamp that also names the trace log, so the two files pair up.</param>
     /// <param name="headerLines">Run description written as comments at the top: command line, structures, endpoint.</param>
-    public FailedSliceReport(string directory, string runStamp, IEnumerable<string> headerLines)
+    /// <param name="fileName">Name of the only file, replacing an older one; null for the stamped name and the sorted copy.</param>
+    /// <param name="started">When this run started; null when it started with the program, as <paramref name="runStamp"/> says.</param>
+    public FailedSliceReport(string directory, string runStamp, IEnumerable<string> headerLines, string fileName = null, string started = null)
     {
+        _sortedCopy = fileName is null;
         Directory = directory;
-        _runStamp = runStamp;
-        Path =System.IO.Path.Combine(directory, $"bajajmultitest_failed_slices_{runStamp.Replace(' ', '_')}.txt");
+        _started = started ?? runStamp;
+        Path = System.IO.Path.Combine(directory, fileName ?? $"bajajmultitest_failed_slices_{runStamp.Replace(' ', '_')}.txt");
 
         try
         {
@@ -54,17 +63,29 @@ public sealed class FailedSliceReport : IDisposable
             _writer = new StreamWriter(Path, append: false, Encoding.UTF8) { AutoFlush = true };
             _writer.WriteLine("# BajajMultiTest failed slices — one LocationID list per line, appended as each slice fails");
             _writer.WriteLine("# Feed to BajajTest: --mode BajajTest --repro-locations-file <this file>");
-            _writer.WriteLine($"# Run started {runStamp}");
+            _writer.WriteLine($"# Run started {_started}");
             foreach (string line in headerLines ?? [])
                 _writer.WriteLine($"# {line}");
             _writer.WriteLine("#");
+            _headerEnd = _writer.BaseStream.Position;
         }
         catch (Exception ex)
         {
             Console.WriteLine($"Could not open failed-slice report '{Path}': {ex.Message}.  Failures will only be listed on the console.");
             _writer = null;
+            Problem = MeshFileNames.ReportFailure(Path, ex);
+            Path = null; //An older file of that name is not this run's report.
         }
     }
+
+    /// <summary>
+    /// The report of a run in the window: beside the .dae files under the names scripts read when an output folder was
+    /// given, else <paramref name="saveFolder"/>\RC1_180_failed_slices.txt for the label "RC1 180".
+    /// </summary>
+    public static FailedSliceReport ForWindow(string outputPath, string saveFolder, string label, string runStamp, string started, IEnumerable<string> headerLines) =>
+        string.IsNullOrWhiteSpace(outputPath)
+            ? new(saveFolder, runStamp, headerLines, MeshFileNames.Suggested(label, "_failed_slices.txt"), started)
+            : new(outputPath, runStamp, headerLines, started: started);
 
     /// <summary>
     /// Append one failure.  Thread safe: face generation completes on many pool threads at once.
@@ -90,7 +111,38 @@ public sealed class FailedSliceReport : IDisposable
     }
 
     /// <summary>
-    /// Write the closing summary to the per-run file and a sorted copy to <see cref="LatestFileName"/>.  Sorting by
+    /// Close the file of a stopped run.  It keeps the failures of the structures the window keeps, so both name the same
+    /// ones, and says that the run was stopped.
+    /// </summary>
+    /// <param name="kept">IDs of the finished structures.</param>
+    /// <param name="total">How many structures the run was to mesh.</param>
+    public void Stop(IReadOnlySet<ulong> kept, int total)
+    {
+        lock (_lock)
+        {
+            if (_writer is null)
+                return;
+
+            FailedSliceReproRecord[] records = [.. _records.Where(r => kept.Contains(r.StructureId))];
+            try
+            {
+                _writer.BaseStream.SetLength(_headerEnd);
+                foreach (FailedSliceReproRecord record in records)
+                    WriteRecord(_writer, record);
+                _writer.WriteLine("#");
+                _writer.WriteLine($"# Stopped: {kept.Count} of {total} structures were finished; {Summary(records)}");
+            }
+            catch (IOException ex)
+            {
+                Console.WriteLine($"Could not finish failed-slice report '{Path}': {ex.Message}");
+            }
+            _writer.Dispose();
+            _writer = null;
+        }
+    }
+
+    /// <summary>
+    /// Write the closing summary to the per-run file, close it, and write a sorted copy to <see cref="LatestFileName"/>.  Sorting by
     /// structure and location makes two completed runs directly diffable, which the chronological per-run file,
     /// whose order depends on thread scheduling, is not.
     /// </summary>
@@ -104,9 +156,13 @@ public sealed class FailedSliceReport : IDisposable
             {
                 _writer.WriteLine("#");
                 _writer.WriteLine($"# Run complete: {Summary(records)}");
-                _writer.Flush();
+                _writer.Dispose(); //The next run of the same cell writes the same file.
+                _writer = null;
             }
         }
+
+        if (!_sortedCopy)
+            return;
 
         string latest = System.IO.Path.Combine(Directory, LatestFileName);
         try
@@ -114,7 +170,7 @@ public sealed class FailedSliceReport : IDisposable
             using StreamWriter writer = new(latest, append: false, Encoding.UTF8);
             writer.WriteLine("# BajajMultiTest failed slices — one LocationID list per line (sorted copy of the last completed run)");
             writer.WriteLine("# Feed to BajajTest: --mode BajajTest --repro-locations-file <this file>");
-            writer.WriteLine($"# Run started {_runStamp}; per-run log: {System.IO.Path.GetFileName(Path)}");
+            writer.WriteLine($"# Run started {_started}; per-run log: {System.IO.Path.GetFileName(Path)}");
             writer.WriteLine($"# {Summary(records)}");
             if (records.Length == 0)
                 writer.WriteLine("# (none)");

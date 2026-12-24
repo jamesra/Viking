@@ -55,11 +55,15 @@ namespace MorphologyMesh
             long waiting = Interlocked.Increment(ref _waitingCount);
             RecordPeakWaiting(waiting);
 
-            using (MeshPhaseTimings.Measure(MeshPhase.FaceSlotWait))
+            try
             {
-                await slots.WaitAsync(cancellationToken).ConfigureAwait(false);
+                using (MeshPhaseTimings.Measure(MeshPhase.FaceSlotWait))
+                    await slots.WaitAsync(cancellationToken).ConfigureAwait(false);
             }
-            Interlocked.Decrement(ref _waitingCount);
+            finally
+            {
+                Interlocked.Decrement(ref _waitingCount);
+            }
 
             try
             {

@@ -26,20 +26,29 @@ namespace Hamr
         /// </summary>
         public static bool FirstStepShown(bool hasView) => !hasView;
 
+        /// <summary>
+        /// Status bar text for a run whose structures are known.  <paramref name="done"/> counts the ones it is through with
+        /// while it runs, and the ones that can be saved once it was stopped.
+        /// </summary>
+        public static string Progress(int done, int total, bool stopped) =>
+            stopped && done < total ? $"Stopped: {done} of {total} structures are finished"
+            : done < total ? $"Meshing: {done} of {total} structures"
+            : $"Meshed {total} structures";
+
         /// <summary>What a slice is, said wherever the word first meets the user.</summary>
         public const string SliceDefinition = "a slice is the gap between two neighbouring sections";
 
         /// <summary>
         /// Status bar text for slices that could not be meshed.  <paramref name="reportPath"/> is the report file when
-        /// one was written, else null.
+        /// one was written, else null; <paramref name="problem"/> then says why there is none.
         /// </summary>
-        public static string FailedSlices(int failed, string reportPath)
+        public static string FailedSlices(int failed, string reportPath, string problem = null)
         {
             if (failed == 0)
                 return "No failed slices";
 
             string text = $"{failed} slice(s) could not be meshed, so the surface may have gaps there ({SliceDefinition}).";
-            return reportPath is null ? text : $"{text} The list is saved in {reportPath}";
+            return reportPath is not null ? $"{text} The list is saved in {reportPath}" : problem is null ? text : $"{text} {problem}";
         }
 
         /// <summary>What the structure box takes; the rules are <see cref="Hamr.Core.StructureSearch"/>'s.</summary>

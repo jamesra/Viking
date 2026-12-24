@@ -294,9 +294,30 @@ namespace HamrTests
             Assert.IsFalse(MeshFileNames.FailureMessage(InFolder("new.dae"), full).Contains("older file"), "there was none");
         }
 
+        /// <summary>
+        /// Controlled folder access of Windows answers "could not find file" to a program it keeps from creating one.  The
+        /// errors are simulated, because the protection is never switched on or off by a test.
+        /// </summary>
+        [TestMethod]
+        public void AProtectedFolderIsSaidSo()
+        {
+            string path = InFolder("new.glb");
+            foreach (Exception error in new Exception[] { new FileNotFoundException("Could not find file"), new UnauthorizedAccessException("Access is denied") })
+            {
+                string message = MeshFileNames.FailureMessage(path, error);
+                StringAssert.Contains(message, "Windows may be protecting this folder. Save to a folder outside Documents, Pictures and Desktop, or allow Hamr in Windows Security under Ransomware protection.");
+                Assert.IsFalse(message.Contains("Could not find file"));
+                Assert.AreEqual($"The list was not saved: Windows may be protecting {_folder}.", MeshFileNames.ReportFailure(path, error));
+            }
+        }
+
         [TestMethod]
         public void SavingEarlySaysHowManyAreFinished() =>
-            StringAssert.StartsWith(MeshFileNames.UnfinishedQuestion(12, 40), "12 of 40 structures are finished.");
+            StringAssert.StartsWith(MeshFileNames.UnfinishedQuestion(12, 40, stopped: false), "12 of 40 structures are finished. The others are still being meshed");
+
+        [TestMethod]
+        public void SavingAfterAStopDoesNotSayTheOthersAreStillMeshing() =>
+            StringAssert.StartsWith(MeshFileNames.UnfinishedQuestion(12, 40, stopped: true), "12 of 40 structures are finished. The others were stopped");
 
         #endregion
     }

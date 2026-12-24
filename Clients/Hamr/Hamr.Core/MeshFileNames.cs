@@ -56,10 +56,24 @@ namespace Hamr.Core
         public static string Suggested(string label, string extension) =>
             string.Join('_', label.Split([' ', .. Path.GetInvalidFileNameChars()], StringSplitOptions.RemoveEmptyEntries)) + extension;
 
-        /// <summary>What to ask before saving while some structures are still meshing.</summary>
-        public static string UnfinishedQuestion(int finished, int total) =>
-            $"{finished} of {total} structures are finished. The others are still being meshed and would be left out of the file.\n\n" +
+        /// <summary>What to ask before saving while some structures are still meshing, or after the run was stopped.</summary>
+        public static string UnfinishedQuestion(int finished, int total, bool stopped) =>
+            $"{finished} of {total} structures are finished. The others {(stopped ? "were stopped" : "are still being meshed")} and would be left out of the file.\n\n" +
             "Save the finished ones now?";
+
+        /// <summary>
+        /// True when Windows looks to be protecting the folder.  Controlled folder access hides a file it kept a program from
+        /// creating behind "could not find file", which writing a new file never means otherwise.
+        /// </summary>
+        static bool FolderLooksProtected(string path, Exception cause) =>
+            cause is FileNotFoundException
+            || (cause is UnauthorizedAccessException && !File.Exists(path) && Directory.Exists(Path.GetDirectoryName(path)));
+
+        /// <summary>Why there is no failed-slice report at <paramref name="path"/>, short enough for the status bar.</summary>
+        public static string ReportFailure(string path, Exception error) =>
+            FolderLooksProtected(path, error.GetBaseException())
+                ? $"The list was not saved: Windows may be protecting {Path.GetDirectoryName(path)}."
+                : $"The list could not be saved in {Path.GetDirectoryName(path)}.";
 
         /// <summary>Why <paramref name="path"/> could not be written and what to do about it.</summary>
         public static string FailureMessage(string path, Exception error)
@@ -67,6 +81,9 @@ namespace Hamr.Core
             Exception cause = error.GetBaseException(); //The XML writer wraps the disk's error in its own.
             string reason = cause switch
             {
+                _ when FolderLooksProtected(path, cause) =>
+                    "Windows may be protecting this folder. Save to a folder outside Documents, Pictures and Desktop, " +
+                    "or allow Hamr in Windows Security under Ransomware protection.",
                 DirectoryNotFoundException => "The folder does not exist. Choose another folder.",
                 UnauthorizedAccessException => "Windows does not allow writing there, or the file is read-only. Choose another folder or name.",
                 IOException when (cause.HResult & 0xFFFF) is ErrorSharingViolation or ErrorLockViolation =>

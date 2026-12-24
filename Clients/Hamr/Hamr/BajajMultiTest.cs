@@ -445,7 +445,8 @@ namespace Hamr
         /// When set, limits how many structure pipelines run concurrently (prep through assembly wait). Face
         /// generation remains capped by <see cref="MeshParallelism.FaceSlots"/> inside each pipeline.
         /// </param>
-        internal async Task GenerateMesh(SemaphoreSlim prepThrottle = null)
+        /// <param name="cancellationToken">Ends the run without an error; a structure that was not finished stays so.</param>
+        internal async Task GenerateMesh(SemaphoreSlim prepThrottle = null, CancellationToken cancellationToken = default)
         {
             if (Interlocked.CompareExchange(ref _generateRunning, 1, 0) != 0)
                 return;
@@ -458,7 +459,7 @@ namespace Hamr
             {
                 if (prepThrottle is not null)
                 {
-                    await prepThrottle.WaitAsync().ConfigureAwait(false);
+                    await prepThrottle.WaitAsync(cancellationToken).ConfigureAwait(false);
                     holdsPrep = true;
                 }
 
@@ -510,7 +511,7 @@ namespace Hamr
                 };
 
                 MeshAssemblyPlanner finished = await StructureMesher.MeshAsync(
-                    Graph, SliceOrigin, Program.options?.ContourSimplify ?? ContourSimplifyOptions.Default, FailedSliceLog, hooks).ConfigureAwait(false);
+                    Graph, SliceOrigin, Program.options?.ContourSimplify ?? ContourSimplifyOptions.Default, FailedSliceLog, hooks, cancellationToken).ConfigureAwait(false);
 
                 if (finished is null || !IsCurrent())
                     return;
@@ -547,6 +548,9 @@ namespace Hamr
                     //New model has Identity ModelMatrix; force placement to re-apply next Draw.
                     _lastAppliedPlacementOffset = new Vector3(float.NaN);
                 }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
             }
             catch (Exception ex)
             {
@@ -1216,16 +1220,63 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
             FrameCameraOnRenderedMesh(_window);
     }
 
-    /// <summary>Structures whose meshing has finished, of all queued.</summary>
-    public (int Done, int Total) StructureProgress => (Volatile.Read(ref _structuresDone), WrapViews.Count);
+    /// <summary>Structures whose meshing has finished, of all queued; after <see cref="Stop"/>, the ones it kept.</summary>
+    public (int Done, int Total) StructureProgress => (IsStopped ? WrapViews.Count : Volatile.Read(ref _structuresDone), StructureCount);
 
     int _structuresDone;
+
+    /// <summary>How many structures this run meshes.</summary>
+    internal int StructureCount { get; set; }
+
+    /// <summary>Also the lock that decides whether a stop or the opening of the report came first.</summary>
+    readonly CancellationTokenSource _stop = new();
+
+    /// <summary>Cancelled by <see cref="Stop"/>.</summary>
+    public CancellationToken StopToken => _stop.Token;
+
+    /// <summary>True once <see cref="Stop"/> ended the run before every structure was meshed.</summary>
+    public bool IsStopped => _stop.IsCancellationRequested;
+
+    /// <summary>
+    /// End the download, the correction and the meshing.  Finished structures stay and can be saved.  The others leave
+    /// the view here, so nothing a worker still delivers is shown or counted.  Call it on the thread that draws.
+    /// </summary>
+    /// <returns>False when no structure is finished, so there is nothing to show.</returns>
+    public bool Stop()
+    {
+        if (Initialized && Volatile.Read(ref _structuresDone) == StructureCount)
+            return true; //Everything is meshed; the run is only writing its files.
+
+        lock (_stop)
+            _stop.Cancel();
+
+        HashSet<ulong> kept = Initialized ? KeepFinishedStructures() : [];
+        _failedSliceLog?.Stop(kept, StructureCount);
+        return kept.Count > 0;
+    }
+
+    HashSet<ulong> KeepFinishedStructures()
+    {
+        _wrapViews.RemoveAll(view =>
+        {
+            if (view.ToMeshedStructure().IsAssembled)
+                return false;
+            view.meshIncompleteView?.CancelRebuild();
+            return true;
+        });
+        PublishWrapViewsSnapshot();
+        _hudDirty = true;
+        return [.. _wrapViews.Select(view => view.Graph.StructureID)];
+    }
 
     /// <summary>Failed slices across every structure so far.</summary>
     public int FailedSliceCount => CountFailedSlices().Total;
 
     /// <summary>The failed-slice report file of this run when it exists on disk; null otherwise.</summary>
     public string FailedSliceReportPath => _failedSliceLog?.Path is { } path && File.Exists(path) ? path : null;
+
+    /// <summary>Why this run has no report file, in plain words; null when it has one.</summary>
+    public string FailedSliceReportProblem => _failedSliceLog?.Problem;
 
     /// <summary>Asked for by Ctrl+S in the 3D view; the window shows its save dialog.</summary>
     public event Action SaveRequested;
@@ -1528,9 +1579,9 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
     /// </summary>
     BajajMultiOTVAssignmentView[] _wrapViewsSnapshot = [];
 
-    IReadOnlyList<BajajMultiOTVAssignmentView> WrapViews => Volatile.Read(ref _wrapViewsSnapshot);
+    internal IReadOnlyList<BajajMultiOTVAssignmentView> WrapViews => Volatile.Read(ref _wrapViewsSnapshot);
 
-    private void AddWrapView(BajajMultiOTVAssignmentView view)
+    internal void AddWrapView(BajajMultiOTVAssignmentView view)
     {
         view.ShowInProgressSliceStatus = _showInProgressSliceStatus;
         view.ShowSectionReadySliceStatus = _showSectionReadySliceStatus;
@@ -1558,8 +1609,10 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
     MeshView<VertexPositionNormalColor> boundaryView = null;
     readonly bool Draw3D = true;
 
-    bool _initialized = false;
-    public bool Initialized => _initialized;
+    volatile bool _initialized = false;
+
+    /// <summary>True once every structure is known and has its view; set last, because the window then reads them.</summary>
+    public bool Initialized { get => _initialized; internal set => _initialized = value; }
 
     readonly MorphologyLoadProgress _loadProgress = new();
     readonly Stopwatch _loadTime = Stopwatch.StartNew();
@@ -2297,6 +2350,10 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
 
     public async Task Init(IMeshDrawHost window)
     {
+        //A stopped run can still be unwinding here when the next one has set its own options.
+        HamrOptions options = Program.options;
+        MorphologyRegistration registration = Program.Registration;
+        DateTime started = DateTime.Now;
         _window = window;
         this.scene = new Scene(window.GraphicsDevice.Viewport, window.Scene.Camera);
 
@@ -2318,7 +2375,8 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
             await MeshPhaseTimings.RecordCpuSnapshotAsync("pre-OData");
         }
 
-        LoadedStructures loaded = await StructureLoader.LoadAsync(Program.options, _loadProgress, Program.options.VolumeName);
+        LoadedStructures loaded = await StructureLoader.LoadAsync(options, _loadProgress, options.VolumeName, _stop.Token);
+        _stop.Token.ThrowIfCancellationRequested();
         NotFoundNotice = loaded.NotFoundNotice;
         _loadStep = "Correcting registration";
         graph = loaded.Graph;
@@ -2331,8 +2389,10 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
             MeshPhaseTimings.StartContinuousSampling();
         }
 
-        await CorrectionGroups.FillInAsync(Program.options);
-        await Program.Registration.ApplyAsync(graph);
+        await CorrectionGroups.FillInAsync(options);
+        _stop.Token.ThrowIfCancellationRequested();
+        await registration.ApplyAsync(graph);
+        _stop.Token.ThrowIfCancellationRequested();
 
         //graph = graph.Subgraphs.Values.First();
 
@@ -2381,24 +2441,7 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
                                                      graph.BoundingBox.Height / Math.Max(1, viewport.Height));
         }
 
-        _failedSliceLog = new FailedSliceReport(ResolveFailedSlicesReproDirectory(), Program.RunStamp, MeshBatch.DescribeRunForReport(graph, Program.options));
-        //Trace reaches the run's log file; without -v it does not reach the console, so say it there too.
-        Trace.WriteLine($"Failed slices are appended to {_failedSliceLog.Path} as they occur");
-        if (Program.options?.Verbose != true)
-            Console.WriteLine($"Failed slices are appended to {_failedSliceLog.Path} as they occur");
-
-        List<Task> meshGenTasks = [];
-        QueueMeshViews(graph, meshGenTasks);
-
-        //MonoTestbed skips Draw and Update entirely until this flag is set.  Setting it only after meshing
-        //finished meant the first frame was drawn once every node was already complete, so the assembly bounding
-        //box overlay - which exists to show meshing in progress - had removed every box before it was ever drawn.
-        //The annotations are downloaded and the mesh tasks are running by this point, so the views the game loop
-        //reads all exist and only their contents change as slices complete.
-        FrameCameraOnRenderedMesh(window);
-        _initialized = true;
-
-        await Task.WhenAll(meshGenTasks);
+        await MeshStructuresAsync(options, graph, MeshExporter.DefaultOutputPath, started, () => FrameCameraOnRenderedMesh(window));
 
         if (Program.options.Timings)
         {
@@ -2417,8 +2460,6 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
             }
         }
 
-        _failedSliceLog.Complete();
-
         if (Program.options.Timings)
             await MeshPhaseTimings.RecordCpuSnapshotAsync("end");
 
@@ -2427,16 +2468,56 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
     }
 
     /// <summary>
-    /// Starts Bajaj generation for every nested subgraph, in <see cref="MeshBatch.CollectStructures"/> order (largest
-    /// first, children in their parent cell's frame), at most <see cref="MeshBatch.MaxConcurrentMeshPipelines"/> at
+    /// Mesh every structure of the loaded graph and write the failed-slice report.  Needs no window, so tests can run it.
+    /// </summary>
+    /// <param name="saveFolder">Where the report goes when no output folder was given.</param>
+    /// <param name="queued">Called once every structure has its view, before the window reads them.</param>
+    /// <exception cref="OperationCanceledException"><see cref="Stop"/> ended the run.</exception>
+    internal async Task MeshStructuresAsync(HamrOptions options, MorphologyGraph loaded, string saveFolder, DateTime started, Action queued = null)
+    {
+        List<(MorphologyGraph Graph, Geometry.Vector2? Origin)> work = MeshBatch.CollectStructures(loaded);
+        StructureCount = work.Count;
+        lock (_stop)
+        {
+            _stop.Token.ThrowIfCancellationRequested(); //An earlier run's report stays when this one never got here.
+            _failedSliceLog = FailedSliceReport.ForWindow(options.OutputPath, saveFolder, MeshFileNames.Label(options, options.VolumeName, loaded),
+                Program.RunStamp, Program.Stamp(started), MeshBatch.DescribeRunForReport(loaded, options));
+        }
+
+        //Closed by Complete, or by Stop: a stopped run can end here before Stop has written what it kept.
+        FailedSliceReport report = _failedSliceLog;
+        //Trace reaches the run's log file; without -v it does not reach the console, so say it there too.
+        Trace.WriteLine($"Failed slices are appended to {report.Path} as they occur");
+        if (options.Verbose != true)
+            Console.WriteLine($"Failed slices are appended to {report.Path} as they occur");
+
+        List<Task> meshGenTasks = [];
+        QueueMeshViews(work, meshGenTasks);
+
+        //MonoTestbed skips Draw and Update entirely until this flag is set.  Setting it only after meshing
+        //finished meant the first frame was drawn once every node was already complete, so the assembly bounding
+        //box overlay - which exists to show meshing in progress - had removed every box before it was ever drawn.
+        //The annotations are downloaded and the mesh tasks are running by this point, so the views the game loop
+        //reads all exist and only their contents change as slices complete.
+        queued?.Invoke();
+        _initialized = true;
+
+        await Task.WhenAll(meshGenTasks);
+        _stop.Token.ThrowIfCancellationRequested();
+        report.Complete();
+    }
+
+    /// <summary>
+    /// Starts Bajaj generation for every structure of <paramref name="work"/> (from <see cref="MeshBatch.CollectStructures"/>:
+    /// largest first, children in their parent cell's frame), at most <see cref="MeshBatch.MaxConcurrentMeshPipelines"/> at
     /// once. Pipelines are independent, so the shared semaphore cannot deadlock: nothing a holder waits on is itself
     /// queued behind the semaphore.
     /// </summary>
-    private void QueueMeshViews(MorphologyGraph parent, List<Task> meshGenTasks, Geometry.Vector2? familyOrigin = null, SemaphoreSlim throttle = null)
+    private void QueueMeshViews(List<(MorphologyGraph Graph, Geometry.Vector2? Origin)> work, List<Task> meshGenTasks)
     {
-        throttle ??= new SemaphoreSlim(MeshBatch.MaxConcurrentMeshPipelines);
+        SemaphoreSlim throttle = new(MeshBatch.MaxConcurrentMeshPipelines);
 
-        foreach ((MorphologyGraph graph, Geometry.Vector2? origin) in MeshBatch.CollectStructures(parent, familyOrigin))
+        foreach ((MorphologyGraph graph, Geometry.Vector2? origin) in work)
         {
             BajajMultiOTVAssignmentView wrapView = new(graph, origin) { FailedSliceLog = _failedSliceLog };
             AddWrapView(wrapView);
@@ -2448,7 +2529,7 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
     {
         try
         {
-            await wrapView.GenerateMesh(throttle);
+            await wrapView.GenerateMesh(throttle, _stop.Token);
         }
         finally
         {
@@ -2691,11 +2772,6 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
     /// missed, and completed after the last structure finishes.
     /// </summary>
     FailedSliceReport _failedSliceLog;
-
-    static string ResolveFailedSlicesReproDirectory() =>
-        string.IsNullOrWhiteSpace(Program.options?.OutputPath)
-            ? Directory.GetCurrentDirectory()
-            : Program.options.OutputPath;
 
     /// <summary>
     /// Union bounding box of assembled mesh geometry, in volume space.

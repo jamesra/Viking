@@ -17,4 +17,7 @@
     <ProjectReference Include="..\Hamr.Core\Hamr.Core.csproj" />
     <ProjectReference Include="..\..\..\MorphologyMesh\MorphologyMesh.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\..\..\MorphologyMeshTest\TestLocation.cs" Link="TestLocation.cs" />
+  </ItemGroup>
 </Project>

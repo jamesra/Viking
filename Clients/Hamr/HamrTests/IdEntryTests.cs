@@ -2,6 +2,7 @@ using AnnotationVizLib;
 using Hamr.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
@@ -56,6 +57,39 @@ namespace HamrTests
         {
             CollectionAssert.AreEqual(new ulong[] { 10, 11, 12 }, MeshingOptions.InputParameterListToIDs("12-10").ToArray());
         }
+
+        static string WindowMessageOf(string text) => Assert.ThrowsException<ArgumentException>(() => StructureSearch.Parse(text)).Message;
+
+        [TestMethod, Timeout(10000)]
+        public void TheWindowRefusesAHugeRangeBeforeItIsBuilt() =>
+            Assert.AreEqual("'1-99999999999' holds 99,999,999,999 structure IDs, and a range can hold at most 1,000. Hamr asks the volume for each one, so enter only those you need.",
+                WindowMessageOf("1-99999999999"));
+
+        [TestMethod]
+        public void TheWindowTakesTheLongestRangeAndNotOneMore()
+        {
+            List<ulong> ids = StructureSearch.Parse($"5-{4 + MeshingOptions.MaxWindowRangeLength}").IDs;
+            Assert.AreEqual(MeshingOptions.MaxWindowRangeLength, ids.Count);
+            Assert.AreEqual((ulong)(4 + MeshingOptions.MaxWindowRangeLength), ids[^1]);
+            StringAssert.Contains(WindowMessageOf($"5-{5 + MeshingOptions.MaxWindowRangeLength}"), "at most");
+        }
+
+        [TestMethod]
+        public void TheCommandLineTakesALongerRange()
+        {
+            MeshingOptions options = new() { StructureIDParams = [$"1-{5 * MeshingOptions.MaxWindowRangeLength}"] };
+            options.ProcessStrings();
+            Assert.AreEqual(5 * MeshingOptions.MaxWindowRangeLength, options.StructureIDs.Count);
+        }
+
+        [TestMethod, Timeout(10000)]
+        public void ARangeNoListCanHoldIsRefusedOnTheCommandLineToo() =>
+            StringAssert.Contains(MessageOf($"0-{ulong.MaxValue}"), "18,446,744,073,709,551,616 structure IDs");
+
+        /// <summary>A counter that runs to the end inclusive never passes the largest number.</summary>
+        [TestMethod, Timeout(10000)]
+        public void ARangeUpToTheLargestNumberEnds() =>
+            CollectionAssert.AreEqual(new[] { ulong.MaxValue - 1, ulong.MaxValue }, MeshingOptions.InputParameterListToIDs($"{ulong.MaxValue - 1}-{ulong.MaxValue}"));
 
         /// <summary>A synapse asked for together with its cell is loaded below the cell, not beside it.</summary>
         [TestMethod]

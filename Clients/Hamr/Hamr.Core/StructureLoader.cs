@@ -3,6 +3,7 @@ using MorphologyMesh;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Viking.Common;
 
@@ -45,8 +46,10 @@ namespace Hamr.Core
         /// <param name="options">What to load.</param>
         /// <param name="progress">Told how far the structures have come; null when nobody watches.</param>
         /// <param name="volumeLabel">The volume's name in messages; the endpoint's name when null.</param>
+        /// <param name="cancellationToken">Sends no more requests; the ones already sent are left to finish.</param>
         /// <exception cref="StructuresNotFoundException">None of the requested structures was found.</exception>
-        public static async Task<LoadedStructures> LoadAsync(MeshingOptions options, AnnotationVizLib.OData.MorphologyLoadProgress progress = null, string volumeLabel = null)
+        public static async Task<LoadedStructures> LoadAsync(MeshingOptions options, AnnotationVizLib.OData.MorphologyLoadProgress progress = null, string volumeLabel = null,
+            CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(options);
 
@@ -61,7 +64,7 @@ namespace Hamr.Core
                 {
                     Uri endpoint = options.EndpointUri;
                     boundary_graph_task = AnnotationVizLib.OData.ODataMorphologyFactory.FromODataByTypeIDsAsync(
-                        [.. options.BoundaryIDs.Select(id => (long)id)], endpoint, false);
+                        [.. options.BoundaryIDs.Select(id => (long)id)], endpoint, false, cancellationToken);
                 }
 
                 if (options.StructureIDs.Any() && options.EndpointUri != null)
@@ -70,14 +73,14 @@ namespace Hamr.Core
 
                     Uri endpoint = options.EndpointUri;
                     structure_graph_task = Task.Run(() => AnnotationVizLib.OData.ODataMorphologyFactory.FromODataAsync(
-                        [.. options.StructureIDs.Select(id => (long)id)], options.IncludeChildren, endpoint, progress: progress));
+                        [.. options.StructureIDs.Select(id => (long)id)], options.IncludeChildren, endpoint, cancellationToken, progress));
                 }
                 else
                 {
                     Console.WriteLine("From hard coded test case (no command line paramters)");
 
                     structure_graph_task = Task.Run(() => AnnotationVizLib.OData.ODataMorphologyFactory.FromODataAsync(
-                        [DefaultStructureID], options.IncludeChildren, DataSource.EndpointMap[Endpoint.RC1], progress: progress));
+                        [DefaultStructureID], options.IncludeChildren, DataSource.EndpointMap[Endpoint.RC1], cancellationToken, progress));
                 }
 
                 //Overlap boundary and structure fetches when both are requested.

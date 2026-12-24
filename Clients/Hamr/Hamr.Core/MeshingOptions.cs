@@ -213,17 +213,28 @@ namespace Hamr.Core
         const string IdExample = "Enter whole numbers such as 180, or a range such as 180-185.";
 
         /// <summary>
+        /// Longest range the window expands.  Hamr sends at least two requests per ID, whether the volume has it or not (its
+        /// locations are counted, then it is loaded), which took 0.09 s and 0.15 s each on RC1 (curl, IDs 200-249,
+        /// 2026-12-23).  At the default four at a time, 1000 IDs are 2000 requests and at least a minute before the first
+        /// slice.  Ten times that would keep the shared service busy for ten minutes; ten times less is a normal selection.
+        /// The command line has no such limit, because scripts may ask for more.
+        /// </summary>
+        internal const int MaxWindowRangeLength = 1000;
+
+        /// <summary>
         /// Expand ID arguments: integers, ranges (<c>10-12</c>), comma/semicolon lists and names of files holding more.
         /// </summary>
         /// <param name="input">The arguments.</param>
         /// <param name="idKind">What the IDs are called in a message ("structure ID", "location ID").</param>
-        /// <exception cref="ArgumentException">An entry is not a number, a range or an existing file; the message says which.</exception>
-        public static List<ulong> InputParameterListToIDs(IEnumerable<string> input, string idKind = "ID") =>
-            [.. (input ?? []).SelectMany(s => InputParameterListToIDs(s, idKind))];
+        /// <param name="maxRangeLength">Longest range to expand; null for as many as a list can hold.</param>
+        /// <exception cref="ArgumentException">An entry is not a number, a range that fits or an existing file; the message says which.</exception>
+        public static List<ulong> InputParameterListToIDs(IEnumerable<string> input, string idKind = "ID", int? maxRangeLength = null) =>
+            [.. (input ?? []).SelectMany(s => InputParameterListToIDs(s, idKind, maxRangeLength))];
 
-        /// <inheritdoc cref="InputParameterListToIDs(IEnumerable{string}, string)"/>
-        public static List<ulong> InputParameterListToIDs(string input, string idKind = "ID")
+        /// <inheritdoc cref="InputParameterListToIDs(IEnumerable{string}, string, int?)"/>
+        public static List<ulong> InputParameterListToIDs(string input, string idKind = "ID", int? maxRangeLength = null)
         {
+            int longest = maxRangeLength ?? Array.MaxLength;
             List<ulong> listNumbers = [];
 
             foreach (string chunk in (input ?? "").Split([',', ';']).Select(s => s.Trim())
@@ -241,12 +252,17 @@ namespace Hamr.Core
                     if (start > end)
                         (start, end) = (end, start);
 
-                    for (ulong id = start; id <= end; id++)
-                        listNumbers.Add(id);
+                    ulong last = end - start;
+                    if (last >= (ulong)longest)
+                        throw new ArgumentException(string.Create(CultureInfo.InvariantCulture,
+                            $"'{chunk}' holds {last + 1m:N0} {idKind}s, and a range can hold at most {longest:N0}. Hamr asks the volume for each one, so enter only those you need."));
+
+                    for (ulong i = 0; i <= last; i++)
+                        listNumbers.Add(start + i);
                 }
                 else if (File.Exists(chunk))
                 {
-                    listNumbers.AddRange(ParseFile(chunk, idKind));
+                    listNumbers.AddRange(ParseFile(chunk, idKind, maxRangeLength));
                 }
                 else
                 {
@@ -265,14 +281,14 @@ namespace Hamr.Core
             throw new ArgumentException($"'{entry ?? digits}' is too large to be a {idKind}. {IdExample}");
         }
 
-        private static List<ulong> ParseFile(string filename, string idKind)
+        private static List<ulong> ParseFile(string filename, string idKind, int? maxRangeLength)
         {
             List<ulong> results = [];
             try
             {
                 foreach (string line in File.ReadLines(filename))
                 {
-                    results.AddRange(InputParameterListToIDs(line, idKind));
+                    results.AddRange(InputParameterListToIDs(line, idKind, maxRangeLength));
                 }
             }
             catch (Exception e) when (e is not ArgumentException)

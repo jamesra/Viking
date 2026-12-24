@@ -43,7 +43,9 @@ namespace Hamr
         public static readonly DateTime RunStarted = DateTime.Now;
 
         /// <summary>Timestamp shared by every per-run output file name.</summary>
-        public static string RunStamp => RunStarted.ToString("MM.dd.yyyy HH.mm.ss");
+        public static string RunStamp => Stamp(RunStarted);
+
+        internal static string Stamp(DateTime time) => time.ToString("MM.dd.yyyy HH.mm.ss");
 
         /// <summary>The command line Hamr started with, after <see cref="MeshingOptions.NormalizeChildStructureFlags"/>.</summary>
         static string[] StartupArgs = [];

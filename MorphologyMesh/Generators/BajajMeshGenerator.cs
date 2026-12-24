@@ -411,10 +411,12 @@ namespace MorphologyMesh
         /// <paramref name="OnMeshGenerated"/> and should leave this false so finished meshes are not pinned for
         /// the duration of the run.
         /// </param>
+        /// <param name="cancellationToken">Starts no more slices; the ones being tiled run to their end.</param>
         public static async Task<List<BajajGeneratorMesh>> ConvertToMesh(
             SliceGraph sliceGraph,
             OnMeshGeneratedEventHandler OnMeshGenerated = null,
-            bool retainMeshes = true)
+            bool retainMeshes = true,
+            CancellationToken cancellationToken = default)
         {
             using var _wall = MeshPhaseTimings.Measure(MeshPhase.FaceGenerationWall, sliceGraph.Nodes.Count);
 
@@ -425,7 +427,8 @@ namespace MorphologyMesh
             {
                 //Allow more scheduled partitions than slots; FaceSlots caps the actual concurrent GenerateFaces work
                 //across every in-flight structure pipeline.
-                MaxDegreeOfParallelism = MeshParallelism.DegreeOfParallelism * 2
+                MaxDegreeOfParallelism = MeshParallelism.DegreeOfParallelism * 2,
+                CancellationToken = cancellationToken
             };
 
             //Longest-job-first: expensive contour pairs claim FaceSlots first so the serial tail is short cheap work.

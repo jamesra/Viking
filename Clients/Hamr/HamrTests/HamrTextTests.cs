@@ -47,6 +47,10 @@ namespace HamrTests
         }
 
         [TestMethod]
+        public void FailedSlicesWithoutAReportSayWhy() =>
+            StringAssert.EndsWith(HamrText.FailedSlices(3, null, "The list could not be saved in C:\\out."), "neighbouring sections). The list could not be saved in C:\\out.");
+
+        [TestMethod]
         public void AboutNamesTheProgramAndVersion()
         {
             string text = HamrText.About("1.2.3");
