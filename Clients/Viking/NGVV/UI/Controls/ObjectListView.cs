@@ -184,17 +184,38 @@ namespace Viking.UI.BaseClasses
             return null;
         }
 
-        /// <summary>Selects the object's row and scrolls it into view. Does nothing when the list doesn't hold it.</summary>
+        /// <summary>True while <see cref="ShowObject"/> changes the selection.</summary>
+        private bool showingObject;
+
+        /// <summary>
+        /// Selects the object's row and scrolls it into view, without raising <see cref="ListView.SelectedIndexChanged"/>: the
+        /// user did not select it, and a selection the user makes ends the viewer's current command. Does nothing when the
+        /// list doesn't hold the object.
+        /// </summary>
         public void ShowObject(object Object)
         {
             ListViewItem? item = ItemForObject(Object);
             if (item is null)
                 return;
 
-            this.SelectedItems.Clear();
-            item.Selected = true;
-            item.Focused = true;
-            item.EnsureVisible();
+            showingObject = true;
+            try
+            {
+                this.SelectedItems.Clear();
+                item.Selected = true;
+                item.Focused = true;
+                item.EnsureVisible();
+            }
+            finally
+            {
+                showingObject = false;
+            }
+        }
+
+        protected override void OnSelectedIndexChanged(EventArgs e)
+        {
+            if (!showingObject)
+                base.OnSelectedIndexChanged(e);
         }
 
         private void AddObjectEvents(object Object)
