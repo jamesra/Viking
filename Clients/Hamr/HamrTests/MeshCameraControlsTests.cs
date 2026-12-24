@@ -62,13 +62,13 @@ namespace HamrTests
         }
 
         [TestMethod]
-        [DataRow(900, 1f)]
-        [DataRow(1800, 1f)]
-        public void TheSliceMenuKeepsItsSizeOnAScaledDisplay(int height, float at100Percent)
+        [DataRow(900, 1f, DisplayName = "Never smaller than its normal size")]
+        [DataRow(1800, 1.5f, DisplayName = "Grows with a view higher than 1200 pixels: 1800 / 1200")]
+        public void TheSliceMenuKeepsItsSizeOnAScaledDisplay(int height, float expected)
         {
             //The same view at 150% has 1.5 times the pixels, so the menu needs 1.5 times as many to look the same.
-            float normal = SliceContextMenu.SizeFactorFor(height, at100Percent);
-            Assert.AreEqual(normal * 1.5f, SliceContextMenu.SizeFactorFor(height * 3 / 2, at100Percent * 1.5f), 1e-5f);
+            Assert.AreEqual(expected, SliceContextMenu.SizeFactorFor(height, 1f), 1e-5f);
+            Assert.AreEqual(expected * 1.5f, SliceContextMenu.SizeFactorFor(height * 3 / 2, 1.5f), 1e-5f);
         }
 
         [TestMethod]

@@ -509,7 +509,7 @@ namespace Hamr
             }
             catch (Exception ex) when (ex is not ArgumentException)
             {
-                throw new InvalidOperationException($"The labels of {volume} could not be read: {ex.GetBaseException().Message}", ex);
+                throw new InvalidOperationException(VolumeReadFailure.Message(ex, volume) ?? $"The labels of {volume} could not be read: {ex.GetBaseException().Message}", ex);
             }
             finally
             {
@@ -598,7 +598,8 @@ namespace Hamr
             {
                 Trace.WriteLine($"Meshing failed: {ex}");
                 //The not-found message is already a whole sentence for the person at the window.
-                string text = ex is StructuresNotFoundException ? ex.Message : $"Meshing failed: {ex.Message}";
+                string text = ex is StructuresNotFoundException ? ex.Message
+                    : VolumeReadFailure.Message(ex, MeshFileNames.Volume(Program.options, Program.options.VolumeName)) ?? $"Meshing failed: {ex.Message}";
                 if (!view.Initialized && CurrentView == view)
                     DropView();
                 MessageBox.Show(this, text, Program.AppTitle, MessageBoxButton.OK, MessageBoxImage.Error);
