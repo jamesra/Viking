@@ -345,6 +345,24 @@ namespace HamrTests
         }
 
         [TestMethod]
+        public void SavingEachStructureAsksWithTheCountAndTheFolder()
+        {
+            string question = MeshFileNames.SaveEachQuestion(587, _folder);
+            StringAssert.StartsWith(question, "Save each of the 587 finished structures to its own COLLADA file");
+            StringAssert.Contains(question, _folder);
+            StringAssert.StartsWith(MeshFileNames.SaveEachQuestion(1, _folder), "Save the finished structure to its own");
+        }
+
+        [TestMethod]
+        public void SavingEachStructureSaysWhatWasSaved()
+        {
+            Assert.AreEqual($"Saved 1 file to\n{_folder}", MeshFileNames.SavedEach(1, _folder, []));
+            string partly = MeshFileNames.SavedEach(585, _folder, ["first", "second"]);
+            StringAssert.StartsWith(partly, "585 of 587 files were saved to");
+            StringAssert.EndsWith(partly, "first");
+        }
+
+        [TestMethod]
         public void SavingEarlySaysHowManyAreFinished() =>
             StringAssert.StartsWith(MeshFileNames.UnfinishedQuestion(12, 40, stopped: false), "12 of 40 structures are finished. The others are still being meshed");
 

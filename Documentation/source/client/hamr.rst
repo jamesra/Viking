@@ -76,6 +76,9 @@ COLLADA, enlarged           Programs that do not open glTF. Blender 5 no longer 
 COLLADA, true size          The same, in micrometers.
 ==========================  ===========================================================================
 
+**File > Save Each Structure** (``Print Screen`` in the 3D view) writes one enlarged COLLADA file per finished
+structure, ``Morphology-<ID>.dae``, to the same folder. It asks first and says how many files there will be.
+
 One object above the cell states the scale in its name, for example ``RC1 180 (enlarged: 1 m = 1 um)``. In glTF files
 that object also holds the scale: to change the size of the whole cell, change the scale of that object.
 

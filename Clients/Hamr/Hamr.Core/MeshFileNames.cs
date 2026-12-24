@@ -70,6 +70,19 @@ namespace Hamr.Core
             $"{finished} of {total} structures are finished. The others {(stopped ? "were stopped" : "are still being meshed")} and would be left out of the file.\n\n" +
             "Save the finished ones now?";
 
+        /// <summary>What to ask before writing one file per structure.</summary>
+        public static string SaveEachQuestion(int count, string folder) =>
+            $"Save {(count == 1 ? "the finished structure" : $"each of the {count} finished structures")} to its own COLLADA file (.dae)?\n\n" +
+            $"Folder: {folder}\nFiles with the same names are replaced.\n\n" +
+            "To save everything in one file, choose File > Save Mesh.";
+
+        /// <summary>What came of writing one file per structure.</summary>
+        /// <param name="failures">One message per file that was not written.</param>
+        public static string SavedEach(int saved, string folder, IReadOnlyList<string> failures) =>
+            failures.Count == 0
+                ? $"Saved {saved} {(saved == 1 ? "file" : "files")} to\n{folder}"
+                : $"{saved} of {saved + failures.Count} files were saved to\n{folder}\n\nThe first problem:\n\n{failures[0]}";
+
         /// <summary>
         /// True when Windows looks to be protecting the folder.  Controlled folder access hides a file it kept a program from
         /// creating behind "could not find file", which writing a new file never means otherwise.  Replacing an older file

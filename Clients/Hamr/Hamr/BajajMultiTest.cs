@@ -1311,8 +1311,8 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
     /// <summary>Asked for by Ctrl+S in the 3D view; the window shows its save dialog.</summary>
     public event Action SaveRequested;
 
-    /// <summary>The PrintScreen key could not write some files: what went wrong, in plain words.</summary>
-    public event Action<string> SaveFailed;
+    /// <summary>Asked for by the PrintScreen key in the 3D view; the window asks before it writes one file per structure.</summary>
+    public event Action SaveEachRequested;
 
     bool BackfaceCullingEnabled =>
         WrapViews.Any(wrapView => wrapView.IsTopLevelStructure && wrapView.CullMode != CullMode.None);
@@ -1410,9 +1410,9 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
 
         Hotkeys.Add(
             "PrintScreen / Back",
-            "Save current structure mesh when assembled",
+            "Save each structure to its own file (also File → Save Each Structure)",
             HotkeyCommandSet.KeyOr(Keys.PrintScreen, i => i.Gamepad.Back_Clicked),
-            SaveEachStructure);
+            () => SaveEachRequested?.Invoke());
 
         Hotkeys.Add(
             "Left shoulder",
@@ -2863,14 +2863,23 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
         return Task.Run(() => MeshExporter.SaveScene(path, fileType, label, structures, boundaryViewModels, ColladaColorForGraph));
     }
 
-    /// <summary>One .dae file per finished structure, in the default folder.</summary>
-    void SaveEachStructure()
+    /// <summary>How many structures are finished and can be saved now.</summary>
+    public int SavableCount => MeshedStructures().Count(s => s.IsAssembled);
+
+    /// <summary>
+    /// Write one .dae file per finished structure to <paramref name="folder"/> on a worker thread.  Returns how many were
+    /// written, and what went wrong with each of the others.
+    /// </summary>
+    public Task<(int Saved, List<string> Failures)> SaveEachAsync(string folder)
     {
-        List<string> failures = [];
-        MeshExporter.SaveEachStructure(MeshExporter.DefaultOutputPath, MeshFileNames.Volume(Program.options, Program.options.VolumeName),
-            MeshedStructures(), ColladaColorForGraph, (path, e) => failures.Add(MeshFileNames.FailureMessage(path, e)));
-        if (failures.Count > 0)
-            SaveFailed?.Invoke(failures.Count == 1 ? failures[0] : $"{failures.Count} files were not saved. The first one:\n\n{failures[0]}");
+        List<MeshedStructure> structures = [.. MeshedStructures().Where(s => s.IsAssembled)];
+        string volume = MeshFileNames.Volume(Program.options, Program.options.VolumeName);
+        return Task.Run(() =>
+        {
+            List<string> failures = [];
+            MeshExporter.SaveEachStructure(folder, volume, structures, ColladaColorForGraph, (path, e) => failures.Add(MeshFileNames.FailureMessage(path, e)));
+            return (structures.Count - failures.Count, failures);
+        });
     }
 
     /// <summary>Diffuse color matching the live BajajMultiTest view (<see cref="BajajMultiOTVAssignmentView.ColorForGraph"/>).</summary>

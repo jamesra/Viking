@@ -139,6 +139,7 @@ namespace Hamr
             file.Items.Add(new Separator());
             file.Items.Add(Item("_Mesh", () => StartMeshFromPanel()));
             file.Items.Add(Item("_Save Mesh...", SaveMesh, "Ctrl+S"));
+            file.Items.Add(Item("Save _Each Structure...", SaveEachStructure, "Print Screen"));
             file.Items.Add(new Separator());
             file.Items.Add(Item("Se_ttings...", () => PropertySheetService.ShowDialog(HamrSettings.Current, this)));
             file.Items.Add(new Separator());
@@ -558,7 +559,7 @@ namespace Hamr
             BajajMultiAssignmentTest view = new();
             //Raised while a frame is drawn; the dialogs wait until it is done.
             view.SaveRequested += () => Dispatcher.BeginInvoke(SaveMesh);
-            view.SaveFailed += message => Dispatcher.BeginInvoke(() => Ask(message, MessageBoxImage.Error));
+            view.SaveEachRequested += () => Dispatcher.BeginInvoke(SaveEachStructure);
             _sceneHost.View = view;
             _legendCount = -1;
             _meshButton.Content = "Stop";
@@ -647,6 +648,40 @@ namespace Hamr
             }
         }
 
+        /// <summary>
+        /// Write one file per structure, after asking: the Print Screen key does this too, and it is often pressed to take
+        /// a screenshot.
+        /// </summary>
+        async void SaveEachStructure()
+        {
+            if (_saveOpen)
+                return;
+
+            _saveOpen = true;
+            try
+            {
+                string folder = _saveFolder;
+                if (SavableView() is not { } view
+                    || Ask(MeshFileNames.SaveEachQuestion(view.SavableCount, folder), MessageBoxImage.Question, MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+                    return;
+
+                _savingText = $"Saving {HamrText.Structures(view.SavableCount)}...";
+                (int saved, List<string> failures) = await view.SaveEachAsync(folder);
+                _savingText = null;
+                Ask(MeshFileNames.SavedEach(saved, folder, failures), failures.Count > 0 ? MessageBoxImage.Error : MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                Trace.WriteLine($"Saving each structure failed: {ex}");
+                _savingText = null;
+                Ask($"The structures were not saved: {ex.Message}", MessageBoxImage.Error);
+            }
+            finally
+            {
+                _saveOpen = false;
+            }
+        }
+
         static void ShowInExplorer(string path)
         {
             try
@@ -665,8 +700,8 @@ namespace Hamr
             }
         }
 
-        /// <summary>The mesh to save, the file and its type; null when there is nothing to save or the person cancels.</summary>
-        (BajajMultiAssignmentTest View, string Path, MeshFileType FileType)? AskWhereToSave()
+        /// <summary>The mesh to save; null, after saying why, when there is none yet or the person would rather wait for the rest.</summary>
+        BajajMultiAssignmentTest SavableView()
         {
             BajajMultiAssignmentTest view = CurrentView;
             (int done, int total) = view?.StructureProgress ?? (0, 0);
@@ -679,6 +714,15 @@ namespace Hamr
             }
 
             if (done < total && Ask(MeshFileNames.UnfinishedQuestion(done, total, view.IsStopped), MessageBoxImage.Question, MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+                return null;
+
+            return view;
+        }
+
+        /// <summary>The mesh to save, the file and its type; null when there is nothing to save or the person cancels.</summary>
+        (BajajMultiAssignmentTest View, string Path, MeshFileType FileType)? AskWhereToSave()
+        {
+            if (SavableView() is not { } view)
                 return null;
 
             try
