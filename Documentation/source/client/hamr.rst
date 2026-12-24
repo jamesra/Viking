@@ -39,7 +39,9 @@ Upper and lower case do not matter. When a label fits several cells, Hamr lists 
 The side panel has an **Advanced** section, closed at the start, with the registration correction, the stos group and
 the contour vertex spacing and tolerance. Most meshes need none of them; each has a tooltip that says what it does. The
 stos groups are the corrections that the correction service publishes for the volume. Hamr picks the volume's own group;
-**None** turns the correction off. The **Details** box says which correction was applied.
+**None** turns the correction off. The **Details** box says which correction was applied, and names the sections where it
+had nothing for some of the cell's annotations, such as a damaged section. Outlines there can jump against their
+neighbours.
 
 The status bar shows the location IDs and sections of the triangle under the cursor. On a magenta outline it says which
 location has no surface to its neighbour. The text in the **Details** box can be selected and copied.

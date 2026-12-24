@@ -49,11 +49,29 @@ namespace Hamr.Core
                 if (!Options.Correction.HasFlag(CorrectionMode.Neighbor))
                     return $"Registration correction: {FormatMode(Options.Correction)}";
                 if (LoadedServiceSet is { } service)
-                    return $"Registration correction: {service.StosGroup}, {service.Sections.Count} sections";
+                    return $"Registration correction: {service.StosGroup}, {service.Sections.Count} sections{Uncovered}";
                 if (LoadedPublishedSet is { } published)
-                    return $"Registration correction: {published.StosGroup}, {published.Sections.Count} sections";
+                    return $"Registration correction: {published.StosGroup}, {published.Sections.Count} sections{Uncovered}";
                 return "Registration correction: NOT APPLIED, no published correction fits this volume or the service did not answer";
             }
+        }
+
+        /// <summary>What the correction does not reach in this cell, to follow the correction's name; empty when it reaches all.</summary>
+        public string Uncovered { get; private set; } = "";
+
+        /// <summary>
+        /// Names the sections where the correction had nothing for some of the cells' annotations, such as a damaged section.
+        /// The outlines there can jump against their neighbours.
+        /// </summary>
+        internal static string DescribeUncovered(MorphologyGraph root, IReadOnlySet<ulong> handled)
+        {
+            MorphologyNode[] all = [.. root.Subgraphs.Values.SelectMany(cell => cell.Nodes.Values)];
+            MorphologyNode[] missed = [.. all.Where(n => !handled.Contains(n.Key))];
+            if (missed.Length == 0)
+                return "";
+
+            int[] sections = [.. missed.Select(n => (int)Math.Round(n.UnscaledZ)).Distinct().Order()];
+            return $". Not corrected: {missed.Length} of {all.Length} annotations of the cell, on {(sections.Length == 1 ? "section" : "sections")} {string.Join(", ", sections)}";
         }
 
         /// <summary>
@@ -293,11 +311,12 @@ namespace Hamr.Core
                     $"Residual field: correction service {LoadedServiceSet.VolumeName}/{LoadedServiceSet.StosGroup}");
                 using (MeshPhaseTimings.Measure(MeshPhase.NeighborCorrection))
                 {
-                    MorphologyGraph.ApplyResidualField(
+                    Uncovered = DescribeUncovered(graph, MorphologyGraph.ApplyResidualField(
                         graph,
                         ToNeighborField(LoadedServiceSet),
-                        options.CorrectionMaxOffsetNm);
+                        options.CorrectionMaxOffsetNm).HandledLocationIds);
                 }
+                Console.WriteLine(Summary);
                 return;
             }
 
@@ -307,11 +326,12 @@ namespace Hamr.Core
                     $"Residual field: published directory {LoadedPublishedSet.StosGroup} (correction service not used).");
                 using (MeshPhaseTimings.Measure(MeshPhase.NeighborCorrection))
                 {
-                    MorphologyGraph.ApplyResidualField(
+                    Uncovered = DescribeUncovered(graph, MorphologyGraph.ApplyResidualField(
                         graph,
                         ToNeighborField(LoadedPublishedSet),
-                        options.CorrectionMaxOffsetNm);
+                        options.CorrectionMaxOffsetNm).HandledLocationIds);
                 }
+                Console.WriteLine(Summary);
                 return;
             }
 

@@ -1,6 +1,8 @@
+using AnnotationVizLib;
 using Hamr.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
+using System.Collections.Generic;
 
 namespace HamrTests
 {
@@ -19,5 +21,17 @@ namespace HamrTests
 
         [TestMethod]
         public void NothingPublishedGivesNoDefault() => Assert.IsNull(CorrectionGroups.Choose([]).Default);
+
+        /// <summary>In RC1 the correction has nothing for sections 100 and 120.</summary>
+        [TestMethod]
+        public void SectionsTheCorrectionDoesNotReachAreNamed()
+        {
+            MorphologyGraph root = new(0, StopTests.Process(1).scale);
+            root.AddSubgraph(StopTests.Process(5));
+
+            Assert.AreEqual("", MorphologyRegistration.DescribeUncovered(root, new HashSet<ulong> { 1, 2, 3, 4, 5 }));
+            Assert.AreEqual(". Not corrected: 1 of 5 annotations of the cell, on section 3", MorphologyRegistration.DescribeUncovered(root, new HashSet<ulong> { 1, 2, 4, 5 }));
+            Assert.AreEqual(". Not corrected: 2 of 5 annotations of the cell, on sections 2, 4", MorphologyRegistration.DescribeUncovered(root, new HashSet<ulong> { 1, 3, 5 }));
+        }
     }
 }
