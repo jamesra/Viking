@@ -111,7 +111,7 @@ Option                         Meaning
 ``-v``, ``-l``                 Trace to the console, trace to a log file
 ``--correction*``              Registration correction settings
 ``--stos-group``               Correction group the positions are in. Without it, the volume's own group
-``--contour-simplify-*``       Contour simplification settings
+``--contour-simplify-*``       Contour simplification settings, in nm with a decimal point
 ``--timings``                  Print timings
 ``--odata-concurrent``         Number of simultaneous OData requests
 =============================  ==========================================================

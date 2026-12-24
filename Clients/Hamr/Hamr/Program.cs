@@ -5,6 +5,7 @@ using Hamr.Core;
 using MorphologyMesh;
 using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -51,11 +52,26 @@ namespace Hamr
         static string[] StartupArgs = [];
 
         /// <summary>
+        /// The command-line parser.  Numbers take a decimal point and no thousands separator: the invariant culture's comma
+        /// would turn 12,5 into 125.  <see cref="MeshingOptions.ParseNanometres"/> is the same rule for the window.
+        /// </summary>
+        internal static Parser NewParser()
+        {
+            CultureInfo numbers = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+            numbers.NumberFormat.NumberGroupSeparator = "";
+            return new Parser(s =>
+            {
+                s.HelpWriter = null;
+                s.ParsingCulture = numbers;
+            });
+        }
+
+        /// <summary>
         /// A fresh copy of the start-up options, before <see cref="MeshingOptions.ProcessStrings"/>: the window
         /// overrides what its panel shows and keeps the rest of the command line.
         /// </summary>
         internal static HamrOptions ParseStartupOptions() =>
-            new Parser(s => s.HelpWriter = null).ParseArguments<HamrOptions>(StartupArgs) is Parsed<HamrOptions> parsed
+            NewParser().ParseArguments<HamrOptions>(StartupArgs) is Parsed<HamrOptions> parsed
                 ? parsed.Value
                 : new HamrOptions();
 
@@ -85,7 +101,7 @@ namespace Hamr
                 SqlServerTypesLoader.Loader.LoadNativeAssemblies(AppDomain.CurrentDomain.BaseDirectory);
 
                 StartupArgs = MeshingOptions.NormalizeChildStructureFlags(args);
-                ParserResult<HamrOptions> result = new Parser(s => s.HelpWriter = null).ParseArguments<HamrOptions>(StartupArgs);
+                ParserResult<HamrOptions> result = NewParser().ParseArguments<HamrOptions>(StartupArgs);
 
                 if (result is NotParsed<HamrOptions>)
                     return AbortWithHelp(result, args, "Unable to parse command line arguments");

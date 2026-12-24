@@ -158,6 +158,16 @@ namespace HamrTests
             StringAssert.Contains(message, expected);
         }
 
+        [DataTestMethod]
+        [DataRow("12.5", 12.5)]
+        [DataRow("1200", 1200.0)]
+        [DataRow("12,5", null, DisplayName = "A decimal comma is refused on the command line too")]
+        public void TheCommandLineReadsLengthsWithADecimalPoint(string text, double? nm)
+        {
+            Hamr.HamrOptions options = (Hamr.Program.NewParser().ParseArguments<Hamr.HamrOptions>(["--contour-simplify-spacing-nm", text]) as CommandLine.Parsed<Hamr.HamrOptions>)?.Value;
+            Assert.AreEqual(nm, options?.ContourSimplifySpacingNm);
+        }
+
         [TestMethod]
         public void AllPresentMeansNothingMissing()
         {
