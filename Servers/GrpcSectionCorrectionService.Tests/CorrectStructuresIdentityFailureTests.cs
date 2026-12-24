@@ -76,6 +76,23 @@ namespace GrpcSectionCorrectionService.Tests
         }
 
         /// <summary>Without Identity settings the list reports what to configure instead of showing every folder.</summary>
+        /// <summary>A database's volume file must be the one its corrections were built from, or clients pick another registration's set.</summary>
+        [TestMethod]
+        public async Task ListVolumesNamesTheVolumeFileTheRebuildUses()
+        {
+            StaticIdentityVolumeSource volumes = new(
+            [
+                new IdentityVolumeRow("RC1-empty", "", "", "RC1"),
+                new IdentityVolumeRow("RC1", "https://current.example/RC1.VikingXML", "", "RC1"),
+                new IdentityVolumeRow("RC1-old", "https://old.example/RC1.VikingXML", "", "RC1"),
+            ]);
+
+            ListVolumesResponse response = await CreateService(volumes)
+                .ListVolumes(new Empty(), new CallContext(CancellationToken.None));
+
+            Assert.AreEqual("https://current.example/RC1.VikingXML", response.Volumes.Single().VikingxmlEndpoint);
+        }
+
         [TestMethod]
         public async Task ListVolumesWithoutIdentityIsUnavailableAndSaysWhatToSet()
         {

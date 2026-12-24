@@ -82,7 +82,8 @@ namespace Viking.GrpcSectionCorrectionService
         public sealed record SectionSample(bool Found, IReadOnlyList<(Vector2 Offset, bool Trusted)> Points);
 
         /// <summary>
-        /// Identity contexts that have an annotation database, one per database (the correction-set key), sorted.
+        /// Identity contexts that have an annotation database, one per database (the correction-set key), sorted. When several
+        /// share a database, the first with a VikingXML is listed: the one the rebuild takes the transforms from.
         /// Identity transport failures are UNAVAILABLE.
         /// </summary>
         public async Task<IReadOnlyList<VolumeEntry>> ListVolumesAsync(CancellationToken cancellationToken)
@@ -93,6 +94,8 @@ namespace Viking.GrpcSectionCorrectionService
                 foreach (IdentityVolumeRow row in await _volumes.ListAsync(cancellationToken).ConfigureAwait(false))
                 {
                     if (!row.HasAnnotationDatabase)
+                        continue;
+                    if (byName.TryGetValue(row.CorrectionDatabase, out VolumeEntry listed) && listed.VikingXmlEndpoint.Length > 0)
                         continue;
                     byName[row.CorrectionDatabase] =
                         new VolumeEntry(row.CorrectionDatabase, row.VikingXmlEndpoint ?? "", row.AnnotationEndpoint ?? "");
