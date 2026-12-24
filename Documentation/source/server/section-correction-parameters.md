@@ -95,9 +95,10 @@ of set-aside structures, compared the settings of 2026-12-22 with both changes a
 | RC1 | 142,517 | 64.69 nm | 64.67 nm | −0.02 [−0.18, 0.20] | 97.1% to 99.7% |
 | RC2 | 79,584 | 69.51 nm | 69.08 nm | −0.43 [−0.69, −0.21] | 88.0% to 97.6% |
 | RPC1 | 33,862 | 58.62 nm | 58.52 nm | −0.10 [−0.21, 0.11] | 97.5% to 99.2% |
+| InferiorMonkey | 253,365 | 58.39 nm | 55.14 nm | −3.25 [−3.54, −3.00] | 88.3% to 98.6% |
 
-RC2 improves. RC1 and RPC1 don't change measurably, and more of their annotations get a correction. The 95th percentile
-doesn't rise on any of the three. The errors differ from the table above because the structures set aside are different.
+InferiorMonkey and RC2 improve. RC1 and RPC1 don't change measurably, and more of their annotations get a correction. The
+95th percentile doesn't rise on any of the four. The errors differ from the table above because the structures set aside are different.
 
 ## The older pooled field, removed
 
