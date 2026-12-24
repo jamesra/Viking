@@ -100,6 +100,42 @@ of set-aside structures, compared the settings of 2026-12-22 with both changes a
 InferiorMonkey and RC2 improve. RC1 and RPC1 don't change measurably, and more of their annotations get a correction. The
 95th percentile doesn't rise on any of the four. The errors differ from the table above because the structures set aside are different.
 
+## The best pitch differs by volume
+
+Measured on 2026-12-23 on eight volumes, from 3 to 64 µm and with one shift for the whole section. James asked whether the
+pitch can follow from the density of annotations. The code still uses 6 µm for every volume.
+
+![Left: the predicted best pitch falls with the cube root of annotation density, as a band because volumes differ in noise and reach. Right: for eight volumes, the predicted pitch beside the measured best and the range within 0.5 percent of it.](section-correction/pitch-by-volume.png)
+
+| Volume | Annotations per 10 × 10 µm | Best pitch | Error at 6 µm | Error at best | Pitch the fit's own check picks |
+|---|---|---|---|---|---|
+| NM | 0.15 | 64 µm | 81.61 nm | 68.57 nm | 64 µm |
+| InferiorMonkey | 1.7 | 32 µm | 56.14 nm | 54.50 nm | 32 µm |
+| RC2 | 2.5 | 8 µm | 69.08 nm | 68.81 nm | 8 µm |
+| CPED | 3.2 | 12 µm | 66.77 nm | 65.25 nm | 12 µm |
+| RPC2 | 3.6 | 4 µm (any above 4 is as good) | 54.27 nm | 54.26 nm | 6 µm |
+| RC1 | 4.6 | 6 µm | 64.67 nm | 64.67 nm | 6 µm |
+| TemporalMonkey | 5.6 | 8 µm | 40.81 nm | 40.74 nm | 8 µm |
+| RPC1 | 5.9 | 6 µm (any above 4 is as good) | 58.52 nm | 58.52 nm | 6 µm |
+
+**The principle.** A lattice cell of side P holds density × P² annotations, so the noise of its average falls as P grows.
+But a wider cell also blurs shifts that differ inside it, and that error grows with P / L, where L is the distance over which
+the shifts of neighbouring cells become unrelated. The sum is smallest near
+
+    P = (3.8 × noise ÷ local signal × L ÷ density)^(1/3)
+
+Noise, local signal and L come from comparing the second differences of different cells on one section, by the distance
+between them. Nothing was tuned to the measured pitches.
+
+**How well it does.** It lands within 0.5% of the lowest error on five of the eight volumes. On RC1, CPED and
+TemporalMonkey it is two to three times too wide; it treats each lattice cell alone, while the fit also ties neighbouring
+nodes together. The fit's own check, which already chooses the smoothing weights on set-aside structures, picked the best
+pitch or one within 0.02 nm of it on all eight.
+
+**Local jumps.** A median hardly notices them, so they were measured apart on RC1: 1,883 set-aside annotations that jump over
+500 nm together with their neighbours (median 1,065 nm). A pitch of 6 µm leaves 480 nm and 4 µm leaves 498 nm. Raising
+`HuberNm` from 150 to 500 leaves 342 nm, but the median over all annotations rises from 65.1 to 67.6 nm.
+
 ## The older pooled field, removed
 
 Until 2026-12-23 Hamr could also build a correction itself, without the service. For each annotation it predicted a position
