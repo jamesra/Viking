@@ -34,8 +34,8 @@ namespace Hamr
             Content = "Exclude child structures",
             ToolTip = "Mesh only the structure IDs you typed. By default each structure is meshed together with its child structures, such as synapses."
         };
-        readonly CheckBox _invertZ = new() { Content = "Reverse section order (view only)", ToolTip = InvertZTip };
-        const string InvertZTip = "Invert Z: turn the view upside down along the section axis (key I). Saved meshes keep the volume's own Z.";
+        readonly CheckBox _invertZ = new() { Content = "Invert Z axis", ToolTip = InvertZTip };
+        const string InvertZTip = "Turn the view upside down along the section axis (key I). Saved meshes keep the volume's own Z.";
         readonly ComboBox _correction = new() { ItemsSource = HamrText.Corrections, DisplayMemberPath = "Value", SelectedValuePath = "Key" };
         readonly ComboBox _stosGroup = new();
         string _stosGroupsOf;
@@ -60,6 +60,7 @@ namespace Hamr
         List<MeshVolume> _volumes = [];
         VolumeSelectionViewModel _volumeSource;
         Task _meshTask;
+        bool MeshRunning => _meshTask is { IsCompleted: false };
         int _legendCount = -1;
 
         /// <summary>Where the save dialog opens: the last folder saved to since Hamr started.</summary>
@@ -159,7 +160,7 @@ namespace Hamr
                 "Assembly bounding boxes: draw a box around each part of the mesh that is still being assembled."));
             view.Items.Add(Check("Hide inner _faces", v => v.BackfaceCulling, (v, b) => v.BackfaceCulling = b, "K",
                 "Backface culling: do not draw the inside of the cell's surface, so you see it from outside only."));
-            view.Items.Add(Check("Reverse section _order (view only)", v => v.InvertZ, (v, b) => v.InvertZ = b, "I", InvertZTip));
+            view.Items.Add(Check("Invert _Z axis", v => v.InvertZ, (v, b) => v.InvertZ = b, "I", InvertZTip));
             view.Items.Add(new Separator());
             view.Items.Add(Item("_Reset camera", ResetCamera, "F"));
             view.SubmenuOpened += (_, _) => RefreshChecks();
@@ -275,7 +276,7 @@ namespace Hamr
             Field("Structure IDs or labels", _structures, HamrText.StructureHelp);
             _structures.KeyDown += (_, e) =>
             {
-                if (e.Key == System.Windows.Input.Key.Enter && _meshButton.IsEnabled)
+                if (e.Key == System.Windows.Input.Key.Enter && _meshButton.IsEnabled && !MeshRunning)
                 {
                     e.Handled = true;
                     StartMeshFromPanel();
@@ -296,7 +297,15 @@ namespace Hamr
                 "How far a simplified outline may stray from the traced one, in nm. A smaller value keeps the mesh closer to the annotations. 0 or less turns simplification off. The default is 10.", advancedPanel);
             stack.Children.Add(new Expander { Header = "Advanced", Margin = new Thickness(0, 8, 0, 0), IsExpanded = false, Content = advancedPanel });
 
-            _meshButton.Click += (_, _) => StartMeshFromPanel();
+            _meshButton.Click += (_, _) =>
+            {
+                if (MeshRunning)
+                    StopMesh();
+                else
+                    StartMeshFromPanel();
+            };
+            //The second click of a double click on Mesh would land on Stop.
+            _meshButton.PreviewMouseLeftButtonDown += (_, e) => e.Handled = e.ClickCount > 1;
             stack.Children.Add(_meshButton);
             stack.Children.Add(_pendingText);
 
@@ -429,6 +438,9 @@ namespace Hamr
         /// </summary>
         async void StartMeshFromPanel()
         {
+            if (RefuseWhileMeshing())
+                return;
+
             HamrOptions options = Program.ParseStartupOptions();
             try
             {
@@ -494,7 +506,7 @@ namespace Hamr
             finally
             {
                 _searchingText = null;
-                _meshButton.IsEnabled = _meshTask is not { IsCompleted: false };
+                _meshButton.IsEnabled = true;
             }
 
             if (search.Unmatched(matches) is { Count: > 0 } unmatched)
@@ -520,13 +532,18 @@ namespace Hamr
         string MeshSettings() => string.Join('\n', _volume.Text, _structures.Text, _excludeChildren.IsChecked, _correction.SelectedValue,
             _stosGroup.SelectedItem, _simplifySpacing.Text, _simplifyTolerance.Text);
 
+        /// <summary>True, after saying so, when a mesh is still being built.</summary>
+        bool RefuseWhileMeshing()
+        {
+            if (MeshRunning)
+                Ask("Meshing is still running. Press Stop first to mesh something else.", MessageBoxImage.Information);
+            return MeshRunning;
+        }
+
         void StartMesh(HamrOptions options)
         {
-            if (_meshTask is { IsCompleted: false })
-            {
-                MessageBox.Show(this, "Meshing is still running.", Program.AppTitle, MessageBoxButton.OK, MessageBoxImage.Information);
+            if (RefuseWhileMeshing()) //A second label search can end while the first one's mesh runs.
                 return;
-            }
 
             Program.UseOptions(options);
             _meshedSettings = MeshSettings();
@@ -536,8 +553,23 @@ namespace Hamr
             view.SaveFailed += message => Dispatcher.BeginInvoke(() => Ask(message, MessageBoxImage.Error));
             _sceneHost.View = view;
             _legendCount = -1;
-            _meshButton.IsEnabled = false;
+            _meshButton.Content = "Stop";
             _meshTask = RunMeshAsync(view);
+        }
+
+        /// <summary>End the run at once.  Finished structures stay; without any, the window is as it was before the first mesh.</summary>
+        void StopMesh()
+        {
+            _meshButton.IsEnabled = false; //RunMeshAsync turns it back into Mesh.
+            if (!CurrentView.Stop())
+                DropView();
+            _legendCount = -1;
+        }
+
+        void DropView()
+        {
+            _sceneHost.View = null; //It would go on saying it is loading.
+            _meshedSettings = null;
         }
 
         async Task RunMeshAsync(BajajMultiAssignmentTest view)
@@ -549,20 +581,22 @@ namespace Hamr
                     await Task.Delay(50);
                 await Task.Run(() => view.Init(_sceneHost));
             }
+            catch (Exception ex) when (view.IsStopped)
+            {
+                Trace.WriteLine($"Meshing was stopped: {ex.Message}");
+            }
             catch (Exception ex)
             {
                 Trace.WriteLine($"Meshing failed: {ex}");
                 //The not-found message is already a whole sentence for the person at the window.
                 string text = ex is StructuresNotFoundException ? ex.Message : $"Meshing failed: {ex.Message}";
                 if (!view.Initialized && CurrentView == view)
-                {
-                    _sceneHost.View = null; //It would go on saying it is loading.
-                    _meshedSettings = null;
-                }
+                    DropView();
                 MessageBox.Show(this, text, Program.AppTitle, MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
             {
+                _meshButton.Content = "Mesh";
                 _meshButton.IsEnabled = true;
             }
         }
@@ -628,7 +662,7 @@ namespace Hamr
                 return null;
             }
 
-            if (done < total && Ask(MeshFileNames.UnfinishedQuestion(done, total), MessageBoxImage.Question, MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+            if (done < total && Ask(MeshFileNames.UnfinishedQuestion(done, total, view.IsStopped), MessageBoxImage.Question, MessageBoxButton.YesNo) != MessageBoxResult.Yes)
                 return null;
 
             try
@@ -693,6 +727,7 @@ namespace Hamr
                 _progress.IsIndeterminate = false;
                 _progress.Value = 0;
                 _progressText.Text = "Enter structure IDs and press Mesh";
+                ClearDetails();
                 return;
             }
 
@@ -703,7 +738,7 @@ namespace Hamr
                 _progress.Maximum = 1;
                 _progress.Value = loaded ?? 0;
                 _progressText.Text = view.LoadText;
-                _failedText.Text = "";
+                ClearDetails();
                 return;
             }
 
@@ -717,7 +752,7 @@ namespace Hamr
             (int done, int total) = view.StructureProgress;
             _progress.Maximum = Math.Max(1, total);
             _progress.Value = done;
-            _progressText.Text = done < total ? $"Meshing: {done} of {total} structures" : $"Meshed {total} structures";
+            _progressText.Text = HamrText.Progress(done, total, view.IsStopped);
             int failed = view.FailedSliceCount;
             string failedText = HamrText.FailedSlices(failed, failed == 0 ? null : view.FailedSliceReportPath);
             _failedText.Text = view.NotFoundNotice is { } notice ? $"{notice}\n{failedText}" : failedText;
@@ -741,6 +776,14 @@ namespace Hamr
                     _legend.Items.Add(row);
                 }
             }
+        }
+
+        /// <summary>Take away what the last mesh said about itself.</summary>
+        void ClearDetails()
+        {
+            _failedText.Text = _hoverText.Text = _readout.Text = "";
+            _legend.Items.Clear();
+            _legendCount = -1;
         }
 
         void ShowHotkeys()
