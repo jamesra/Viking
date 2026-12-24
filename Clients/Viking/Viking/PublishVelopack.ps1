@@ -5,6 +5,9 @@
 .DESCRIPTION
     Run this from Clients\Viking\Viking before DeployVelopack.ps1. It:
 
+    The signing, packing and delta steps are shared with Hamr: Clients\VelopackRelease\VelopackRelease.psm1, which also
+    names the certificate and the timestamp server.
+
     1. Installs the Velopack CLI (vpk) if it is missing.
     2. Builds Viking.csproj for net48 into bin\<Configuration>\net48.
     3. Pre-signs every .exe/.dll in that output that has no valid embedded signature yet with the ECC HSM cert
@@ -14,7 +17,7 @@
     5. Runs vpk pack into .\releases (Viking-win-Setup.exe, .nupkg, RELEASES).
     6. Signs Viking-win-Setup.exe. NuGet packages are ZIP files and cannot be signed with signtool.
 
-    Prerequisites: .NET SDK, Windows SDK (signtool.exe), a connected YubiKey for the default cert.
+    Prerequisites: .NET SDK, Windows SDK (signtool.exe), a connected YubiKey.
 
     After a successful pack, deploy with:
         .\DeployVelopack.ps1 -ServerPath '\\server\share\Software\Viking'
@@ -29,13 +32,6 @@
 
 .PARAMETER Configuration
     dotnet build configuration. Default: Release.
-
-.PARAMETER CertificateThumbprint
-    SHA-1 thumbprint of the code-signing certificate in the Windows cert store
-    (40 hex digits). Default is the Viking ECC HSM cert.
-
-.PARAMETER TimestampRfc3161Url
-    RFC 3161 timestamp URL passed to signtool /tr (with /td SHA256). Default: http://timestamp.sectigo.com
 
 .PARAMETER Version
     Velopack pack version as SemVer X.Y.Z. A four-part ApplicationVersion from Viking.csproj
@@ -62,7 +58,7 @@
 .EXAMPLE
     .\PublishVelopack.ps1
 
-    Release build, version from Viking.csproj, default signing cert.
+    Release build, version from Viking.csproj, signed.
 
 .EXAMPLE
     .\PublishVelopack.ps1 -TestChannel
@@ -81,7 +77,7 @@
 
 .NOTES
     Output directory: Clients\Viking\Viking\releases (or releases-test with -TestChannel)
-    Signing prompts for the YubiKey PIN; keep the key plugged in through Step 5 and Step 7.
+    Signing prompts for the YubiKey PIN; keep the key plugged in through Steps 5 and 6.
     -TestChannel skips signing entirely.
     Does not upload anything. Use DeployVelopack.ps1 next.
 
@@ -93,9 +89,6 @@
 param(
     [switch]$Help,
     [string]$Configuration = "Release",
-    [ValidatePattern('(?i)^[0-9a-f]{40}$')]
-    [string]$CertificateThumbprint = "41403cbc59209b576efe575775abe8f4a42da6ba",
-    [string]$TimestampRfc3161Url = "http://timestamp.sectigo.com",
     [string]$Version = "",
     [string]$ReleaseUrl = "",
     [switch]$TestChannel
@@ -107,6 +100,7 @@ if ($Help) {
 }
 
 $ErrorActionPreference = "Stop"
+Import-Module (Join-Path $PSScriptRoot '..\..\VelopackRelease\VelopackRelease.psm1') -Force
 
 # Accept dotnet-style "--configuration Release" args (PowerShell 5.1 does not bind these to -Configuration).
 for ($i = 0; $i -lt $args.Count; $i++) {
@@ -160,8 +154,7 @@ Write-Host "Configuration: $Configuration" -ForegroundColor Yellow
 Write-Host "Pack id / title: $PackId / $PackTitle" -ForegroundColor Yellow
 Write-Host "Release URL: $ReleaseUrl" -ForegroundColor Yellow
 if (-not $TestChannel) {
-    Write-Host "Certificate Thumbprint: $CertificateThumbprint" -ForegroundColor Yellow
-    Write-Host "Timestamp (RFC 3161): $TimestampRfc3161Url" -ForegroundColor Yellow
+    Write-Host "Signing: YubiKey certificate" -ForegroundColor Yellow
 } else {
     Write-Host "Signing: skipped (test channel)" -ForegroundColor Yellow
 }
@@ -173,306 +166,7 @@ if (-not (Test-Path $projectPath)) {
     exit 1
 }
 
-# Step 1: Check for Velopack CLI
-Write-Host "Step 1: Checking for Velopack CLI (vpk)..." -ForegroundColor Green
-$vpkInstalled = dotnet tool list -g | Select-String "vpk"
-if (-not $vpkInstalled) {
-    Write-Host "Velopack CLI not found. Installing..." -ForegroundColor Yellow
-    dotnet tool install -g vpk
-    if ($LASTEXITCODE -ne 0) {
-        Write-Host "Error: Failed to install Velopack CLI" -ForegroundColor Red
-        exit 1
-    }
-    Write-Host "Velopack CLI installed successfully!" -ForegroundColor Green
-} else {
-    Write-Host "Velopack CLI found" -ForegroundColor Gray
-}
-
-# Step 2: Find signtool.exe (production only)
-Write-Host ""
-if ($TestChannel) {
-    Write-Host "Step 2: Skipping signtool lookup (unsigned test channel)" -ForegroundColor Green
-    $signtoolPath = $null
-} else {
-Write-Host "Step 2: Finding signtool.exe..." -ForegroundColor Green
-
-$signtoolPath = $null
-$sdkVersions = @("10.0.26100.0", "10.0.22621.0", "10.0.22000.0", "10.0.19041.0", "10.0.18362.0")
-$architectures = @("x64", "x86")
-
-foreach ($sdkVer in $sdkVersions) {
-    foreach ($arch in $architectures) {
-        $path = "${env:ProgramFiles(x86)}\Windows Kits\10\bin\$sdkVer\$arch\signtool.exe"
-        if (Test-Path $path) {
-            $signtoolPath = $path
-            break
-        }
-    }
-    if ($signtoolPath) { break }
-}
-
-if (-not $signtoolPath) {
-    foreach ($arch in $architectures) {
-        $path = "${env:ProgramFiles(x86)}\Windows Kits\10\bin\$arch\signtool.exe"
-        if (Test-Path $path) {
-            $signtoolPath = $path
-            break
-        }
-    }
-}
-
-if (-not $signtoolPath) {
-    Write-Host "Error: signtool.exe not found." -ForegroundColor Red
-    Write-Host "Please install the Windows SDK." -ForegroundColor Yellow
-    exit 1
-}
-
-Write-Host "Found signtool: $signtoolPath" -ForegroundColor Gray
-}
-
-# Helper function to display progress in Velopack-style format
-function Write-VelopackProgress {
-    param(
-        [string]$Activity,
-        [int]$PercentComplete,
-        [TimeSpan]$ElapsedTime
-    )
-    
-    # Calculate number of dashes (40 total for the bar)
-    $dashCount = [math]::Round(($PercentComplete / 100) * 40)
-    $dashes = "-" * [math]::Min($dashCount, 40)
-    $spaces = " " * [math]::Max(0, 40 - $dashCount)
-    
-    # Format elapsed time as hh:mm:ss (matching Velopack's format)
-    $hours = [int]$ElapsedTime.TotalHours
-    $minutes = $ElapsedTime.Minutes
-    $seconds = $ElapsedTime.Seconds
-    $elapsedStr = "{0:D2}:{1:D2}:{2:D2}" -f $hours, $minutes, $seconds
-    
-    # Write progress line
-    $progressLine = "$Activity $dashes$spaces $PercentComplete% $elapsedStr"
-    Write-Host $progressLine -NoNewline
-    Write-Host "`r" -NoNewline
-}
-
-# Helper function to check if a file is signed
-function Test-FileSigned {
-    param([string]$FilePath)
-    
-    if (-not (Test-Path $FilePath)) {
-        return $false
-    }
-    
-    # Use signtool verify to check if file is signed
-    # Suppress all output (stdout and stderr) and check exit code
-    # signtool returns 0 if signed, non-zero if unsigned (which is expected)
-    # Temporarily change error action to prevent any error handling issues
-    $oldErrorAction = $ErrorActionPreference
-    try {
-        $ErrorActionPreference = "SilentlyContinue"
-        $null = & $signtoolPath verify /pa "$FilePath" *>$null
-        $isSigned = $LASTEXITCODE -eq 0
-    } catch {
-        # If verify fails for any reason, assume unsigned
-        $isSigned = $false
-    } finally {
-        $ErrorActionPreference = $oldErrorAction
-    }
-    return $isSigned
-}
-
-# Helper function to get unsigned files from a list
-function Get-UnsignedFiles {
-    param([string[]]$FilePaths)
-    
-    $unsignedFiles = @()
-    $totalFiles = $FilePaths.Count
-    $currentFile = 0
-    
-    foreach ($filePath in $FilePaths) {
-        $currentFile++
-        $percentComplete = [math]::Round(($currentFile / $totalFiles) * 100)
-        Write-Progress -Activity "Checking signed files" -Status "File $currentFile of $totalFiles ($percentComplete%)" -PercentComplete $percentComplete
-        
-        if (-not (Test-FileSigned -FilePath $filePath)) {
-            $unsignedFiles += $filePath
-        }
-    }
-    
-    Write-Progress -Activity "Checking signed files" -Completed
-    return $unsignedFiles
-}
-
-# Helper function to find the most recent previous version's full package
-function Get-PreviousReleasePackage {
-    param(
-        [string]$ReleaseDir,
-        [string]$CurrentVersion,
-        [string]$PackId = "Viking"
-    )
-    
-    if (-not (Test-Path $ReleaseDir)) {
-        return $null
-    }
-    
-    # Look for previous full packages (Viking-{version}-full.nupkg)
-    $fullPackages = Get-ChildItem -Path $ReleaseDir -Filter "$PackId-*-full.nupkg" -File | 
-        Where-Object { 
-            # Extract version from filename and compare
-            if ($_.Name -match "$PackId-([\d\.]+)-full\.nupkg$") {
-                $packageVersion = $matches[1]
-                # Compare versions (simple string comparison works for SemVer)
-                return $packageVersion -lt $CurrentVersion
-            }
-            return $false
-        } | 
-        Sort-Object { 
-            # Sort by version (extract and compare)
-            if ($_.Name -match "$PackId-([\d\.]+)-full\.nupkg$") {
-                return $matches[1]
-            }
-            return "0.0.0"
-        } -Descending
-    
-    if ($fullPackages.Count -gt 0) {
-        return $fullPackages[0]
-    }
-    
-    return $null
-}
-
-# Helper function to download previous release using vpk download
-function Download-PreviousRelease {
-    param(
-        [string]$ReleaseDir,
-        [string]$ReleaseUrl,
-        [string]$PackId = "Viking"
-    )
-    
-    Write-Host "Attempting to download previous release from: $ReleaseUrl" -ForegroundColor Gray
-    
-    # Ensure release directory exists
-    if (-not (Test-Path $ReleaseDir)) {
-        New-Item -ItemType Directory -Path $ReleaseDir -Force | Out-Null
-    }
-    
-    # Use vpk download to fetch the latest release
-    # This will download the full package needed for delta generation
-    # vpk 1.x requires a source subcommand (http) and has no --packId; a missing feed must not abort the
-    # pack, so stderr from a failed download is tolerated and judged by exit code below.
-    $oldDownloadErrorAction = $ErrorActionPreference
-    try {
-        $ErrorActionPreference = "Continue"
-        vpk download http `
-            --url $ReleaseUrl `
-            --outputDir $ReleaseDir 2>&1 | Out-Host
-    }
-    finally {
-        $ErrorActionPreference = $oldDownloadErrorAction
-    }
-    
-    if ($LASTEXITCODE -eq 0) {
-        # Check if we got a full package
-        $downloadedPackage = Get-ChildItem -Path $ReleaseDir -Filter "$PackId-*-full.nupkg" -File | 
-            Sort-Object LastWriteTime -Descending | 
-            Select-Object -First 1
-        
-        if ($downloadedPackage) {
-            Write-Host "Successfully downloaded previous release: $($downloadedPackage.Name)" -ForegroundColor Green
-            return $downloadedPackage
-        } else {
-            Write-Host "Warning: vpk download completed but no full package found" -ForegroundColor Yellow
-            return $null
-        }
-    } else {
-        Write-Host "Warning: Failed to download previous release (exit code $LASTEXITCODE)" -ForegroundColor Yellow
-        Write-Host "This is not an error - delta packages will not be generated for this release" -ForegroundColor Gray
-        return $null
-    }
-}
-
-# Helper function to sign files in one signtool invocation via cmd.exe.
-# PowerShell's call operator / piping often breaks YubiKey PIN caching (prompt every
-# file or batch) or suppresses the PIN dialog. cmd.exe keeps one native process and
-# one PIN unlock for the whole file list.
-function Sign-FilesBatch {
-    param(
-        [string[]]$FilePaths,
-        [Parameter(Mandatory = $true)]
-        [string]$Thumbprint,
-        [string]$TimestampServer,
-        [int]$AttemptNumber = 1,
-        [int]$MaxAttempts = 10,
-        [switch]$CheckUnsignedAfterFailure = $false
-    )
-    
-    if ($FilePaths.Count -eq 0) {
-        return @{ Success = $true; UnsignedFiles = @() }
-    }
-    
-    $totalFiles = $FilePaths.Count
-    
-    if ($AttemptNumber -eq 1) {
-        Write-Host "Signing $totalFiles file(s) in one signtool run (PIN once)..." -ForegroundColor Gray
-    } else {
-        Write-Host "Signing attempt $AttemptNumber of $MaxAttempts ($totalFiles file(s))..." -ForegroundColor Gray
-    }
-    Write-Host "Please enter your YubiKey PIN when the Windows dialog appears." -ForegroundColor Yellow
-    Write-Host "If no dialog appears, check behind other windows, or run PublishVelopack.cmd from Explorer / an external console." -ForegroundColor DarkYellow
-    
-    $activityName = "Code-sign application"
-    $startTime = Get-Date
-    Write-Host ""
-    Write-VelopackProgress -Activity $activityName -PercentComplete 0 -ElapsedTime (New-TimeSpan)
-    Write-Host ""
-    
-    # Build a cmd.exe command line so signtool is not hosted by PowerShell.
-    $quotedFiles = ($FilePaths | ForEach-Object { '"{0}"' -f $_ }) -join ' '
-    $cmdLine = '"{0}" sign /sha1 {1} /tr "{2}" /td SHA256 /fd SHA256 {3}' -f `
-        $signtoolPath, $Thumbprint, $TimestampServer, $quotedFiles
-    
-    $oldErrorAction = $ErrorActionPreference
-    try {
-        $ErrorActionPreference = "Continue"
-        cmd.exe /c $cmdLine
-        $signtoolExitCode = $LASTEXITCODE
-    }
-    catch {
-        $signtoolExitCode = $LASTEXITCODE
-        if ($signtoolExitCode -eq 0 -or $null -eq $signtoolExitCode) {
-            $signtoolExitCode = 1
-        }
-        Write-Host $_.Exception.Message -ForegroundColor Red
-    }
-    finally {
-        $ErrorActionPreference = $oldErrorAction
-    }
-    
-    $global:LASTEXITCODE = $signtoolExitCode
-    $elapsedTime = (Get-Date) - $startTime
-    Write-VelopackProgress -Activity $activityName -PercentComplete 100 -ElapsedTime $elapsedTime
-    Write-Host ""
-    
-    if ($signtoolExitCode -eq 0) {
-        return @{ Success = $true; UnsignedFiles = @() }
-    }
-    
-    if ($CheckUnsignedAfterFailure) {
-        Write-Host "Signing failed. Checking which files are still unsigned..." -ForegroundColor Yellow
-        $stillUnsigned = Get-UnsignedFiles -FilePaths $FilePaths
-        if ($stillUnsigned.Count -gt 0) {
-            Write-Host "Found $($stillUnsigned.Count) unsigned file(s). Failed file(s):" -ForegroundColor Yellow
-            foreach ($failedFile in $stillUnsigned) {
-                $fileName = [System.IO.Path]::GetFileName($failedFile)
-                Write-Host "  - $fileName" -ForegroundColor Yellow
-            }
-        }
-        return @{ Success = $false; UnsignedFiles = $stillUnsigned }
-    }
-    
-    Write-Host "Signing failed. Retrying $($FilePaths.Count) file(s)..." -ForegroundColor Yellow
-    return @{ Success = $false; UnsignedFiles = $FilePaths }
-}
+Install-VelopackCli
 
 # Step 3: Get version from project if not provided
 if ([string]::IsNullOrWhiteSpace($Version)) {
@@ -503,30 +197,11 @@ if ([string]::IsNullOrWhiteSpace($Version)) {
     }
     
     Write-Host "Raw version from project: $Version" -ForegroundColor Gray
-    
-    # Convert 4-part version to 3-part SemVer if needed (e.g., 1.2.0.0 -> 1.2.0)
-    if ($Version -match '^(\d+)\.(\d+)\.(\d+)\.(\d+)$') {
-        $Version = "$($matches[1]).$($matches[2]).$($matches[3])"
-        Write-Host "Converted to SemVer: $Version" -ForegroundColor Gray
-    } elseif ($Version -notmatch '^\d+\.\d+\.\d+$') {
-        Write-Host "Error: Version format '$Version' is not SemVer compliant" -ForegroundColor Red
-        Write-Host "Expected format: X.Y.Z (e.g., 1.2.0)" -ForegroundColor Red
-        exit 1
-    }
 } else {
     Write-Host ""
     Write-Host "Step 3: Using provided version: $Version" -ForegroundColor Green
-    
-    # Ensure provided version is SemVer format
-    if ($Version -match '^(\d+)\.(\d+)\.(\d+)\.(\d+)$') {
-        $Version = "$($matches[1]).$($matches[2]).$($matches[3])"
-        Write-Host "Converted to SemVer: $Version" -ForegroundColor Gray
-    } elseif ($Version -notmatch '^\d+\.\d+\.\d+$') {
-        Write-Host "Error: Version format '$Version' is not SemVer compliant" -ForegroundColor Red
-        Write-Host "Expected format: X.Y.Z (e.g., 1.2.0)" -ForegroundColor Red
-        exit 1
-    }
 }
+$Version = ConvertTo-VelopackVersion $Version
 
 # Step 4: Build the project
 Write-Host ""
@@ -601,300 +276,36 @@ if ($TestChannel) {
     Write-Host "Step 5: Skipping Authenticode pre-sign (unsigned test channel)" -ForegroundColor Green
     Write-Host "Windows will show the usual unsigned-publisher warning on install." -ForegroundColor Yellow
 } else {
-Write-Host "Step 5: Pre-signing all files with HSM certificate..." -ForegroundColor Green
-Write-Host "This will require PIN entry, but only once for all files." -ForegroundColor Gray
-
-# Find all signable files (.exe and .dll, excluding native DLLs that can't be signed)
-$exeFiles = Get-ChildItem -Path $publishDir -Filter "*.exe" -Recurse -File
-$dllFiles = Get-ChildItem -Path $publishDir -Filter "*.dll" -Recurse -File
-
-# Filter out native DLLs that cannot be signed
-$filesToSign = @()
-$filesToSign += $exeFiles
-$filesToSign += $dllFiles | Where-Object {
-    $_.Name -notmatch "MathNet\.Numerics\.MKL\.dll$" -and
-    $_.Name -notmatch "libMathNetNumericsMKL\.dll$" -and
-    $_.Name -notmatch "libiomp5md\.dll$"
+    Write-Host "Step 5: Pre-signing all files with HSM certificate..." -ForegroundColor Green
+    Invoke-VelopackPreSign -PublishDir $publishDir
 }
 
-if ($filesToSign.Count -eq 0) {
-    Write-Host "Warning: No files found to sign." -ForegroundColor Yellow
-} else {
-    Write-Host "Found $($filesToSign.Count) files to sign..." -ForegroundColor Gray
-    
-    # One signtool invocation for all files (via cmd.exe) so PIN is entered once.
-    $filePaths = @($filesToSign | ForEach-Object { $_.FullName })
-
-    # Skip files that already verify as signed. signtool sign replaces an existing signature, so signing them put the
-    # University certificate on Microsoft and other vendor binaries, but only when the first batch succeeded (retries
-    # already skipped signed files), so releases differed. Our own files left unchanged since the last publish keep
-    # their signature too and stay byte-identical, which keeps them out of the Velopack delta.
-    Write-Host "Checking which of $($filePaths.Count) files are already signed..." -ForegroundColor Gray
-    $unsignedFiles = @(Get-UnsignedFiles -FilePaths $filePaths)
-    $alreadySignedCount = $filePaths.Count - $unsignedFiles.Count
-    Write-Host "Keeping the existing signature on $alreadySignedCount file(s); signing $($unsignedFiles.Count) file(s)" -ForegroundColor Gray
-    $signCount = $unsignedFiles.Count
-    $maxAttempts = 10
-    $attempt = 1
-    $allSigned = ($unsignedFiles.Count -eq 0)
-    
-    while ($attempt -le $maxAttempts -and $unsignedFiles.Count -gt 0) {
-        $checkUnsigned = ($attempt -eq 1)
-        $result = Sign-FilesBatch -FilePaths $unsignedFiles -Thumbprint $CertificateThumbprint -TimestampServer $TimestampRfc3161Url -AttemptNumber $attempt -MaxAttempts $maxAttempts -CheckUnsignedAfterFailure:$checkUnsigned
-        
-        if ($result.Success) {
-            $allSigned = $true
-            break
-        }
-        
-        $unsignedFiles = @($result.UnsignedFiles)
-        
-        if ($unsignedFiles.Count -gt 0) {
-            $attempt++
-            if ($attempt -le $maxAttempts) {
-                Write-Host ""
-                Write-Host "Attempt $($attempt - 1) failed. $($unsignedFiles.Count) file(s) remain unsigned. Retrying..." -ForegroundColor Yellow
-                Start-Sleep -Seconds 1
-            }
-        }
-    }
-    
-    if ($allSigned) {
-        Write-Host "Successfully pre-signed $signCount file(s); $alreadySignedCount already signed" -ForegroundColor Green
-        if ($attempt -gt 1) {
-            Write-Host "(Completed after $attempt attempt(s))" -ForegroundColor Gray
-        }
-    } else {
-        Write-Host ""
-        Write-Host "Error: Failed to sign $($unsignedFiles.Count) file(s) after $maxAttempts attempts:" -ForegroundColor Red
-        foreach ($failedFile in $unsignedFiles) {
-            Write-Host "  - $failedFile" -ForegroundColor Red
-        }
-        Write-Host ""
-        Write-Host "Check your YubiKey is connected and functioning properly." -ForegroundColor Yellow
-        Write-Host "If no PIN dialog appeared, run PublishVelopack.cmd from Explorer or Windows Terminal (not Cursor)." -ForegroundColor Yellow
-        exit 1
-    }
-}
-}
-
-# Step 6: Package with Velopack (skip signing since files are already signed)
+# Step 6: Package with Velopack, and sign the Setup.exe (production only)
 Write-Host ""
-Write-Host "Step 6: Packaging with Velopack (files already signed)..." -ForegroundColor Green
-
-# NOTE: Files are already pre-signed in Step 5, so we intentionally do NOT provide
-# --signParams here. Velopack will warn "No signing parameters provided, X file(s) will not be signed"
-# but this is EXPECTED and not an error - the files are already signed from Step 5.
-# We skip signing during packaging to avoid multiple PIN prompts.
-
-# Ensure release directory exists
-if (-not (Test-Path $releaseDir)) {
-    New-Item -ItemType Directory -Path $releaseDir -Force | Out-Null
-}
-
-# Check for previous release package (needed for delta generation)
-Write-Host "Checking for previous release package..." -ForegroundColor Gray
-$previousPackage = Get-PreviousReleasePackage -ReleaseDir $releaseDir -CurrentVersion $Version -PackId $PackId
-
-if ($null -eq $previousPackage) {
-    Write-Host "Previous release package not found locally." -ForegroundColor Yellow
-    Write-Host "Attempting to download from server..." -ForegroundColor Gray
-    $previousPackage = Download-PreviousRelease -ReleaseDir $releaseDir -ReleaseUrl $ReleaseUrl -PackId $PackId
-    
-    if ($null -eq $previousPackage) {
-        Write-Host "No previous release available. Delta packages will not be generated for this release." -ForegroundColor Yellow
-        Write-Host "This is normal for the first release or if the server is not accessible." -ForegroundColor Gray
-    }
-} else {
-    Write-Host "Found previous release package: $($previousPackage.Name)" -ForegroundColor Green
-    Write-Host "Delta packages will be generated automatically." -ForegroundColor Gray
-}
-
-# Preserve existing .nupkg files and RELEASES file for delta generation
-# Only clean up files that would conflict with the new build (Setup.exe, versioned directories)
-Write-Host "Preserving previous release packages for delta generation..." -ForegroundColor Gray
-
-# Remove only Setup.exe files (we'll create a new one)
-$setupFiles = Get-ChildItem -Path $releaseDir -Filter "*Setup.exe" -File
-if ($setupFiles.Count -gt 0) {
-    Write-Host "Removing old Setup.exe files..." -ForegroundColor Gray
-    $setupFiles | Remove-Item -Force
-}
-
-# Remove versioned subdirectories if they exist (Velopack may create these)
-$versionedDirs = Get-ChildItem -Path $releaseDir -Directory | Where-Object { $_.Name -match '^\d+\.\d+\.\d+$' }
-if ($versionedDirs.Count -gt 0) {
-    Write-Host "Removing old versioned directories..." -ForegroundColor Gray
-    $versionedDirs | Remove-Item -Recurse -Force
-}
-
-# Keep all .nupkg files and RELEASES file - these are needed for delta generation
-$preservedNupkg = Get-ChildItem -Path $releaseDir -Filter "*.nupkg" -File
-$preservedReleases = Get-ChildItem -Path $releaseDir -Filter "RELEASES" -File
-
-if ($preservedNupkg.Count -gt 0) {
-    Write-Host "Preserving $($preservedNupkg.Count) existing .nupkg file(s) for delta generation" -ForegroundColor Green
-}
-if ($preservedReleases.Count -gt 0) {
-    Write-Host "Preserving RELEASES file" -ForegroundColor Green
-}
-
-Write-Host "Packaging application..." -ForegroundColor Gray
-Write-Host "Using version: $Version" -ForegroundColor Cyan
-Write-Host "Pack directory: $publishDir" -ForegroundColor Gray
-Write-Host "Output directory: $releaseDir" -ForegroundColor Gray
-
-# Validate version format before calling vpk
-if ($Version -notmatch '^\d+\.\d+\.\d+$') {
-    Write-Host "Error: Invalid version format '$Version'. Expected SemVer format (e.g., 1.2.0)" -ForegroundColor Red
-    exit 1
-}
-
-# Check if main executable exists
-$mainExePath = Join-Path $publishDir "Viking.exe"
-if (-not (Test-Path $mainExePath)) {
-    Write-Host "Error: Main executable not found at $mainExePath" -ForegroundColor Red
-    Write-Host "Please ensure the build completed successfully." -ForegroundColor Yellow
-    exit 1
-}
-
-# Don't provide any signing parameters - files are already pre-signed in Step 5 (production)
-# or intentionally unsigned for the test channel.
-if ($TestChannel) {
-    Write-Host "Packing unsigned Viking Test (no --signParams)" -ForegroundColor Gray
-} else {
-    Write-Host "Skipping signing during packaging (files already pre-signed in Step 5)" -ForegroundColor Gray
-    Write-Host "Note: Velopack may warn about unsigned files - this is expected and safe to ignore." -ForegroundColor Gray
-}
-
-$packArgs = @(
-    "pack",
-    "--packId", $PackId,
-    "--packTitle", $PackTitle,
-    "--packVersion", $Version,
-    "--packDir", $publishDir,
-    "--mainExe", "Viking.exe",
-    # Viking ships 64-bit only; without --runtime vpk labels the package x86.
-    "--runtime", "win-x64",
-    "--outputDir", $releaseDir,
-    "--verbose"
-)
-if (Test-Path $iconPath) {
-    $packArgs += @("--icon", $iconPath)
-    Write-Host "Icon: $iconPath" -ForegroundColor Gray
-} else {
-    Write-Host "Warning: icon not found at $iconPath; Velopack will use defaults" -ForegroundColor Yellow
-}
-
-vpk @packArgs
-
-if ($LASTEXITCODE -ne 0) {
-    Write-Host "Error: Velopack packaging failed with exit code $LASTEXITCODE" -ForegroundColor Red
-    Write-Host "Check the error messages above for details." -ForegroundColor Yellow
-    exit $LASTEXITCODE
-}
-
-# Verify output was created
-# Velopack creates Setup.exe with pattern: {PackId}-win-Setup.exe
-$setupExe = Join-Path $releaseDir $setupExeName
-$versionedDir = Join-Path $releaseDir $Version
-$setupExeInVersionedDir = Join-Path $versionedDir $setupExeName
-
-# Also check for generic Setup.exe (in case Velopack changes naming)
-$setupExeGeneric = Join-Path $releaseDir "Setup.exe"
-$setupExeGenericVersioned = Join-Path $versionedDir "Setup.exe"
-
-if (Test-Path $setupExe) {
-    Write-Host "Found $setupExeName in release directory" -ForegroundColor Gray
-} elseif (Test-Path $setupExeInVersionedDir) {
-    Write-Host "Found $setupExeName in versioned subdirectory: $versionedDir" -ForegroundColor Gray
-    Move-Item $setupExeInVersionedDir $setupExe -Force
-} elseif (Test-Path $setupExeGeneric) {
-    Write-Host "Found Setup.exe in release directory (using generic name)" -ForegroundColor Gray
-    $setupExe = $setupExeGeneric
-} elseif (Test-Path $setupExeGenericVersioned) {
-    Write-Host "Found Setup.exe in versioned subdirectory (using generic name)" -ForegroundColor Gray
-    Move-Item $setupExeGenericVersioned $setupExeGeneric -Force
-    $setupExe = $setupExeGeneric
-} else {
-    Write-Host "Error: Setup.exe was not created" -ForegroundColor Red
-    Write-Host "Searched for:" -ForegroundColor Yellow
-    Write-Host "  - $setupExe" -ForegroundColor Yellow
-    Write-Host "  - $setupExeInVersionedDir" -ForegroundColor Yellow
-    Write-Host "  - $setupExeGeneric" -ForegroundColor Yellow
-    Write-Host "  - $setupExeGenericVersioned" -ForegroundColor Yellow
-    Write-Host ""
-    Write-Host "Contents of releases directory:" -ForegroundColor Yellow
-    Get-ChildItem $releaseDir -Recurse | Select-Object FullName, Length | Format-Table
-    exit 1
-}
-
-Write-Host "Packaging completed successfully!" -ForegroundColor Green
-
-if ($TestChannel -and $setupExe -and (Test-Path $setupExe)) {
-    $publicSetupExe = Join-Path $releaseDir $publicSetupExeName
-    if ((Split-Path -Leaf $setupExe) -ne $publicSetupExeName) {
-        Copy-Item -LiteralPath $setupExe -Destination $publicSetupExe -Force
-        Write-Host "Public test installer alias: $publicSetupExeName (install URL filename under Software/VikingTest)" -ForegroundColor Cyan
-    }
-}
-
-# Step 7: Sign Velopack-generated Setup.exe (production only)
-Write-Host ""
-$script:signingSuccess = $false
-if ($TestChannel) {
-    Write-Host "Step 7: Skipping Setup.exe Authenticode sign (unsigned test channel)" -ForegroundColor Green
-    $script:signingSuccess = $true
-} else {
-    Write-Host "Step 7: Signing Velopack-generated Setup.exe with ECC certificate..." -ForegroundColor Green
-    Write-Host "Note: .nupkg files are ZIP archives and cannot be signed with signtool.exe" -ForegroundColor Gray
-
-    if ($setupExe -and (Test-Path $setupExe)) {
-        Write-Host "Found Setup.exe: $setupExe" -ForegroundColor Gray
-        Write-Host "Please enter your YubiKey PIN when prompted..." -ForegroundColor Yellow
-
-        # cmd.exe keeps signtool out of the PowerShell host so the YubiKey PIN dialog appears (see Sign-FilesBatch).
-        $setupCmd = '"{0}" sign /sha1 {1} /tr "{2}" /td SHA256 /fd SHA256 "{3}"' -f `
-            $signtoolPath, $CertificateThumbprint, $TimestampRfc3161Url, $setupExe
-        cmd.exe /c $setupCmd
-
-        if ($LASTEXITCODE -eq 0) {
-            Write-Host "Successfully signed Setup.exe!" -ForegroundColor Green
-            $script:signingSuccess = $true
-        } else {
-            Write-Host "Error: Failed to sign Setup.exe (exit code $LASTEXITCODE)" -ForegroundColor Red
-            Write-Host "Check your YubiKey is connected and PIN is correct." -ForegroundColor Yellow
-            exit $LASTEXITCODE
-        }
-    } else {
-        Write-Host "Error: Setup.exe not found" -ForegroundColor Red
-        exit 1
-    }
-}
+Write-Host "Step 6: Packaging with Velopack..." -ForegroundColor Green
+Get-PreviousVelopackPackage -ReleaseDir $releaseDir -PackId $PackId -Version $Version -ReleaseUrl $ReleaseUrl | Out-Null
+Invoke-VelopackPack -PackId $PackId -PackTitle $PackTitle -Version $Version -PackDir $publishDir -MainExe "Viking.exe" `
+    -ReleaseDir $releaseDir -IconPath $iconPath -PublicSetupName $publicSetupExeName -ReleaseUrl $ReleaseUrl -Sign:(-not $TestChannel) | Out-Null
 
 # Summary
 Write-Host ""
 Write-Host "========================================" -ForegroundColor Cyan
 if ($TestChannel) {
     Write-Host "Viking Test Build Complete (unsigned)!" -ForegroundColor Green
-} elseif ($script:signingSuccess) {
-    Write-Host "Build and Sign Complete!" -ForegroundColor Green
 } else {
-    Write-Host "Build Complete (Signing Failed)" -ForegroundColor Yellow
+    Write-Host "Build and Sign Complete!" -ForegroundColor Green
 }
 Write-Host "========================================" -ForegroundColor Cyan
 
-if ($script:signingSuccess) {
-    Write-Host "Release directory: $releaseDir" -ForegroundColor Cyan
-    Write-Host "Version: $Version" -ForegroundColor Cyan
-    Write-Host "Pack id: $PackId ($PackTitle)" -ForegroundColor Cyan
-    Write-Host ""
-    Write-Host "Next steps:" -ForegroundColor Yellow
-    Write-Host "1. Review the files in: $releaseDir" -ForegroundColor White
-    if ($TestChannel) {
-        Write-Host "2. Run DeployVelopack.ps1 -TestChannel -ServerPath '\\server\share\Software\VikingTest'" -ForegroundColor White
-    } else {
-        Write-Host "2. Run DeployVelopack.ps1 to deploy to the server" -ForegroundColor White
-    }
-    Write-Host ""
+Write-Host "Release directory: $releaseDir" -ForegroundColor Cyan
+Write-Host "Version: $Version" -ForegroundColor Cyan
+Write-Host "Pack id: $PackId ($PackTitle)" -ForegroundColor Cyan
+Write-Host ""
+Write-Host "Next steps:" -ForegroundColor Yellow
+Write-Host "1. Review the files in: $releaseDir" -ForegroundColor White
+if ($TestChannel) {
+    Write-Host "2. Run DeployVelopack.ps1 -TestChannel -ServerPath '\\server\share\Software\VikingTest'" -ForegroundColor White
+} else {
+    Write-Host "2. Run DeployVelopack.ps1 to deploy to the server" -ForegroundColor White
 }
+Write-Host ""

@@ -4,7 +4,7 @@
 
 .DESCRIPTION
     Run after PublishVelopack.ps1. Copies .\releases-test (with -TestChannel) or .\releases to ServerPath through the
-    shared Publish-VelopackFeed step, then checks RELEASES and Hamr-win-Setup.exe arrived. It does not bump the
+    shared Publish-VelopackFeed step, which checks every file and copies the index last. It does not bump the
     version: raise <Version> in Hamr.csproj before the next release.
 
 .PARAMETER ServerPath

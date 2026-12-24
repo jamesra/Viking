@@ -68,9 +68,8 @@ if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXIT
 if (-not $TestChannel) { Invoke-VelopackPreSign -PublishDir $publishDir }
 
 Get-PreviousVelopackPackage -ReleaseDir $releaseDir -PackId $packId -Version $Version -ReleaseUrl $feedUrl | Out-Null
-$setup = Invoke-VelopackPack -PackId $packId -PackTitle $packTitle -Version $Version -PackDir $publishDir `
-    -MainExe 'Hamr.exe' -ReleaseDir $releaseDir -IconPath $iconPath -PublicSetupName 'Hamr-win-Setup.exe'
-
-if (-not $TestChannel) { Invoke-VelopackSignFile -FilePath $setup }
+Invoke-VelopackPack -PackId $packId -PackTitle $packTitle -Version $Version -PackDir $publishDir `
+    -MainExe 'Hamr.exe' -ReleaseDir $releaseDir -IconPath $iconPath -PublicSetupName 'Hamr-win-Setup.exe' `
+    -ReleaseUrl $feedUrl -Sign:(-not $TestChannel) | Out-Null
 
 Write-Host "Packed $packId $Version into $releaseDir" -ForegroundColor Green
