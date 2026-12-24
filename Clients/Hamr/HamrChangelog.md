@@ -6,6 +6,10 @@ How to write it: .cursor/rules/user-changelog.mdc. The newest heading is <Versio
 (HamrChangelogTests checks this). The file was started with 0.6.0; versions before 0.4.0 are not listed.
 -->
 
+## 0.6.1 — 2026-12-24
+
+* **Saving starts in Downloads.** **Save Mesh** opens in your Downloads folder instead of `Documents\Morphology`, which Windows can keep Hamr from writing to. The list of slices that could not be meshed goes there too, and so does **Save Each Structure** until you save a mesh to another folder.
+
 ## 0.6.0 — 2026-12-24
 
 The first signed release. Hamr builds 3D meshes of cells and their child structures from Viking annotations.

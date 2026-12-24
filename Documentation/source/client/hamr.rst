@@ -64,7 +64,7 @@ Saving a mesh
 -------------
 
 **File > Save Mesh** (``Ctrl+S``) asks for a folder, a name and a file type. It starts in
-``Documents\Morphology`` and suggests the volume and structure as the name, for example ``RC1_180.glb``. Child
+your Downloads folder and suggests the volume and structure as the name, for example ``RC1_180.glb``. Child
 structures are saved in the same file, each as its own object below its cell, named by ID and type.
 
 ==========================  ===========================================================================
@@ -125,7 +125,7 @@ Option                         Meaning
 =============================  ==========================================================
 
 When slices could not be meshed, the status bar says how many and names the report file that lists them; the name is a
-link that opens its folder with the file selected. A mesh made in the window writes it to ``Documents\Morphology``,
+link that opens its folder with the file selected. A mesh made in the window writes it to your Downloads folder,
 named like a saved mesh, for example ``RC1_180_failed_slices.txt``; the next mesh of the same cell replaces it. After
 a stop it holds the failures of the finished structures only, and its last line says how many were finished. With
 ``-o``, and with ``-q``, the lists are ``bajajmultitest_failed_slices_<stamp>.txt`` and

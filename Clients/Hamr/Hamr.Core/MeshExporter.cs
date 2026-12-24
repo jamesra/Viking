@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 
 namespace Hamr.Core
 {
@@ -56,8 +57,20 @@ namespace Hamr.Core
         /// <summary>Scene file title used by the -o export.</summary>
         public const string SceneTitle = "BajajMultitest";
 
-        /// <summary>Where Save Mesh starts and the PrintScreen key writes.</summary>
-        public static string DefaultOutputPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Morphology");
+        /// <summary>FOLDERID_Downloads of the Windows SDK's KnownFolders.h.  Environment.SpecialFolder has no Downloads.</summary>
+        static readonly Guid DownloadsFolderId = new("374DE290-123F-4565-9164-39C4925E467B");
+
+        /// <summary>
+        /// Where Save Mesh starts, the PrintScreen key writes and the window puts its failed-slice report: the person's
+        /// Downloads folder, also when they moved it.  Windows' Controlled folder access protects Documents by default.
+        /// </summary>
+        public static string DefaultOutputPath =>
+            SHGetKnownFolderPath(DownloadsFolderId, 0, IntPtr.Zero, out string path) >= 0
+                ? path
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+        static extern int SHGetKnownFolderPath(in Guid folderId, uint flags, IntPtr token, out string path);
 
         /// <summary>
         /// Offset applied to boundary type IDs so they cannot collide with cell structure IDs on Collada export.

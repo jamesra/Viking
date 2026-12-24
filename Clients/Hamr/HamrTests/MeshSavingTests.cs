@@ -339,6 +339,16 @@ namespace HamrTests
             Assert.IsFalse(MeshFileNames.FailureMessage(InFolder("new.dae"), full).Contains("older file"), "there was none");
         }
 
+        /// <summary>Downloads may be moved to another disk, so its name is not checked; it exists on every Windows account.</summary>
+        [TestMethod]
+        public void SavingStartsInAnExistingFolderOutsideDocuments()
+        {
+            string folder = MeshExporter.DefaultOutputPath;
+            Assert.IsTrue(Directory.Exists(folder), folder);
+            string documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+            Assert.IsFalse(folder.StartsWith(documents, StringComparison.OrdinalIgnoreCase), folder);
+        }
+
         /// <summary>
         /// Controlled folder access of Windows answers "could not find file" to a program it keeps from creating one.  The
         /// errors are simulated, because the protection is never switched on or off by a test.
