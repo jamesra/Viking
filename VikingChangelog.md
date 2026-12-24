@@ -33,7 +33,7 @@ version recorded in Clients/Viking/Viking/Viking.csproj when that work shipped. 
 Documentation/source/Client/versionhistory.rst.
 -->
 
-## 1.2.181 — not yet released
+## 1.2.181 — 2026-12-24 (Viking Test, unsigned)
 
 - **Segmentation outlines snap to membranes over the same distance on every volume.** The distance an outline may move to reach an image edge is now measured in nanometres instead of image pixels. Outlines on RC1 at full resolution are unchanged; they can differ on volumes with another pixel size, and when segmenting zoomed out. <!-- James Anderson 2026-12-23, review q002318 item 1. EdgeSnapOptions.ForPixelSize. -->
 - **Viking gives graphics memory back during long sessions.** Memory used to draw filled polygons and mesh views is now released once they are no longer shown. <!-- Port of Viking dev fa64fc90d: ModelBuffers, MeshModel finalizer. -->
