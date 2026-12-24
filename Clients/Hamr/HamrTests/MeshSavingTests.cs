@@ -123,6 +123,29 @@ namespace HamrTests
             Assert.AreEqual("RC1 180", MeshFileNames.Label(options, null, root), "the default structure");
         }
 
+        [TestMethod]
+        public void TrueSizeTypesSayBlenderCannotShowThem()
+        {
+            MeshFileType[] trueSize = [.. MeshFileType.All.Where(t => t.Unit.Value != 1)];
+            Assert.AreEqual(2, trueSize.Length);
+            foreach (MeshFileType type in trueSize)
+            {
+                StringAssert.Contains(type.Label, "true size: too small for Blender to show");
+                Assert.IsFalse(type.Label.Contains("zoom in"), "Blender hides an object this small at any zoom");
+            }
+        }
+
+        [TestMethod]
+        public void TheReportLinkSelectsTheFileOrOpensItsFolder()
+        {
+            string file = Path.Combine(_folder, "RC1_180_failed_slices.txt");
+            File.WriteAllText(file, "x");
+            Assert.AreEqual($"/select,\"{file}\"", MeshFileNames.ExplorerArguments(file));
+            File.Delete(file);
+            Assert.AreEqual($"\"{_folder}\"", MeshFileNames.ExplorerArguments(file), "a removed file opens its folder");
+            Assert.IsNull(MeshFileNames.ExplorerArguments(Path.Combine(_folder, "gone", "x.txt")), "nothing to open");
+        }
+
         #endregion
 
         #region What the files hold

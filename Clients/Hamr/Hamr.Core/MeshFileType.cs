@@ -27,6 +27,8 @@ namespace Hamr.Core
         static readonly IAxisUnits TrueSizeUnit = new AxisUnits(1e-6, "micrometer");
         const string EnlargedNote = "enlarged: 1 m = 1 um";
         const string TrueSizeNote = "true size: 1 um = 0.000001 m";
+        //Blender hides an object this small at any zoom, so the label does not tell people to zoom in.
+        const string TrueSizeLabel = "true size: too small for Blender to show";
 
         /// <summary>What the -o export and the PrintScreen key write.</summary>
         public static MeshFileType ColladaEnlarged { get; } = new("COLLADA, enlarged so it is easy to see: 1 m = 1 µm", ".dae",
@@ -36,9 +38,9 @@ namespace Hamr.Core
         public static IReadOnlyList<MeshFileType> All { get; } =
         [
             new("glTF, enlarged so it is easy to see: 1 m = 1 µm", ".glb", GltfSerializer.SerializeToFile, EnlargedUnit, EnlargedNote),
-            new("glTF, true size: very small, zoom in to find it", ".glb", GltfSerializer.SerializeToFile, TrueSizeUnit, TrueSizeNote),
+            new($"glTF, {TrueSizeLabel}", ".glb", GltfSerializer.SerializeToFile, TrueSizeUnit, TrueSizeNote),
             ColladaEnlarged,
-            new("COLLADA, true size: very small, zoom in to find it", ".dae", DynamicRenderMeshColladaSerializer.SerializeToFile, TrueSizeUnit, TrueSizeNote)
+            new($"COLLADA, {TrueSizeLabel}", ".dae", DynamicRenderMeshColladaSerializer.SerializeToFile, TrueSizeUnit, TrueSizeNote)
         ];
 
         /// <summary>The choices in the form a Windows file dialog takes them.</summary>

@@ -27,28 +27,91 @@ namespace HamrTests
         }
 
         [TestMethod]
-        public void NoFailedSlicesSaysSo() => Assert.AreEqual("No failed slices", HamrText.FailedSlices(0, @"C:\r\report.txt"));
+        public void NoFailedSlicesSaysSo()
+        {
+            HamrText.FailedSlicesText none = HamrText.FailedSlices(0, @"C:\r\report.txt");
+            Assert.AreEqual("No failed slices", none.Text);
+            Assert.IsNull(none.Link);
+        }
 
         [TestMethod]
-        public void FailedSlicesNameTheReportFileInFull()
+        public void FailedSlicesNameTheReportFileOnly()
         {
-            string text = HamrText.FailedSlices(3, @"C:\out\bajajmultitest_failed_slices_x.txt");
-            StringAssert.Contains(text, "3 slice(s)");
-            StringAssert.Contains(text, @"C:\out\bajajmultitest_failed_slices_x.txt");
-            StringAssert.Contains(text, "gap between two neighbouring sections");
+            HamrText.FailedSlicesText failed = HamrText.FailedSlices(3, @"C:\Users\someone\Documents\Morphology\RC1_180_failed_slices.txt");
+            StringAssert.Contains(failed.Text, "3 slice(s)");
+            StringAssert.Contains(failed.Text, "gap between two neighbouring sections");
+            Assert.AreEqual("RC1_180_failed_slices.txt", failed.Link);
+            StringAssert.EndsWith(failed.Text, "The list is saved in RC1_180_failed_slices.txt");
+            Assert.IsFalse(failed.Text.Contains("someone"));
+            Assert.IsFalse(failed.Text.Contains('\\'));
         }
 
         [TestMethod]
         public void FailedSlicesWithoutAReportNameNoFile()
         {
-            string text = HamrText.FailedSlices(3, null);
-            StringAssert.Contains(text, "3 slice(s)");
-            Assert.IsFalse(text.Contains("saved in"));
+            HamrText.FailedSlicesText failed = HamrText.FailedSlices(3, null);
+            StringAssert.Contains(failed.Text, "3 slice(s)");
+            Assert.IsFalse(failed.Text.Contains("saved in"));
+            Assert.IsNull(failed.Link);
         }
 
         [TestMethod]
-        public void FailedSlicesWithoutAReportSayWhy() =>
-            StringAssert.EndsWith(HamrText.FailedSlices(3, null, "The list could not be saved in C:\\out."), "neighbouring sections). The list could not be saved in C:\\out.");
+        public void FailedSlicesWithoutAReportSayWhy()
+        {
+            HamrText.FailedSlicesText failed = HamrText.FailedSlices(3, null, "The list could not be saved in C:\\out.");
+            StringAssert.EndsWith(failed.Text, "neighbouring sections). The list could not be saved in C:\\out.");
+            Assert.IsNull(failed.Link);
+        }
+
+        [TestMethod]
+        [DataRow(587, 1, true, "Meshed 587 structures: your structure and its child structures (synapses and so on)")]
+        [DataRow(587, 3, true, "Meshed 587 structures: your 3 structures and their child structures (synapses and so on)")]
+        [DataRow(1, 1, true, "Meshed 1 structure")] //An ID with no children has nothing to add.
+        [DataRow(587, 1, false, "Meshed 587 structures")] //Children left out: the count is the IDs' own.
+        [DataRow(2, 0, true, "Meshed 2 structures")] //No IDs entered (a location run): nothing to compare with.
+        public void TheMeshedCountSaysWhetherItHoldsChildren(int total, int requested, bool childrenIncluded, string text) =>
+            Assert.AreEqual(text, HamrText.Progress(total, total, stopped: false, requested, childrenIncluded));
+
+        [TestMethod]
+        public void AStoppedRunKeepsItsCount() =>
+            Assert.AreEqual("Stopped: 0 of 587 structures are finished", HamrText.Progress(0, 587, stopped: true, requested: 1, childrenIncluded: true));
+
+        [TestMethod]
+        public void FailedSlicesAreNotCalledByCodeNames()
+        {
+            string kinds = HamrText.FailedSliceKinds(1, 2, 3, 4);
+            Assert.AreEqual("1 whose outlines Hamr could not arrange, 2 where building the surface failed, 3 with a broken surface, 4 with linked outlines but no surface between them", kinds);
+            Assert.AreEqual("", HamrText.FailedSliceKinds(0, 0, 0, 0));
+            Assert.AreEqual("10 slice(s) could not be meshed: x", HamrText.FailedSliceWarning(10, "x"));
+        }
+
+        [TestMethod]
+        public void TheSelectionNamesStructureSectionAndLocations()
+        {
+            Assert.AreEqual("Structure 180  Locations 5 (section 12), 9 (+2 added by Hamr, with no location)", HamrText.Selection(180, [(5, 12), (9, null)], 2));
+            Assert.AreEqual("Structure 180  Locations none", HamrText.Selection(180, [], 0));
+        }
+
+        [TestMethod]
+        public void TheDetailsHoldNoDeveloperWords()
+        {
+            string[] all = [HamrText.ZAxis(true), HamrText.ZAxis(false), HamrText.SliceColours, HamrText.NoVolumeForViking,
+                            HamrText.Selection(1, [(3, 2)], 1), HamrText.FailedSliceKinds(1, 1, 1, 1)];
+            foreach (string text in all)
+                foreach (string word in new[] { "--invert-z", "B=master", "R=red", "-e endpoint", "LookAt", "Yaw", "Cam ", "face-gen", "cap/medial", "Slice Z" })
+                    Assert.IsFalse(text.Contains(word), $"'{word}' in: {text}");
+        }
+
+        [TestMethod]
+        public void TheDetailsNameTheKeysTheHelpListsAndThePanelsFlip()
+        {
+            StringAssert.Contains(HamrText.ZAxis(true), "key I");
+            StringAssert.Contains(HamrText.ZAxis(false), "key I");
+            StringAssert.Contains(HamrText.SliceColours, "key B");
+            StringAssert.Contains(HamrText.SliceColours, "key R");
+            foreach (string colour in new[] { "gray", "blue", "yellow", "orange", "red" })
+                StringAssert.Contains(HamrText.SliceColours, colour);
+        }
 
         [TestMethod]
         public void AboutNamesTheProgramAndVersion()

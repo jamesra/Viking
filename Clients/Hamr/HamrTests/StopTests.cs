@@ -89,7 +89,7 @@ namespace HamrTests
         [DataRow(3, 5, true, "Stopped: 3 of 5 structures are finished")]
         [DataRow(5, 5, true, "Meshed 5 structures")]
         public void TheStatusSaysWhatIsFinished(int done, int total, bool stopped, string text) =>
-            Assert.AreEqual(text, HamrText.Progress(done, total, stopped));
+            Assert.AreEqual(text, HamrText.Progress(done, total, stopped, requested: 5, childrenIncluded: true));
 
         #endregion
 

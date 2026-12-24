@@ -26,29 +26,50 @@ namespace Hamr
         /// </summary>
         public static bool FirstStepShown(bool hasView) => !hasView;
 
+        /// <summary>"1 structure", "5 structures".</summary>
+        public static string Structures(int count) => count == 1 ? "1 structure" : $"{count} structures";
+
         /// <summary>
         /// Status bar text for a run whose structures are known.  <paramref name="done"/> counts the ones it is through with
-        /// while it runs, and the ones that can be saved once it was stopped.
+        /// while it runs, and the ones that can be saved once it was stopped.  <paramref name="requested"/> is how many IDs
+        /// were entered; when <paramref name="childrenIncluded"/> and the run has more structures than that, the count
+        /// says it includes the children (synapses and so on).
         /// </summary>
-        public static string Progress(int done, int total, bool stopped) =>
+        public static string Progress(int done, int total, bool stopped, int requested, bool childrenIncluded) =>
             stopped && done < total ? $"Stopped: {done} of {total} structures are finished"
             : done < total ? $"Meshing: {done} of {total} structures"
-            : $"Meshed {total} structures";
+            : childrenIncluded && requested > 0 && total > requested
+                ? $"Meshed {total} structures: {(requested == 1 ? "your structure and its" : $"your {requested} structures and their")} child structures (synapses and so on)"
+                : $"Meshed {Structures(total)}";
 
         /// <summary>What a slice is, said wherever the word first meets the user.</summary>
         public const string SliceDefinition = "a slice is the gap between two neighbouring sections";
 
         /// <summary>
-        /// Status bar text for slices that could not be meshed.  <paramref name="reportPath"/> is the report file when
-        /// one was written, else null; <paramref name="problem"/> then says why there is none.
+        /// Status bar text for slices that could not be meshed, and the part of it that opens the report's folder.
         /// </summary>
-        public static string FailedSlices(int failed, string reportPath, string problem = null)
+        /// <param name="Text">The whole sentence.</param>
+        /// <param name="Link">The report's file name, which ends <paramref name="Text"/>; null when there is no report file.</param>
+        public readonly record struct FailedSlicesText(string Text, string Link);
+
+        /// <summary>
+        /// Status bar text for slices that could not be meshed.  <paramref name="reportPath"/> is the report file when
+        /// one was written, else null; <paramref name="problem"/> then says why there is none.  Only the file's name is
+        /// shown: the window makes it open the folder.
+        /// </summary>
+        public static FailedSlicesText FailedSlices(int failed, string reportPath, string problem = null)
         {
             if (failed == 0)
-                return "No failed slices";
+                return new("No failed slices", null);
 
             string text = $"{failed} slice(s) could not be meshed, so the surface may have gaps there ({SliceDefinition}).";
-            return reportPath is not null ? $"{text} The list is saved in {reportPath}" : problem is null ? text : $"{text} {problem}";
+            if (reportPath is not null)
+            {
+                string name = System.IO.Path.GetFileName(reportPath);
+                return new($"{text} The list is saved in {name}", name);
+            }
+
+            return new(problem is null ? text : $"{text} {problem}", null);
         }
 
         /// <summary>What the structure box takes; the rules are <see cref="Hamr.Core.StructureSearch"/>'s.</summary>
@@ -82,6 +103,45 @@ namespace Hamr
         /// <summary>Status bar text for a magenta outline.</summary>
         public static string UnconnectedOutline(ulong location, int section, ulong structure) =>
             $"Location {location} (section {section}), structure {structure}: linked to a neighbour, but no surface could be built between them";
+
+        /// <summary>Details: which way up the 3D view is.</summary>
+        public static string ZAxis(bool inverted) =>
+            inverted ? "Z axis flipped in this view (key I flips it back)" : "Z axis as in the volume (key I flips it)";
+
+        /// <summary>
+        /// Details: the triangle that was clicked.  <paramref name="locations"/> are the annotations it joins, each with its
+        /// section when known; <paramref name="unlocated"/> counts its corners that Hamr added and no annotation has.
+        /// </summary>
+        public static string Selection(ulong structure, IReadOnlyList<(ulong ID, int? Section)> locations, int unlocated) =>
+            $"Structure {structure}  Locations " +
+            (locations.Count == 0 ? "none" : string.Join(", ", locations.Select(l => l.Section is { } z ? $"{l.ID} (section {z})" : $"{l.ID}"))) +
+            (unlocated > 0 ? $" (+{unlocated} added by Hamr, with no location)" : "");
+
+        /// <summary>Details: what the slice colours mean (shown while the progress boxes are on).</summary>
+        public const string SliceColours =
+            "Slice colours (key B shows them, key R only the red ones): gray = being built, blue = waiting to be joined, " +
+            "yellow = small flaw, orange = holes or inside-out faces, red = broken surface";
+
+        /// <summary>Details: the kinds of failed slice, with the counts that are not zero.</summary>
+        public static string FailedSliceKinds(int topology, int surfaceFailed, int brokenSurface, int unconnected)
+        {
+            List<string> parts = new(4);
+            if (topology > 0)
+                parts.Add($"{topology} whose outlines Hamr could not arrange");
+            if (surfaceFailed > 0)
+                parts.Add($"{surfaceFailed} where building the surface failed");
+            if (brokenSurface > 0)
+                parts.Add($"{brokenSurface} with a broken surface");
+            if (unconnected > 0)
+                parts.Add($"{unconnected} with linked outlines but no surface between them");
+            return string.Join(", ", parts);
+        }
+
+        /// <summary>Details: how many slices could not be meshed, and why.</summary>
+        public static string FailedSliceWarning(int total, string kinds) => $"{total} slice(s) could not be meshed: {kinds}";
+
+        /// <summary>Details: a Viking link was asked for on a mesh that has no volume to link to.</summary>
+        public const string NoVolumeForViking = "Viking was not opened: this mesh was not loaded from a volume Hamr can link to.";
 
         /// <summary>The program version without the build metadata the SDK appends (+commit).</summary>
         public static string Version

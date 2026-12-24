@@ -652,7 +652,13 @@ namespace Hamr
         {
             try
             {
-                Process.Start("explorer.exe", $"/select,\"{path}\"")?.Dispose();
+                if (MeshFileNames.ExplorerArguments(path) is not { } arguments)
+            {
+                Trace.WriteLine($"Neither {path} nor its folder exists, so nothing was opened.");
+                return;
+            }
+
+            Process.Start("explorer.exe", arguments)?.Dispose();
             }
             catch (System.ComponentModel.Win32Exception ex)
             {
@@ -763,10 +769,10 @@ namespace Hamr
             (int done, int total) = view.StructureProgress;
             _progress.Maximum = Math.Max(1, total);
             _progress.Value = done;
-            _progressText.Text = HamrText.Progress(done, total, view.IsStopped);
+            _progressText.Text = HamrText.Progress(done, total, view.IsStopped, view.RequestedCount, view.ChildrenIncluded);
             int failed = view.FailedSliceCount;
-            string failedText = HamrText.FailedSlices(failed, failed == 0 ? null : view.FailedSliceReportPath, view.FailedSliceReportProblem);
-            _failedText.Text = view.NotFoundNotice is { } notice ? $"{notice}\n{failedText}" : failedText;
+            string reportPath = failed == 0 ? null : view.FailedSliceReportPath;
+            ShowFailedSlices(view.NotFoundNotice, HamrText.FailedSlices(failed, reportPath, view.FailedSliceReportProblem), reportPath);
 
             IReadOnlyList<LegendEntry> entries = view.LegendEntries;
             if (entries.Count != _legendCount)
@@ -789,9 +795,33 @@ namespace Hamr
             }
         }
 
+        (string Notice, HamrText.FailedSlicesText Failed, string Path)? _shownFailed;
+
+        /// <summary>
+        /// The status bar's failed-slice text, with the report's file name as a link that opens its folder.  It is rebuilt
+        /// only when it changes, so a click is not lost to the next frame.
+        /// </summary>
+        void ShowFailedSlices(string notice, HamrText.FailedSlicesText failed, string reportPath)
+        {
+            if (_shownFailed == (notice, failed, reportPath))
+                return;
+
+            _shownFailed = (notice, failed, reportPath);
+            string text = failed.Link is null ? failed.Text : failed.Text[..^failed.Link.Length];
+            _failedText.Inlines.Clear();
+            _failedText.Inlines.Add(new System.Windows.Documents.Run(notice is null ? text : $"{notice}\n{text}"));
+            if (failed.Link is null)
+                return;
+
+            System.Windows.Documents.Hyperlink link = new(new System.Windows.Documents.Run(failed.Link)) { ToolTip = "Open the folder with this file selected" };
+            link.Click += (_, _) => ShowInExplorer(reportPath);
+            _failedText.Inlines.Add(link);
+        }
+
         /// <summary>Take away what the last mesh said about itself.</summary>
         void ClearDetails()
         {
+            _shownFailed = null;
             _failedText.Text = _hoverText.Text = _readout.Text = "";
             _legend.Items.Clear();
             _legendCount = -1;

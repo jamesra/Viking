@@ -15,6 +15,15 @@ namespace Hamr.Core
         const int ErrorHandleDiskFull = 39;
         const int ErrorDiskFull = 112;
 
+        /// <summary>
+        /// What explorer.exe takes to show <paramref name="path"/>: the file selected, or the folder alone when the file is
+        /// gone.  Null when the folder is gone too.
+        /// </summary>
+        public static string ExplorerArguments(string path) =>
+            File.Exists(path) ? $"/select,\"{path}\""
+            : Path.GetDirectoryName(path) is { Length: > 0 } folder && Directory.Exists(folder) ? $"\"{folder}\""
+            : null;
+
         /// <summary>Volume and structures: "RC1 180", or "RC1 180 and 2 more".</summary>
         public static string Label(string volume, IReadOnlyList<ulong> structures)
         {

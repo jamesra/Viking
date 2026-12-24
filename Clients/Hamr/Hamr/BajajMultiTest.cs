@@ -1228,6 +1228,12 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
     /// <summary>How many structures this run meshes.</summary>
     internal int StructureCount { get; set; }
 
+    /// <summary>How many structure IDs were entered for this run; the structures it meshes also hold their children.</summary>
+    internal int RequestedCount { get; private set; }
+
+    /// <summary>Whether this run loaded the children (synapses and so on) of the IDs entered.</summary>
+    internal bool ChildrenIncluded { get; private set; }
+
     /// <summary>Also the lock that decides whether a stop or the opening of the report came first.</summary>
     readonly CancellationTokenSource _stop = new();
 
@@ -1272,8 +1278,8 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
     /// <summary>Failed slices across every structure so far.</summary>
     public int FailedSliceCount => CountFailedSlices().Total;
 
-    /// <summary>The failed-slice report file of this run when it exists on disk; null otherwise.</summary>
-    public string FailedSliceReportPath => _failedSliceLog?.Path is { } path && File.Exists(path) ? path : null;
+    /// <summary>The failed-slice report file of this run; null when none could be written.  It may have been removed since.</summary>
+    public string FailedSliceReportPath => _failedSliceLog?.Path;
 
     /// <summary>Why this run has no report file, in plain words; null when it has one.</summary>
     public string FailedSliceReportProblem => _failedSliceLog?.Problem;
@@ -1933,7 +1939,7 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
         ApplySliceSelectionHighlight(hitView, hitVerts);
         _selectedHitVerts = hitVerts;
         _selectedHitVolumePoint = ray.PointAt(hitDistance);
-        _selectionReadout = DescribeHit(hitView, hitVerts, _selectedSliceZ);
+        _selectionReadout = DescribeHit(hitView, hitVerts);
         return true;
     }
 
@@ -2229,7 +2235,7 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
         }
 
         if (!haveVolume)
-            _contextMenuStatus = "No -e endpoint; cannot map volume URL for Viking.";
+            _contextMenuStatus = HamrText.NoVolumeForViking;
 
         _sliceContextMenu.Open(screenAnchor, items);
     }
@@ -2238,7 +2244,7 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
     {
         if (!haveVolume)
         {
-            _contextMenuStatus = "No -e endpoint; cannot open Viking.";
+            _contextMenuStatus = HamrText.NoVolumeForViking;
             return;
         }
 
@@ -2253,7 +2259,7 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
     {
         if (!haveVolume)
         {
-            _contextMenuStatus = "No -e endpoint; cannot open Viking.";
+            _contextMenuStatus = HamrText.NoVolumeForViking;
             return;
         }
 
@@ -2316,17 +2322,18 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
     /// they have no annotation, and silently dropping them would make a two-ID wall triangle
     /// indistinguishable from a triangle that touches a cap.
     /// </summary>
-    static string DescribeHit(BajajMultiOTVAssignmentView view, int[] iVerts, int? sliceZ)
+    static string DescribeHit(BajajMultiOTVAssignmentView view, int[] iVerts)
     {
-        List<ulong> locationIDs = [];
+        SortedDictionary<ulong, int?> sectionOfLocation = [];
         int unannotated = 0;
 
         foreach (int iVert in iVerts)
         {
             if (view.TryGetVertexLocationID(iVert, out ulong locationID))
             {
-                if (!locationIDs.Contains(locationID))
-                    locationIDs.Add(locationID);
+                sectionOfLocation[locationID] = view.Graph != null && view.Graph.Nodes.TryGetValue(locationID, out MorphologyNode node)
+                    ? (int)node.UnscaledZ
+                    : null;
             }
             else
             {
@@ -2334,18 +2341,7 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
             }
         }
 
-        locationIDs.Sort();
-
-        StringBuilder text = new();
-        text.Append($"Structure {view.Graph?.StructureID}");
-        if (sliceZ.HasValue)
-            text.Append($"  Slice Z {sliceZ.Value}");
-        text.Append("  Locations ");
-        text.Append(locationIDs.Count == 0 ? "none" : string.Join(", ", locationIDs));
-        if (unannotated > 0)
-            text.Append($" (+{unannotated} cap/medial)");
-
-        return text.ToString();
+        return HamrText.Selection(view.Graph?.StructureID ?? 0, [.. sectionOfLocation.Select(l => (l.Key, l.Value))], unannotated);
     }
 
     public async Task Init(IMeshDrawHost window)
@@ -2477,6 +2473,8 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
     {
         List<(MorphologyGraph Graph, Geometry.Vector2? Origin)> work = MeshBatch.CollectStructures(loaded);
         StructureCount = work.Count;
+        RequestedCount = options.StructureIDs.Distinct().Count();
+        ChildrenIncluded = options.IncludeChildren;
         lock (_stop)
         {
             _stop.Token.ThrowIfCancellationRequested(); //An earlier run's report stays when this one never got here.
@@ -2623,10 +2621,6 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
     }
 
     string _hudText;
-    Vector3 _hudCamPosition;
-    Vector3 _hudLookAt;
-    double _hudYaw;
-    double _hudPitch;
     string _hudSelectionReadout;
     string _hudContextMenuStatus;
     bool _hudInvertZ;
@@ -2635,7 +2629,7 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
     bool _hudDirty = true;
 
     /// <summary>
-    /// Camera, selection and slice failures in words, for the window's side panel; refreshed with each 3D frame.
+    /// Selection and slice failures in words, for the window's side panel; refreshed with each 3D frame.
     /// </summary>
     public string Readout => _hudText ?? "";
 
@@ -2655,12 +2649,7 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
 
         SliceFailureCounts dropped = CountFailedSlices();
 
-        bool cameraChanged = cam.Position != _hudCamPosition
-            || cam.LookAt != _hudLookAt
-            || cam.Yaw != _hudYaw
-            || cam.Pitch != _hudPitch;
         bool contentChanged = _hudDirty
-            || cameraChanged
             || !ReferenceEquals(_selectionReadout, _hudSelectionReadout)
             || !ReferenceEquals(_contextMenuStatus, _hudContextMenuStatus)
             || invertZ != _hudInvertZ
@@ -2669,45 +2658,33 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
 
         if (contentChanged || _hudText is null)
         {
-        float camDistance = (cam.Position - cam.LookAt).Length();
-        StringBuilder hud = new();
-        hud.AppendLine($"Cam ({cam.Position.X:F0}, {cam.Position.Y:F0}, {cam.Position.Z:F0})");
-        hud.AppendLine($"LookAt ({cam.LookAt.X:F0}, {cam.LookAt.Y:F0}, {cam.LookAt.Z:F0})");
-        hud.AppendLine($"Yaw {cam.Yaw * 180 / Math.PI:F1} deg  Pitch {cam.Pitch * 180 / Math.PI:F1} deg  Dist {camDistance:F0}");
-            hud.AppendLine(invertZ ? "Z inverted (I to toggle)" : "Z volume (I / --invert-z)");
-        if (graph?.BoundingBox != null)
-        {
-            var bbox = graph.BoundingBox;
-                hud.AppendLine($"Mesh XY +/-{bbox.Width / 2:F0}  Z {bbox.MinVals[2]:F0}-{bbox.MaxVals[2]:F0}");
-            }
-
+            StringBuilder hud = new();
+            hud.AppendLine(HamrText.ZAxis(invertZ));
             if (_selectionReadout != null)
-            {
                 hud.AppendLine(_selectionReadout);
-                hud.AppendLine($"Pick {_lastPickMilliseconds:F1} ms");
-            }
 
             if (_contextMenuStatus != null)
                 hud.AppendLine(_contextMenuStatus);
 
             if (showBoxes)
-            {
-                hud.AppendLine("Slice status: View menu or B=master  R=red");
-                hud.AppendLine("  gray=in progress  blue=section ready");
-                hud.AppendLine("  yellow=minor  orange=holes/winding  red=non-manifold");
-            }
+                hud.AppendLine(HamrText.SliceColours);
 
             if (dropped.Total > 0)
-                hud.AppendLine($"WARNING: {dropped.Total} slice(s) failed: {dropped}");
+                hud.AppendLine(HamrText.FailedSliceWarning(dropped.Total, dropped.ToString()));
 
             if (Program.Registration is { } registration)
                 hud.AppendLine(registration.Summary);
 
+            //What only a developer reads goes to the log.
+            float camDistance = (cam.Position - cam.LookAt).Length();
+            Trace.WriteLine($"Camera ({cam.Position.X:F0}, {cam.Position.Y:F0}, {cam.Position.Z:F0}) looking at ({cam.LookAt.X:F0}, {cam.LookAt.Y:F0}, {cam.LookAt.Z:F0}), " +
+                $"yaw {cam.Yaw * 180 / Math.PI:F1} deg, pitch {cam.Pitch * 180 / Math.PI:F1} deg, distance {camDistance:F0}");
+            if (graph?.BoundingBox is { } bbox)
+                Trace.WriteLine($"Mesh XY +/-{bbox.Width / 2:F0}, Z {bbox.MinVals[2]:F0}-{bbox.MaxVals[2]:F0}");
+            if (_selectionReadout != null)
+                Trace.WriteLine($"Pick {_lastPickMilliseconds:F1} ms");
+
             _hudText = hud.ToString();
-            _hudCamPosition = cam.Position;
-            _hudLookAt = cam.LookAt;
-            _hudYaw = cam.Yaw;
-            _hudPitch = cam.Pitch;
             _hudSelectionReadout = _selectionReadout;
             _hudContextMenuStatus = _contextMenuStatus;
             _hudInvertZ = invertZ;
@@ -2727,16 +2704,7 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
 
         public override string ToString()
         {
-            List<string> parts = new(4);
-            if (Topology > 0)
-                parts.Add($"{Topology} no topology");
-            if (FaceGenerationException > 0)
-                parts.Add($"{FaceGenerationException} face-gen threw");
-            if (InvalidSurface > 0)
-                parts.Add($"{InvalidSurface} invalid surface");
-            if (UntiledLinkedPair > 0)
-                parts.Add($"{UntiledLinkedPair} untiled linked");
-            return string.Join(", ", parts);
+            return HamrText.FailedSliceKinds(Topology, FaceGenerationException, InvalidSurface, UntiledLinkedPair);
         }
     }
 

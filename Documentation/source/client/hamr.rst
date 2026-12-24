@@ -17,7 +17,8 @@ Meshing in the window
 
 While a cell loads or meshes, the **Mesh** button is a **Stop** button. After a stop, the structures that are finished stay
 on screen and can be saved, and the status bar says how many there are, for example "Stopped: 86 of 587 structures are
-finished". When none is finished, the 3D area is empty again. Press **Mesh** to start over.
+finished". When a run is through, it says for example "Meshed 587 structures: your structure and its child structures
+(synapses and so on)". When none is finished, the 3D area is empty again. Press **Mesh** to start over.
 
 The structure box takes several entries, separated by commas:
 
@@ -70,7 +71,7 @@ File type                   Use it for
 glTF, enlarged              Figures and movies in Blender and most other programs. 1 m in the file is
                             1 µm of tissue, so the cell is easy to find and light. This is the default.
 glTF, true size             Measuring in real units, or combining with other true-size models. A cell
-                            is a few hundredths of a millimeter across: zoom in to find it.
+                            is a few hundredths of a millimeter across, too small for Blender to show.
 COLLADA, enlarged           Programs that do not open glTF. Blender 5 no longer opens COLLADA files.
 COLLADA, true size          The same, in micrometers.
 ==========================  ===========================================================================
@@ -114,9 +115,9 @@ Option                         Meaning
 ``--odata-concurrent``         Number of simultaneous OData requests
 =============================  ==========================================================
 
-When slices could not be meshed, the status bar says how many and names the report file that lists them. A mesh made in
-the window writes it to ``Documents\Morphology``, named like a saved mesh, for example ``RC1_180_failed_slices.txt``; the
-next mesh of the same cell replaces it. After a stop it holds the failures of the finished structures only, and its last
-line says how many were finished. With ``-o``, and with ``-q``, the lists are
-``bajajmultitest_failed_slices_<stamp>.txt`` and ``bajajmultitest_failed_slices.txt`` in the output folder, or in the
-working directory when ``-o`` is not given.
+When slices could not be meshed, the status bar says how many and names the report file that lists them; the name is a
+link that opens its folder with the file selected. A mesh made in the window writes it to ``Documents\Morphology``,
+named like a saved mesh, for example ``RC1_180_failed_slices.txt``; the next mesh of the same cell replaces it. After
+a stop it holds the failures of the finished structures only, and its last line says how many were finished. With
+``-o``, and with ``-q``, the lists are ``bajajmultitest_failed_slices_<stamp>.txt`` and
+``bajajmultitest_failed_slices.txt`` in the output folder, or in the working directory when ``-o`` is not given.
