@@ -4,7 +4,7 @@ Hamr (Viking Mesh)
 
 Hamr builds a 3D mesh of a cell and its child structures (synapses and so on) from the annotations. It tiles the
 annotated contours of each section with the Bajaj contour-tiling method, applies the registration correction, and
-exports COLLADA (``.dae``) files that Blender and other 3D programs open.
+saves the result as glTF (``.glb``), which Blender and most other 3D programs open, or as COLLADA (``.dae``).
 
 Meshing in the window
 ---------------------
@@ -21,14 +21,40 @@ The View menu holds:
 * invert Z (``I``),
 * frame the model (``F``).
 
-Right-click a slice to copy its LocationId or to open it in Viking. **File > Save Mesh** writes the COLLADA files to
-``Documents\Morphology``.
+Right-click a slice to copy its LocationId or to open it in Viking.
+
+Saving a mesh
+-------------
+
+**File > Save Mesh** (``Ctrl+S``) asks for a folder, a name and a file type. It starts in
+``Documents\Morphology`` and suggests the volume and structure as the name, for example ``RC1_180.glb``. Child
+structures are saved in the same file, each as its own object below its cell, named by ID and type.
+
+==========================  ===========================================================================
+File type                   Use it for
+==========================  ===========================================================================
+glTF, enlarged              Figures and movies in Blender and most other programs. 1 m in the file is
+                            1 µm of tissue, so the cell is easy to find and light. This is the default.
+glTF, true size             Measuring in real units, or combining with other true-size models. A cell
+                            is a few hundredths of a millimeter across: zoom in to find it.
+COLLADA, enlarged           Programs that do not open glTF. Blender 5 no longer opens COLLADA files.
+COLLADA, true size          The same, in micrometers.
+==========================  ===========================================================================
+
+One object above the cell states the scale in its name, for example ``RC1 180 (enlarged: 1 m = 1 um)``. In glTF files
+that object also holds the scale: to change the size of the whole cell, change the scale of that object.
+
+To open the mesh in Blender, choose **File > Import > glTF 2.0 (.glb/.gltf)**. X, Y and Z are those of the volume, with
+Z up.
+
+If you save while structures are still being meshed, Hamr says how many are finished and asks whether to save those.
 
 Command line
 ------------
 
-``Hamr.exe -s 180 -e RC1 -o C:\out -q`` meshes structure 180 of RC1, saves the files to ``C:\out`` and exits without
-opening a window. Without ``-q`` the window opens on the structures given.
+``Hamr.exe -s 180 -e RC1 -o C:\out -q`` meshes structure 180 of RC1, saves COLLADA files to ``C:\out`` and exits without
+opening a window: ``BajajMultitest.dae`` with everything, and one ``Morphology-<ID>.dae`` per structure, all enlarged
+(1 m = 1 µm). Without ``-q`` the window opens on the structures given.
 
 =============================  ==========================================================
 Option                         Meaning

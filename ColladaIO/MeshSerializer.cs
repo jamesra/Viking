@@ -39,11 +39,9 @@ namespace ColladaIO
         {
             mesh_type dae_mesh = new();
 
-            Vector3 center = -mesh.BoundingBox.CenterPoint;
-
             List<source_type> listSources =
             [
-                CreateSource([.. mesh.Vertices.Select(v => (v.Position + center) * 0.001)], id, "positions"),
+                CreateSource([.. CenteredPositions(mesh)], id, "positions"),
                 CreateSource([.. mesh.Vertices.Select(v => v.Normal)], id, "normals")
             ];
 
@@ -65,6 +63,13 @@ namespace ColladaIO
             dae_mesh.Items = [CreateTriangles(mesh.Faces, id, MaterialName)];
 
             return dae_mesh;
+        }
+
+        /// <summary>The points in micrometers, around the center of the mesh's bounding box.</summary>
+        internal static IEnumerable<Vector3> CenteredPositions(IReadOnlyMesh3D<IVertex3D> mesh)
+        {
+            Vector3 center = -mesh.BoundingBox.CenterPoint;
+            return mesh.Vertices.Select(v => (v.Position + center) * StructureModel.MicrometersPerNanometer);
         }
 
         private static source_type CreateSource(Vector3[] verticies, string id, string array_type)

@@ -166,7 +166,7 @@ The MonogameTestbed and Hamr projects and parameter based Geometry unit tests us
 
 Within MonogameTestbed the BajajTest has a ReproCase class and an array of previously debugged cases.  When a new case is found the location IDs should be added to the array.
 
-Hamr (``Clients/Hamr``) generates a mesh for an entire cell or a subset of a cell and exports it as COLLADA.  It is useful to detect bugs by building a large number of slices at once.  The debug output should contain the IDs of failed slices and red bounding boxes indicate a failed generation.  If a partial mesh is generated only the debug output will contain exceptions or information.
+Hamr (``Clients/Hamr``) generates a mesh for an entire cell or a subset of a cell and exports it as glTF or COLLADA.  It is useful to detect bugs by building a large number of slices at once.  The debug output should contain the IDs of failed slices and red bounding boxes indicate a failed generation.  If a partial mesh is generated only the debug output will contain exceptions or information.
 
 Future directions
 -----------------

@@ -90,7 +90,7 @@ namespace Hamr.Core
             {
                 using (MeshPhaseTimings.Measure(MeshPhase.Export))
                 {
-                    MeshExporter.SaveAll(outputPath, graph, ordered, loaded.Boundaries, colorForGraph);
+                    MeshExporter.SaveAll(outputPath, options, null, graph, ordered, loaded.Boundaries, colorForGraph);
                 }
             }
 

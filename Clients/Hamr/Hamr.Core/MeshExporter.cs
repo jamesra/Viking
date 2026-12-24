@@ -1,6 +1,4 @@
 using AnnotationVizLib;
-using ColladaIO;
-using Geometry.Meshing;
 using MorphologyMesh;
 using System;
 using System.Collections.Generic;
@@ -51,15 +49,15 @@ namespace Hamr.Core
     }
 
     /// <summary>
-    /// COLLADA export of meshed structures.  Colours come from the caller so the export matches what its view draws.
+    /// Writes meshed structures to glTF or COLLADA files.  Colours come from the caller so the export matches what its view draws.
     /// </summary>
     public static class MeshExporter
     {
-        /// <summary>Scene file title used by the -o export and File → Save Mesh.</summary>
+        /// <summary>Scene file title used by the -o export.</summary>
         public const string SceneTitle = "BajajMultitest";
 
-        /// <summary>Where Save Mesh writes when no output folder was given.</summary>
-        public static string DefaultOutputPath => System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Morphology");
+        /// <summary>Where Save Mesh starts and the PrintScreen key writes.</summary>
+        public static string DefaultOutputPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Morphology");
 
         /// <summary>
         /// Offset applied to boundary type IDs so they cannot collide with cell structure IDs on Collada export.
@@ -90,25 +88,20 @@ namespace Hamr.Core
             StructureModel.CreateDisplayName(structureGraph.StructureID, structureGraph?.structure?.Type?.Name);
 
         /// <summary>
-        /// Write every structure (children nested under their parent) and every boundary surface to
-        /// <c>{outputDir}/{title}.dae</c>.
+        /// Write every finished structure (children nested under their parent) and every boundary surface to one file.
+        /// A structure that is still meshing is left out.
         /// </summary>
-        /// <param name="rootGraph">The loaded root graph; its XY scale sets the scene unit.</param>
+        /// <param name="label">Volume and structures, for the name of the object above the mesh (<see cref="MeshFileNames.Label(string, IReadOnlyList{ulong})"/>).</param>
         /// <param name="structures">Structures in the order they are added to the scene.</param>
         public static void SaveScene(
-            string title,
-            string outputDir,
-            MorphologyGraph rootGraph,
+            string path,
+            MeshFileType fileType,
+            string label,
             IReadOnlyList<MeshedStructure> structures,
             IEnumerable<BoundarySurfaceViewModel> boundaries,
             Func<MorphologyGraph, RgbaColor> colorForGraph)
         {
-            outputDir ??= DefaultOutputPath;
-
-            BasicColladaView ColladaView = new(rootGraph.scale.X, null)
-            {
-                SceneTitle = title
-            };
+            BasicColladaView scene = CreateScene(Path.GetFileNameWithoutExtension(path), fileType, label);
 
             ulong max_id = structures.Count == 0 ? 0UL : structures.Max(s => s.Graph.StructureID);
             ulong structure_type_id_adjustment = StructureTypeIdOffset(max_id);
@@ -120,124 +113,128 @@ namespace Hamr.Core
                 StructureModel rootModel = new(structure_id, boundary.Mesh,
                     new MaterialLighting(MaterialLighting.CreateKey(COLORSOURCE.STRUCTURETYPE, structure_id), color))
                 {
-                    Translation = boundary.Center * 0.001
+                    Translation = boundary.Center * StructureModel.MicrometersPerNanometer
                 };
 
-                ColladaView.Add(rootModel);
+                scene.Add(rootModel);
             }
+
+            //The composite of an unfinished structure still changes on worker threads.
+            MeshedStructure[] finished = [.. structures.Where(s => s.IsAssembled && s.Plan.Root.MeshModel != null)];
+            if (finished.Length == 0 && scene.RootModels.Count == 0)
+                throw new InvalidOperationException("There is no finished mesh to save.");
 
             Dictionary<ulong, StructureModel> modelsById = [];
+            foreach (var structure in finished)
+                modelsById[structure.Graph.StructureID] = CreateModel(structure, colorForGraph);
 
-            foreach (var structure in structures)
+            foreach (var structure in finished)
             {
-                if (structure.Plan is null || structure.Graph is null)
-                    continue;
-
-                ulong structure_id = structure.Graph.StructureID;
-                if (structure.Plan.Root.MeshModel != null)
-                {
-                    var mesh = structure.Plan.Root.MeshModel.composite;
-                    StructureModel rootModel = new(structure_id, mesh,
-                        new MaterialLighting(MaterialKey(structure.Graph), colorForGraph(structure.Graph)),
-                        StructureDisplayName(structure.Graph))
-                    {
-                        Translation = structure.VolumePlacementCenter * 0.001
-                    };
-
-                    modelsById[structure_id] = rootModel;
-                }
-            }
-
-            foreach (var structure in structures)
-            {
-                if (!modelsById.TryGetValue(structure.Graph.StructureID, out StructureModel model))
-                    continue;
-
+                StructureModel model = modelsById[structure.Graph.StructureID];
                 MorphologyGraph parentGraph = structure.Graph.Parent;
                 if (parentGraph != null && parentGraph.StructureID != 0 && modelsById.TryGetValue(parentGraph.StructureID, out StructureModel parentModel))
                     parentModel.AddChild(model);
                 else
-                    ColladaView.Add(model);
+                    scene.Add(model);
             }
 
-            DirectoryInfo fInfo = new(outputDir);
-            if (fInfo.Exists == false)
-                fInfo.Create();
-
-            var outputFile = System.IO.Path.Combine(outputDir, title + ".dae");
-            DynamicRenderMeshColladaSerializer.SerializeToFile(ColladaView, outputFile);
+            WriteThenReplace(path, temporary => fileType.Write(scene, temporary));
         }
 
         /// <summary>
-        /// Write one structure to <c>{outputDir}/Morphology-{StructureID}.dae</c>.
+        /// Write each finished structure to its own <c>{outputDir}/Morphology-{StructureID}.dae</c>.  A failure is
+        /// passed to <paramref name="failed"/> with the file's path and does not stop the other files.
         /// </summary>
-        /// <param name="rootGraph">The loaded root graph; its XY scale sets the scene unit.</param>
-        /// <param name="Position">Volume-space node translation, before the micron scaling applied here.</param>
-        public static void SaveStructure(
-            IReadOnlyMesh3D<IVertex3D> mesh,
-            Geometry.Vector3 Position,
-            MorphologyGraph structureGraph,
-            MorphologyGraph rootGraph,
+        /// <param name="volume">The volume's name, for the name of the object above each mesh.</param>
+        public static void SaveEachStructure(
+            string outputDir,
+            string volume,
+            IEnumerable<MeshedStructure> structures,
             Func<MorphologyGraph, RgbaColor> colorForGraph,
-            string outputDir = null)
+            Action<string, Exception> failed)
         {
-            outputDir = outputDir ?? DefaultOutputPath;
-            ulong structure_id = structureGraph.StructureID;
-
-            BasicColladaView ColladaView = new(rootGraph.scale.X, null)
+            foreach (MeshedStructure structure in structures.Where(s => s.IsAssembled))
             {
-                SceneTitle = $"Structure #{structure_id}"
-            };
-
-            StructureModel rootModel = new(structure_id, mesh,
-                new MaterialLighting(MaterialKey(structureGraph), colorForGraph(structureGraph)),
-                StructureDisplayName(structureGraph))
-            {
-                Translation = Position * 0.001
-            };
-
-            ColladaView.Add(rootModel);
-
-            DirectoryInfo fInfo = new(outputDir);
-            if (fInfo.Exists == false)
-                fInfo.Create();
-
-            var outputFile = System.IO.Path.Combine(outputDir ?? DefaultOutputPath, $"Morphology-{structure_id}.dae");
-
-            DynamicRenderMeshColladaSerializer.SerializeToFile(ColladaView, outputFile);
+                ulong id = structure.Graph.StructureID;
+                string path = Path.Combine(outputDir, $"Morphology-{id}.dae");
+                try
+                {
+                    BasicColladaView scene = CreateScene($"Structure #{id}", MeshFileType.ColladaEnlarged, MeshFileNames.Label(volume, [id]));
+                    scene.Add(CreateModel(structure, colorForGraph));
+                    WriteThenReplace(path, temporary => MeshFileType.ColladaEnlarged.Write(scene, temporary));
+                }
+                catch (Exception e)
+                {
+                    failed(path, e);
+                }
+            }
         }
 
         /// <summary>
-        /// The -o export: the whole scene, then one file per assembled structure.  Failures are reported on the
+        /// The -o export: the whole scene, then one file per finished structure.  Failures are reported on the
         /// console and do not stop the other files.
         /// </summary>
+        /// <param name="volumeName">The volume's name when it is known; otherwise it is read from the endpoint.</param>
         public static void SaveAll(
             string outputDir,
+            MeshingOptions options,
+            string volumeName,
             MorphologyGraph rootGraph,
             IReadOnlyList<MeshedStructure> structures,
             IEnumerable<BoundarySurfaceViewModel> boundaries,
             Func<MorphologyGraph, RgbaColor> colorForGraph)
         {
+            static void Report(string path, Exception e) => Console.WriteLine($"Could not save {path}.\nException:{e}");
+
+            string scenePath = Path.Combine(outputDir, SceneTitle + MeshFileType.ColladaEnlarged.Extension);
             try
             {
-                SaveScene(SceneTitle, outputDir, rootGraph, structures, boundaries, colorForGraph);
+                SaveScene(scenePath, MeshFileType.ColladaEnlarged, MeshFileNames.Label(options, volumeName, rootGraph), structures, boundaries, colorForGraph);
             }
             catch (Exception e)
             {
-                Console.WriteLine($"Could not save scene output mesh to {outputDir}.\nException:{e}");
+                Report(scenePath, e);
             }
 
-            foreach (var structure in structures)
+            SaveEachStructure(outputDir, MeshFileNames.Volume(options, volumeName), structures, colorForGraph, Report);
+        }
+
+        static BasicColladaView CreateScene(string title, MeshFileType fileType, string label) => new(fileType.Unit, null)
+        {
+            SceneTitle = title,
+            ScaleParentName = $"{label} ({fileType.ScaleNote})"
+        };
+
+        static StructureModel CreateModel(MeshedStructure structure, Func<MorphologyGraph, RgbaColor> colorForGraph) =>
+            new(structure.Graph.StructureID, structure.Plan.Root.MeshModel.composite,
+                new MaterialLighting(MaterialKey(structure.Graph), colorForGraph(structure.Graph)),
+                StructureDisplayName(structure.Graph))
             {
-                try
-                {
-                    if (structure.IsAssembled)
-                        SaveStructure(structure.Plan.Root.MeshModel.composite, structure.VolumePlacementCenter, structure.Graph, rootGraph, colorForGraph, outputDir);
-                }
-                catch (Exception e)
-                {
-                    Console.WriteLine($"Could not save Structure #{structure?.Graph?.StructureID} output mesh to {outputDir}.\nException:{e}");
-                }
+                Translation = structure.VolumePlacementCenter * StructureModel.MicrometersPerNanometer
+            };
+
+        /// <summary>
+        /// Have <paramref name="write"/> fill a temporary file beside <paramref name="path"/>, then put it in place, so a
+        /// save that fails leaves an older file as it was.
+        /// </summary>
+        internal static void WriteThenReplace(string path, Action<string> write)
+        {
+            string folder = Path.GetDirectoryName(Path.GetFullPath(path));
+            Directory.CreateDirectory(folder);
+
+            //Find out before the long part, and with the error that says why, that the older file cannot be replaced.
+            if (File.Exists(path))
+                File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose();
+
+            string temporary = Path.Combine(folder, $"{Path.GetFileName(path)}.{Guid.NewGuid():N}.tmp");
+            try
+            {
+                write(temporary);
+                File.Move(temporary, path, overwrite: true);
+            }
+            finally
+            {
+                File.Delete(temporary); //Gone already after a successful move.
             }
         }
     }

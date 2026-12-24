@@ -48,6 +48,13 @@ namespace Hamr
         Task _meshTask;
         int _legendCount = -1;
 
+        /// <summary>Where the save dialog opens: the last folder saved to since Hamr started.</summary>
+        string _saveFolder = MeshExporter.DefaultOutputPath;
+        bool _saveOpen;
+
+        /// <summary>Status bar text while a file is being written; null otherwise.</summary>
+        string _savingText;
+
         /// <summary>The panel's mesh settings as they were when the mesh on screen was started; null before the first.</summary>
         string _meshedSettings;
 
@@ -102,7 +109,7 @@ namespace Hamr
             file.Items.Add(Item("Sign _in...", SignIn));
             file.Items.Add(new Separator());
             file.Items.Add(Item("_Mesh", () => StartMeshFromPanel()));
-            file.Items.Add(Item("_Save Mesh (COLLADA)", SaveMesh, "Ctrl+S"));
+            file.Items.Add(Item("_Save Mesh...", SaveMesh, "Ctrl+S"));
             file.Items.Add(new Separator());
             file.Items.Add(Item("Se_ttings...", () => PropertySheetService.ShowDialog(HamrSettings.Current, this)));
             file.Items.Add(new Separator());
@@ -361,6 +368,9 @@ namespace Hamr
             Program.UseOptions(options);
             _meshedSettings = MeshSettings();
             BajajMultiAssignmentTest view = new();
+            //Raised while a frame is drawn; the dialogs wait until it is done.
+            view.SaveRequested += () => Dispatcher.BeginInvoke(SaveMesh);
+            view.SaveFailed += message => Dispatcher.BeginInvoke(() => Ask(message, MessageBoxImage.Error));
             _sceneHost.View = view;
             _legendCount = -1;
             _meshButton.IsEnabled = false;
@@ -394,13 +404,105 @@ namespace Hamr
             }
         }
 
-        void SaveMesh()
+        #endregion
+
+        #region Saving
+
+        /// <summary>Ask where and as what to save, and write the file without holding up the window.</summary>
+        async void SaveMesh()
+        {
+            if (_saveOpen) //Ctrl+S reaches both the window and the 3D view.
+                return;
+
+            _saveOpen = true;
+            string path = null;
+            try
+            {
+                if (AskWhereToSave() is not var (view, file, fileType))
+                    return;
+
+                path = file;
+                _savingText = $"Saving {System.IO.Path.GetFileName(path)}...";
+                await view.SaveAsync(path, fileType);
+                _savingText = null;
+                if (Ask($"Saved to\n{path}\n\nOpen the folder?", MessageBoxImage.Information, MessageBoxButton.YesNo) == MessageBoxResult.Yes)
+                    ShowInExplorer(path);
+            }
+            catch (Exception ex)
+            {
+                Trace.WriteLine($"Save failed: {ex}");
+                _savingText = null;
+                Ask(path is null ? $"The mesh was not saved: {ex.Message}" : MeshFileNames.FailureMessage(path, ex), MessageBoxImage.Error);
+            }
+            finally
+            {
+                _saveOpen = false;
+            }
+        }
+
+        static void ShowInExplorer(string path)
+        {
+            try
+            {
+                Process.Start("explorer.exe", $"/select,\"{path}\"")?.Dispose();
+            }
+            catch (System.ComponentModel.Win32Exception ex)
+            {
+                Trace.WriteLine($"The folder of {path} was not opened: {ex.Message}"); //The file is saved all the same.
+            }
+        }
+
+        /// <summary>The mesh to save, the file and its type; null when there is nothing to save or the person cancels.</summary>
+        (BajajMultiAssignmentTest View, string Path, MeshFileType FileType)? AskWhereToSave()
         {
             BajajMultiAssignmentTest view = CurrentView;
-            if (view is null || !view.TrySaveMesh())
-                MessageBox.Show(this, "Nothing has been meshed yet.", Program.AppTitle, MessageBoxButton.OK, MessageBoxImage.Information);
-            else
-                MessageBox.Show(this, $"Saved to {BajajMultiAssignmentTest.SaveFolder}", Program.AppTitle, MessageBoxButton.OK, MessageBoxImage.Information);
+            (int done, int total) = view?.StructureProgress ?? (0, 0);
+            if (view is not { CanSave: true })
+            {
+                Ask(view is null ? "There is no mesh to save yet. Enter structure IDs and press Mesh."
+                    : !view.Initialized || done < total ? "No mesh is finished yet. Wait for the first structure, then save."
+                    : "None of the structures could be meshed, so there is nothing to save.", MessageBoxImage.Information);
+                return null;
+            }
+
+            if (done < total && Ask(MeshFileNames.UnfinishedQuestion(done, total), MessageBoxImage.Question, MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+                return null;
+
+            try
+            {
+                System.IO.Directory.CreateDirectory(_saveFolder);
+            }
+            catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+            {
+                Trace.WriteLine($"{_saveFolder} cannot be used, so the dialog opens where Windows likes: {ex.Message}");
+            }
+
+            Microsoft.Win32.SaveFileDialog dialog = new()
+            {
+                Title = "Save Mesh",
+                Filter = MeshFileType.DialogFilter,
+                DefaultExt = MeshFileType.All[0].Extension,
+                FileName = MeshFileNames.Suggested(view.SaveLabel, MeshFileType.All[0].Extension),
+                InitialDirectory = _saveFolder
+            };
+            if (dialog.ShowDialog(this) != true)
+                return null;
+
+            _saveFolder = System.IO.Path.GetDirectoryName(dialog.FileName);
+            return (view, dialog.FileName, MeshFileType.For(dialog.FilterIndex - 1, dialog.FileName));
+        }
+
+        MessageBoxResult Ask(string message, MessageBoxImage image, MessageBoxButton buttons = MessageBoxButton.OK) =>
+            MessageBox.Show(this, message, Program.AppTitle, buttons, image);
+
+        protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+        {
+            base.OnClosing(e);
+            if (_savingText is null)
+                return;
+
+            e.Cancel = true;
+            Ask("The mesh is still being saved. Close Hamr when it is done.", MessageBoxImage.Information);
         }
 
         #endregion
@@ -409,6 +511,13 @@ namespace Hamr
         {
             BajajMultiAssignmentTest view = CurrentView;
             _pendingText.Visibility = _meshedSettings is not null && _meshedSettings != MeshSettings() ? Visibility.Visible : Visibility.Collapsed;
+            if (_savingText is not null)
+            {
+                _progress.IsIndeterminate = true;
+                _progressText.Text = _savingText;
+                return;
+            }
+
             if (view is null)
             {
                 _progress.IsIndeterminate = false;
@@ -499,6 +608,11 @@ namespace Hamr
             if (e.Key == System.Windows.Input.Key.F1)
             {
                 ShowHotkeys();
+                e.Handled = true;
+            }
+            else if (e.Key == System.Windows.Input.Key.S && System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Control)
+            {
+                SaveMesh();
                 e.Handled = true;
             }
         }

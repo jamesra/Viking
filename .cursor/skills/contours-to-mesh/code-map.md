@@ -7,7 +7,7 @@
 | `MorphologyMesh/` | Core Bajaj generator, slice graph, region graph, Collada serialization |
 | `Geometry/` | Primitives, Delaunay, medial axis, meshing helpers |
 | `Clients/MonogameTestbed/` | Visual testbed: BajajTest (single-slice stage debugger) and graphics tests |
-| `Clients/Hamr/` | Hamr (Viking Mesh): whole-cell meshing app (`Hamr/` WPF, `Hamr.Core/` backend, `HamrTests/`), COLLADA export |
+| `Clients/Hamr/` | Hamr (Viking Mesh): whole-cell meshing app (`Hamr/` WPF, `Hamr.Core/` backend, `HamrTests/`), glTF and COLLADA export |
 | `AnnotationVizLib*` | Load morphology graphs from OData |
 | `Clients/VolumeModel/` | Volume transforms (mesh coords tie to volume space) |
 
@@ -41,7 +41,7 @@
 | `Clients/Hamr/Hamr.Core/BoundarySurface.cs` | Boundary surface helpers |
 | `Clients/Hamr/Hamr.Core/MorphologyRegistration.cs`, `DataSources.cs` | Registration correction, volume / endpoint lookup |
 | `Clients/Hamr/Hamr.Core/FailedSliceReport.cs` | Failed-slice report files (`bajajmultitest_failed_slices*.txt`) |
-| `Clients/Hamr/Hamr.Core/MeshExporter.cs` | COLLADA export |
+| `Clients/Hamr/Hamr.Core/MeshExporter.cs` | glTF and COLLADA export |
 | `Clients/Hamr/Hamr/SliceContextMenu.cs`, `VikingDeeplinkLauncher.cs` | Right-click a slice: copy LocationId / open in Viking |
 
 ## Geometry dependencies

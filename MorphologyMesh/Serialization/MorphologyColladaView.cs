@@ -85,6 +85,9 @@ namespace MorphologyMesh
             Name = string.IsNullOrWhiteSpace(displayName) ? CreateDisplayName(id, null) : displayName;
         }
 
+        /// <summary>Meshes are built in nanometers; <see cref="Translation"/> and saved points are in micrometers.</summary>
+        public const double MicrometersPerNanometer = 0.001;
+
         public readonly ulong ID;
 
         private string _name;
@@ -228,9 +231,16 @@ namespace MorphologyMesh
         string Title { get; }
 
         /// <summary>
-        /// Scale should be the same in all three axes in a DAE scene
+        /// Meters per scene unit, and the unit's name: { 1E-6, "micrometer" } for a true-size scene in micrometers.
+        /// The same in all three axes.
         /// </summary>
         UnitsAndScale.IAxisUnits Scale { get; }
+
+        /// <summary>
+        /// Name of one parent object above everything in the scene, which tells a person what scale the file has.
+        /// Null leaves it out of COLLADA files.
+        /// </summary>
+        string ScaleParentName { get; }
 
         IReadOnlyDictionary<ulong, StructureModel> RootModels { get; }
         IReadOnlyDictionary<ulong, StructureModel> StructureModels { get; }
@@ -244,6 +254,7 @@ namespace MorphologyMesh
     {
         public string SceneTitle = null;
 
+        public string ScaleParentName { get; init; }
 
         readonly StructureColorMap Colormap = null;
 
@@ -381,6 +392,8 @@ namespace MorphologyMesh
         string IColladaScene.Title => SceneTitle;
 
         IAxisUnits IColladaScene.Scale => Scale.X;
+
+        string IColladaScene.ScaleParentName => null;
 
         IReadOnlyDictionary<ulong, StructureModel> IColladaScene.RootModels => RootModels;
 

@@ -839,7 +839,7 @@ namespace Hamr
         /// annotation-relative center, and left them misaligned with a parent still using <see cref="SliceOrigin"/>
         /// mid-assembly.
         ///
-        /// Collada export still uses <see cref="VolumePlacementCenter"/> (annotation AABB), which is independent
+        /// Collada export still uses <see cref="MeshedStructure.VolumePlacementCenter"/> (annotation AABB), which is independent
         /// of this live-view offset.
         /// </summary>
         void RefreshPlacementOffset()
@@ -849,17 +849,6 @@ namespace Hamr
             _lastAppliedPlacementOffset = new Vector3(float.NaN);
             _lastPlacedIncompleteView = null;
         }
-
-        /// <summary>
-        /// Where this structure belongs in volume coordinates: the center of its own annotations.
-        ///
-        /// The Collada serializer strips each mesh to its own AABB center, so the node translation is what
-        /// decides where the structure lands, and anchoring it to the annotations makes the export independent
-        /// of both the frame the mesh was built in and any drift between the mesh and the contours it came from.
-        /// It is deliberately not <see cref="SliceGraphToVolumeOffset"/>: that offset is the render-time inverse
-        /// of the slice-graph frame, and for a child meshed in its parent's frame it is the parent's center.
-        /// </summary>
-        internal Geometry.Vector3 VolumePlacementCenter => ToMeshedStructure().VolumePlacementCenter;
 
         /// <summary>This structure as the exporter sees it.</summary>
         internal MeshedStructure ToMeshedStructure() => new(Graph, meshAssemblyPlan, SliceOrigin);
@@ -1156,8 +1145,11 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
     /// <summary>Failed slices across every structure so far.</summary>
     public int FailedSliceCount => CountFailedSlices().Total;
 
-    /// <summary>Folder File, Save Mesh writes to.</summary>
-    public static string SaveFolder => MeshExporter.DefaultOutputPath;
+    /// <summary>Asked for by Ctrl+S in the 3D view; the window shows its save dialog.</summary>
+    public event Action SaveRequested;
+
+    /// <summary>The PrintScreen key could not write some files: what went wrong, in plain words.</summary>
+    public event Action<string> SaveFailed;
 
     bool BackfaceCullingEnabled =>
         WrapViews.Any(wrapView => wrapView.IsTopLevelStructure && wrapView.CullMode != CullMode.None);
@@ -1247,24 +1239,17 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
 
         Hotkeys.Add(
             "Ctrl+S / Back",
-            "Save assembled meshes (also File → Save Mesh)",
+            "Save the mesh (also File → Save Mesh)",
             i => i.Gamepad.Back_Clicked
                 || (i.Keyboard.Pressed(Keys.S)
                     && (i.Keyboard.Down(Keys.LeftControl) || i.Keyboard.Down(Keys.RightControl))),
-            () => TrySaveMesh());
+            () => SaveRequested?.Invoke());
 
         Hotkeys.Add(
             "PrintScreen / Back",
             "Save current structure mesh when assembled",
             HotkeyCommandSet.KeyOr(Keys.PrintScreen, i => i.Gamepad.Back_Clicked),
-            () =>
-            {
-                foreach (var wrapView in WrapViews)
-                {
-                    if (wrapView.meshAssemblyPlan != null && wrapView.meshAssemblyPlan.MeshAssembledEvent.IsSet)
-                        SaveMesh(wrapView.meshAssemblyPlan.Root.MeshModel.composite, PlacementTranslation(wrapView), wrapView.Graph);
-                }
-            });
+            SaveEachStructure);
 
         Hotkeys.Add(
             "Left shoulder",
@@ -2274,7 +2259,7 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
         {
             using (MeshPhaseTimings.Measure(MeshPhase.Export))
             {
-                MeshExporter.SaveAll(Program.options.OutputPath, graph, MeshedStructures(), boundaryViewModels, ColladaColorForGraph);
+                MeshExporter.SaveAll(Program.options.OutputPath, Program.options, Program.options.VolumeName, graph, MeshedStructures(), boundaryViewModels, ColladaColorForGraph);
             }
         }
 
@@ -2681,26 +2666,35 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
         }
     }
 
-    public bool TrySaveMesh()
-    {
-        if (!Initialized)
-            return false;
-
-        SaveMeshes(MeshExporter.SceneTitle);
-        return true;
-    }
-
     /// <summary>Every structure view as the exporter sees it, in draw order (children first).</summary>
     List<MeshedStructure> MeshedStructures() => [.. WrapViews.Select(view => view.ToMeshedStructure())];
 
-    public void SaveMeshes(string title, string outputDir = null) =>
-        MeshExporter.SaveScene(title, outputDir, graph, MeshedStructures(), boundaryViewModels, ColladaColorForGraph);
+    /// <summary>True when at least one structure is finished and can be saved.</summary>
+    public bool CanSave => Initialized && MeshedStructures().Any(s => s.IsAssembled);
+
+    /// <summary>Volume and structures of this mesh, e.g. "RC1 180".  Read it while <see cref="Program.options"/> are still this mesh's.</summary>
+    public string SaveLabel => MeshFileNames.Label(Program.options, Program.options.VolumeName, graph);
 
     /// <summary>
-    /// Collada node translation for a structure, in volume coordinates and before the micron scaling the
-    /// exporter applies.
+    /// Write the finished structures to one file on a worker thread.  The structures are those finished now; the file's
+    /// errors come out of the task.
     /// </summary>
-    static Geometry.Vector3 PlacementTranslation(BajajMultiOTVAssignmentView view) => view.VolumePlacementCenter;
+    public Task SaveAsync(string path, MeshFileType fileType)
+    {
+        List<MeshedStructure> structures = [.. MeshedStructures().Where(s => s.IsAssembled)];
+        string label = SaveLabel;
+        return Task.Run(() => MeshExporter.SaveScene(path, fileType, label, structures, boundaryViewModels, ColladaColorForGraph));
+    }
+
+    /// <summary>One .dae file per finished structure, in the default folder.</summary>
+    void SaveEachStructure()
+    {
+        List<string> failures = [];
+        MeshExporter.SaveEachStructure(MeshExporter.DefaultOutputPath, MeshFileNames.Volume(Program.options, Program.options.VolumeName),
+            MeshedStructures(), ColladaColorForGraph, (path, e) => failures.Add(MeshFileNames.FailureMessage(path, e)));
+        if (failures.Count > 0)
+            SaveFailed?.Invoke(failures.Count == 1 ? failures[0] : $"{failures.Count} files were not saved. The first one:\n\n{failures[0]}");
+    }
 
     /// <summary>Diffuse color matching the live BajajMultiTest view (<see cref="BajajMultiOTVAssignmentView.ColorForGraph"/>).</summary>
     static RgbaColor ColladaColorForGraph(MorphologyGraph structureGraph)
@@ -2708,9 +2702,6 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
         Color c = BajajMultiOTVAssignmentView.ColorForGraph(structureGraph);
         return RgbaColor.FromArgb(c.A, c.R, c.G, c.B);
     }
-
-    public void SaveMesh(IReadOnlyMesh3D<IVertex3D> mesh, Geometry.Vector3 Position, MorphologyGraph structureGraph, string outputDir = null) =>
-        MeshExporter.SaveStructure(mesh, Position, structureGraph, graph, ColladaColorForGraph, outputDir);
 
     private static MeshView<VertexPositionNormalColor> CreateViewsForBoundaries(List<BoundarySurfaceViewModel> boundary_models)
     {

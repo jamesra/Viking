@@ -380,7 +380,8 @@ namespace ColladaIO
                 listNodes.Add(CreateVisualSceneNodes(model));
             }
 
-            visual_scene.node = [.. listNodes];
+            //The asset's unit states the size, so this node's name repeats it for people and it has no scale of its own.
+            visual_scene.node = scene.ScaleParentName is null ? [.. listNodes] : [new node_type { name = scene.ScaleParentName, node = [.. listNodes] }];
 
             scene_library.visual_scene = [visual_scene];
             return scene_library;

@@ -16766,9 +16766,8 @@ namespace ColladaIO {
             this.nameField = "meter";
         }
         
-        /// <remarks/>
+        /// <remarks>No DefaultValue: the serializer would leave out the unit of a file that is in meters.</remarks>
         [System.Xml.Serialization.XmlAttributeAttribute()]
-        [System.ComponentModel.DefaultValueAttribute(1D)]
         public double meter {
             get {
                 return this.meterField;
@@ -16778,9 +16777,8 @@ namespace ColladaIO {
             }
         }
         
-        /// <remarks/>
+        /// <remarks>No DefaultValue: the serializer would leave out the unit of a file that is in meters.</remarks>
         [System.Xml.Serialization.XmlAttributeAttribute(DataType="NMTOKEN")]
-        [System.ComponentModel.DefaultValueAttribute("meter")]
         public string name {
             get {
                 return this.nameField;
