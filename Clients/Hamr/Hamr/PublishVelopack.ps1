@@ -14,7 +14,7 @@
 
     -TestChannel: pack id HamrTest, Start menu "Hamr Test", feed Software/HamrTest, output .\releases-test, no
     signing. Public install file Hamr-win-Setup.exe.
-    Without it: pack id Hamr, feed Software/Hamr, output .\releases, signed. The signed path has not been run yet.
+    Without it: pack id VikingHamr, Start menu "Hamr", feed Software/Hamr, output .\releases, signed.
 
     Next: .\DeployVelopack.ps1 [-TestChannel] -ServerPath \\<host>\Software\HamrTest
 
@@ -46,7 +46,9 @@ $projectPath = Join-Path $PSScriptRoot 'Hamr.csproj'
 $channel = if ($TestChannel) { 'test' } else { 'release' }
 $publishDir = Join-Path $PSScriptRoot "bin\publish\$channel"
 $releaseDir = Join-Path $PSScriptRoot $(if ($TestChannel) { 'releases-test' } else { 'releases' })
-$packId = if ($TestChannel) { 'HamrTest' } else { 'Hamr' }
+# Velopack installs into %LOCALAPPDATA%\<pack id>.  Not 'Hamr': .NET keeps Hamr's user settings in that folder, so the
+# installer would take a computer that once ran Hamr Test for one with Hamr installed.
+$packId = if ($TestChannel) { 'HamrTest' } else { 'VikingHamr' }
 $packTitle = if ($TestChannel) { 'Hamr Test' } else { 'Hamr' }
 $feedUrl = if ($TestChannel) { 'https://websvc.codepharm.net/Software/HamrTest' } else { 'https://websvc.codepharm.net/Software/Hamr' }
 $iconPath = Join-Path $PSScriptRoot '..\..\MonogameTestbed\Icon.ico'

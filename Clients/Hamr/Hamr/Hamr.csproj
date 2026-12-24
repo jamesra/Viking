@@ -23,7 +23,7 @@
     <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
     <NoWarn>$(NoWarn);CA1416</NoWarn>
     <!-- Velopack pack version (PublishVelopack.ps1 reads it); bump it before each release. -->
-    <Version>0.5.0</Version>
+    <Version>0.6.0</Version>
   </PropertyGroup>
 
   <!-- Unsigned "Hamr Test" channel: pack id HamrTest, feed Software/HamrTest (PublishVelopack.ps1 -TestChannel). -->
@@ -57,6 +57,11 @@
     <ProjectReference Include="..\..\..\SqlServerTypesLoader\SqlServerTypesLoader.csproj" />
     <ProjectReference Include="..\..\..\Triangle.NET\Triangle\Triangle.csproj" />
     <ProjectReference Include="..\..\..\TriangleNetGeometryExtensions\TriangleNetGeometryExtensions.csproj" />
+  </ItemGroup>
+
+  <!-- The user changelog ships beside Hamr.exe: Help > Change Log shows it, and so does the first start of each version. -->
+  <ItemGroup>
+    <None Include="..\HamrChangelog.md" Link="HamrChangelog.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- Input, camera and 2D drawing helpers shared with MonogameTestbed's BajajTest, which stays in the testbed. -->

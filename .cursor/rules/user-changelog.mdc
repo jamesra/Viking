@@ -1,5 +1,5 @@
 ---
-description: Keep VikingChangelog.md, the change log Viking shows its users, up to date with every user-visible change.
+description: Keep VikingChangelog.md and Clients/Hamr/HamrChangelog.md, the change logs Viking and Hamr show their users, up to date with every user-visible change.
 alwaysApply: true
 ---
 # User changelog
@@ -7,6 +7,9 @@ alwaysApply: true
 `VikingChangelog.md` (repository root) is installed beside Viking.exe. Viking shows it from **Help > Change Log** and once
 the first time each version starts, so it is written for the people who use Viking. This is the gRPC client's changelog
 (Viking and Jotunn on `dev`); Viking-Net4.8 keeps its own on the `Net4.8` branch.
+
+Hamr has its own, `Clients/Hamr/HamrChangelog.md`, shown the same way from Hamr's **Help > Change Log**. The rules below
+hold for it too, with a Hamr user in mind and the version in `Clients/Hamr/Hamr/Hamr.csproj` (`HamrChangelogTests`).
 
 - A commit that changes what a Viking or Jotunn user can see or do (behaviour, a fix they could notice, a hotkey, menu,
   dialog, preference or default) adds a bullet to the newest section of `VikingChangelog.md` in the same commit. Server

@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
-using Viking.UI;
+using Viking.UI.WPF.Forms;
 using Viking.UI.WPF.Services;
 
 namespace VikingCoreTests
@@ -60,8 +60,8 @@ namespace VikingCoreTests
             string marker = Path.Combine(Path.GetTempPath(), "VikingChangelogTest-" + Guid.NewGuid().ToString("N"), "ChangelogShown");
             try
             {
-                Assert.IsTrue(ChangelogStartup.TryMarkFirstRun(marker));
-                Assert.IsFalse(ChangelogStartup.TryMarkFirstRun(marker));
+                Assert.IsTrue(ChangelogWindow.TryMarkFirstRun(marker));
+                Assert.IsFalse(ChangelogWindow.TryMarkFirstRun(marker));
             }
             finally
             {

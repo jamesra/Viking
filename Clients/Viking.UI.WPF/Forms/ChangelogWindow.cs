@@ -12,7 +12,7 @@ using Viking.UI.WPF.Services;
 namespace Viking.UI.WPF.Forms
 {
     /// <summary>
-    /// Shows the user changelog (<c>VikingChangelog.md</c>, installed beside Viking.exe) as a formatted, scrollable document:
+    /// Shows a program's user changelog (<c>VikingChangelog.md</c> or <c>HamrChangelog.md</c>, installed beside it) as a formatted, scrollable document:
     /// a heading per version and its bulleted changes. Opened from Help > Change Log, and once when a new version first starts.
     /// Page Up and Page Down move to the previous or next version's heading.
     /// </summary>
@@ -100,6 +100,46 @@ namespace Viking.UI.WPF.Forms
             _open = new ChangelogWindow(ChangelogMarkdown.Parse(markdown), title, intro);
             beforeShow?.Invoke(_open);
             _open.Show();
+        }
+
+        /// <summary>
+        /// Shows the changelog when this version of a program starts for the first time. Does nothing when the changelog is
+        /// not installed. Call it on the UI thread once the main window is shown.
+        /// </summary>
+        /// <param name="product">The program's name, as its users know it.</param>
+        /// <param name="version">The version that is starting.</param>
+        /// <param name="markerPath">A file that belongs to this version alone; it is created to remember the first start.</param>
+        /// <param name="beforeShow">See <see cref="Show"/>.</param>
+        public static void ShowIfFirstRun(string path, string product, string version, string markerPath, Action<Window> beforeShow = null)
+        {
+            if (File.Exists(path) && TryMarkFirstRun(markerPath))
+                Show(path, $"{product} Change Log: what's new in {version}",
+                    $"{product} {version} is starting for the first time. The change log is always under Help > Change Log.", beforeShow);
+        }
+
+        /// <summary>
+        /// Creates <paramref name="markerPath"/> and returns true the first time; false once it exists, or when it cannot be
+        /// written (so a read-only profile does not show the changelog at every start).
+        /// </summary>
+        public static bool TryMarkFirstRun(string markerPath)
+        {
+            try
+            {
+                if (File.Exists(markerPath))
+                    return false;
+
+                string folder = Path.GetDirectoryName(markerPath);
+                if (!string.IsNullOrEmpty(folder))
+                    Directory.CreateDirectory(folder);
+
+                File.WriteAllText(markerPath, DateTime.Now.ToString("o"));
+                return true;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Trace.WriteLine($"Change log first-run marker not written: {e.Message}");
+                return false;
+            }
         }
 
         private void OnPreviewKeyDown(object sender, KeyEventArgs e)

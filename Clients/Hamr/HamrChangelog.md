@@ -1,0 +1,36 @@
+# Hamr changelog
+
+<!--
+Installed beside Hamr.exe; Hamr shows it from Help > Change Log, and once the first time each version starts.
+How to write it: .cursor/rules/user-changelog.mdc. The newest heading is <Version> in Clients/Hamr/Hamr/Hamr.csproj
+(HamrChangelogTests checks this). The file was started with 0.6.0; versions before 0.4.0 are not listed.
+-->
+
+## 0.6.0 — 2026-12-24
+
+The first signed release. Hamr builds 3D meshes of cells and their child structures from Viking annotations.
+
+* **New mouse controls.** The 3D view now moves as it does in SBFSEM-pytools and ChimeraX. Drag with the left button to turn the mesh, and with the middle or right button to move it sideways. The wheel zooms toward the cursor. A left click still selects a slice, and a right click still opens its menu.
+* **The mesh turns in any direction.** A drag no longer stops at straight up or straight down, and it turns the mesh around the middle of the view. Hold **Shift** to roll, **Ctrl** to tip it up and down only, or **Alt** to turn it left and right only.
+* **Calmer camera.** The wheel moves less per notch, and turns and moves glide to a stop. The speeds are under **File > Settings**.
+* **A middle click no longer resets the camera.** Use **Reset Camera** in the panel, or press `F` in the 3D view.
+* **Change log.** This window is under **Help > Change Log**, and opens once when a new version first starts.
+
+## 0.5.0 — 2026-12-24 (Hamr Test)
+
+* **Missing corrections are named.** **Details** lists the sections that the registration correction does not reach. An outline there can jump against its neighbours.
+* **Hamr says what it left out.** A structure it could not find or mesh, or a file it could not write, is now reported. A run with `-q` then ends with exit code 1.
+* **Fix: another cell was meshed.** With no volume or structure given, Hamr used to mesh RC1 180 without saying so. It now says what is missing.
+* **Fix: small slanted tubes.** Some very small structures came out inside out.
+* **Print Screen asks first.** In the 3D view it saves one file per structure. It now says how many files there will be and where they go.
+* **Fix: memory after meshing again.** Meshing several cells in one window now gives back the graphics memory of the earlier ones.
+
+## 0.4.0 — 2026-12-24 (Hamr Test)
+
+* **Stop button.** **Mesh** turns into **Stop** while a cell loads or meshes. Finished structures stay and can be saved.
+* **Fewer holes.** The tube between two circles that lie far apart is now closed.
+* **The same cell always gives the same mesh.** The result no longer depends on which slices finish first.
+* **Reset Camera fills the view.** Long or slanted cells used to look small in the window.
+* **Sharp 3D view on scaled displays.** At 150 %, for example, the view is no longer stretched.
+* **Plain error messages.** When a volume cannot be read, Hamr says what happened and what to do next.
+* **Fix: decimal comma.** `12,5` in a contour setting was read as 125. Hamr now asks for a decimal point.

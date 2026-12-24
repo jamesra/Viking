@@ -28,9 +28,6 @@ namespace Viking.UI
         /// </summary>
         public static void ShowIfFirstRunOfVersion()
         {
-            if (!File.Exists(ChangelogPath))
-                return;
-
             string marker;
             try
             {
@@ -42,38 +39,7 @@ namespace Viking.UI
                 return;
             }
 
-            if (!TryMarkFirstRun(marker))
-                return;
-
-            string version = AboutBox.AssemblyVersion;
-            ChangelogWindow.Show(ChangelogPath, $"Viking Change Log: what's new in {version}",
-                $"Viking {version} is starting for the first time. The change log is always under Help > Change Log.",
-                ElementHost.EnableModelessKeyboardInterop);
-        }
-
-        /// <summary>
-        /// Creates <paramref name="markerPath"/> and returns true the first time; false once it exists, or when it cannot be
-        /// written (so a read-only profile does not show the changelog at every start).
-        /// </summary>
-        public static bool TryMarkFirstRun(string markerPath)
-        {
-            try
-            {
-                if (File.Exists(markerPath))
-                    return false;
-
-                string? folder = Path.GetDirectoryName(markerPath);
-                if (!string.IsNullOrEmpty(folder))
-                    Directory.CreateDirectory(folder);
-
-                File.WriteAllText(markerPath, DateTime.Now.ToString("o"));
-                return true;
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                Trace.WriteLine($"Change log first-run marker not written: {e.Message}");
-                return false;
-            }
+            ChangelogWindow.ShowIfFirstRun(ChangelogPath, "Viking", AboutBox.AssemblyVersion, marker, ElementHost.EnableModelessKeyboardInterop);
         }
     }
 }

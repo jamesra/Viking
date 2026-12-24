@@ -122,6 +122,7 @@ namespace Hamr
                 //Structures on the command line start meshing at once; do not cover them with a dialog.
                 if (options.StructureIDs.Count == 0)
                     SignIn();
+                HamrChangelog.ShowIfFirstRunOfVersion(); //After the sign-in, which would lock it while it is open.
                 await HamrUpdates.CheckAsync(_updateBar, () => _savingText is null);
             };
         }
@@ -178,6 +179,7 @@ namespace Hamr
             MenuItem help = new() { Header = "_Help" };
             help.Items.Add(Item("_Getting started", OpenGettingStarted));
             help.Items.Add(Item("_Hotkeys", ShowHotkeys, "F1"));
+            help.Items.Add(Item("_Change Log", HamrChangelog.Show));
             help.Items.Add(new Separator());
             help.Items.Add(Item("_About Hamr", () => Ask(HamrText.About(HamrText.Version), MessageBoxImage.Information)));
             menu.Items.Add(help);
