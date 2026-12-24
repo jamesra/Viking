@@ -1311,6 +1311,9 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
     /// <summary>Asked for by Ctrl+S in the 3D view; the window shows its save dialog.</summary>
     public event Action SaveRequested;
 
+    /// <summary>The files for the -o folder could not all be written: what went wrong, in plain words.</summary>
+    public event Action<string> ExportFailed;
+
     /// <summary>Asked for by the PrintScreen key in the 3D view; the window asks before it writes one file per structure.</summary>
     public event Action SaveEachRequested;
 
@@ -1654,8 +1657,10 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
     /// <summary>Download progress from 0 to 1 before <see cref="Initialized"/>; null while it cannot be measured.</summary>
     public double? LoadFraction => _loadStep == LoadingStructures ? _loadProgress.Fraction : null;
 
-    /// <summary>Requested structures the volume did not return, in plain words; null when all were found.</summary>
-    public string NotFoundNotice { get; private set; }
+    /// <summary>What was asked for and is not in the mesh (structures, the correction), in plain words; null when all is there.</summary>
+    public string MissingNotice { get; private set; }
+
+    void AddNotice(string sentence) => MissingNotice = sentence is null ? MissingNotice : $"{MissingNotice} {sentence}".Trim();
 
     /// <summary>What the view is waiting for before <see cref="Initialized"/>, with the time so far.</summary>
     public string LoadText =>
@@ -2405,7 +2410,8 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
 
         LoadedStructures loaded = await StructureLoader.LoadAsync(options, _loadProgress, options.VolumeName, _stop.Token);
         _stop.Token.ThrowIfCancellationRequested();
-        NotFoundNotice = loaded.NotFoundNotice;
+        MissingNotice = null;
+        AddNotice(loaded.NotFoundNotice);
         _loadStep = "Correcting registration";
         graph = loaded.Graph;
         this.boundaryViewModels = loaded.Boundaries;
@@ -2417,9 +2423,10 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
             MeshPhaseTimings.StartContinuousSampling();
         }
 
-        await CorrectionGroups.FillInAsync(options);
+        string noGroup = await CorrectionGroups.FillInAsync(options);
         _stop.Token.ThrowIfCancellationRequested();
         await registration.ApplyAsync(graph);
+        AddNotice(registration.MissingNotice(noGroup));
         _stop.Token.ThrowIfCancellationRequested();
 
         //graph = graph.Subgraphs.Values.First();
@@ -2470,6 +2477,7 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
         }
 
         await MeshStructuresAsync(options, graph, MeshExporter.DefaultOutputPath, started, () => FrameCameraOnRenderedMesh(window));
+        AddNotice(MeshRun.NotMeshed(MeshedStructures()));
 
         if (Program.options.Timings)
         {
@@ -2484,7 +2492,9 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
         {
             using (MeshPhaseTimings.Measure(MeshPhase.Export))
             {
-                MeshExporter.SaveAll(Program.options.OutputPath, Program.options, Program.options.VolumeName, graph, MeshedStructures(), boundaryViewModels, ColladaColorForGraph);
+                List<string> failures = MeshExporter.SaveAll(Program.options.OutputPath, Program.options, Program.options.VolumeName, graph, MeshedStructures(), boundaryViewModels, ColladaColorForGraph);
+                if (failures.Count > 0)
+                    ExportFailed?.Invoke(failures.Count == 1 ? failures[0] : $"{failures.Count} files were not saved. The first one:\n\n{failures[0]}");
             }
         }
 

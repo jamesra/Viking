@@ -71,7 +71,7 @@ namespace Hamr.Core
                 {
                     string given = EndpointParam.Trim();
                     _endpointUri = DataSource.EndpointMap.FirstOrDefault(e => e.Key.ToString().Equals(given, StringComparison.OrdinalIgnoreCase)).Value;
-                    if (_endpointUri is null && !Uri.TryCreate(given, UriKind.Absolute, out _endpointUri))
+                    if (_endpointUri is null && !(Uri.TryCreate(given, UriKind.Absolute, out _endpointUri) && _endpointUri.Scheme is "http" or "https"))
                         throw new ArgumentException($"'{given}' is not a volume Hamr knows by name, or an OData URL.");
                 }
 
@@ -87,10 +87,10 @@ namespace Hamr.Core
         /// <exception cref="ArgumentException">No structure or no volume was given; the message says which.</exception>
         public void RequireCell()
         {
+            if (LocationIDs.Count > 0)
+                throw new ArgumentException("Hamr meshes whole structures, not single locations. Leave out -i and give the structure's ID (-s 180).");
             if (StructureIDs.Count == 0)
-                throw new ArgumentException(LocationIDs.Count > 0
-                    ? "Hamr meshes whole structures, not single locations. Give the structure's ID (-s 180)."
-                    : "No structure was given. Enter at least one structure ID or label (-s 180 on the command line).");
+                throw new ArgumentException("No structure was given. Enter at least one structure ID or label (-s 180 on the command line).");
             if (EndpointUri is null)
                 throw new ArgumentException("No volume was given. Choose a volume first (-e RC1 on the command line).");
         }

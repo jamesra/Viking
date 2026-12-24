@@ -111,8 +111,10 @@ namespace Hamr
                 try
                 {
                     parsed.ProcessStrings();
-                    if (parsed.Quiet)
+                    if (parsed.Quiet || parsed.LocationIDs.Count > 0)
                         parsed.RequireCell();
+                    if (parsed.Quiet && parsed.OutputPath is null && !parsed.Timings) //A timing run needs no files.
+                        throw new ArgumentException("With -q there is no window to save from. Say where the files go, for example -o C:\\out.");
                 }
                 catch (Exception ex) when (ex is ArgumentException or FileNotFoundException or FormatException or JsonException)
                 {
@@ -163,14 +165,17 @@ namespace Hamr
         /// <summary>
         /// Mesh, save and exit: no window and no graphics device.  Materials take the same colours the window
         /// draws with.  A cell or volume that cannot be read ends the run with exit code 1 and the sentence the window
-        /// would show; the trace (-v, -l) keeps the full error.
+        /// would show; the trace (-v, -l) keeps the full error.  A run that leaves out something it was asked for saves the
+        /// rest, says what is missing and ends with exit code 1 too.
         /// </summary>
         internal static async Task<int> RunHeadlessAsync(HamrOptions o)
         {
             try
             {
-                await MeshRun.RunAsync(o, Registration, o.OutputPath, RunStamp, ColladaColorForGraph, o.Verbose);
-                return 0;
+                MeshRunResult result = await MeshRun.RunAsync(o, Registration, o.OutputPath, RunStamp, ColladaColorForGraph, o.Verbose);
+                foreach (string problem in result.Problems)
+                    Console.Error.WriteLine($"{Environment.NewLine}{problem}");
+                return result.Problems.Count == 0 ? 0 : 1;
             }
             catch (Exception ex) when (ReadFailure(ex, o) is { } message)
             {

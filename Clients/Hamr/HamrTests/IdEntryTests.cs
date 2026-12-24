@@ -147,6 +147,7 @@ namespace HamrTests
             {
                 (new MeshingOptions { EndpointParam = "RPC1" }, "No structure"),
                 (new MeshingOptions { EndpointParam = "RPC1", LocationIDs = { 274718 } }, "whole structures"),
+                (new MeshingOptions { EndpointParam = "RC1", StructureIDs = { 180 }, LocationIDs = { 5730 } }, "whole structures"),
                 (new MeshingOptions { StructureIDs = { 476 } }, "No volume"),
             })
             {
@@ -155,6 +156,13 @@ namespace HamrTests
                 StringAssert.Contains(loading.Message, missing);
             }
         }
+
+        [DataTestMethod]
+        [DataRow("RC1/OData")]
+        [DataRow(@"C:\RC1")]
+        [DataRow("websvc.codepharm.net:80/RC1/OData", DisplayName = "An address without http:// is not a server to reach")]
+        public void AnAddressThatIsNotAWebAddressIsRefused(string typed) =>
+            StringAssert.Contains(Assert.ThrowsException<ArgumentException>(() => new MeshingOptions { EndpointParam = typed }.EndpointUri).Message, "is not a volume Hamr knows");
 
         [TestMethod]
         public void AVolumeNameIsReadInAnyCaseAndAnUnknownOneStaysAnError()

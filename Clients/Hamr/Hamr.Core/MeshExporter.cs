@@ -171,11 +171,11 @@ namespace Hamr.Core
         }
 
         /// <summary>
-        /// The -o export: the whole scene, then one file per finished structure.  Failures are reported on the
-        /// console and do not stop the other files.
+        /// The -o export: the whole scene, then one file per finished structure.  A failure does not stop the other files.
         /// </summary>
+        /// <returns>What went wrong, one message per file that was not written.</returns>
         /// <param name="volumeName">The volume's name when it is known; otherwise it is read from the endpoint.</param>
-        public static void SaveAll(
+        public static List<string> SaveAll(
             string outputDir,
             MeshingOptions options,
             string volumeName,
@@ -184,7 +184,12 @@ namespace Hamr.Core
             IEnumerable<BoundarySurfaceViewModel> boundaries,
             Func<MorphologyGraph, RgbaColor> colorForGraph)
         {
-            static void Report(string path, Exception e) => Console.WriteLine($"Could not save {path}.\nException:{e}");
+            List<string> failures = [];
+            void Report(string path, Exception e)
+            {
+                System.Diagnostics.Trace.WriteLine($"Could not save {path}: {e}");
+                failures.Add(MeshFileNames.FailureMessage(path, e));
+            }
 
             string scenePath = Path.Combine(outputDir, SceneTitle + MeshFileType.ColladaEnlarged.Extension);
             try
@@ -197,6 +202,7 @@ namespace Hamr.Core
             }
 
             SaveEachStructure(outputDir, MeshFileNames.Volume(options, volumeName), structures, colorForGraph, Report);
+            return failures;
         }
 
         static BasicColladaView CreateScene(string title, MeshFileType fileType, string label) => new(fileType.Unit, null)

@@ -56,6 +56,18 @@ namespace Hamr.Core
             }
         }
 
+        /// <summary>
+        /// What to say when the published correction was asked for and <see cref="ApplyAsync(MorphologyGraph)"/> found none to
+        /// apply; null when it was applied or not asked for.
+        /// </summary>
+        /// <param name="noGroup">What <see cref="CorrectionGroups.FillInAsync"/> returned.</param>
+        public string MissingNotice(string noGroup) =>
+            Options.Correction.HasFlag(CorrectionMode.Neighbor) && LoadedServiceSet is null && LoadedPublishedSet is null
+                ? $"The registration correction was not applied, so the outlines are as registered. {noGroup ?? _problem}".TrimEnd()
+                : null;
+
+        string _problem;
+
         /// <summary>The options this instance corrects with.</summary>
         public MeshingOptions Options { get; } = options;
 
@@ -200,6 +212,7 @@ namespace Hamr.Core
 
                 if (!set.HasSections)
                 {
+                    _problem = $"The correction service has no sections for '{set.StosGroup}'.";
                     LogCorrectionService(
                         $"Correction service cannot be used: no section lattices for '{set.VolumeName}' '{set.StosGroup}' at {serviceUrl}. " +
                         "Falling back to --corrections-dir if set.");
@@ -213,6 +226,9 @@ namespace Hamr.Core
             }
             catch (Exception ex) when (ex is RpcException or InvalidOperationException or HttpRequestException or IOException or TimeoutException)
             {
+                _problem = ex is InvalidOperationException ? ex.Message
+                    : ex is RpcException { StatusCode: StatusCode.NotFound } ? $"The correction service has no group '{options.CorrectionStosGroup}' for this volume."
+                    : $"The correction service at {serviceUrl} did not answer.";
                 LogCorrectionService(
                     $"Correction service cannot be used ({serviceUrl}): {ex.GetType().Name}: {ex.Message}. " +
                     "Falling back to --corrections-dir if set.");

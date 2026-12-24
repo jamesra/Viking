@@ -245,6 +245,28 @@ namespace HamrTests
         #region Failures
 
         [TestMethod]
+        public void TheCommandLineExportNamesTheFilesItCouldNotWrite()
+        {
+            (MorphologyGraph root, MorphologyGraph cell, _) = Family();
+            File.WriteAllText(InFolder("Morphology-180.dae"), "older");
+            using FileStream open = File.Open(InFolder("Morphology-180.dae"), FileMode.Open, FileAccess.Read, FileShare.Read);
+
+            List<string> failures = MeshExporter.SaveAll(_folder, new MeshingOptions { EndpointParam = "RC1", StructureIDs = [180] }, null, root, [Structure(cell)], [], _ => RgbaColor.CornflowerBlue);
+
+            StringAssert.Contains(failures.Single(), "Morphology-180.dae");
+            Assert.IsTrue(File.Exists(InFolder("BajajMultitest.dae")), "the other file is written");
+        }
+
+        [TestMethod]
+        public void StructuresWithoutAMeshAreNamed()
+        {
+            var (_, cell, children) = Family();
+            Assert.IsNull(MeshRun.NotMeshed([Structure(cell)]));
+            Assert.AreEqual("Structure 180 could not be meshed and is not in the files.", MeshRun.NotMeshed([Structure(children[0]), Structure(cell, finished: false)]));
+            StringAssert.StartsWith(MeshRun.NotMeshed([Structure(children[0], finished: false), Structure(cell, finished: false)]), "2 structures could not be meshed and are not in the files: 180, ");
+        }
+
+        [TestMethod]
         public void AFailedSaveKeepsTheOlderFileAndLeavesNoOther()
         {
             string path = InFolder("mesh.glb");

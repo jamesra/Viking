@@ -12,6 +12,14 @@ using System.Threading.Tasks;
 
 namespace Hamr.Core
 {
+    /// <summary>What a run without a window gave.</summary>
+    /// <param name="Structures">The structures in draw/export order (children first).</param>
+    /// <param name="Problems">
+    /// Everything that was asked for and is not in the result, one sentence each.  Empty means the result is complete, apart
+    /// from the slices the failed-slice report lists.
+    /// </param>
+    public sealed record MeshRunResult(IReadOnlyList<MeshedStructure> Structures, IReadOnlyList<string> Problems);
+
     /// <summary>
     /// A whole run without a window: load the structures, apply registration correction, mesh every structure,
     /// write the failed-slice report and, when an output folder is given, the COLLADA files.  The same sequence
@@ -26,7 +34,7 @@ namespace Hamr.Core
             string.IsNullOrWhiteSpace(outputPath) ? Directory.GetCurrentDirectory() : outputPath;
 
         /// <summary>
-        /// Run the whole pipeline.  Returns the structures in draw/export order (children first).
+        /// Run the whole pipeline.
         /// </summary>
         /// <param name="options">What to load and how to mesh it.</param>
         /// <param name="registration">Registration correction for this run.</param>
@@ -34,7 +42,7 @@ namespace Hamr.Core
         /// <param name="runStamp">Names the failed-slice report.</param>
         /// <param name="colorForGraph">Material colour per structure (the UI's display colour).</param>
         /// <param name="verbose">When false, report locations are also written to the console.</param>
-        public static async Task<IReadOnlyList<MeshedStructure>> RunAsync(
+        public static async Task<MeshRunResult> RunAsync(
             MeshingOptions options,
             MorphologyRegistration registration,
             string outputPath,
@@ -56,6 +64,9 @@ namespace Hamr.Core
 
             LoadedStructures loaded = await StructureLoader.LoadAsync(options);
             MorphologyGraph graph = loaded.Graph;
+            List<string> problems = [];
+            if (loaded.NotFoundNotice is not null)
+                problems.Add(loaded.NotFoundNotice);
 
             if (options.Timings)
             {
@@ -63,8 +74,10 @@ namespace Hamr.Core
                 MeshPhaseTimings.StartContinuousSampling();
             }
 
-            await CorrectionGroups.FillInAsync(options);
+            string noGroup = await CorrectionGroups.FillInAsync(options);
             await registration.ApplyAsync(graph);
+            if (registration.MissingNotice(noGroup) is { } missing)
+                problems.Add($"{missing} To mesh without it on purpose, add --correction none.");
 
             FailedSliceReport failedSlices = new(FailedSliceDirectory(outputPath), runStamp, MeshBatch.DescribeRunForReport(graph, options));
             Trace.WriteLine($"Failed slices are appended to {failedSlices.Path} as they occur");
@@ -86,12 +99,14 @@ namespace Hamr.Core
             }
 
             MeshedStructure[] ordered = MeshBatch.ChildrenFirst(structures, s => s.Graph);
+            if (NotMeshed(structures) is { } notMeshed)
+                problems.Add(notMeshed);
 
             if (!string.IsNullOrWhiteSpace(outputPath))
             {
                 using (MeshPhaseTimings.Measure(MeshPhase.Export))
                 {
-                    MeshExporter.SaveAll(outputPath, options, null, graph, ordered, loaded.Boundaries, colorForGraph);
+                    problems.AddRange(MeshExporter.SaveAll(outputPath, options, null, graph, ordered, loaded.Boundaries, colorForGraph));
                 }
             }
 
@@ -102,7 +117,19 @@ namespace Hamr.Core
 
             Console.WriteLine($"All rendering complete");
             Console.WriteLine(MeshPhaseTimings.Report());
-            return ordered;
+            return new MeshRunResult(ordered, problems);
+        }
+
+        /// <summary>The sentence for structures that have no mesh; null when every one has.</summary>
+        public static string NotMeshed(IEnumerable<MeshedStructure> structures)
+        {
+            ulong[] ids = [.. structures.Where(s => !s.IsAssembled).Select(s => s.Graph.StructureID).Order()];
+            return ids.Length switch
+            {
+                0 => null,
+                1 => $"Structure {ids[0]} could not be meshed and is not in the files.",
+                _ => $"{ids.Length} structures could not be meshed and are not in the files: {string.Join(", ", ids)}."
+            };
         }
 
         /// <summary>

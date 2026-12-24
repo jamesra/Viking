@@ -554,6 +554,7 @@ namespace Hamr
             BajajMultiAssignmentTest view = new();
             //Raised while a frame is drawn; the dialogs wait until it is done.
             view.SaveRequested += () => Dispatcher.BeginInvoke(SaveMesh);
+            view.ExportFailed += message => Dispatcher.BeginInvoke(() => Ask(message, MessageBoxImage.Error));
             view.SaveEachRequested += () => Dispatcher.BeginInvoke(SaveEachStructure);
             _sceneHost.View = view;
             _legendCount = -1;
@@ -810,7 +811,7 @@ namespace Hamr
             _progressText.Text = HamrText.Progress(done, total, view.IsStopped, view.RequestedCount, view.ChildrenIncluded);
             int failed = view.FailedSliceCount;
             string reportPath = failed == 0 ? null : view.FailedSliceReportPath;
-            ShowFailedSlices(view.NotFoundNotice, HamrText.FailedSlices(failed, reportPath, view.FailedSliceReportProblem), reportPath);
+            ShowFailedSlices(view.MissingNotice, HamrText.FailedSlices(failed, reportPath, view.FailedSliceReportProblem), reportPath);
 
             IReadOnlyList<LegendEntry> entries = view.LegendEntries;
             if (entries.Count != _legendCount)

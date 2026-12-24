@@ -93,6 +93,10 @@ namespace Hamr.Core
                     throw new StructuresNotFoundException(notice);
             }
 
+            ulong[] noBoundary = [.. (options.BoundaryIDs ?? []).Distinct().Except(boundaries.Select(b => (ulong)b.Type.ID))];
+            if (noBoundary.Length > 0)
+                notice = $"{notice} No structures of type {string.Join(", ", noBoundary)} were found, so that boundary (-b) is left out.".TrimStart();
+
             return new LoadedStructures(graph, boundaries, notice);
         }
     }

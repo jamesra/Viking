@@ -56,19 +56,22 @@ namespace Hamr.Core
         /// Name the volume's own group in <paramref name="options"/> when they ask for the published correction without
         /// naming one.  When that fails the options stay as they are, and the run goes on uncorrected and says so.
         /// </summary>
-        public static async Task FillInAsync(MeshingOptions options)
+        /// <returns>Why there is no group, as a sentence; null when nothing went wrong.</returns>
+        public static async Task<string> FillInAsync(MeshingOptions options)
         {
             if (!options.Correction.HasFlag(AnnotationVizLib.CorrectionMode.Neighbor) || !string.IsNullOrWhiteSpace(options.CorrectionStosGroup)
                 || string.IsNullOrWhiteSpace(options.CorrectionServiceUrl))
-                return;
+                return null;
 
             try
             {
                 options.CorrectionStosGroup = (await LoadAsync(options).ConfigureAwait(false)).Default?.Name;
+                return options.CorrectionStosGroup is null ? "The correction service has published nothing for this volume." : null;
             }
             catch (Exception ex) when (IsUnavailable(ex))
             {
                 Trace.WriteLine($"The correction service did not name a group: {ex.Message}");
+                return ex is InvalidOperationException ? ex.Message : $"The correction service at {options.CorrectionServiceUrl} did not answer.";
             }
         }
 

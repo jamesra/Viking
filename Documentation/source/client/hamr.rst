@@ -98,8 +98,11 @@ Command line
 ``Hamr.exe -s 180 -e RC1 -o C:\out -q`` meshes structure 180 of RC1, saves COLLADA files to ``C:\out`` and exits without
 opening a window: ``BajajMultitest.dae`` with everything, and one ``Morphology-<ID>.dae`` per structure, all enlarged
 (1 m = 1 µm). Without ``-q`` the window opens on the structures given.
-Both ``-s`` and ``-e`` are needed with ``-q``. When one is missing, or the cell or its volume cannot be read, the run says
-why and ends with exit code 1.
+``-q`` needs ``-s``, ``-e`` and ``-o``; only a ``--timings`` run may leave out ``-o``. When one is missing, or the cell or
+its volume cannot be read, the run says why and ends with exit code 1. A run that has to leave something out (a structure
+that was not found or could not be meshed, the registration correction, a file that could not be written) saves the rest,
+says what is missing and ends with exit code 1 too. Slices that could not be meshed are in the report and do not change
+the exit code.
 
 =============================  ==========================================================
 Option                         Meaning
