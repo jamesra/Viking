@@ -14,12 +14,13 @@ namespace Hamr
 
         /// <summary>
         /// Shown in the empty 3D area before the first mesh: what Hamr is, and the first step with a real example
-        /// (RC1 is a public volume; 180 is a small structure in it).
+        /// (RC1 is a public volume; 4568 is a cone bipolar cell with its body, branches and synapses, which meshes in seconds and
+        /// has few failed slices: 10, when structure 180 had 67, 2026-12-24).
         /// </summary>
         public const string FirstStep =
             "Hamr turns a cell's annotations into a 3D mesh.\n" +
             "Choose a volume and type a structure ID on the left,\n" +
-            "for example RC1 and 180, then press Mesh.";
+            "for example RC1 and 4568, then press Mesh.";
 
         /// <summary>
         /// The empty area shows the first step until a mesh starts; a load that fails drops its view, so it returns.

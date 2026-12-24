@@ -12,7 +12,7 @@ namespace HamrTests
         public void FirstStepNamesAnExampleVolumeAndStructure()
         {
             StringAssert.Contains(HamrText.FirstStep, "RC1");
-            StringAssert.Contains(HamrText.FirstStep, "180");
+            StringAssert.Contains(HamrText.FirstStep, "4568");
             StringAssert.Contains(HamrText.FirstStep, "structure ID");
             StringAssert.Contains(HamrText.FirstStep, "Mesh");
         }
