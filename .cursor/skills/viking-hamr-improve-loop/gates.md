@@ -18,6 +18,8 @@ deploy sections don't.
 - **Never on James's desktop.** He works on this machine, and a visible window takes his keys and scrolling. Run Hamr on
   its own hidden desktop (`CreateDesktop`, then `CreateProcess` with `lpDesktop`), capture it with `PrintWindow` from a
   helper on that desktop, and drive it with UI Automation or messages posted to that window.
+  WPF paints there when a `DOTNET_STARTUP_HOOKS` dll sets `RenderOptions.ProcessRenderMode = SoftwareOnly`: see
+  `media/scripts/hamr_window_shots.ps1` in connectomes-docs. Menus, the save dialog and the 3D view stay out of reach.
 - Every change to what a user sees is checked in the running window, with a before and an after screenshot in
   `...\Automatic Improvement Reports\Hamr\screens\` (`<sha or date>_<stage>_<before|after>.png`). Capture only Hamr's own
   window. Screenshots show public volumes only and no user names.
