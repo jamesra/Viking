@@ -24,8 +24,10 @@ namespace Hamr
 
         public bool IsOpen => _items.Count > 0;
 
-        /// <summary>HUD text and row sizes grow with the viewport past 1200 pixels high.</summary>
-        static float HudSizeFactorFor(int viewportHeight) => Math.Max(1f, viewportHeight / 1200f);
+        /// <summary>
+        /// Text and row sizes follow the display's scale, and grow with a view higher than 1200 pixels at 100%.
+        /// </summary>
+        internal static float SizeFactorFor(int viewportHeight, float displayScale) => Math.Max(displayScale, viewportHeight / 1200f);
 
         public void Open(Point screenAnchor, IReadOnlyList<(string Label, Action Action, bool Enabled)> items)
         {
@@ -46,7 +48,7 @@ namespace Hamr
         /// <summary>
         /// Handles left-click activation and outside-click dismissal. Returns true when the click was consumed.
         /// </summary>
-        public bool Update(MouseState mouse, int viewportWidth, int viewportHeight)
+        public bool Update(MouseState mouse, int viewportWidth, int viewportHeight, float displayScale)
         {
             if (!IsOpen)
             {
@@ -55,7 +57,7 @@ namespace Hamr
                 return false;
             }
 
-            Layout(viewportWidth, viewportHeight);
+            Layout(viewportWidth, viewportHeight, displayScale);
 
             bool leftPressed = mouse.LeftButton == ButtonState.Pressed;
             bool leftClicked = leftPressed && (!_mouseSeen || _prevMouse.LeftButton != ButtonState.Pressed);
@@ -107,13 +109,12 @@ namespace Hamr
             return consumed;
         }
 
-        public void Draw(SpriteBatch spriteBatch, SpriteFont font, Texture2D whitePixel, int viewportHeight)
+        public void Draw(SpriteBatch spriteBatch, SpriteFont font, Texture2D whitePixel, int viewportHeight, float displayScale)
         {
             if (!IsOpen || spriteBatch is null || font is null || whitePixel is null)
                 return;
 
-            _sizeFactor = HudSizeFactorFor(viewportHeight);
-            Layout(spriteBatch.GraphicsDevice.Viewport.Width, viewportHeight, font);
+            Layout(spriteBatch.GraphicsDevice.Viewport.Width, viewportHeight, displayScale, font);
 
             spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
             Point mouse = _prevMouse.Position;
@@ -140,12 +141,12 @@ namespace Hamr
             spriteBatch.End();
         }
 
-        void Layout(int viewportWidth, int viewportHeight, SpriteFont font = null)
+        void Layout(int viewportWidth, int viewportHeight, float displayScale, SpriteFont font = null)
         {
             if (_items.Count == 0)
                 return;
 
-            _sizeFactor = HudSizeFactorFor(viewportHeight);
+            _sizeFactor = SizeFactorFor(viewportHeight, displayScale);
             int rowHeight = Scaled(BaseRowHeight);
             float textScale = BaseTextScale * _sizeFactor;
 

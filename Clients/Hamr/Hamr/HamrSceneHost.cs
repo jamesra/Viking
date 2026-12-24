@@ -49,6 +49,15 @@ namespace Hamr
             Focusable = true;
         }
 
+        /// <summary>The control's own pixels, so the picture is sharp on a scaled display.</summary>
+        protected override (int Width, int Height) DrawSize =>
+            Handle != IntPtr.Zero && GetClientRect(Handle, out NativeRect rect)
+                ? (Math.Max(1, rect.Right - rect.Left), Math.Max(1, rect.Bottom - rect.Top))
+                : base.DrawSize; //The control's window is still being made; its first WM_SIZE asks again.
+
+        /// <summary>Screen pixels per WPF unit: 1.5 on a display at 150%.</summary>
+        float DisplayScale => (float)System.Windows.Media.VisualTreeHelper.GetDpi(this).DpiScaleY;
+
         /// <summary>The view drawn in this control; null shows an empty scene.</summary>
         public BajajMultiAssignmentTest View
         {
@@ -111,6 +120,7 @@ namespace Hamr
             BajajMultiAssignmentTest view = _view;
             if (view is not null && view.Initialized)
             {
+                view.DisplayScale = DisplayScale;
                 view.Update(PollKeyboard(), PollMouse(), GamePad.GetState(PlayerIndex.One));
                 view.Draw(this);
             }
@@ -133,7 +143,7 @@ namespace Hamr
             Vector2 room = new(Device.Viewport.Width, Device.Viewport.Height);
             Vector2 size = fontArial.MeasureString(text);
             //Shrink text that is wider than the view instead of cutting it off.
-            float scale = Math.Min(1f, room.X * 0.9f / size.X);
+            float scale = Math.Min(DisplayScale, room.X * 0.9f / size.X);
             spriteBatch.Begin();
             spriteBatch.DrawString(fontArial, text, (room - size * scale) / 2, Color.White, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
             spriteBatch.End();
@@ -180,7 +190,7 @@ namespace Hamr
         }
 
         /// <summary>
-        /// Cursor in the pixels the view draws.  A button counts as pressed only when it went down over the view and the
+        /// Cursor in the control's pixels, which are the ones the view draws (<see cref="DrawSize"/>).  A button counts as pressed only when it went down over the view and the
         /// app is active, so clicks on menus or other windows do not drag the camera; a drag that leaves the view
         /// keeps going until the button is released.
         /// </summary>
@@ -206,19 +216,9 @@ namespace Hamr
                 return down && _buttonHeldFromInside[index] ? ButtonState.Pressed : ButtonState.Released;
             }
 
-            //Windows reports the cursor in physical pixels; the view draws at the unscaled WPF size and is stretched to fit,
-            //so on a scaled display the two differ and picks would land beside the cursor.
-            Point cursor = ToViewPixels(new Point(client.X, client.Y), new Point(rect.Right - rect.Left, rect.Bottom - rect.Top),
-                new Point(Device.Viewport.Width, Device.Viewport.Height));
-            return new MouseState(cursor.X, cursor.Y, _wheel,
+            return new MouseState(client.X, client.Y, _wheel,
                 Button(0, VkLButton), Button(1, VkMButton), Button(2, VkRButton), Button(3, VkXButton1), Button(4, VkXButton2));
         }
-
-        /// <summary>Scale a position in a control of size <paramref name="control"/> to the picture drawn in it.</summary>
-        internal static Point ToViewPixels(Point position, Point control, Point view) =>
-            control.X <= 0 || control.Y <= 0
-                ? position
-                : new Point((int)Math.Floor(position.X * (double)view.X / control.X), (int)Math.Floor(position.Y * (double)view.Y / control.Y));
 
         protected override IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
         {

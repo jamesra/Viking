@@ -62,9 +62,14 @@ namespace HamrTests
         }
 
         [TestMethod]
-        public void CursorIsScaledToTheDrawnPictureOnAScaledDisplay() =>
-            //A 1000x500 picture on a display at 150%.
-            Assert.AreEqual(Cursor, HamrSceneHost.ToViewPixels(new Point(Cursor.X * 3 / 2, Cursor.Y * 3 / 2), new Point(1500, 750), View));
+        [DataRow(900, 1f)]
+        [DataRow(1800, 1f)]
+        public void TheSliceMenuKeepsItsSizeOnAScaledDisplay(int height, float at100Percent)
+        {
+            //The same view at 150% has 1.5 times the pixels, so the menu needs 1.5 times as many to look the same.
+            float normal = SliceContextMenu.SizeFactorFor(height, at100Percent);
+            Assert.AreEqual(normal * 1.5f, SliceContextMenu.SizeFactorFor(height * 3 / 2, at100Percent * 1.5f), 1e-5f);
+        }
 
         [TestMethod]
         public void NotchBackUndoesNotchForward()

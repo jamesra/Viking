@@ -35,14 +35,20 @@ namespace Viking.Rendering
         public VikingXNA.Scene? Scene { get; private set; }
 
         /// <summary>
+        /// Size of the picture, in pixels; Windows stretches it to the control.  This is the size in WPF units, which on a
+        /// scaled display is smaller than the control, so the picture is soft there.  A host whose mouse and capture code
+        /// works in screen pixels can return those instead.
+        /// </summary>
+        protected virtual (int Width, int Height) DrawSize => (Math.Max(1, (int)ActualWidth), Math.Max(1, (int)ActualHeight));
+
+        /// <summary>
         /// Hosts draw here; this class Presents after the handler returns.
         /// </summary>
         public event EventHandler<DrawingEventArgs>? Drawing;
 
         protected override HandleRef BuildWindowCore(HandleRef hwndParent)
         {
-            int width = Math.Max(1, (int)ActualWidth);
-            int height = Math.Max(1, (int)ActualHeight);
+            (int width, int height) = DrawSize;
             _hwnd = CreateWindowEx(0, "static", "", WsChild | WsVisible, 0, 0, width, height, hwndParent.Handle, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
             _deviceService = GraphicsDeviceService.AddRef(_hwnd, width, height);
             Scene = new VikingXNA.Scene(_deviceService.GraphicsDevice.Viewport, Camera);
@@ -133,8 +139,7 @@ namespace Viking.Rendering
             if (!_deviceResetPending && now - _lastPresentTicks < MinFrameIntervalTicks)
                 return;
 
-            int width = Math.Max(1, (int)ActualWidth);
-            int height = Math.Max(1, (int)ActualHeight);
+            (int width, int height) = DrawSize;
             if (_deviceResetPending)
             {
                 _deviceService.ResetDevice(width, height);

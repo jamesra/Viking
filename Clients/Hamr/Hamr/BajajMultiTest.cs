@@ -1674,7 +1674,13 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
     bool _rightButtonDragExceededSlop;
     bool _rightButtonWasDown;
 
-    const int ClickPickSlopPixels = 5;
+    /// <summary>How far, in pixels at 100% display scale, the cursor may move and still click.  Chosen by eye.</summary>
+    const int ClickSlop = 5;
+
+    float ClickPickSlopPixels => ClickSlop * DisplayScale;
+
+    /// <summary>Screen pixels per unit at 100%: what is sized in pixels grows by this to keep its size on a scaled display.</summary>
+    internal float DisplayScale { get; set; } = 1f;
 
     readonly SliceContextMenu _sliceContextMenu = new();
     string _contextMenuStatus;
@@ -2182,7 +2188,7 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
 
         int vpW = scene3D.Viewport.Width;
         int vpH = scene3D.Viewport.Height;
-        if (_sliceContextMenu.Update(mouse, vpW, vpH))
+        if (_sliceContextMenu.Update(mouse, vpW, vpH, DisplayScale))
             return;
 
         bool rightDown = mouse.RightButton == ButtonState.Pressed;
@@ -2640,7 +2646,7 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
         if (Draw3D)
         {
             RefreshReadout();
-            _sliceContextMenu.Draw(window.spriteBatch, window.fontArial, window.WhitePixel, window.GraphicsDevice.Viewport.Height);
+            _sliceContextMenu.Draw(window.spriteBatch, window.fontArial, window.WhitePixel, window.GraphicsDevice.Viewport.Height, DisplayScale);
         }
     }
 
