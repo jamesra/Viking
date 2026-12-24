@@ -228,6 +228,7 @@ namespace AnnotationVizLib
             log ??= _ => { };
             IReadOnlyCollection<int> damaged = options.DamagedSections ?? [];
             JointRegistrationResult result = Solve(CollectTriples(cells, options.MaxSectionGap, damaged), options, log);
+            options = AtPitch(options, result.Field.PitchNm);
             result.DamagedSections = [.. damaged.OrderBy(z => z)];
             if (damaged.Count == 0)
                 return result;
@@ -271,15 +272,21 @@ namespace AnnotationVizLib
             t.ZC, t.C + (field.Sample(t.C, t.ZC) ?? Vector2.Zero),
             t.Alpha);
 
+        /// <summary>
+        /// The field for <paramref name="allTriples"/>. Spacing, membrane weight and ridge are the candidates that best smooth
+        /// the held-out structures; the final fit then uses every structure.
+        /// </summary>
         public static JointRegistrationResult Solve(IReadOnlyList<ProcessTriple> allTriples, JointRegistrationOptions options = null, Action<string> log = null)
         {
             options ??= new JointRegistrationOptions();
             log ??= _ => { };
+            double[] pitches = options.PitchCandidatesNm is { Length: > 0 } ? options.PitchCandidatesNm : [options.PitchNm];
+            double current = options.CurrentPitchNm is { } p && pitches.Contains(p) ? p : pitches[0];
             List<ProcessTriple> triples = [.. allTriples.Where(t => t.SecondDifference.Magnitude <= options.MaxSecondDifferenceNm)];
             if (triples.Count == 0)
             {
                 log("joint registration: no process triples; publishing the identity");
-                return new JointRegistrationResult { Field = NeighborResidualField.FromLattice([], options.PitchNm, options.KernelRadiusNm), Identity = true, Scores = [] };
+                return new JointRegistrationResult { Field = Empty(AtPitch(options, current)), Identity = true, Scores = [] };
             }
 
             int pin = options.PinSection ?? Median(triples.Select(t => (double)t.ZB).ToArray(), round: true);
@@ -287,70 +294,105 @@ namespace AnnotationVizLib
             List<ProcessTriple> held = [.. triples.Where(t => IsHeldOut(t.StructureID, options.HeldOutPercent))];
             double rawHeld = held.Count > 0 ? Median(held.Select(t => t.SecondDifference.Magnitude).ToArray()) : double.NaN;
             log($"joint registration: {triples.Count} triples ({train.Count} fit, {held.Count} held out), pin section {pin}, " +
-                $"pitch {options.PitchNm} nm");
+                $"pitches {string.Join(", ", pitches)} nm");
 
-            double[] ridges = options.RidgeCandidates is { Length: > 0 } ? options.RidgeCandidates : [0.01];
-            double[] spatials = options.SpatialCandidates is { Length: > 0 } ? options.SpatialCandidates : [30.0];
+            Selection chosen;
             List<RidgeScore> scores = [];
-            double chosenRidge = ridges[ridges.Length / 2], chosenSpatial = spatials[spatials.Length - 1];
-            double bestHeld = double.NaN;
-            NeighborResidualField selection = null;
             // Even with a single candidate the held-out fit runs: it is the do-no-harm check.
             if (held.Count >= options.MinHeldOutTriples)
             {
-                (double Spatial, double Ridge)[] grid = [.. spatials.SelectMany(s => ridges.Select(r => (s, r)))];
-                NeighborResidualField[] trials = new NeighborResidualField[grid.Length];
-                double[] medians = new double[grid.Length];
-                object logLock = new();
-                void Locked(string msg)
-                {
-                    lock (logLock)
-                        log(msg);
-                }
-                int parallel = Math.Max(1, Math.Min(grid.Length, Environment.ProcessorCount / 2));
-                System.Threading.Tasks.Parallel.For(0, grid.Length, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = parallel }, k =>
-                {
-                    trials[k] = Fit(train, grid[k].Spatial, grid[k].Ridge, pin, options, Locked);
-                    medians[k] = HeldOutMedian(trials[k], held);
-                });
-                for (int k = 0; k < grid.Length; k++)
-                {
-                    scores.Add(new RidgeScore(grid[k].Spatial, grid[k].Ridge, medians[k]));
-                    log($"joint registration: spatial {grid[k].Spatial} ridge {grid[k].Ridge}: held-out second difference median {medians[k]:F1} nm (uncorrected {rawHeld:F1} nm)");
-                    if (double.IsNaN(bestHeld) || medians[k] < bestHeld)
-                    {
-                        bestHeld = medians[k];
-                        chosenRidge = grid[k].Ridge;
-                        chosenSpatial = grid[k].Spatial;
-                        selection = trials[k];
-                    }
-                }
-                if (!(bestHeld < rawHeld))
-                {
-                    log("joint registration: no candidate improves the held-out structures; publishing the identity");
-                    return new JointRegistrationResult
-                    {
-                        Field = NeighborResidualField.FromLattice([], options.PitchNm, options.KernelRadiusNm),
-                        Identity = true, ChosenRidge = chosenRidge, ChosenSpatial = chosenSpatial, PinSection = pin, Triples = triples.Count,
-                        HeldOutTriples = held.Count, HeldOutRawMedianNm = rawHeld, HeldOutCorrectedMedianNm = bestHeld, Scores = scores,
-                        SelectionField = selection
-                    };
-                }
+                List<Selection> best = [.. pitches.Select(pitch => SelectWeights(train, held, rawHeld, pin, AtPitch(options, pitch), scores, log))];
+                chosen = ChoosePitch(best, options.CurrentPitchNm);
+                log($"joint registration: pitch {chosen.Options.PitchNm} nm chosen, held-out median {chosen.HeldOutMedianNm:F2} nm " +
+                    $"(best per pitch: {string.Join(", ", best.Select(b => $"{b.Options.PitchNm}: {b.HeldOutMedianNm:F2}"))})");
             }
             else
             {
-                log($"joint registration: {held.Count} held-out triples is too few to choose the weights; using spatial {chosenSpatial} ridge {chosenRidge}");
+                double[] ridges = Ridges(options), spatials = Spatials(options);
+                chosen = new Selection(AtPitch(options, current), spatials[spatials.Length - 1], ridges[ridges.Length / 2], double.NaN, null);
+                log($"joint registration: {held.Count} held-out triples is too few to choose from; using pitch {current} nm, spatial {chosen.Spatial} ridge {chosen.Ridge}");
             }
 
-            NeighborResidualField field = Fit(triples, chosenSpatial, chosenRidge, pin, options, log);
-            log($"joint registration: final fit on all triples, spatial {chosenSpatial} ridge {chosenRidge}, {field.CellCount} lattice nodes");
+            bool identity = held.Count >= options.MinHeldOutTriples && !(chosen.HeldOutMedianNm < rawHeld);
+            NeighborResidualField field;
+            if (identity)
+            {
+                log("joint registration: no candidate improves the held-out structures; publishing the identity");
+                field = Empty(chosen.Options);
+            }
+            else
+            {
+                field = Fit(triples, chosen.Spatial, chosen.Ridge, pin, chosen.Options, log);
+                log($"joint registration: final fit on all triples, pitch {chosen.Options.PitchNm} spatial {chosen.Spatial} ridge {chosen.Ridge}, {field.CellCount} lattice nodes");
+            }
+
             return new JointRegistrationResult
             {
-                Field = field, Identity = false, ChosenRidge = chosenRidge, ChosenSpatial = chosenSpatial, PinSection = pin, Triples = triples.Count,
-                HeldOutTriples = held.Count, HeldOutRawMedianNm = rawHeld, HeldOutCorrectedMedianNm = bestHeld, Scores = scores,
-                SelectionField = selection
+                Field = field, Identity = identity, ChosenRidge = chosen.Ridge, ChosenSpatial = chosen.Spatial, PinSection = pin, Triples = triples.Count,
+                HeldOutTriples = held.Count, HeldOutRawMedianNm = rawHeld, HeldOutCorrectedMedianNm = chosen.HeldOutMedianNm, Scores = scores,
+                SelectionField = chosen.Field
             };
         }
+
+        /// <summary>The best weights at one spacing, with their field from the non-held-out structures.</summary>
+        internal sealed class Selection(JointRegistrationOptions options, double spatial, double ridge, double heldOutMedianNm, NeighborResidualField field)
+        {
+            public JointRegistrationOptions Options { get; } = options;
+            public double Spatial { get; } = spatial;
+            public double Ridge { get; } = ridge;
+            public double HeldOutMedianNm { get; } = heldOutMedianNm;
+            public NeighborResidualField Field { get; } = field;
+        }
+
+        /// <summary>
+        /// The spacing with the lowest held-out error; the current one when no other lowers it by
+        /// <see cref="JointRegistrationOptions.PitchChangeGain"/>.
+        /// </summary>
+        internal static Selection ChoosePitch(IReadOnlyList<Selection> best, double? currentPitchNm)
+        {
+            Selection lowest = best.OrderBy(b => b.HeldOutMedianNm).First();
+            Selection current = best.FirstOrDefault(b => b.Options.PitchNm == currentPitchNm);
+            return current is not null && !(lowest.HeldOutMedianNm < current.HeldOutMedianNm * (1 - JointRegistrationOptions.PitchChangeGain)) ? current : lowest;
+        }
+
+        static Selection SelectWeights(IReadOnlyList<ProcessTriple> train, IReadOnlyList<ProcessTriple> held, double rawHeld, int pin,
+            JointRegistrationOptions options, List<RidgeScore> scores, Action<string> log)
+        {
+            (double Spatial, double Ridge)[] grid = [.. Spatials(options).SelectMany(s => Ridges(options).Select(r => (s, r)))];
+            Selection[] trials = new Selection[grid.Length];
+            object logLock = new();
+            void Locked(string msg)
+            {
+                lock (logLock)
+                    log(msg);
+            }
+            int parallel = Math.Max(1, Math.Min(grid.Length, Environment.ProcessorCount / 2));
+            System.Threading.Tasks.Parallel.For(0, grid.Length, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = parallel }, k =>
+            {
+                NeighborResidualField field = Fit(train, grid[k].Spatial, grid[k].Ridge, pin, options, Locked);
+                trials[k] = new Selection(options, grid[k].Spatial, grid[k].Ridge, HeldOutMedian(field, held), field);
+            });
+            foreach (Selection t in trials)
+            {
+                scores.Add(new RidgeScore(t.Spatial, t.Ridge, t.HeldOutMedianNm));
+                log($"joint registration: pitch {options.PitchNm} spatial {t.Spatial} ridge {t.Ridge}: held-out second difference median {t.HeldOutMedianNm:F1} nm (uncorrected {rawHeld:F1} nm)");
+            }
+
+            return trials.OrderBy(t => t.HeldOutMedianNm).First();
+        }
+
+        static double[] Ridges(JointRegistrationOptions options) => options.RidgeCandidates is { Length: > 0 } r ? r : [0.01];
+
+        static double[] Spatials(JointRegistrationOptions options) => options.SpatialCandidates is { Length: > 0 } s ? s : [30.0];
+
+        static JointRegistrationOptions AtPitch(JointRegistrationOptions options, double pitchNm)
+        {
+            JointRegistrationOptions at = options.Clone();
+            at.PitchNm = pitchNm;
+            return at;
+        }
+
+        static NeighborResidualField Empty(JointRegistrationOptions options) => NeighborResidualField.FromLattice([], options.PitchNm, options.KernelRadiusNm);
 
         /// <summary>Median corrected second difference of <paramref name="triples"/> under <paramref name="field"/>.</summary>
         public static double HeldOutMedian(NeighborResidualField field, IReadOnlyList<ProcessTriple> triples)

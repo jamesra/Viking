@@ -45,8 +45,8 @@ point gets its shift in one of three ways:
 
 ### Holding structures out
 
-15% of the structures are left out of the fit. Each volume tries several smoothing weights and keeps the pair that
-smooths the left-out structures best.
+15% of the structures are left out of the fit. Each volume tries several lattice pitches and smoothing weights and keeps
+the combination that smooths the left-out structures best.
 
 ## Does it help?
 
@@ -72,7 +72,7 @@ was 4000 nm. Ranges in brackets are 95% intervals from resampling sections.
 
 | Parameter | Value | Verdict | Evidence |
 |---|---|---|---|
-| `PitchNm` | 6000 nm (4000 until 2026-12-23) | changed on this evidence | 2000 is worse everywhere (+1.3 to +9.6 nm). 6000 against 4000: RC1 −0.2, RC2 −0.7 [−0.9, −0.4], RPC1 +0.2 (not distinguishable), InferiorMonkey −2.2 [−2.4, −2.0] |
+| `PitchCandidatesNm` | 6, 12, 24 or 48 µm, chosen per volume (4000 nm until 2026-12-23) | changed on this evidence | 2000 is worse everywhere (+1.3 to +9.6 nm). 6000 against 4000: RC1 −0.2, RC2 −0.7 [−0.9, −0.4], RPC1 +0.2 (not distinguishable), InferiorMonkey −2.2 [−2.4, −2.0] |
 | `KernelRadiusNm` | 2 × pitch | works since 2026-12-23 | See below |
 | `MinSupport` | 1 | justified | 3 is about the same; 10 is 0.1 to 12 nm worse and corrects only 41–75% of annotations |
 | `MaxSecondDifferenceNm` | 5000 nm | justified | 500 to 10,000 differ by at most 0.2 nm; no limit at all costs RPC1 1.1 nm |
@@ -103,7 +103,8 @@ InferiorMonkey and RC2 improve. RC1 and RPC1 don't change measurably, and more o
 ## The best pitch differs by volume
 
 Measured on 2026-12-23 on eight volumes, from 3 to 64 µm and with one shift for the whole section. James asked whether the
-pitch can follow from the density of annotations. The code still uses 6 µm for every volume.
+pitch can follow from the density of annotations. Since 2026-12-23 each volume chooses among 6, 12, 24 and 48 µm with the
+check described below, and keeps its published pitch unless another lowers the held-out error by 0.5%.
 
 ![Left: the predicted best pitch falls with the cube root of annotation density, as a band because volumes differ in noise and reach. Right: for eight volumes, the predicted pitch beside the measured best and the range within 0.5 percent of it.](section-correction/pitch-by-volume.png)
 
@@ -132,7 +133,8 @@ TemporalMonkey it is two to three times too wide; it treats each lattice cell al
 nodes together. The fit's own check, which already chooses the smoothing weights on set-aside structures, picked the best
 pitch or one within 0.02 nm of it on all eight.
 
-**Local jumps.** A median hardly notices them, so they were measured apart on RC1: 1,883 set-aside annotations that jump over
+**Local jumps.** A wide pitch blurs a tear on a damaged section: in a synthetic volume, half of it stayed. A median hardly
+notices such jumps, so they were measured apart on RC1: 1,883 set-aside annotations that jump over
 500 nm together with their neighbours (median 1,065 nm). A pitch of 6 µm leaves 480 nm and 4 µm leaves 498 nm. Raising
 `HuberNm` from 150 to 500 leaves 342 nm, but the median over all annotations rises from 65.1 to 67.6 nm.
 
@@ -167,5 +169,5 @@ field.
 ## When you change a value
 
 Repeat the held-out comparison on at least RC1, RC2, RPC1 and InferiorMonkey, and update the table here in the same commit.
-A new pitch makes the service rebuild every published set once. `section-correction/draw_diagrams.py` draws the two
+A new list of pitches makes the service rebuild the sets whose pitch is no longer on it. `section-correction/draw_diagrams.py` draws the two
 diagrams.

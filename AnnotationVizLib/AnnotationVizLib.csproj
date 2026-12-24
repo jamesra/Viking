@@ -23,4 +23,7 @@
 		<PackageReference Include="System.Memory" Version="4.6.3" />
 		<PackageReference Include="SkiaSharp" Version="4.155.0" Condition="'$(TargetFramework)' == 'net9.0'" />
 	</ItemGroup>
+	<ItemGroup>
+		<InternalsVisibleTo Include="AnnotationVizLibTests" />
+	</ItemGroup>
 </Project>

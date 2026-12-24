@@ -103,6 +103,31 @@ namespace AnnotationVizLibTests
             Assert.IsTrue(corrected < 1.6 * floor, $"joint {corrected:F1} should approach the noise floor {floor:F1}");
         }
 
+        /// <summary>The lowest held-out error wins; a spacing already published stays unless another is clearly better.</summary>
+        [TestMethod]
+        [DataRow(null, 100.0, 99.9, 12000.0)]
+        [DataRow(6000.0, 100.0, 99.9, 6000.0)]
+        [DataRow(6000.0, 100.0, 99.0, 12000.0)]
+        [DataRow(4000.0, 100.0, 99.9, 12000.0)] //No longer a candidate.
+        public void PitchChangesOnlyForAClearGain(double? current, double at6000, double at12000, double expected)
+        {
+            JointRegistrationSolver.Selection At(double pitch, double error) => new(new JointRegistrationOptions { PitchNm = pitch }, 3, 0.1, error, null);
+            Assert.AreEqual(expected, JointRegistrationSolver.ChoosePitch([At(6000, at6000), At(12000, at12000)], current).Options.PitchNm);
+        }
+
+        /// <summary>Few cells and sections that shift as one: a wide spacing smooths best. The field states the spacing it was fitted at.</summary>
+        [TestMethod]
+        public void TheFieldIsPublishedAtTheChosenPitch()
+        {
+            Synthetic s = Synthetic.Build(seed: 7, registrationSdNm: 150);
+            List<string> log = [];
+            JointRegistrationResult result = JointRegistrationSolver.Solve(s.Cells, new JointRegistrationOptions { PitchCandidatesNm = [6000, 24000], SpatialCandidates = [3], RidgeCandidates = [0.1] }, log.Add);
+            string best = log.Single(l => l.Contains("chosen, held-out"));
+            StringAssert.Contains(best, $"pitch {result.Field.PitchNm} nm chosen");
+            Assert.AreEqual(JointRegistrationOptions.KernelRadiusFor(result.Field.PitchNm), result.Field.PublishedKernelRadiusNm);
+            Assert.AreEqual(2, result.Scores.Count);
+        }
+
         [TestMethod]
         public void EverySectionJittered_SectionToSectionStepsMatchTruth()
         {
@@ -236,12 +261,14 @@ namespace AnnotationVizLibTests
         public void TornSection_DoesNotPullItsNeighbours_AndGetsItsOwnShift()
         {
             const int Torn = 20;
+            // This volume picks 12 um or wider on its own, which blurs the tear: 219 of 439 nm stay.
+            double[] FinePitch = [6000];
             static Vector2 Tear(int z, Vector2 p) => z == Torn && p.X > Synthetic.Extent / 2 ? new Vector2(1500, -900) : Vector2.Zero;
             Synthetic s = Synthetic.Build(seed: 13, registrationSdNm: 150, damage: Tear);
 
             JointRegistrationResult told = JointRegistrationSolver.Solve(s.Cells,
-                new JointRegistrationOptions { DamagedSections = [Torn] }, msg => Console.WriteLine($"told: {msg}"));
-            JointRegistrationResult blind = JointRegistrationSolver.Solve(s.Cells, null, msg => Console.WriteLine($"blind: {msg}"));
+                new JointRegistrationOptions { DamagedSections = [Torn], PitchCandidatesNm = FinePitch }, msg => Console.WriteLine($"told: {msg}"));
+            JointRegistrationResult blind = JointRegistrationSolver.Solve(s.Cells, new JointRegistrationOptions { PitchCandidatesNm = FinePitch }, msg => Console.WriteLine($"blind: {msg}"));
 
             // Smoothness of the torn section's neighbours: triples centred on 18, 19, 21 and 22 that bridge the tear.
             List<ProcessTriple> neighbours = [.. JointRegistrationSolver.CollectTriples(s.Cells, 2, [Torn])
@@ -333,7 +360,7 @@ namespace AnnotationVizLibTests
                     opts.RidgeCandidates = Parse(rg);
                 string pt = Environment.GetEnvironmentVariable("JOINT_REG_PITCH");
                 if (!string.IsNullOrWhiteSpace(pt))
-                    opts.PitchNm = double.Parse(pt, CultureInfo.InvariantCulture);
+                    opts.PitchCandidatesNm = Parse(pt);
                 JointRegistrationResult result = JointRegistrationSolver.Solve(cells, opts, msg => Console.WriteLine($"{name}: {msg}"));
                 double seconds = (DateTime.UtcNow - t0).TotalSeconds;
                 NeighborResidualField joint = result.SelectionField ?? result.Field;
@@ -347,7 +374,7 @@ namespace AnnotationVizLibTests
                     return (p.S + fs - ft - p.T).Magnitude;
                 }));
                 double Smooth(NeighborResidualField f) => f is null ? Median(held.Select(t => t.SecondDifference.Magnitude)) : JointRegistrationSolver.HeldOutMedian(f, held);
-                string line = $"{name}: {seconds:F0}s pitch {opts.PitchNm} spatial {result.ChosenSpatial} ridge {result.ChosenRidge} identity {result.Identity} | held-out carry median nm: raw {Carry(null):F1} joint {Carry(joint):F1}" +
+                string line = $"{name}: {seconds:F0}s pitch {result.Field.PitchNm} spatial {result.ChosenSpatial} ridge {result.ChosenRidge} identity {result.Identity} | held-out carry median nm: raw {Carry(null):F1} joint {Carry(joint):F1}" +
                               $" | held-out second difference median nm: raw {Smooth(null):F1} joint {Smooth(joint):F1}";
                 line += $" | shared (fixable) part after correction, <3 um: raw {Shared(held, null)} joint {Shared(held, joint)}";
                 Console.WriteLine(line);

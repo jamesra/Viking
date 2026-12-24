@@ -16,9 +16,26 @@ namespace AnnotationVizLib
         public const int MinStructureLocations = 3;
 
         /// <summary>
-        /// Lattice spacing of the unknown per-section shifts. Nodes sit at (gx * Pitch, gy * Pitch). James's decision,
-        /// 2026-12-23, on the held-out measurements (q002326): 6000 is as good as 4000 or better on all four volumes.
+        /// Lattice spacings tried per volume, nm; the one that best smooths the held-out structures is used, as with the
+        /// weights below (James's decision, 2026-12-23). Each is twice the one before: on eight volumes (3 to 64 um tried)
+        /// the best of these four is within 0.5% of the best of all. Finer ones never did better by more than 0.02 nm.
+        /// The median does not see tears and folds, which a wide spacing blurs; damaged sections use the same spacing.
         /// </summary>
+        public double[] PitchCandidatesNm { get; set; } = [6000.0, 12000.0, 24000.0, 48000.0];
+
+        /// <summary>
+        /// The spacing the volume's published set has now, or null. It is kept unless another candidate lowers the held-out
+        /// error by <see cref="PitchChangeGain"/>, so a few edits do not move every published position.
+        /// </summary>
+        public double? CurrentPitchNm { get; set; }
+
+        /// <summary>
+        /// Share by which another spacing must lower the held-out error to replace the current one. Resampling whole
+        /// sections moved a difference between two spacings by up to 0.3% of the error (RC1, RPC1), so 0.5% is not chance.
+        /// </summary>
+        public const double PitchChangeGain = 0.005;
+
+        /// <summary>Lattice spacing of one fit: the unknown per-section shifts sit at (gx * Pitch, gy * Pitch).</summary>
         public double PitchNm { get; set; } = 6000.0;
 
         /// <summary>
@@ -61,7 +78,10 @@ namespace AnnotationVizLib
         public int? PinSection { get; set; }
 
         /// <summary>Reach of <see cref="Geometry.LatticeInterpolation"/>'s fallback for a point whose cell has no node, nm.</summary>
-        public double KernelRadiusNm => 2.0 * PitchNm;
+        public double KernelRadiusNm => KernelRadiusFor(PitchNm);
+
+        /// <summary>Two lattice steps, so a point one cell outside the annotated area still reaches a node.</summary>
+        public static double KernelRadiusFor(double pitchNm) => 2.0 * pitchNm;
 
         /// <summary>
         /// Damaged sections (the volume block's <c>NonStosSectionNumbers</c>: torn, folded or otherwise left out of

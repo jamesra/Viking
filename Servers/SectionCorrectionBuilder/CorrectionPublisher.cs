@@ -210,11 +210,7 @@ namespace Viking.SectionCorrectionBuilder
             Log(options, $"{stosGroup}: {current.Count} sections with annotations, newest edit {watermark:u}");
 
             string reason;
-            if (options.Force)
-            {
-                reason = "forced";
-            }
-            else if (!File.Exists(Path.Combine(dest, PublishedCorrectionSet.ManifestFileName)))
+            if (!File.Exists(Path.Combine(dest, PublishedCorrectionSet.ManifestFileName)))
             {
                 reason = "nothing published yet";
             }
@@ -223,7 +219,8 @@ namespace Viking.SectionCorrectionBuilder
                 try
                 {
                     CorrectionManifestDto manifest = PublishedCorrectionSet.LoadManifest(dest);
-                    reason = RebuildReason(manifest, minLocations, joint, damagedSections);
+                    joint.CurrentPitchNm = manifest.Provenance?.PitchNm;
+                    reason = options.Force ? "forced" : RebuildReason(manifest, minLocations, joint, damagedSections);
                     if (reason is null)
                     {
                         SortedSet<long> dirty = SectionFingerprintDiff.DirtySections(manifest.SectionFingerprints, current);
@@ -274,7 +271,7 @@ namespace Viking.SectionCorrectionBuilder
                 return "existing set predates the joint registration fit";
             if (p.MinLocations != minLocations)
                 return $"min locations {p.MinLocations} -> {minLocations}";
-            if (p.PitchNm != joint.PitchNm || p.KernelRadiusNm != joint.KernelRadiusNm)
+            if (!joint.PitchCandidatesNm.Contains(p.PitchNm) || p.KernelRadiusNm != JointRegistrationOptions.KernelRadiusFor(p.PitchNm))
                 return "lattice parameters changed";
             if (damagedSections is not null && !new HashSet<int>(damagedSections).SetEquals(p.DamagedSections ?? []))
                 return "damaged sections changed";
