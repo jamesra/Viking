@@ -11,7 +11,7 @@ Notes for whoever updates this file. Comments like this one are not shown in Vik
   changes, rename the unreleased heading to the new version; when a version ships, replace "not yet released" with the date
   and channel, for example "2026-10-26 (Viking Test, unsigned)".
 
-Committed application version: 1.2.180.0. Last Viking Test build: 1.2.179 (2026-12-23).
+Committed application version: 1.2.180.0. Last Viking Test build: 1.2.180 (2026-12-23).
 Viking Test builds 1.2.153 to 1.2.157 and the 1.2.158 changes were folded into the 1.2.158 release on 2026-12-07, grouped
 by what an annotator does (### subheadings); none of their fixes was marked as a bug only those test builds had. The two
 Split bullets became one with the final behaviour; the 1.2.156 GrpcTrust bullet was dropped because that change was reverted.
