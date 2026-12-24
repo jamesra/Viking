@@ -6,12 +6,13 @@ using VikingXNA;
 namespace Hamr
 {
     /// <summary>
-    /// Moves the 3D camera around a mesh: the wheel zooms toward what is under the cursor, a middle drag pans, a right
-    /// drag turns the mesh, and the keys fly.  The left button only selects.  Every speed follows
+    /// Moves the 3D camera around a mesh: the wheel zooms toward what is under the cursor, a left drag turns the
+    /// mesh, a middle or right drag pans, and the keys fly.  Every speed follows
     /// <see cref="ViewDistance"/>, because a mesh spans from a few nanometres to hundreds of micrometres and no fixed step
     /// suits both.
     /// <para>The moves and their speeds are those of the SBFSEM-pytools 3D view (sbfsem_web render3d.js, 2026-12-21) at
-    /// James's request, so a hand used to one is used to the other; the buttons are his choice for Hamr.  The mesh turns
+    /// James's request, so a hand used to one is used to the other.  ChimeraX has the same three buttons, and ParaView, 3D Slicer
+    /// and Neuroglancer also turn with the left one (their manuals, 2026-12-24).  The mesh turns
     /// about the screen's own axes without a fixed up, so no direction stops a drag.</para>
     /// </summary>
     internal sealed class MeshCameraControls
@@ -118,9 +119,10 @@ namespace Hamr
             Vector2 moved = new(mouse.X - _lastMouse.X, mouse.Y - _lastMouse.Y);
             float tan = (float)Math.Tan(fieldOfView / 2);
 
-            bool pan = mouse.MiddleButton == ButtonState.Pressed;
-            bool turn = mouse.RightButton == ButtonState.Pressed;
-            if (pan && _lastMouse.MiddleButton == ButtonState.Released)
+            static bool PanHeld(MouseState m) => m.MiddleButton == ButtonState.Pressed || m.RightButton == ButtonState.Pressed;
+            bool pan = PanHeld(mouse);
+            bool turn = mouse.LeftButton == ButtonState.Pressed;
+            if (pan && !PanHeld(_lastMouse))
             {
                 if (surfaceDistance(cursor) is { } hit)
                 {
@@ -128,7 +130,7 @@ namespace Hamr
                     ViewDistance = hit * Vector3.Dot(RayThrough(camera, viewport, tan, cursor.ToVector2()), forward);
                 }
             }
-            else if (turn && _lastMouse.RightButton == ButtonState.Released)
+            else if (turn && _lastMouse.LeftButton == ButtonState.Released)
             {
                 StartTurn(camera, tan, keyboard, () => surfaceDistance(new Point(viewport.X / 2, viewport.Y / 2)));
             }
@@ -201,7 +203,7 @@ namespace Hamr
         }
 
         /// <summary>
-        /// Choose what a right drag does, from the key held as it starts, and the point it turns about: in the middle of the
+        /// Choose what a left drag does, from the key held as it starts, and the point it turns about: in the middle of the
         /// view, as far away as what was last pointed at, or as the mesh there when that is plainly somewhere else.
         /// </summary>
         void StartTurn(Camera3D camera, float tan, KeyboardState keyboard, Func<float?> distanceAhead)

@@ -1666,8 +1666,8 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
         _loadStep + (LoadFraction is { } done ? $": {done:P0}" : "...") + $"  ({_loadTime.Elapsed.TotalSeconds:F0} s)";
 
     /// <summary>
-    /// Left-button press screen position for a mesh pick, the only thing the left button does.
-    /// Moving further than <see cref="ClickPickSlopPixels"/> before the release cancels the pick.
+    /// Left-button press screen position for a mesh pick.  Moving further than <see cref="ClickPickSlopPixels"/> before
+    /// the release makes it a drag, which turns the mesh and selects nothing.
     /// </summary>
     Point? _leftButtonPressScreen;
     bool _leftButtonDragExceededSlop;
@@ -2057,7 +2057,7 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
         }
 
         var now = (new Point(mouse.X, mouse.Y), scene3D.Camera.Position, scene3D.Camera.Rotation, StructureProgress.Done);
-        bool dragging = mouse.MiddleButton == ButtonState.Pressed || mouse.RightButton == ButtonState.Pressed;
+        bool dragging = mouse.LeftButton == ButtonState.Pressed || mouse.MiddleButton == ButtonState.Pressed || mouse.RightButton == ButtonState.Pressed;
         if (dragging || !_hoverTask.IsCompleted || now == _hovered || !TryBuildVolumeRayAtScreen(mouse.X, mouse.Y, out Geometry.Ray3D ray))
             return;
 
@@ -2133,7 +2133,7 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
     }
 
     /// <summary>
-    /// Select what a left click is on; moving away before the release cancels it.
+    /// Select what a left click is on; moving away before the release turns the mesh instead.
     /// </summary>
     void UpdateClickPickInput(MouseState mouse)
     {
@@ -2179,7 +2179,7 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
     }
 
     /// <summary>
-    /// Short right-click opens a HUD context menu on the picked face; drag still orbits the camera.
+    /// Short right-click opens a HUD context menu on the picked face; a right drag pans.
     /// </summary>
     void UpdateContextMenuInput(MouseState mouse)
     {

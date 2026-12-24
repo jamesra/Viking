@@ -232,12 +232,12 @@ namespace Hamr
                 return down && _buttonHeldFromInside[index] ? ButtonState.Pressed : ButtonState.Released;
             }
 
-            ButtonState right = Button(2, VkRButton);
-            if (right == ButtonState.Pressed)
+            ButtonState left = Button(0, VkLButton);
+            if (left == ButtonState.Pressed)
                 _altUsedInDrag = (GetAsyncKeyState((int)Keys.LeftAlt) & 0x8000) != 0 || (GetAsyncKeyState((int)Keys.RightAlt) & 0x8000) != 0;
 
             return new MouseState(client.X, client.Y, _wheel,
-                Button(0, VkLButton), Button(1, VkMButton), right, Button(3, VkXButton1), Button(4, VkXButton2));
+                left, Button(1, VkMButton), Button(2, VkRButton), Button(3, VkXButton1), Button(4, VkXButton2));
         }
 
         protected override IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)

@@ -37,11 +37,11 @@ namespace HamrTests
                 Step(Mouse(Cursor), null, seconds);
         }
 
-        void Drag(Point by, bool right = false, bool middle = false, params Keys[] keys)
+        void Drag(Point by, bool left = false, bool right = false, bool middle = false, params Keys[] keys)
         {
             Step(Mouse(Cursor), StartDistance, keys: keys);
-            Step(Mouse(Cursor, right: right, middle: middle), StartDistance, keys: keys);
-            Step(Mouse(Cursor + by, right: right, middle: middle), StartDistance, keys: keys);
+            Step(Mouse(Cursor, left: left, right: right, middle: middle), StartDistance, keys: keys);
+            Step(Mouse(Cursor + by, left: left, right: right, middle: middle), StartDistance, keys: keys);
             Settle();
         }
 
@@ -157,25 +157,24 @@ namespace HamrTests
         }
 
         [TestMethod]
-        public void PannedPointStaysUnderTheCursor()
+        [DataRow(true, DisplayName = "Middle drag")]
+        [DataRow(false, DisplayName = "Right drag")]
+        public void PannedPointStaysUnderTheCursor(bool middle)
         {
             Point dragged = new(620, 180);
             Vector3 grabbed = Under(Cursor, StartDistance);
-            Drag(dragged - Cursor, middle: true);
+            Drag(dragged - Cursor, right: !middle, middle: middle);
             AreClose(dragged.ToVector2(), Screen(grabbed), "grabbed point");
         }
 
-        /// <summary>The left button only selects, and pressing the middle one starts a drag; neither may move the view by itself.</summary>
+        /// <summary>A click selects or opens the menu; without a drag it must not move the view.</summary>
         [TestMethod]
-        public void ALeftDragAndAMiddleClickLeaveTheCameraAlone()
+        public void AClickOfAnyButtonLeavesTheCameraAlone()
         {
             Matrix start = _camera.View;
-            Step(Mouse(Cursor), 4000);
-            Step(Mouse(Cursor, left: true), 4000);
-            Step(Mouse(new Point(620, 180), left: true), 4000);
-            Step(Mouse(Cursor), 4000);
-            Step(Mouse(Cursor, middle: true), 4000);
-            Step(Mouse(Cursor), 4000);
+            Drag(Point.Zero, left: true);
+            Drag(Point.Zero, middle: true);
+            Drag(Point.Zero, right: true);
             Assert.AreEqual(start, _camera.View);
         }
 
@@ -187,7 +186,7 @@ namespace HamrTests
             Vector3 pivot = Under(centre, StartDistance);
             Vector3 nearer = Vector3.Lerp(pivot, _camera.Position, 0.2f);
             Vector2 before = Screen(nearer);
-            Drag(new Point(30, 10), right: true);
+            Drag(new Point(30, 10), left: true);
 
             AreClose(centre.ToVector2(), Screen(pivot), "pivot");
             Assert.AreEqual(StartDistance, Vector3.Distance(_camera.Position, pivot), 1);
@@ -206,11 +205,11 @@ namespace HamrTests
             _camera.GetAxes(out _, out Vector3 up, out Vector3 forward);
             float furthest = 0;
             Step(Mouse(Cursor), StartDistance);
-            Step(Mouse(Cursor, right: true), StartDistance);
+            Step(Mouse(Cursor, left: true), StartDistance);
             for (int i = 1; i <= steps; i++)
             {
                 _camera.GetAxes(out _, out _, out Vector3 before);
-                Step(Mouse(down ? new Point(Cursor.X, Cursor.Y + (i * pixels)) : new Point(Cursor.X + (i * pixels), Cursor.Y), right: true), StartDistance);
+                Step(Mouse(down ? new Point(Cursor.X, Cursor.Y + (i * pixels)) : new Point(Cursor.X + (i * pixels), Cursor.Y), left: true), StartDistance);
                 _camera.GetAxes(out _, out _, out Vector3 after);
                 Assert.IsTrue(Vector3.Dot(before, after) > 0.9f, $"no jump at step {i}");
                 furthest = MathF.Max(furthest, Vector3.Distance(position, _camera.Position));
@@ -234,8 +233,8 @@ namespace HamrTests
                 _camera.LookAt = Vector3.Zero;
                 _camera.Roll = 0;
                 Step(Mouse(Cursor), StartDistance, seconds);
-                Step(Mouse(Cursor, right: true), StartDistance, seconds);
-                Step(Mouse(new Point(Cursor.X + 60, Cursor.Y), right: true), StartDistance, seconds);
+                Step(Mouse(Cursor, left: true), StartDistance, seconds);
+                Step(Mouse(new Point(Cursor.X + 60, Cursor.Y), left: true), StartDistance, seconds);
                 Vector3 released = _camera.Position;
                 Settle(seconds);
                 Assert.IsTrue(Vector3.Distance(released, _camera.Position) > 1, "it glides");
@@ -252,7 +251,7 @@ namespace HamrTests
         public void AHeldKeyLimitsTheTurnToOneAxis(Keys key)
         {
             _camera.GetAxes(out Vector3 across, out Vector3 up, out Vector3 forward);
-            Drag(new Point(40, 25), right: true, keys: key);
+            Drag(new Point(40, 25), left: true, keys: key);
             _camera.GetAxes(out Vector3 across2, out Vector3 up2, out Vector3 forward2);
 
             float[] kept = [Vector3.Dot(across, across2), Vector3.Dot(up, up2), Vector3.Dot(forward, forward2)];
@@ -274,8 +273,8 @@ namespace HamrTests
         public void FramingStopsAGlide()
         {
             Step(Mouse(Cursor), StartDistance);
-            Step(Mouse(Cursor, right: true), StartDistance);
-            Step(Mouse(new Point(Cursor.X + 60, Cursor.Y), right: true), StartDistance);
+            Step(Mouse(Cursor, left: true), StartDistance);
+            Step(Mouse(new Point(Cursor.X + 60, Cursor.Y), left: true), StartDistance);
             _controls.Framed(StartDistance);
             Matrix framed = _camera.View;
             Settle();
