@@ -149,13 +149,14 @@ namespace Hamr.Core
         /// <summary>
         /// Every structure with locations under <paramref name="root"/>, largest first (by location count) so the
         /// cell claims a pipeline before a flood of tiny children.  Children share the parent cell's XY origin so
-        /// their meshes sit on the cell instead of being recentered on each synapse bbox.
+        /// their meshes sit on the cell instead of being recentered on each synapse bbox.  Equal counts go by ID, so
+        /// the same cell always lists its structures in the same order in an exported scene.
         /// </summary>
         public static List<(MorphologyGraph Graph, Geometry.Vector2? Origin)> CollectStructures(MorphologyGraph root, Geometry.Vector2? familyOrigin = null)
         {
             List<(MorphologyGraph Graph, Geometry.Vector2? Origin)> work = [];
             CollectMeshGraphs(root, familyOrigin, work);
-            return [.. work.OrderByDescending(w => w.Graph.Nodes.Count)];
+            return [.. work.OrderByDescending(w => w.Graph.Nodes.Count).ThenBy(w => w.Graph.StructureID)];
         }
 
         private static void CollectMeshGraphs(MorphologyGraph parent, Geometry.Vector2? familyOrigin, List<(MorphologyGraph Graph, Geometry.Vector2? Origin)> work)

@@ -96,7 +96,7 @@ namespace HamrTests
         #region The mesher
 
         /// <summary>A process of one square per section.</summary>
-        static MorphologyGraph Process(int sections, ulong id = 180)
+        internal static MorphologyGraph Process(int sections, ulong id = 180)
         {
             MorphologyGraph graph = new(id, Scale);
             for (int section = 1; section <= sections; section++)

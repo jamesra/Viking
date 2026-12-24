@@ -349,6 +349,11 @@ namespace Hamr.Core
             {
                 AssemblyPlannerBranch next = current.Parent;
 
+                //This thread has just published one child's mesh and is about to read the other's.  Without a full
+                //fence the processor may do the read first, so two children finishing together each miss the other,
+                //nobody merges the branch and the assembly never completes.
+                Interlocked.MemoryBarrier();
+
                 if (current.CanMergeChildren &&
                     Interlocked.CompareExchange(ref current._mergeClaimed, 1, 0) == 0)
                 {
@@ -522,8 +527,7 @@ namespace Hamr.Core
         public AssemblyPlannerBranch(AssemblyPlannerBranch parent = null)
         {
             this.Parent = parent;
-            this.Key = NextKey;
-            NextKey--;
+            this.Key = Interlocked.Decrement(ref NextKey); //Structures plan in parallel and share this counter.
         }
 
         public AssemblyPlannerBranch(IAssemblyPlannerNode left = null, IAssemblyPlannerNode right = null, AssemblyPlannerBranch parent = null) : this(parent)

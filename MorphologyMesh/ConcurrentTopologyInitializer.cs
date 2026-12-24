@@ -9,13 +9,21 @@ namespace MorphologyMesh
     /// <summary>
     /// Creates the topology for all nodes in a SliceGraph in parallel while ensuring that at no time is a single shape being modified for two slice nodes at the same time.
     /// </summary>
+    /// <remarks>
+    /// Building a slice inserts corresponding verticies into the contours it shares with its neighbours, and a slice that
+    /// moves a polyline for virtual overlap copies it as it is at that moment.  Which of two neighbours builds first
+    /// therefore changes the mesh, so the order of every neighbouring pair is fixed by <see cref="BuildOrder"/> and never
+    /// by which task happens to finish first.  Slices that share no contour still run in parallel.
+    /// </remarks>
     internal class ConcurrentTopologyInitializer
     {
         readonly SliceGraph Graph;
 
         readonly SortedSet<ulong> UnprocessedSlices = null;
-        readonly SortedSet<ulong> SlicesWithActiveTasks = [];
         readonly SortedSet<ulong> CompletedSlices = [];
+
+        /// <summary>Position of each slice in the build order; of two neighbours, the lower one builds first.</summary>
+        readonly Dictionary<ulong, int> BuildOrder;
 
         readonly System.Threading.ReaderWriterLockSlim rwLock = new();
 
@@ -44,6 +52,42 @@ namespace MorphologyMesh
             OnSliceTopologyReady = onSliceTopologyReady;
             UnprocessedSlices = [.. Graph.Nodes.Keys];
             SliceToTopology = new Dictionary<ulong, SliceTopology>(Graph.Nodes.Count);
+            BuildOrder = CreateBuildOrder(graph);
+        }
+
+        /// <summary>
+        /// The order in which slices start when, of the slices running, the lowest key always finishes first: from the
+        /// highest key down every slice with no running neighbour starts, then each finished slice lets its neighbours
+        /// start.  Task timing used to pick one of the orders this rule can produce, so a structure whose mesh did not
+        /// vary with timing keeps it.  Finishing the lowest key first gives the better mesh where it did vary: RC1 21356
+        /// has 35 hole edges instead of 44, 33328 has 23 instead of 36.
+        /// </summary>
+        private static Dictionary<ulong, int> CreateBuildOrder(SliceGraph graph)
+        {
+            Dictionary<ulong, int> order = new(graph.Nodes.Count);
+            SortedSet<ulong> running = [];
+
+            void StartIfFree(ulong key)
+            {
+                if (order.ContainsKey(key) || graph[key].Edges.Keys.Any(running.Contains))
+                    return;
+
+                order.Add(key, order.Count);
+                running.Add(key);
+            }
+
+            foreach (ulong key in graph.Nodes.Keys.OrderDescending())
+                StartIfFree(key);
+
+            while (running.Count > 0)
+            {
+                ulong finished = running.Min;
+                running.Remove(finished);
+                foreach (ulong adjacent in graph[finished].Edges.Keys)
+                    StartIfFree(adjacent);
+            }
+
+            return order;
         }
 
         private void OnTopologyComplete(Slice s, SliceTopology st)
@@ -57,7 +101,6 @@ namespace MorphologyMesh
 
                 SliceToTopology.Add(s.Key, st);
 
-                SlicesWithActiveTasks.Remove(s.Key);
                 CompletedSlices.Add(s.Key);
 
                 foreach (ulong adjacent in s.Edges.Keys)
@@ -66,7 +109,7 @@ namespace MorphologyMesh
                         slicesToStart.Add(adjacent);
                 }
 
-                if (UnprocessedSlices.Count == 0 && SlicesWithActiveTasks.Count == 0)
+                if (CompletedSlices.Count == Graph.Nodes.Count)
                     signalDone = true;
             }
             finally
@@ -97,14 +140,16 @@ namespace MorphologyMesh
         }
 
         /// <summary>
-        /// Return true if a task can be safely launched for this slice. Caller must hold the write lock.
+        /// Return true if a task can be safely launched for this slice: every neighbour that builds before it is done.
+        /// Neighbours that build after it wait for it, so two neighbours never run together. Caller must hold the write lock.
         /// </summary>
         private bool CanStartSlice(Slice node)
         {
             if (UnprocessedSlices.Contains(node.Key) == false)
                 return false;
 
-            return !node.Edges.Keys.Any(key => SlicesWithActiveTasks.Contains(key));
+            int position = BuildOrder[node.Key];
+            return node.Edges.Keys.All(key => BuildOrder[key] >= position || CompletedSlices.Contains(key));
         }
 
         /// <summary>
@@ -117,7 +162,6 @@ namespace MorphologyMesh
                 return false;
 
             UnprocessedSlices.Remove(slice_id);
-            SlicesWithActiveTasks.Add(slice_id);
             return true;
         }
 
@@ -153,11 +197,8 @@ namespace MorphologyMesh
             {
                 rwLock.EnterWriteLock();
 
-                ulong[] UnprocessedSlicesArray = [.. UnprocessedSlices];
-
-                for (int iSlice = UnprocessedSlicesArray.Length - 1; iSlice >= 0; iSlice--)
+                foreach (ulong id in UnprocessedSlices.Reverse().ToArray())
                 {
-                    ulong id = UnprocessedSlicesArray[iSlice];
                     if (TryClaimSliceUnlocked(id))
                         slicesToStart.Add(id);
                 }
