@@ -872,8 +872,8 @@ namespace Hamr
             Grid grid = new() { Margin = new Thickness(12) };
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             grid.ColumnDefinitions.Add(new ColumnDefinition());
-            List<HotkeyBinding> rows = [new("Left drag / Right drag", "Pan / orbit around the point under the cursor"),
-                                        new("Wheel / Middle click", "Zoom toward the cursor / reset the camera"),
+            List<HotkeyBinding> rows = [new("Middle drag / Right drag", "Pan / orbit around the point under the cursor"),
+                                        new("Wheel", "Zoom toward the cursor"),
                                         new("W A S D, E C", "Move the camera (Shift is faster)"),
                                         new("Arrow keys", "Orbit (Shift is faster)"),
                                         new("Right click", "On a slice: copy its location ID or open it in Viking"),

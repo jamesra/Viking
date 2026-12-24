@@ -25,7 +25,7 @@ namespace Hamr
             Row("Wheel zoom (% closer per notch)", 5, 60, "F0", "One notch covers this much of the way to the surface under the cursor.",
                 c => c.ZoomPercentPerNotch, (c, v) => c.ZoomPercentPerNotch = v);
             _rows.Children.Add(_reverseWheel);
-            Row("Pan speed (left drag)", 0.25, 4, "F2", "1 keeps what you grabbed under the cursor.",
+            Row("Pan speed (middle drag)", 0.25, 4, "F2", "1 keeps what you grabbed under the cursor.",
                 c => c.PanSpeed, (c, v) => c.PanSpeed = v);
             Row("Orbit speed (right drag, degrees)", 90, 720, "F0", "How far a drag across the full view turns the mesh.",
                 c => c.OrbitDegreesPerWidth, (c, v) => c.OrbitDegreesPerWidth = v);

@@ -1604,7 +1604,6 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
 
     readonly MeshCameraControls _cameraControls = new();
     readonly Stopwatch _frameTime = Stopwatch.StartNew();
-    bool _middleButtonWasDown;
     readonly List<BajajMultiOTVAssignmentView> _wrapViews = [];
 
     /// <summary>
@@ -1667,8 +1666,8 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
         _loadStep + (LoadFraction is { } done ? $": {done:P0}" : "...") + $"  ({_loadTime.Elapsed.TotalSeconds:F0} s)";
 
     /// <summary>
-    /// Left-button press screen position for click-vs-drag detection. Camera uses left-drag to pan;
-    /// a release within <see cref="ClickPickSlopPixels"/> of the press is treated as a mesh pick.
+    /// Left-button press screen position for a mesh pick, the only thing the left button does.
+    /// Moving further than <see cref="ClickPickSlopPixels"/> before the release cancels the pick.
     /// </summary>
     Point? _leftButtonPressScreen;
     bool _leftButtonDragExceededSlop;
@@ -2058,7 +2057,7 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
         }
 
         var now = (new Point(mouse.X, mouse.Y), scene3D.Camera.Position, scene3D.Camera.Yaw, scene3D.Camera.Pitch, StructureProgress.Done);
-        bool dragging = mouse.LeftButton == ButtonState.Pressed || mouse.RightButton == ButtonState.Pressed;
+        bool dragging = mouse.MiddleButton == ButtonState.Pressed || mouse.RightButton == ButtonState.Pressed;
         if (dragging || !_hoverTask.IsCompleted || now == _hovered || !TryBuildVolumeRayAtScreen(mouse.X, mouse.Y, out Geometry.Ray3D ray))
             return;
 
@@ -2134,7 +2133,7 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
     }
 
     /// <summary>
-    /// Treat a short left-button press/release as a pick; longer pans still go to the camera only.
+    /// Select what a left click is on; moving away before the release cancels it.
     /// </summary>
     void UpdateClickPickInput(MouseState mouse)
     {
@@ -2597,11 +2596,6 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
             StandardCameraManipulator.Update(scene3D.Camera);
             _cameraControls.Update(scene3D.Camera, new Point(scene3D.Viewport.Width, scene3D.Viewport.Height), scene3D.FieldOfView,
                 HamrSettings.Current.Camera, _frameTime.Elapsed.TotalSeconds, keyboardState, mouseState, SurfaceDistanceAt);
-
-            bool middleDown = mouseState.MiddleButton == ButtonState.Pressed;
-            if (middleDown && !_middleButtonWasDown)
-                FrameCamera();
-            _middleButtonWasDown = middleDown;
         }
 
         _frameTime.Restart();

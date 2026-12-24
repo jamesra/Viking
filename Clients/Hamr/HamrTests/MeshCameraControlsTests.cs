@@ -23,8 +23,8 @@ namespace HamrTests
         readonly Camera3D _camera = new() { Position = new Vector3(-StartDistance, -3500, 2000), LookAt = Vector3.Zero };
         readonly MeshCameraControls _controls = new() { ViewDistance = StartDistance };
 
-        static MouseState Mouse(Point p, int wheel = 0, bool left = false, bool right = false) => new(p.X, p.Y, wheel,
-            left ? ButtonState.Pressed : ButtonState.Released, ButtonState.Released,
+        static MouseState Mouse(Point p, int wheel = 0, bool left = false, bool right = false, bool middle = false) => new(p.X, p.Y, wheel,
+            left ? ButtonState.Pressed : ButtonState.Released, middle ? ButtonState.Pressed : ButtonState.Released,
             right ? ButtonState.Pressed : ButtonState.Released, ButtonState.Released, ButtonState.Released);
 
         void Step(MouseState mouse, float? surface, double seconds = 0.016, params Keys[] keys) =>
@@ -147,9 +147,23 @@ namespace HamrTests
             Point centre = new(View.X / 2, View.Y / 2), dragged = new(620, 180);
             Vector3 grabbed = Under(centre, 4000);
             Step(Mouse(centre), 4000);
-            Step(Mouse(centre, left: true), 4000);
-            Step(Mouse(dragged, left: true), 4000);
+            Step(Mouse(centre, middle: true), 4000);
+            Step(Mouse(dragged, middle: true), 4000);
             AreClose(dragged.ToVector2(), Screen(grabbed), "grabbed point");
+        }
+
+        /// <summary>The left button only selects, and pressing the middle one starts a drag; neither may move the view by itself.</summary>
+        [TestMethod]
+        public void ALeftDragAndAMiddleClickLeaveTheCameraAlone()
+        {
+            Matrix start = _camera.View;
+            Step(Mouse(Cursor), 4000);
+            Step(Mouse(Cursor, left: true), 4000);
+            Step(Mouse(new Point(620, 180), left: true), 4000);
+            Step(Mouse(Cursor), 4000);
+            Step(Mouse(Cursor, middle: true), 4000);
+            Step(Mouse(Cursor), 4000);
+            Assert.AreEqual(start, _camera.View);
         }
 
         [TestMethod]

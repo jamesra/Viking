@@ -6,8 +6,8 @@ using VikingXNA;
 namespace Hamr
 {
     /// <summary>
-    /// Moves the 3D camera around a mesh: the wheel zooms toward what is under the cursor, a left drag pans, a right drag
-    /// orbits around the point it started on, and the keys fly.  Every speed follows <see cref="ViewDistance"/>, because a
+    /// Moves the 3D camera around a mesh: the wheel zooms toward what is under the cursor, a middle drag pans, a right
+    /// drag orbits around the point it started on, and the keys fly.  The left button only selects.  Every speed follows <see cref="ViewDistance"/>, because a
     /// mesh spans from a few nanometres to hundreds of micrometres and no fixed step suits both.
     /// </summary>
     internal sealed class MeshCameraControls
@@ -78,9 +78,9 @@ namespace Hamr
             Vector2 moved = new(mouse.X - _lastMouse.X, mouse.Y - _lastMouse.Y);
             float tan = (float)Math.Tan(fieldOfView / 2);
 
-            bool left = mouse.LeftButton == ButtonState.Pressed;
+            bool middle = mouse.MiddleButton == ButtonState.Pressed;
             bool right = mouse.RightButton == ButtonState.Pressed;
-            bool pressed = (left && _lastMouse.LeftButton == ButtonState.Released)
+            bool pressed = (middle && _lastMouse.MiddleButton == ButtonState.Released)
                         || (right && _lastMouse.RightButton == ButtonState.Released);
             if (pressed)
             {
@@ -96,7 +96,7 @@ namespace Hamr
                     _pivot = camera.Position + (forward * ViewDistance);
                 }
             }
-            else if (left)
+            else if (middle)
             {
                 //World size of a pixel at the grabbed point, so that point stays under the cursor.
                 float perPixel = 2 * tan * ViewDistance / viewport.Y * (float)settings.PanSpeed;
