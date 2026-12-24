@@ -299,9 +299,9 @@ namespace Hamr
                 "How the alignment correction between sections is applied to the outlines, so they line up from section to section. Neighbor is the correction Viking applies; it comes from the correction service. Curve fit moves outlines that lie far off their own process. None meshes the outlines as annotated. Change it only to compare results.", advancedPanel);
             Field("Stos group", _stosGroup,
                 "The corrections the correction service publishes for this volume. Hamr picks the one that belongs to the volume's own alignment; another one only fits if the positions were made with it. None turns the correction off.", advancedPanel);
-            Field("Contour vertex spacing (nm)", _simplifySpacing,
+            Field($"{HamrText.ContourSpacing} (nm)", _simplifySpacing,
                 "How far apart, at most, the points of a simplified outline are, in nm. A larger value gives a lighter, coarser mesh and a smaller value follows the outline more closely and takes longer. 0 or less turns simplification off. The default is 50.", advancedPanel);
-            Field("Contour tolerance (nm)", _simplifyTolerance,
+            Field($"{HamrText.ContourTolerance} (nm)", _simplifyTolerance,
                 "How far a simplified outline may stray from the traced one, in nm. A smaller value keeps the mesh closer to the annotations. 0 or less turns simplification off. The default is 10.", advancedPanel);
             stack.Children.Add(new Expander { Header = "Advanced", Margin = new Thickness(0, 8, 0, 0), IsExpanded = false, Content = advancedPanel });
 
@@ -453,6 +453,8 @@ namespace Hamr
             try
             {
                 ApplyVolume(options);
+                options.ContourSimplifySpacingNm = MeshingOptions.ParseNanometres(_simplifySpacing.Text, HamrText.ContourSpacing);
+                options.ContourSimplifyTolNm = MeshingOptions.ParseNanometres(_simplifyTolerance.Text, HamrText.ContourTolerance);
                 if (await FindStructuresAsync(options) is not { } ids)
                     return;
                 options.StructureIDParams = [.. ids.Select(id => id.ToString(CultureInfo.InvariantCulture))];
@@ -465,8 +467,6 @@ namespace Hamr
                 options.CorrectionParam = correction.ToString();
                 //Without a choice, or with one made for another volume, the run asks the service itself.
                 options.CorrectionStosGroup = group == CorrectionGroup.None ? null : group?.Name;
-                options.ContourSimplifySpacingNm = double.Parse(_simplifySpacing.Text, CultureInfo.InvariantCulture);
-                options.ContourSimplifyTolNm = double.Parse(_simplifyTolerance.Text, CultureInfo.InvariantCulture);
                 options.ProcessStrings();
             }
             catch (Exception ex)

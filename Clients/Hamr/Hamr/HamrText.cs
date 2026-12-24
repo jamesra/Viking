@@ -82,6 +82,9 @@ namespace Hamr
             "/^CBb[34]$/: a regular expression\n" +
             "Each cell is meshed together with its child structures, such as synapses.";
 
+        /// <summary>The two number boxes under Advanced, named the same on the panel and in a message about them.</summary>
+        public const string ContourSpacing = "Contour vertex spacing", ContourTolerance = "Contour tolerance";
+
         /// <summary>Every registration correction, as the window lists them.</summary>
         public static IReadOnlyDictionary<CorrectionMode, string> Corrections { get; } = new Dictionary<CorrectionMode, string>
         {

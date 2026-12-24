@@ -139,6 +139,25 @@ namespace HamrTests
             Assert.AreEqual("Structures 5, 7 were not found in RC1, or have no annotations. They are left out.", StructureLookup.NotFoundMessage([5, 7], "RC1", anyFound: true));
         }
 
+        [DataTestMethod]
+        [DataRow("50", 50)]
+        [DataRow(" 12.5 ", 12.5)]
+        [DataRow("-1", -1, DisplayName = "0 or less turns simplification off")]
+        public void ALengthIsReadWithADecimalPoint(string text, double nm) =>
+            Assert.AreEqual(nm, MeshingOptions.ParseNanometres(text, "Contour tolerance"));
+
+        [DataTestMethod]
+        [DataRow("12,5", "'12,5' is not a number", DisplayName = "A decimal comma is not a thousands separator")]
+        [DataRow("", "is empty")]
+        [DataRow("fine", "'fine' is not a number")]
+        [DataRow("NaN", "'NaN' is not a number")]
+        public void ALengthThatCannotBeReadNamesTheBox(string text, string expected)
+        {
+            string message = Assert.ThrowsException<ArgumentException>(() => MeshingOptions.ParseNanometres(text, "Contour tolerance")).Message;
+            StringAssert.StartsWith(message, "Contour tolerance");
+            StringAssert.Contains(message, expected);
+        }
+
         [TestMethod]
         public void AllPresentMeansNothingMissing()
         {

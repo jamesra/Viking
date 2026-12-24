@@ -301,6 +301,23 @@ namespace Hamr.Core
         }
 
         /// <summary>
+        /// A length typed in the window.  A decimal comma is refused: the invariant culture reads it as a thousands
+        /// separator, which would turn 12,5 into 125.
+        /// </summary>
+        /// <param name="text">What was typed.</param>
+        /// <param name="field">The box's name, for the message.</param>
+        public static double ParseNanometres(string text, string field)
+        {
+            const NumberStyles plain = NumberStyles.Float & ~NumberStyles.AllowExponent;
+            if (double.TryParse(text, plain, CultureInfo.InvariantCulture, out double nm) && double.IsFinite(nm))
+                return nm;
+
+            throw new ArgumentException(string.IsNullOrWhiteSpace(text)
+                ? $"{field} (under Advanced) is empty. Enter a number of nanometres, for example 12.5."
+                : $"{field} (under Advanced): '{text.Trim()}' is not a number. Enter nanometres with a point for decimals, for example 12.5.");
+        }
+
+        /// <summary>
         /// Turn the raw arguments into usable values: ID lists, the correction flags, timing switches and the
         /// OData request cap.  Throws <see cref="ArgumentException"/> for a value that cannot be used.
         /// </summary>
