@@ -35,23 +35,11 @@ namespace VikingXNA
 
         private void UpdateViewMatrix()
         {
-            Vector3 LineOfSightUnitVector = CalculateLineOfSightUnitVector(Rotation.X, Rotation.Y);
-            Vector3 OffsetLookAtVector = Position + LineOfSightUnitVector;
-            //OffsetLookAtVector.Normalize();
-            Vector3 LineOfSightUnitVectorAccountingForRoundingError = Position - OffsetLookAtVector;
-            if (LineOfSightUnitVectorAccountingForRoundingError == _Up)
-            {
-                _View = Matrix.CreateLookAt(Position, OffsetLookAtVector, Vector3.UnitY);
-            }
-            else
-            {
-                _View = LineOfSightUnitVectorAccountingForRoundingError == -_Up
-                    ? Matrix.CreateLookAt(Position, OffsetLookAtVector, -Vector3.UnitY)
-                    : Matrix.CreateLookAt(Position, OffsetLookAtVector, Up);
-            }
-
-            //_View = Matrix.CreateLookAt(Position, _LookAt, Up);
-
+            //Aim from the origin and move there afterwards.  Adding the unit vector to a position of 100,000 nm keeps only
+            //two digits of it in single precision, which turned the view in steps of half a degree.
+            Vector3 lineOfSight = CalculateLineOfSightUnitVector(Rotation.X, Rotation.Y);
+            Vector3 up = lineOfSight == -_Up ? Vector3.UnitY : lineOfSight == _Up ? -Vector3.UnitY : Up;
+            _View = Matrix.CreateTranslation(-Position) * Matrix.CreateLookAt(Vector3.Zero, lineOfSight, up);
         }
 
         /// <summary>

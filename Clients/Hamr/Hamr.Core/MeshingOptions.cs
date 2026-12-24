@@ -162,7 +162,7 @@ namespace Hamr.Core
         [Option("correction-volume", HelpText = "Correction-set volume key (annotation database name). When omitted, auto-resolved from the correction service ListVolumes using -e.")]
         public string CorrectionVolume { get; set; }
 
-        [Option("stos-group", HelpText = "StosGroup under --correction-url or --corrections-dir : the group the positions are in. Required to use either; no set is guessed.")]
+        [Option("stos-group", HelpText = "StosGroup under --correction-url or --corrections-dir : the group the positions are in. When omitted, Hamr takes the volume's own group from the correction service; --corrections-dir needs it.")]
         public string CorrectionStosGroup { get; set; }
 
         /// <summary>

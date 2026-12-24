@@ -1,3 +1,4 @@
+using System.Linq;
 using Hamr;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -63,5 +64,13 @@ namespace HamrTests
         [TestMethod]
         public void GettingStartedPointsAtTheHowToPage() =>
             Assert.AreEqual("https://connectomes.pitt.edu/how-to/make-a-3d-mesh-of-a-cell-with-hamr.html", HamrText.GettingStartedUrl);
+
+        [TestMethod]
+        public void EveryRegistrationCorrectionIsListed() =>
+            CollectionAssert.AreEquivalent(System.Enum.GetValues<AnnotationVizLib.CorrectionMode>().Distinct().ToArray(), HamrText.Corrections.Keys.ToArray());
+
+        [TestMethod]
+        public void TheTriangleUnderTheCursorNamesBothSections() =>
+            Assert.AreEqual("Location 12 (section 101) - 15 (section 102), structure 180", HamrText.LocationUnderCursor([(12, 101), (15, 102)], 180));
     }
 }

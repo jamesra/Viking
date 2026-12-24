@@ -10,12 +10,32 @@ Meshing in the window
 ---------------------
 
 #. Start ``Hamr.exe``. Until the first mesh starts, the 3D area says what Hamr does and what to do first.
-#. In the side panel choose the **Volume** (for example ``RC1``) or type an OData URL, and enter the **Structure IDs**
-   to mesh (for example ``180``).
+#. In the side panel choose the **Volume** (for example ``RC1``). The list holds the volumes your account can see; you can
+   also type an OData URL.
+#. In **Structure IDs or labels**, enter what to mesh (for example ``180``).
 #. Press **Mesh**. Slices appear as they are built. A slice is the gap between two neighbouring sections.
 
+The structure box takes several entries, separated by commas:
+
+==========================  ===========================================================================
+Entry                       Finds
+==========================  ===========================================================================
+``180``, ``180-185``        These structure IDs. Spaces can separate them too.
+``CBb3``                    Every cell whose label contains this text
+``CBb?``, ``CB*n``          Whole labels, where ``?`` is one character and ``*`` any number of them
+``"CBb3"``                  Exactly this label
+``/^CBb[34]$/``             Labels that fit this regular expression
+==========================  ===========================================================================
+
+Upper and lower case do not matter. When a label fits several cells, Hamr lists them and you choose which to mesh.
+
 The side panel has an **Advanced** section, closed at the start, with the registration correction, the stos group and
-the contour vertex spacing and tolerance. Most meshes need none of them; each has a tooltip that says what it does.
+the contour vertex spacing and tolerance. Most meshes need none of them; each has a tooltip that says what it does. The
+stos groups are the corrections that the correction service publishes for the volume. Hamr picks the volume's own group;
+**None** turns the correction off. The **Details** box says which correction was applied.
+
+The status bar shows the location IDs and sections of the triangle under the cursor. On a magenta outline it says which
+location has no surface to its neighbour. The text in the **Details** box can be selected and copied.
 
 The View menu holds:
 
@@ -77,7 +97,7 @@ Option                         Meaning
 ``-q``                         Mesh, save and exit without a window
 ``-v``, ``-l``                 Trace to the console, trace to a log file
 ``--correction*``              Registration correction settings
-``--stos-group``               Correction group the positions are in
+``--stos-group``               Correction group the positions are in. Without it, the volume's own group
 ``--contour-simplify-*``       Contour simplification settings
 ``--timings``                  Print timings
 ``--odata-concurrent``         Number of simultaneous OData requests

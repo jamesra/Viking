@@ -13,7 +13,7 @@ namespace Hamr
     public sealed class CameraSettings
     {
         /// <summary>How much of the way to the surface one wheel notch covers, in percent.</summary>
-        public double ZoomPercentPerNotch { get; set; } = 20;
+        public double ZoomPercentPerNotch { get; set; } = 12;
 
         /// <summary>Wheel forward moves away instead of closer.</summary>
         public bool ReverseWheel { get; set; }
@@ -22,16 +22,16 @@ namespace Hamr
         public double PanSpeed { get; set; } = 1;
 
         /// <summary>Degrees the view orbits when dragging across the full width.</summary>
-        public double OrbitDegreesPerWidth { get; set; } = 360;
+        public double OrbitDegreesPerWidth { get; set; } = 180;
 
         /// <summary>View distances travelled per second while a movement key is held.</summary>
-        public double KeySpeed { get; set; } = 0.75;
+        public double KeySpeed { get; set; } = 0.4;
 
         /// <summary>Degrees per second while an arrow key is held.</summary>
-        public double KeyOrbitDegreesPerSecond { get; set; } = 60;
+        public double KeyOrbitDegreesPerSecond { get; set; } = 45;
 
         /// <summary>How many times faster the keys are with Shift held.</summary>
-        public double ShiftMultiplier { get; set; } = 4;
+        public double ShiftMultiplier { get; set; } = 3;
     }
 
     /// <summary>What Hamr remembers between runs, one property per topic (a tab of the settings window).</summary>

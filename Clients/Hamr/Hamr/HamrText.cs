@@ -1,4 +1,7 @@
+using AnnotationVizLib;
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 
 namespace Hamr
@@ -38,6 +41,38 @@ namespace Hamr
             string text = $"{failed} slice(s) could not be meshed, so the surface may have gaps there ({SliceDefinition}).";
             return reportPath is null ? text : $"{text} The list is saved in {reportPath}";
         }
+
+        /// <summary>What the structure box takes; the rules are <see cref="Hamr.Core.StructureSearch"/>'s.</summary>
+        public const string StructureHelp =
+            "What to mesh, separated by commas:\n" +
+            "180 or 180-185: structure IDs, which spaces can separate too\n" +
+            "CBb3: every cell whose label contains this\n" +
+            "CBb?: the whole label, where ? is any character and * any number of them\n" +
+            "\"CBb3\": exactly this label\n" +
+            "/^CBb[34]$/: a regular expression\n" +
+            "Each cell is meshed together with its child structures, such as synapses.";
+
+        /// <summary>Every registration correction, as the window lists them.</summary>
+        public static IReadOnlyDictionary<CorrectionMode, string> Corrections { get; } = new Dictionary<CorrectionMode, string>
+        {
+            [CorrectionMode.None] = "None",
+            [CorrectionMode.Neighbor] = "Neighbor (default)",
+            [CorrectionMode.CurveFit] = "Curve fit",
+            [CorrectionMode.All] = "Neighbor, then curve fit"
+        };
+
+        /// <summary>
+        /// Status bar text for the triangle under the cursor.  <paramref name="locations"/> are the ones its corners come
+        /// from, nearest first: a triangle spans two sections, so it usually joins two locations.
+        /// </summary>
+        public static string LocationUnderCursor(IReadOnlyList<(ulong ID, int Section)> locations, ulong structure) =>
+            locations.Count == 0
+                ? $"No location: Hamr added this part of structure {structure}"
+                : $"Location {string.Join(" - ", locations.Select(l => $"{l.ID} (section {l.Section})"))}, structure {structure}";
+
+        /// <summary>Status bar text for a magenta outline.</summary>
+        public static string UnconnectedOutline(ulong location, int section, ulong structure) =>
+            $"Location {location} (section {section}), structure {structure}: linked to a neighbour, but no surface could be built between them";
 
         /// <summary>The program version without the build metadata the SDK appends (+commit).</summary>
         public static string Version

@@ -32,6 +32,30 @@ namespace Hamr.Core
     {
         static readonly ConcurrentDictionary<Uri, GrpcChannel> CorrectionChannels = new();
 
+        /// <summary>Calls the correction service at <paramref name="service"/> over one channel per address.</summary>
+        internal static CallInvoker Invoker(Uri service) =>
+            CorrectionChannels.GetOrAdd(service, u => GrpcChannel.ForAddress(u, new GrpcChannelOptions
+            {
+                HttpHandler = GrpcHttpHandlers.CreateSocketsHttpHandler(),
+                MaxReceiveMessageSize = GrpcHttpHandlers.MaxMessageBytes,
+                MaxSendMessageSize = GrpcHttpHandlers.MaxMessageBytes,
+            })).CreateCallInvoker();
+
+        /// <summary>Which correction the outlines got, for the person at the window.</summary>
+        public string Summary
+        {
+            get
+            {
+                if (!Options.Correction.HasFlag(CorrectionMode.Neighbor))
+                    return $"Registration correction: {FormatMode(Options.Correction)}";
+                if (LoadedServiceSet is { } service)
+                    return $"Registration correction: {service.StosGroup}, {service.Sections.Count} sections";
+                if (LoadedPublishedSet is { } published)
+                    return $"Registration correction: {published.StosGroup}, {published.Sections.Count} sections";
+                return "Registration correction: NOT APPLIED, no published correction fits this volume or the service did not answer";
+            }
+        }
+
         /// <summary>The options this instance corrects with.</summary>
         public MeshingOptions Options { get; } = options;
 
@@ -154,13 +178,7 @@ namespace Hamr.Core
             string volumeHint = VolumeNameHint(options);
             Uri morphologyUri = options.EndpointUri;
 
-            var loader = new GrpcPublishedCorrectionLoader(uri =>
-                CorrectionChannels.GetOrAdd(uri, u => GrpcChannel.ForAddress(u, new GrpcChannelOptions
-                {
-                    HttpHandler = GrpcHttpHandlers.CreateSocketsHttpHandler(),
-                    MaxReceiveMessageSize = GrpcHttpHandlers.MaxMessageBytes,
-                    MaxSendMessageSize = GrpcHttpHandlers.MaxMessageBytes,
-                })).CreateCallInvoker());
+            var loader = new GrpcPublishedCorrectionLoader(Invoker);
 
             LogCorrectionService(
                 $"Downloading residual field from {serviceUrl}" +

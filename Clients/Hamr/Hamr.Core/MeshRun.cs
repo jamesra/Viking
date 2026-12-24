@@ -63,6 +63,7 @@ namespace Hamr.Core
                 MeshPhaseTimings.StartContinuousSampling();
             }
 
+            await CorrectionGroups.FillInAsync(options);
             await registration.ApplyAsync(graph);
 
             FailedSliceReport failedSlices = new(FailedSliceDirectory(outputPath), runStamp, MeshBatch.DescribeRunForReport(graph, options));

@@ -18,6 +18,9 @@ namespace Hamr
         /// <summary>Wheel notches closer together than this are one gesture and keep its target.  Chosen by eye.</summary>
         const double WheelGestureSeconds = 0.4;
 
+        /// <summary>How often a held movement key looks up how far away the mesh is.  Chosen by eye.</summary>
+        const double KeyPaceSeconds = 0.2;
+
         /// <summary>Longest frame a held key is credited with, so a stall does not throw the camera.</summary>
         const double MaxFrameSeconds = 0.1;
 
@@ -32,6 +35,8 @@ namespace Hamr
         bool _haveMouse;
         Vector3? _wheelTarget;
         double _sinceWheel = double.MaxValue;
+        double _sinceKeyPace = double.MaxValue;
+        bool _keysWereHeld;
         Vector3 _pivot;
 
         /// <summary>Distance to what the user looks at.  Set when the camera is framed; the mouse updates it.</summary>
@@ -48,7 +53,8 @@ namespace Hamr
         /// <param name="seconds">Time since the last call.</param>
         /// <param name="keyboard">Keys held now.</param>
         /// <param name="mouse">Mouse now, in view pixels.</param>
-        /// <param name="surfaceDistance">Distance to the mesh under a pixel, or null where there is none.</param>
+        /// <param name="surfaceDistance">Distance to the mesh under a pixel, or beside it when the pixel shows none; null when
+        /// no mesh is ahead of the camera.</param>
         public void Update(Camera3D camera, Point viewport, float verticalFieldOfView, CameraSettings settings, double seconds,
             KeyboardState keyboard, MouseState mouse, Func<Point, float?> surfaceDistance)
         {
@@ -62,7 +68,7 @@ namespace Hamr
             _lastMouse = mouse;
             _haveMouse = true;
 
-            UpdateFromKeyboard(camera, settings, seconds, keyboard);
+            UpdateFromKeyboard(camera, settings, seconds, keyboard, () => surfaceDistance(new Point(viewport.X / 2, viewport.Y / 2)));
         }
 
         void UpdateFromMouse(Camera3D camera, Point viewport, float fieldOfView, CameraSettings settings, MouseState mouse,
@@ -78,7 +84,7 @@ namespace Hamr
                         || (right && _lastMouse.RightButton == ButtonState.Released);
             if (pressed)
             {
-                Vector3 ray = RayThrough(camera, viewport, tan, cursor);
+                Vector3 ray = RayThrough(camera, viewport, tan, cursor.ToVector2());
                 if (surfaceDistance(cursor) is { } hit)
                 {
                     _pivot = camera.Position + (ray * hit);
@@ -110,13 +116,13 @@ namespace Hamr
             //The focused view gets the wheel wherever the cursor is; outside the view it points at nothing.
             if (cursor.X < 0 || cursor.Y < 0 || cursor.X >= viewport.X || cursor.Y >= viewport.Y)
                 cursor = new Point(viewport.X / 2, viewport.Y / 2);
-            Zoom(camera, RayThrough(camera, viewport, tan, cursor), settings.ReverseWheel ? -notches : notches,
+            Zoom(camera, RayThrough(camera, viewport, tan, cursor.ToVector2()), settings.ReverseWheel ? -notches : notches,
                  settings.ZoomPercentPerNotch, () => surfaceDistance(cursor));
         }
 
         /// <summary>
-        /// Cover a share of the way to the surface under the cursor.  Over empty space there is nothing to approach, so
-        /// the view distance stays and the camera flies on at the same pace.
+        /// Cover a share of the way to the mesh at the cursor.  With no mesh ahead there is nothing to approach, so the
+        /// view distance stays and the camera flies on at the same pace.
         /// </summary>
         void Zoom(Camera3D camera, Vector3 ray, float notches, double percentPerNotch, Func<float?> surfaceDistance)
         {
@@ -141,7 +147,7 @@ namespace Hamr
                 ViewDistance *= remaining;
         }
 
-        void UpdateFromKeyboard(Camera3D camera, CameraSettings settings, double seconds, KeyboardState keyboard)
+        void UpdateFromKeyboard(Camera3D camera, CameraSettings settings, double seconds, KeyboardState keyboard, Func<float?> distanceAhead)
         {
             //Ctrl+letter is a command (Ctrl+S saves), not a move.
             if (keyboard.IsKeyDown(Keys.LeftControl) || keyboard.IsKeyDown(Keys.RightControl))
@@ -153,12 +159,23 @@ namespace Hamr
             Basis(camera, out Vector3 across, out Vector3 up, out Vector3 forward);
             Vector3 move = (forward * Axis(Keys.W, Keys.S)) + (across * Axis(Keys.D, Keys.A)) + (up * Axis(Keys.E, Keys.C))
                          + (Vector3.UnitZ * Axis(Keys.PageUp, Keys.PageDown));
+            float yaw = Axis(Keys.Right, Keys.Left);
+            float pitch = Axis(Keys.Up, Keys.Down);
+
+            //Follow the mesh's distance, so the camera slows down as it comes close.  An orbit keeps the one it started with.
+            _sinceKeyPace += seconds;
+            bool held = move != Vector3.Zero || yaw != 0 || pitch != 0;
+            if (held && (!_keysWereHeld || (move != Vector3.Zero && _sinceKeyPace >= KeyPaceSeconds)))
+            {
+                _sinceKeyPace = 0;
+                ViewDistance = distanceAhead() ?? ViewDistance;
+            }
+            _keysWereHeld = held;
+
             if (move != Vector3.Zero)
                 camera.Position += move * (float)(settings.KeySpeed * boost * ViewDistance * seconds);
 
             double turn = MathHelper.ToRadians((float)settings.KeyOrbitDegreesPerSecond) * boost * seconds;
-            float yaw = Axis(Keys.Right, Keys.Left);
-            float pitch = Axis(Keys.Up, Keys.Down);
             if (yaw != 0 || pitch != 0)
                 Orbit(camera, camera.Position + (forward * ViewDistance), yaw * turn, pitch * turn);
         }
@@ -187,7 +204,8 @@ namespace Hamr
         }
 
         /// <summary>Unit vector from the camera through a pixel.</summary>
-        static Vector3 RayThrough(Camera3D camera, Point viewport, float tan, Point pixel)
+        /// <param name="tan">Tangent of half the vertical field of view.</param>
+        internal static Vector3 RayThrough(Camera3D camera, Point viewport, float tan, Vector2 pixel)
         {
             Basis(camera, out Vector3 across, out Vector3 up, out Vector3 forward);
             float x = ((2f * pixel.X / viewport.X) - 1) * tan * viewport.X / viewport.Y;

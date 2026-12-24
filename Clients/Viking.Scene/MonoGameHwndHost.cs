@@ -155,7 +155,8 @@ namespace Viking.Rendering
                 System.Diagnostics.Trace.WriteLine($"Section view draw failed: {ex}");
             }
             device.Present();
-            _lastPresentTicks = DateTime.UtcNow.Ticks;
+            //From the start of the frame: counted from its end, the next screen refresh always came too soon and was skipped.
+            _lastPresentTicks = now;
         }
 
         [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)]

@@ -144,6 +144,25 @@ namespace Hamr
         private readonly Dictionary<ulong, AssemblyBoxFailureSeverity> NodeFailureSeverity = [];
         /// <summary>Shape indices to magenta-tint per failed leaf; only those contours, not the whole slice.</summary>
         private readonly Dictionary<ulong, int[]> NodeUntiledLinkedShapes = [];
+        /// <summary>Location IDs of the shapes in <see cref="NodeUntiledLinkedShapes"/>.</summary>
+        private readonly Dictionary<ulong, ulong[]> NodeUntiledLinkedLocations = [];
+
+        /// <summary>Locations drawn in magenta: linked to a neighbour, with no surface built between them.</summary>
+        public HashSet<ulong> UntiledLinkedLocations
+        {
+            get
+            {
+                ReadyModelLock.EnterReadLock();
+                try
+                {
+                    return [.. NodeUntiledLinkedLocations.Values.SelectMany(ids => ids)];
+                }
+                finally
+                {
+                    ReadyModelLock.ExitReadLock();
+                }
+            }
+        }
 
         /// <summary>Magenta used for contours that are LocationLinked but have no spanning face.</summary>
         internal static readonly Color UntiledLinkedContourColor = Color.Magenta.SetAlpha(0.9f);
@@ -644,6 +663,7 @@ namespace Hamr
                     NodeFailureReports.Remove(node.Key);
                     NodeFailureSeverity.Remove(node.Key);
                     NodeUntiledLinkedShapes.Remove(node.Key);
+                    NodeUntiledLinkedLocations.Remove(node.Key);
                 }
                 else if (NodeUntiledLinkedShapes.ContainsKey(node.Key))
                 {
@@ -694,6 +714,7 @@ namespace Hamr
             {
                 ReadyModelLock.EnterWriteLock();
                 NodeUntiledLinkedShapes[sliceKey] = shapes;
+                NodeUntiledLinkedLocations[sliceKey] = [.. shapes.Select(i => mesh.Topology.ShapeIndexToMorphNodeIndex[i])];
                 NodesThatFailedMeshing.Add(sliceKey);
                 NodeFailureSeverity[sliceKey] = AssemblyBoxFailureSeverity.UntiledLinked;
                 InsertOverlayModelUnlocked(sliceKey, model);

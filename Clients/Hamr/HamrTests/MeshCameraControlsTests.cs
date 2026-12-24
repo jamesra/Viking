@@ -88,6 +88,44 @@ namespace HamrTests
             Assert.AreEqual(Vector3.Distance(a, b), Vector3.Distance(b, _camera.Position), 1);
         }
 
+        /// <summary>
+        /// The view follows the angles exactly wherever the camera is; far from the origin it used to turn in steps, so the
+        /// picture shook and a click missed what it showed.
+        /// </summary>
+        [DataTestMethod]
+        [DataRow(0f)]
+        [DataRow(100000f)]
+        [DataRow(250000f)]
+        public void TheViewTurnsSmoothlyFarFromTheOrigin(float away)
+        {
+            _camera.Position = new Vector3(away, away, away / 5);
+            const float distance = 50000;
+            for (int step = 0; step < 50; step++)
+            {
+                _camera.Yaw = 0.3 + (step * 0.0004);
+                _camera.Pitch = 1.7;
+                Vector3 seen = _camera.Position + (MeshCameraControls.RayThrough(_camera, View, MathF.Tan(FieldOfView / 2), Cursor.ToVector2()) * distance);
+                AreClose(Cursor.ToVector2(), Screen(seen), $"step {step}");
+            }
+        }
+
+        /// <summary>A key held toward a surface slows down as it comes close, instead of flying through at the starting pace.</summary>
+        [TestMethod]
+        public void HeldKeySlowsDownNearTheMesh()
+        {
+            Vector3 forward = Vector3.Normalize(-_camera.Position);
+            float travelled = 0;
+            Vector3 start = _camera.Position;
+            for (int frame = 0; frame < 600; frame++) //About ten seconds.
+            {
+                _controls.Update(_camera, View, FieldOfView, _settings, 0.016, new KeyboardState(Keys.W), Mouse(Cursor), _ => StartDistance - travelled);
+                travelled = Vector3.Dot(_camera.Position - start, forward);
+            }
+
+            Assert.IsTrue(travelled > StartDistance / 2, $"it does approach: {travelled}");
+            Assert.IsTrue(travelled < StartDistance, $"it stops short of the surface: {travelled}");
+        }
+
         [TestMethod]
         public void ReverseWheelMovesAway()
         {

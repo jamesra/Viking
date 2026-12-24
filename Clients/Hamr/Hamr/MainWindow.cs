@@ -1,3 +1,4 @@
+using AnnotationVizLib;
 using Hamr.Core;
 using MonogameTestbed;
 using System;
@@ -26,7 +27,7 @@ namespace Hamr
         readonly HamrSceneHost _sceneHost = new();
         readonly ComboBox _volume = new() { IsEditable = true };
         readonly TextBlock _signedInAs = new() { Text = "Not signed in", TextWrapping = TextWrapping.Wrap };
-        readonly TextBlock _volumeStatus = new() { Foreground = Brushes.Gray, TextWrapping = TextWrapping.Wrap };
+        readonly TextBlock _volumeStatus = new() { Text = "Sign in to list your volumes.", Foreground = Brushes.Gray, TextWrapping = TextWrapping.Wrap };
         readonly TextBox _structures = new();
         readonly CheckBox _excludeChildren = new()
         {
@@ -35,14 +36,18 @@ namespace Hamr
         };
         readonly CheckBox _invertZ = new() { Content = "Reverse section order (view only)", ToolTip = InvertZTip };
         const string InvertZTip = "Invert Z: turn the view upside down along the section axis (key I). Saved meshes keep the volume's own Z.";
-        readonly TextBox _correction = new();
-        readonly TextBox _stosGroup = new();
+        readonly ComboBox _correction = new() { ItemsSource = HamrText.Corrections, DisplayMemberPath = "Value", SelectedValuePath = "Key" };
+        readonly ComboBox _stosGroup = new();
+        string _stosGroupsOf;
         readonly TextBox _simplifySpacing = new();
         readonly TextBox _simplifyTolerance = new();
         readonly Button _meshButton = new() { Content = "Mesh", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 8, 0, 0) };
         readonly TextBlock _pendingText = new() { Text = "Press Mesh to apply the changed settings.", Foreground = Brushes.DarkOrange, TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
         readonly Button _resetCameraButton = new() { Content = "Reset Camera", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 8, 0, 0) };
         readonly ItemsControl _legend = new();
+        readonly TextBox _readout = new() { IsReadOnly = true, TextWrapping = TextWrapping.Wrap };
+        readonly TextBlock _hoverText = new();
+        readonly Border _updateBar = new() { Visibility = Visibility.Collapsed };
         readonly TextBlock _progressText = new();
         readonly ProgressBar _progress = new() { Width = 200, Height = 14, Minimum = 0, Maximum = 1 };
         readonly TextBlock _failedText = new()
@@ -64,6 +69,9 @@ namespace Hamr
         /// <summary>Status bar text while a file is being written; null otherwise.</summary>
         string _savingText;
 
+        /// <summary>Status bar text while the volume's labels are searched; null otherwise.</summary>
+        string _searchingText;
+
         /// <summary>The panel's mesh settings as they were when the mesh on screen was started; null before the first.</summary>
         string _meshedSettings;
 
@@ -78,6 +86,9 @@ namespace Hamr
             Menu menu = BuildMenu();
             DockPanel.SetDock(menu, Dock.Top);
             root.Children.Add(menu);
+
+            DockPanel.SetDock(_updateBar, Dock.Top);
+            root.Children.Add(_updateBar);
 
             StatusBar status = BuildStatusBar();
             DockPanel.SetDock(status, Dock.Bottom);
@@ -102,7 +113,7 @@ namespace Hamr
                 //Structures on the command line start meshing at once; do not cover them with a dialog.
                 if (options.StructureIDs.Count == 0)
                     SignIn();
-                await HamrUpdates.CheckAsync(this);
+                await HamrUpdates.CheckAsync(_updateBar, () => _savingText is null);
             };
         }
 
@@ -214,6 +225,8 @@ namespace Hamr
             bar.Items.Add(new StatusBarItem { Content = _progress });
             bar.Items.Add(new StatusBarItem { Content = _progressText });
             bar.Items.Add(new Separator());
+            bar.Items.Add(new StatusBarItem { Content = _hoverText });
+            bar.Items.Add(new Separator());
             bar.Items.Add(new StatusBarItem { Content = _failedText });
             return bar;
         }
@@ -245,8 +258,11 @@ namespace Hamr
             _structures.Text = string.Join(' ', options.StructureIDs);
             _excludeChildren.IsChecked = options.ExcludeChildren;
             _invertZ.IsChecked = options.InvertZ;
-            _correction.Text = options.CorrectionParam ?? "";
-            _stosGroup.Text = options.CorrectionStosGroup ?? "";
+            _correction.SelectedValue = options.Correction;
+            _stosGroup.DropDownOpened += (_, _) => ListStosGroups();
+            _volume.SelectionChanged += (_, _) => Dispatcher.BeginInvoke(() => ListStosGroups());
+            _volume.LostKeyboardFocus += (_, _) => ListStosGroups();
+            ListStosGroups(options.CorrectionStosGroup);
             _simplifySpacing.Text = options.ContourSimplifySpacingNm.ToString(CultureInfo.InvariantCulture);
             _simplifyTolerance.Text = options.ContourSimplifyTolNm.ToString(CultureInfo.InvariantCulture);
 
@@ -256,16 +272,24 @@ namespace Hamr
             Heading("Mesh");
             Field("Volume", _volume, "The dataset to mesh. Pick a volume from the list (sign in to see more), or type its name, for example RC1. A web address of an OData service also works.");
             stack.Children.Add(_volumeStatus);
-            Field("Structure IDs", _structures, "The structure IDs Viking shows for a cell, for example 180. Separate several with spaces or commas, or give a range such as 180-185. Each structure is meshed together with its child structures, such as synapses.");
+            Field("Structure IDs or labels", _structures, HamrText.StructureHelp);
+            _structures.KeyDown += (_, e) =>
+            {
+                if (e.Key == System.Windows.Input.Key.Enter && _meshButton.IsEnabled)
+                {
+                    e.Handled = true;
+                    StartMeshFromPanel();
+                }
+            };
             stack.Children.Add(new Border { Height = 6 });
             stack.Children.Add(_excludeChildren);
 
             //Settings most people never change; their values and effect are the same as when they sat in the panel.
             StackPanel advancedPanel = new() { Margin = new Thickness(0, 0, 0, 4) };
             Field("Registration correction", _correction,
-                "How the alignment correction between sections is applied to the outlines, so they line up from section to section. Leave empty for the default (neighbor), the correction Viking applies. Type none to mesh the outlines as annotated, or all to add a curve-fitting pass. Change it only to compare results.", advancedPanel);
+                "How the alignment correction between sections is applied to the outlines, so they line up from section to section. Neighbor is the correction Viking applies; it comes from the correction service. Curve fit moves outlines that lie far off their own process. None meshes the outlines as annotated. Change it only to compare results.", advancedPanel);
             Field("Stos group", _stosGroup,
-                "The name of the registration group the annotation positions were made in, for example SliceToVolume1 on RC1. With a name, Hamr applies the published correction of that group. Without one, no correction is applied.", advancedPanel);
+                "The corrections the correction service publishes for this volume. Hamr picks the one that belongs to the volume's own alignment; another one only fits if the positions were made with it. None turns the correction off.", advancedPanel);
             Field("Contour vertex spacing (nm)", _simplifySpacing,
                 "How far apart, at most, the points of a simplified outline are, in nm. A larger value gives a lighter, coarser mesh and a smaller value follows the outline more closely and takes longer. 0 or less turns simplification off. The default is 50.", advancedPanel);
             Field("Contour tolerance (nm)", _simplifyTolerance,
@@ -288,6 +312,10 @@ namespace Hamr
             _resetCameraButton.ToolTip = "Bring the whole mesh back into view (key F)";
             _resetCameraButton.Click += (_, _) => ResetCamera();
             stack.Children.Add(_resetCameraButton);
+
+            Heading("Details");
+            _readout.ToolTip = "The camera, the slice you clicked and any problems. Select text to copy it.";
+            stack.Children.Add(_readout);
 
             Heading("Legend");
             stack.Children.Add(_legend);
@@ -335,6 +363,35 @@ namespace Hamr
             _volumeStatus.Text = volumes.Count > 0 ? $"{volumes.Count} volume(s) available" : emptyMessage;
         }
 
+        /// <summary>Fill the group list from the correction service when the volume changed, and pick the volume's own group.</summary>
+        /// <param name="wanted">A group to pick instead, from the command line.</param>
+        async void ListStosGroups(string wanted = null)
+        {
+            string volume = _volume.Text?.Trim();
+            if (volume == _stosGroupsOf)
+                return;
+
+            _stosGroupsOf = volume;
+            _stosGroup.ItemsSource = new[] { CorrectionGroup.None };
+            try
+            {
+                HamrOptions options = Program.ParseStartupOptions();
+                ApplyVolume(options);
+                CorrectionGroups found = await CorrectionGroups.LoadAsync(options);
+                if (volume != _stosGroupsOf) //Another volume was picked meanwhile.
+                    return;
+
+                _stosGroup.ItemsSource = found.Groups.Prepend(CorrectionGroup.None).ToList();
+                _stosGroup.SelectedItem = found.Groups.FirstOrDefault(g => string.Equals(g.Name, wanted, StringComparison.OrdinalIgnoreCase)) ?? found.Default ?? CorrectionGroup.None;
+            }
+            catch (Exception ex)
+            {
+                Trace.WriteLine($"The correction groups of {volume} were not listed: {ex.Message}");
+                if (volume == _stosGroupsOf)
+                    _stosGroupsOf = null; //Opening the list asks again.
+            }
+        }
+
         /// <summary>Send the run to the volume named in the list, else to a built-in name or OData URL typed there.</summary>
         void ApplyVolume(HamrOptions options)
         {
@@ -370,39 +427,98 @@ namespace Hamr
         /// Mesh what the panel describes.  The other options (output folder, correction radius, ...) come from the
         /// command line Hamr started with.
         /// </summary>
-        void StartMeshFromPanel()
+        async void StartMeshFromPanel()
         {
             HamrOptions options = Program.ParseStartupOptions();
             try
             {
                 ApplyVolume(options);
-                options.StructureIDParams = _structures.Text.Split((char[])[' ', ',', ';'], StringSplitOptions.RemoveEmptyEntries);
+                if (await FindStructuresAsync(options) is not { } ids)
+                    return;
+                options.StructureIDParams = [.. ids.Select(id => id.ToString(CultureInfo.InvariantCulture))];
                 options.ExcludeChildren = _excludeChildren.IsChecked == true;
                 options.InvertZ = _invertZ.IsChecked == true;
-                options.CorrectionParam = string.IsNullOrWhiteSpace(_correction.Text) ? null : _correction.Text.Trim();
-                options.CorrectionStosGroup = string.IsNullOrWhiteSpace(_stosGroup.Text) ? null : _stosGroup.Text.Trim();
+                CorrectionGroup group = _stosGroupsOf == _volume.Text?.Trim() ? _stosGroup.SelectedItem as CorrectionGroup : null;
+                CorrectionMode correction = (CorrectionMode)_correction.SelectedValue;
+                if (group == CorrectionGroup.None)
+                    correction &= ~CorrectionMode.Neighbor;
+                options.CorrectionParam = correction.ToString();
+                //Without a choice, or with one made for another volume, the run asks the service itself.
+                options.CorrectionStosGroup = group == CorrectionGroup.None ? null : group?.Name;
                 options.ContourSimplifySpacingNm = double.Parse(_simplifySpacing.Text, CultureInfo.InvariantCulture);
                 options.ContourSimplifyTolNm = double.Parse(_simplifyTolerance.Text, CultureInfo.InvariantCulture);
                 options.ProcessStrings();
             }
-            catch (Exception ex) when (ex is ArgumentException or FormatException or System.IO.FileNotFoundException)
+            catch (Exception ex)
             {
-                MessageBox.Show(this, ex.Message, Program.AppTitle, MessageBoxButton.OK, MessageBoxImage.Warning);
+                Trace.WriteLine($"The panel's settings cannot be meshed: {ex}");
+                Ask(ex.Message, MessageBoxImage.Warning);
                 return;
             }
 
             if (options.StructureIDs.Count == 0)
             {
-                MessageBox.Show(this, "Enter at least one structure ID.", Program.AppTitle, MessageBoxButton.OK, MessageBoxImage.Information);
+                Ask("Enter at least one structure ID or label.", MessageBoxImage.Information);
                 return;
             }
 
             StartMesh(options);
         }
 
+        /// <summary>
+        /// The structure IDs the panel asks for.  Labels are looked up in the volume; when they fit several structures the
+        /// person chooses, and the box then shows the chosen IDs.  Null when nothing is to be meshed.
+        /// </summary>
+        async Task<List<ulong>> FindStructuresAsync(HamrOptions options)
+        {
+            StructureSearch search = StructureSearch.Parse(_structures.Text);
+            if (!search.HasLabels)
+                return search.IDs;
+
+            if (options.EndpointUri is null)
+                throw new ArgumentException("Choose a volume first.");
+
+            string volume = MeshFileNames.Volume(options, options.VolumeName);
+            List<LabelledStructure> matches;
+            _searchingText = $"Searching the labels of {volume}...";
+            _meshButton.IsEnabled = false;
+            RefreshStatus();
+            try
+            {
+                matches = search.Match(await StructureSearch.LoadLabelsAsync(options.EndpointUri));
+            }
+            catch (Exception ex) when (ex is not ArgumentException)
+            {
+                throw new InvalidOperationException($"The labels of {volume} could not be read: {ex.GetBaseException().Message}", ex);
+            }
+            finally
+            {
+                _searchingText = null;
+                _meshButton.IsEnabled = _meshTask is not { IsCompleted: false };
+            }
+
+            if (search.Unmatched(matches) is { Count: > 0 } unmatched)
+            {
+                Ask($"No label in {volume} fits {string.Join(", ", unmatched)}.\n\n{HamrText.StructureHelp}", MessageBoxImage.Information);
+                return null;
+            }
+
+            if (matches.Count > 1)
+            {
+                StructurePicker picker = new(this, matches, string.Join(", ", search.LabelTexts));
+                if (picker.ShowDialog() != true)
+                    return null;
+                matches = picker.Chosen;
+            }
+
+            List<ulong> ids = [.. search.IDs.Concat(matches.Select(m => m.ID)).Distinct()];
+            _structures.Text = string.Join(' ', ids);
+            return ids;
+        }
+
         /// <summary>Everything in the panel that only a new mesh can apply.</summary>
-        string MeshSettings() => string.Join('\n', _volume.Text, _structures.Text, _excludeChildren.IsChecked, _correction.Text,
-            _stosGroup.Text, _simplifySpacing.Text, _simplifyTolerance.Text);
+        string MeshSettings() => string.Join('\n', _volume.Text, _structures.Text, _excludeChildren.IsChecked, _correction.SelectedValue,
+            _stosGroup.SelectedItem, _simplifySpacing.Text, _simplifyTolerance.Text);
 
         void StartMesh(HamrOptions options)
         {
@@ -565,6 +681,13 @@ namespace Hamr
                 return;
             }
 
+            if (_searchingText is not null)
+            {
+                _progress.IsIndeterminate = true;
+                _progressText.Text = _searchingText;
+                return;
+            }
+
             if (view is null)
             {
                 _progress.IsIndeterminate = false;
@@ -583,6 +706,11 @@ namespace Hamr
                 _failedText.Text = "";
                 return;
             }
+
+            _hoverText.Text = view.HoverText;
+            //Leave the text alone while some of it is selected, or it could not be copied.
+            if (_readout.Text != view.Readout && !(_readout.IsKeyboardFocusWithin && _readout.SelectionLength > 0))
+                _readout.Text = view.Readout;
 
             _invertZ.IsChecked = view.InvertZ; //The I key and the View menu change it too.
             _progress.IsIndeterminate = false;

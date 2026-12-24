@@ -1016,6 +1016,65 @@ namespace Hamr
             return iVerts is not null;
         }
 
+        /// <summary>
+        /// The nearest outline under the ray that is linked to a neighbour without a surface between them (drawn in
+        /// magenta), if it is nearer than <paramref name="distance"/>.  An outline counts as its bounding rectangle.
+        /// </summary>
+        public MorphologyNode UntiledOutlineAt(in Geometry.Ray3D volumeRay, ref double distance)
+        {
+            if (!ShowUntiledLinkedPairStatus || meshIncompleteView is null || volumeRay.Direction.Z == 0)
+                return null;
+
+            MorphologyNode nearest = null;
+            foreach (ulong id in meshIncompleteView.UntiledLinkedLocations)
+            {
+                if (!Graph.Nodes.TryGetValue(id, out MorphologyNode node))
+                    continue;
+
+                double along = (node.Z - volumeRay.Origin.Z) / volumeRay.Direction.Z;
+                if (along <= 0 || along >= distance)
+                    continue;
+
+                Geometry.Vector3 at = volumeRay.PointAt(along);
+                Geometry.Box box = node.BoundingBox;
+                if (at.X < box.MinVals[0] || at.X > box.MaxVals[0] || at.Y < box.MinVals[1] || at.Y > box.MaxVals[1])
+                    continue;
+
+                nearest = node;
+                distance = along;
+            }
+
+            return nearest;
+        }
+
+        /// <summary>
+        /// Looks for a vertex ahead of the ray's origin that is closer to the ray, seen from there, than
+        /// <paramref name="smallestAngle"/> (a squared tangent), and gives how far along the ray it lies.
+        /// </summary>
+        public void FindVertexNearestRay(in Geometry.Ray3D volumeRay, ref double smallestAngle, ref double? distance)
+        {
+            //As in TryPickCompositeFace: the composite is only safe to read once it is assembled.
+            if (meshAssemblyPlan?.MeshAssembledEvent.IsSet != true || meshAssemblyPlan.Root?.MeshModel?.composite is not { } composite)
+                return;
+
+            Vector3 offset = SliceGraphToVolumeOffset;
+            Geometry.Vector3 origin = volumeRay.Origin - new Geometry.Vector3(offset.X, offset.Y, offset.Z);
+            for (int i = 0; i < composite.Vertices.Count; i++)
+            {
+                Geometry.Vector3 toVertex = composite[i].Position - origin;
+                double along = Geometry.Vector3.Dot(toVertex, volumeRay.Direction);
+                if (along <= 0)
+                    continue;
+
+                double angle = (Geometry.Vector3.Dot(toVertex, toVertex) / (along * along)) - 1;
+                if (angle >= smallestAngle)
+                    continue;
+
+                smallestAngle = angle;
+                distance = along;
+            }
+        }
+
         /// <inheritdoc cref="TryPickCompositeFace(in Geometry.Ray3D, out int[], out double, out double)"/>
         public bool TryPickCompositeFace(in Geometry.Ray3D volumeRay, out int[] iVerts, out double distance) =>
             TryPickCompositeFace(volumeRay, out iVerts, out distance, out _);
@@ -1040,6 +1099,26 @@ namespace Hamr
 
             locationID = (ulong)shapeIndex.ShapeIndex;
             return true;
+        }
+
+        /// <summary>
+        /// The locations a composite face joins and their sections, nearest corner to <paramref name="hit"/> first.  Empty for
+        /// a face made only of vertices the mesher added.
+        /// </summary>
+        public List<(ulong ID, int Section)> LocationsByDistance(int[] iVerts, Geometry.Vector3 hit)
+        {
+            Vector3 offset = SliceGraphToVolumeOffset;
+            Geometry.Vector3 local = hit - new Geometry.Vector3(offset.X, offset.Y, offset.Z);
+            var composite = meshAssemblyPlan.Root.MeshModel.composite;
+            List<(ulong, int)> locations = [];
+            foreach (int iVert in iVerts.OrderBy(i => Geometry.Vector3.Distance(composite[i].Position, local)))
+            {
+                if (TryGetVertexLocationID(iVert, out ulong id) && Graph.Nodes.TryGetValue(id, out MorphologyNode node)
+                    && !locations.Contains((id, (int)node.UnscaledZ)))
+                    locations.Add((id, (int)node.UnscaledZ));
+            }
+
+            return locations;
         }
 
         /// <summary>
@@ -1616,23 +1695,20 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
         if (viewport.Width <= 0 || viewport.Height <= 0)
             return false;
 
-        //MeshView multiplies each model's ModelMatrix by scene.World, so unprojecting with an identity
-        //world yields final world space rather than any one model's space.
-        Vector3 near = viewport.Unproject(new Vector3(screenX, screenY, 0f), scene3D.Projection, scene3D.View, Matrix.Identity);
-        Vector3 far = viewport.Unproject(new Vector3(screenX, screenY, 1f), scene3D.Projection, scene3D.View, Matrix.Identity);
+        //From the camera's position and angles.  Unprojecting the near and far planes loses about a hundredth of a radian,
+        //because they are a millionfold apart and single precision has seven digits: enough to miss a thin process.
+        Vector3 origin = scene3D.Camera.Position;
+        Vector3 direction = MeshCameraControls.RayThrough(scene3D.Camera, new Point(viewport.Width, viewport.Height),
+            (float)Math.Tan(scene3D.FieldOfView / 2), new Vector2(screenX, screenY));
 
         //Undo the optional Z reflection so the ray lives in the same space as the mesh vertices.  The
         //reflection preserves distance, so hit distances remain meaningful.
         Matrix inverseWorld = Matrix.Invert(scene3D.World);
-        near = Vector3.Transform(near, inverseWorld);
-        far = Vector3.Transform(far, inverseWorld);
-
-        Vector3 direction = far - near;
-        if (direction.LengthSquared() <= float.Epsilon)
-            return false;
+        origin = Vector3.Transform(origin, inverseWorld);
+        direction = Vector3.TransformNormal(direction, inverseWorld);
 
         ray = new Geometry.Ray3D(
-            new Geometry.Vector3(near.X, near.Y, near.Z),
+            new Geometry.Vector3(origin.X, origin.Y, origin.Z),
             new Geometry.Vector3(direction.X, direction.Y, direction.Z));
         return true;
     }
@@ -1844,7 +1920,10 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
         }
     }
 
-    /// <summary>Distance from the camera to the mesh under a pixel, or null over empty space or before a mesh is assembled.</summary>
+    /// <summary>
+    /// Distance from the camera to the mesh under a pixel.  Beside the mesh, how far away its nearest part on the screen is,
+    /// because thin processes are easily missed.  Null when no assembled mesh is ahead.
+    /// </summary>
     float? SurfaceDistanceAt(Point pixel)
     {
         if (!TryBuildVolumeRayAtScreen(pixel.X, pixel.Y, out Geometry.Ray3D ray))
@@ -1852,7 +1931,78 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
 
         FindNearestFaces(ray, out _, out _, out double child, out _, out _, out double top);
         double nearest = Math.Min(child, top);
-        return nearest < double.MaxValue ? (float)nearest : null;
+        if (nearest < double.MaxValue)
+            return (float)nearest;
+
+        double? beside = null;
+        double smallestAngle = double.MaxValue; //As the squared tangent, which orders the same way.
+        foreach (var wrapView in WrapViews)
+            wrapView?.FindVertexNearestRay(ray, ref smallestAngle, ref beside);
+        return (float?)beside;
+    }
+
+    volatile string _hoverText = "";
+    Task _hoverTask = Task.CompletedTask;
+    (Point Cursor, Vector3 Position, double Yaw, double Pitch, int Done) _hovered;
+
+    /// <summary>The location under the cursor, for the status bar; empty when the cursor is on no mesh.</summary>
+    public string HoverText => _hoverText;
+
+    /// <summary>
+    /// Look up what is under the cursor when it or the camera moved.  Finding a face takes a while on a large cell, so it
+    /// runs on a worker, one at a time, and never holds up the view.
+    /// </summary>
+    void UpdateHover(MouseState mouse)
+    {
+        if (!Draw3D || scene3D is null || !AcceptClientMouse(mouse))
+        {
+            _hoverText = "";
+            _hovered = default;
+            return;
+        }
+
+        var now = (new Point(mouse.X, mouse.Y), scene3D.Camera.Position, scene3D.Camera.Yaw, scene3D.Camera.Pitch, StructureProgress.Done);
+        bool dragging = mouse.LeftButton == ButtonState.Pressed || mouse.RightButton == ButtonState.Pressed;
+        if (dragging || !_hoverTask.IsCompleted || now == _hovered || !TryBuildVolumeRayAtScreen(mouse.X, mouse.Y, out Geometry.Ray3D ray))
+            return;
+
+        _hovered = now;
+        _hoverTask = Task.Run(() =>
+        {
+            try
+            {
+                _hoverText = DescribeUnder(ray);
+            }
+            catch (Exception ex)
+            {
+                Trace.WriteLine($"Location under the cursor not found: {ex}");
+                _hoverText = "";
+            }
+        });
+    }
+
+    /// <summary>The location of the face or the unconnected outline a ray meets, in words; empty when it meets neither.</summary>
+    string DescribeUnder(Geometry.Ray3D ray)
+    {
+        //The same structure a click selects: a child shows through its cell and comes first.
+        FindNearestFaces(ray, out BajajMultiOTVAssignmentView child, out int[] childVerts, out double nearestChild,
+                              out BajajMultiOTVAssignmentView top, out int[] topVerts, out double nearestTop);
+        BajajMultiOTVAssignmentView view = child ?? top;
+        int[] verts = child is null ? topVerts : childVerts;
+        double distance = child is null ? nearestTop : nearestChild;
+
+        MorphologyNode outline = null;
+        BajajMultiOTVAssignmentView outlineView = null;
+        foreach (var wrapView in WrapViews)
+        {
+            if (wrapView?.UntiledOutlineAt(ray, ref distance) is { } node)
+                (outline, outlineView) = (node, wrapView);
+        }
+
+        if (outline is not null)
+            return HamrText.UnconnectedOutline(outline.ID, (int)outline.UnscaledZ, outlineView.Graph.StructureID);
+
+        return view is null ? "" : HamrText.LocationUnderCursor(view.LocationsByDistance(verts, ray.PointAt(distance)), view.Graph.StructureID);
     }
 
     /// <summary>
@@ -2181,6 +2331,7 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
             MeshPhaseTimings.StartContinuousSampling();
         }
 
+        await CorrectionGroups.FillInAsync(Program.options);
         await Program.Registration.ApplyAsync(graph);
 
         //graph = graph.Subgraphs.Values.First();
@@ -2334,6 +2485,7 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
 
         _frameTime.Restart();
         UpdateClickPickInput(mouseState);
+        UpdateHover(mouseState);
 
         EnsureHotkeys();
         Hotkeys.Process(Input);
@@ -2384,7 +2536,8 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
 
         if (Draw3D)
         {
-            Draw3DDebugHud(window);
+            RefreshReadout();
+            _sliceContextMenu.Draw(window.spriteBatch, window.fontArial, window.WhitePixel, window.GraphicsDevice.Viewport.Height);
         }
     }
 
@@ -2400,7 +2553,12 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
     bool _hudShowBoxes;
     bool _hudDirty = true;
 
-    private void Draw3DDebugHud(IMeshDrawHost window)
+    /// <summary>
+    /// Camera, selection and slice failures in words, for the window's side panel; refreshed with each 3D frame.
+    /// </summary>
+    public string Readout => _hudText ?? "";
+
+    void RefreshReadout()
     {
         var cam = scene3D.Camera;
         bool invertZ = Program.options?.InvertZ == true;
@@ -2461,6 +2619,9 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
             if (dropped.Total > 0)
                 hud.AppendLine($"WARNING: {dropped.Total} slice(s) failed: {dropped}");
 
+            if (Program.Registration is { } registration)
+                hud.AppendLine(registration.Summary);
+
             _hudText = hud.ToString();
             _hudCamPosition = cam.Position;
             _hudLookAt = cam.LookAt;
@@ -2474,23 +2635,6 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
             _hudDirty = false;
         }
 
-        window.GraphicsDevice.BlendState = BlendState.AlphaBlend;
-        window.spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
-        const float hudScale = 0.3f;
-        window.spriteBatch.DrawString(
-            window.fontArial,
-            _hudText,
-            new Vector2(8, window.MenuBarHeight + 8),
-            Color.Yellow,
-            rotation: 0f,
-            origin: Vector2.Zero,
-            scale: hudScale,
-            effects: SpriteEffects.None,
-            layerDepth: 0f);
-
-        window.spriteBatch.End();
-
-        _sliceContextMenu.Draw(window.spriteBatch, window.fontArial, window.WhitePixel, window.GraphicsDevice.Viewport.Height);
     }
 
     /// <summary>
