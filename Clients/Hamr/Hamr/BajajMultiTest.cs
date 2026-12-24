@@ -1344,8 +1344,8 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
         _hotkeysRegistered = true;
 
         Hotkeys.Add(
-            "B / Right stick",
-            "Toggle assembly bounding-box overlay",
+            "B",
+            HamrText.Plain(HamrText.ProgressBoxes),
             HotkeyCommandSet.KeyOr(Keys.B, i => i.Gamepad.RightStick_Clicked),
             () =>
             {
@@ -1356,7 +1356,7 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
 
         Hotkeys.Add(
             "R",
-            "Toggle red (critical) error bounding boxes only",
+            $"Problem highlighting: {HamrText.BrokenSurface}",
             HotkeyCommandSet.Key(Keys.R),
             () =>
             {
@@ -1365,18 +1365,18 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
             });
 
         Hotkeys.Add(
-            "K / Left stick",
-            "Toggle backface culling",
+            "K",
+            HamrText.Plain(HamrText.HideInnerFaces),
             HotkeyCommandSet.KeyOr(Keys.K, i => i.Gamepad.LeftStick_Clicked),
             () => SetBackfaceCulling(!BackfaceCullingEnabled));
 
         Hotkeys.AddHelpOnly(
             "Left click",
-            "Select mesh slice under cursor (empty click clears)");
+            "Select the slice under the cursor (click empty space to clear)");
 
         Hotkeys.Add(
             "F",
-            "Frame camera on rendered mesh",
+            HamrText.Plain(HamrText.ResetCamera),
             HotkeyCommandSet.Key(Keys.F),
             () =>
             {
@@ -1386,7 +1386,7 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
 
         Hotkeys.Add(
             "I",
-            "Toggle invert-Z in the 3D view",
+            HamrText.Plain(HamrText.InvertZAxis),
             HotkeyCommandSet.Key(Keys.I),
             () =>
             {
@@ -1401,22 +1401,24 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
             });
 
         Hotkeys.Add(
-            "Ctrl+S / Back",
-            "Save the mesh (also File → Save Mesh)",
+            "Ctrl+S",
+            HamrText.Plain(HamrText.SaveMesh),
             i => i.Gamepad.Back_Clicked
                 || (i.Keyboard.Pressed(Keys.S)
                     && (i.Keyboard.Down(Keys.LeftControl) || i.Keyboard.Down(Keys.RightControl))),
             () => SaveRequested?.Invoke());
 
         Hotkeys.Add(
-            "PrintScreen / Back",
-            "Save each structure to its own file (also File → Save Each Structure)",
+            "Print Screen",
+            $"{HamrText.Plain(HamrText.SaveEachStructure)} (one file each; it asks first)",
             HotkeyCommandSet.KeyOr(Keys.PrintScreen, i => i.Gamepad.Back_Clicked),
             () => SaveEachRequested?.Invoke());
 
+        Hotkeys.AddHelpOnly(HamrText.Gamepad + "sticks (click), Back", $"Left: {HamrText.Plain(HamrText.HideInnerFaces)}. Right: {HamrText.Plain(HamrText.ProgressBoxes)}. Back: {HamrText.Plain(HamrText.SaveMesh)}");
+
         Hotkeys.Add(
-            "Left shoulder",
-            "Toggle composite vs slice mesh",
+            HamrText.Gamepad + "left shoulder",
+            "Show the joined mesh or the separate slices",
             i => i.Gamepad.LeftShoulder_Clicked,
             () =>
             {
@@ -1425,8 +1427,8 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
             });
 
         Hotkeys.Add(
-            "Start",
-            "Regenerate mesh for focused structure",
+            HamrText.Gamepad + "Start",
+            "Build the meshes again",
             i => i.Gamepad.Start_Clicked,
             () =>
             {
@@ -1441,8 +1443,8 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
             });
 
         Hotkeys.Add(
-            "A / B / Y / X",
-            "Cycle shown mesh / lines / regions; X toggles completed vertices (gamepad)",
+            HamrText.Gamepad + "A, B, Y, X",
+            "For checking the mesher: step through its meshes, lines and regions; X shows finished points",
             i => i.Gamepad.A_Clicked,
             () =>
             {
@@ -1497,8 +1499,8 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
             includeInHelp: false);
 
         Hotkeys.Add(
-            "Right shoulder",
-            "Cycle vertex label modes",
+            HamrText.Gamepad + "right shoulder",
+            "For checking the mesher: number the points",
             i => i.Gamepad.RightShoulder_Clicked,
             () =>
             {

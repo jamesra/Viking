@@ -138,8 +138,8 @@ namespace Hamr
             file.Items.Add(Item("Sign _in...", SignIn));
             file.Items.Add(new Separator());
             file.Items.Add(Item("_Mesh", () => StartMeshFromPanel()));
-            file.Items.Add(Item("_Save Mesh...", SaveMesh, "Ctrl+S"));
-            file.Items.Add(Item("Save _Each Structure...", SaveEachStructure, "Print Screen"));
+            file.Items.Add(Item(HamrText.SaveMesh, SaveMesh, "Ctrl+S"));
+            file.Items.Add(Item(HamrText.SaveEachStructure, SaveEachStructure, "Print Screen"));
             file.Items.Add(new Separator());
             file.Items.Add(Item("Se_ttings...", () => PropertySheetService.ShowDialog(HamrSettings.Current, this)));
             file.Items.Add(new Separator());
@@ -160,18 +160,18 @@ namespace Hamr
                 tip: "Minor issues: a flaw was found in this slice, but it has no open, shared or inconsistent edges."));
             sliceStatus.Items.Add(Check("Holes or inside-out faces (orange)", v => v.ShowWarningSliceStatus, (v, b) => v.ShowWarningSliceStatus = b,
                 tip: "Holes / winding: the slice has open edges or faces that point the wrong way. The mesh shows a hole there."));
-            sliceStatus.Items.Add(Check("Broken surface (red)", v => v.ShowCriticalSliceStatus, (v, b) => v.ShowCriticalSliceStatus = b,
+            sliceStatus.Items.Add(Check(HamrText.BrokenSurface, v => v.ShowCriticalSliceStatus, (v, b) => v.ShowCriticalSliceStatus = b,
                 tip: "Non-manifold: three or more faces meet at one edge, or the surface could not be checked."));
             sliceStatus.Items.Add(Check("Missing surface between linked outlines (magenta)", v => v.ShowUntiledLinkedPairStatus, (v, b) => v.ShowUntiledLinkedPairStatus = b,
                 tip: "Untiled linked pairs: two outlines are linked in the annotations, but Hamr built no surface between them."));
             view.Items.Add(sliceStatus);
-            view.Items.Add(Check("Show progress _boxes", v => v.ShowAssemblyBoundingBoxes, (v, b) => v.ShowAssemblyBoundingBoxes = b, "B",
+            view.Items.Add(Check(HamrText.ProgressBoxes, v => v.ShowAssemblyBoundingBoxes, (v, b) => v.ShowAssemblyBoundingBoxes = b, "B",
                 "Assembly bounding boxes: draw a box around each part of the mesh that is still being assembled."));
-            view.Items.Add(Check("Hide inner _faces", v => v.BackfaceCulling, (v, b) => v.BackfaceCulling = b, "K",
+            view.Items.Add(Check(HamrText.HideInnerFaces, v => v.BackfaceCulling, (v, b) => v.BackfaceCulling = b, "K",
                 "Backface culling: do not draw the inside of the cell's surface, so you see it from outside only."));
-            view.Items.Add(Check("Invert _Z axis", v => v.InvertZ, (v, b) => v.InvertZ = b, "I", InvertZTip));
+            view.Items.Add(Check(HamrText.InvertZAxis, v => v.InvertZ, (v, b) => v.InvertZ = b, "I", InvertZTip));
             view.Items.Add(new Separator());
-            view.Items.Add(Item("_Reset camera", ResetCamera, "F"));
+            view.Items.Add(Item(HamrText.ResetCamera, ResetCamera, "F"));
             view.SubmenuOpened += (_, _) => RefreshChecks();
             menu.Items.Add(view);
 
@@ -880,8 +880,8 @@ namespace Hamr
                                         new("Wheel / Middle click", "Zoom toward the cursor / reset the camera"),
                                         new("W A S D, E C", "Move the camera (Shift is faster)"),
                                         new("Arrow keys", "Orbit (Shift is faster)"),
-                                        new("Right click", "Slice menu: copy LocationId, open in Viking"),
-                                        .. bindings];
+                                        new("Right click", "On a slice: copy its location ID or open it in Viking"),
+                                        .. bindings.OrderBy(b => b.Keys.StartsWith(HamrText.Gamepad))]; //A stable sort: keys first.
             for (int i = 0; i < rows.Count; i++)
             {
                 grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });

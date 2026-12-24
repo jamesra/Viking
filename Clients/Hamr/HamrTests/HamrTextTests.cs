@@ -139,5 +139,16 @@ namespace HamrTests
         [TestMethod]
         public void TheTriangleUnderTheCursorNamesBothSections() =>
             Assert.AreEqual("Location 12 (section 101) - 15 (section 102), structure 180", HamrText.LocationUnderCursor([(12, 101), (15, 102)], 180));
+
+        [TestMethod]
+        public void TheHotkeyListNamesCommandsAsTheMenusDo()
+        {
+            System.Collections.Generic.Dictionary<string, string> keys = new BajajMultiAssignmentTest().GetHotkeyBindings().ToDictionary(b => b.Keys, b => b.Description);
+            Assert.AreEqual("Show progress boxes", keys["B"]);
+            Assert.AreEqual("Hide inner faces", keys["K"]);
+            Assert.AreEqual("Reset camera", keys["F"]);
+            Assert.AreEqual("Invert Z axis", keys["I"]);
+            Assert.AreEqual("Save Mesh", keys["Ctrl+S"]);
+        }
     }
 }

@@ -42,6 +42,17 @@ namespace Hamr
                 ? $"Meshed {total} structures: {(requested == 1 ? "your structure and its" : $"your {requested} structures and their")} child structures (synapses and so on)"
                 : $"Meshed {Structures(total)}";
 
+        //Commands that are on a menu and also have a key.  The hotkey list names them as the menu does; the underscore
+        //marks the menu's access key.
+        public const string ProgressBoxes = "Show progress _boxes", HideInnerFaces = "Hide inner _faces", InvertZAxis = "Invert _Z axis",
+            ResetCamera = "_Reset camera", SaveMesh = "_Save Mesh...", SaveEachStructure = "Save _Each Structure...", BrokenSurface = "Broken surface (red)";
+
+        /// <summary>A menu command's name in running text: "Save Mesh", not "_Save Mesh...".</summary>
+        public static string Plain(string menuHeader) => menuHeader.Replace("_", "").TrimEnd('.');
+
+        /// <summary>How the hotkey list marks a button of a gamepad; its rows come after the keys.</summary>
+        public const string Gamepad = "Gamepad ";
+
         /// <summary>What a slice is, said wherever the word first meets the user.</summary>
         public const string SliceDefinition = "a slice is the gap between two neighbouring sections";
 
