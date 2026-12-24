@@ -28,8 +28,13 @@ namespace Hamr
         readonly TextBlock _signedInAs = new() { Text = "Not signed in", TextWrapping = TextWrapping.Wrap };
         readonly TextBlock _volumeStatus = new() { Foreground = Brushes.Gray, TextWrapping = TextWrapping.Wrap };
         readonly TextBox _structures = new();
-        readonly CheckBox _excludeChildren = new() { Content = "Exclude child structures" };
-        readonly CheckBox _invertZ = new() { Content = "Invert Z", ToolTip = "Flip the view (I). Exported meshes keep volume Z." };
+        readonly CheckBox _excludeChildren = new()
+        {
+            Content = "Exclude child structures",
+            ToolTip = "Mesh only the structure IDs you typed. By default each structure is meshed together with its child structures, such as synapses."
+        };
+        readonly CheckBox _invertZ = new() { Content = "Reverse section order (view only)", ToolTip = InvertZTip };
+        const string InvertZTip = "Invert Z: turn the view upside down along the section axis (key I). Saved meshes keep the volume's own Z.";
         readonly TextBox _correction = new();
         readonly TextBox _stosGroup = new();
         readonly TextBox _simplifySpacing = new();
@@ -40,7 +45,11 @@ namespace Hamr
         readonly ItemsControl _legend = new();
         readonly TextBlock _progressText = new();
         readonly ProgressBar _progress = new() { Width = 200, Height = 14, Minimum = 0, Maximum = 1 };
-        readonly TextBlock _failedText = new() { TextWrapping = TextWrapping.Wrap };
+        readonly TextBlock _failedText = new()
+        {
+            TextWrapping = TextWrapping.Wrap,
+            ToolTip = "Failed slices: places between two neighbouring sections where Hamr could not build a valid surface. Each one is listed, with its LocationIDs, in the report file."
+        };
 
         readonly List<(MenuItem Item, Func<BajajMultiAssignmentTest, bool> Get, Action<BajajMultiAssignmentTest, bool> Set)> _checkItems = [];
         List<MeshVolume> _volumes = [];
@@ -117,27 +126,56 @@ namespace Hamr
             menu.Items.Add(file);
 
             MenuItem view = new() { Header = "_View" };
-            MenuItem sliceStatus = new() { Header = "Slice _Status" };
-            sliceStatus.Items.Add(Check("In progress (gray)", v => v.ShowInProgressSliceStatus, (v, b) => v.ShowInProgressSliceStatus = b));
-            sliceStatus.Items.Add(Check("Section ready (blue)", v => v.ShowSectionReadySliceStatus, (v, b) => v.ShowSectionReadySliceStatus = b));
-            sliceStatus.Items.Add(Check("Minor issues (yellow)", v => v.ShowMinorIssueSliceStatus, (v, b) => v.ShowMinorIssueSliceStatus = b));
-            sliceStatus.Items.Add(Check("Holes / winding (orange)", v => v.ShowWarningSliceStatus, (v, b) => v.ShowWarningSliceStatus = b));
-            sliceStatus.Items.Add(Check("Non-manifold (red)", v => v.ShowCriticalSliceStatus, (v, b) => v.ShowCriticalSliceStatus = b));
-            sliceStatus.Items.Add(Check("Untiled linked pairs (magenta)", v => v.ShowUntiledLinkedPairStatus, (v, b) => v.ShowUntiledLinkedPairStatus = b));
+            MenuItem sliceStatus = new()
+            {
+                Header = "_Problem highlighting",
+                ToolTip = $"Slice status: colours that show how far each slice is and what is wrong with it. In Hamr, {HamrText.SliceDefinition}."
+            };
+            sliceStatus.Items.Add(Check("Being built (gray)", v => v.ShowInProgressSliceStatus, (v, b) => v.ShowInProgressSliceStatus = b,
+                tip: "In progress: outlines of a slice whose surface is not built yet."));
+            sliceStatus.Items.Add(Check("Waiting to be joined (blue)", v => v.ShowSectionReadySliceStatus, (v, b) => v.ShowSectionReadySliceStatus = b,
+                tip: "Section ready: a group of slices that is finished but not yet joined to the rest of the mesh."));
+            sliceStatus.Items.Add(Check("Small flaw (yellow)", v => v.ShowMinorIssueSliceStatus, (v, b) => v.ShowMinorIssueSliceStatus = b,
+                tip: "Minor issues: a flaw was found in this slice, but it has no open, shared or inconsistent edges."));
+            sliceStatus.Items.Add(Check("Holes or inside-out faces (orange)", v => v.ShowWarningSliceStatus, (v, b) => v.ShowWarningSliceStatus = b,
+                tip: "Holes / winding: the slice has open edges or faces that point the wrong way. The mesh shows a hole there."));
+            sliceStatus.Items.Add(Check("Broken surface (red)", v => v.ShowCriticalSliceStatus, (v, b) => v.ShowCriticalSliceStatus = b,
+                tip: "Non-manifold: three or more faces meet at one edge, or the surface could not be checked."));
+            sliceStatus.Items.Add(Check("Missing surface between linked outlines (magenta)", v => v.ShowUntiledLinkedPairStatus, (v, b) => v.ShowUntiledLinkedPairStatus = b,
+                tip: "Untiled linked pairs: two outlines are linked in the annotations, but Hamr built no surface between them."));
             view.Items.Add(sliceStatus);
-            view.Items.Add(Check("Assembly _bounding boxes", v => v.ShowAssemblyBoundingBoxes, (v, b) => v.ShowAssemblyBoundingBoxes = b, "B"));
-            view.Items.Add(Check("Backface _culling", v => v.BackfaceCulling, (v, b) => v.BackfaceCulling = b, "K"));
-            view.Items.Add(Check("Invert _Z", v => v.InvertZ, (v, b) => v.InvertZ = b, "I"));
+            view.Items.Add(Check("Show progress _boxes", v => v.ShowAssemblyBoundingBoxes, (v, b) => v.ShowAssemblyBoundingBoxes = b, "B",
+                "Assembly bounding boxes: draw a box around each part of the mesh that is still being assembled."));
+            view.Items.Add(Check("Hide inner _faces", v => v.BackfaceCulling, (v, b) => v.BackfaceCulling = b, "K",
+                "Backface culling: do not draw the inside of the cell's surface, so you see it from outside only."));
+            view.Items.Add(Check("Reverse section _order (view only)", v => v.InvertZ, (v, b) => v.InvertZ = b, "I", InvertZTip));
             view.Items.Add(new Separator());
             view.Items.Add(Item("_Reset camera", ResetCamera, "F"));
             view.SubmenuOpened += (_, _) => RefreshChecks();
             menu.Items.Add(view);
 
             MenuItem help = new() { Header = "_Help" };
+            help.Items.Add(Item("_Getting started", OpenGettingStarted));
             help.Items.Add(Item("_Hotkeys", ShowHotkeys, "F1"));
+            help.Items.Add(new Separator());
+            help.Items.Add(Item("_About Hamr", () => Ask(HamrText.About(HamrText.Version), MessageBoxImage.Information)));
             menu.Items.Add(help);
 
             return menu;
+        }
+
+        /// <summary>Open the how-to page in the browser; say where it is when no browser starts.</summary>
+        void OpenGettingStarted()
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo(HamrText.GettingStartedUrl) { UseShellExecute = true })?.Dispose();
+            }
+            catch (System.ComponentModel.Win32Exception ex)
+            {
+                Trace.WriteLine($"The getting-started page was not opened: {ex.Message}");
+                Ask($"Hamr could not open a browser. The page is at\n{HamrText.GettingStartedUrl}", MessageBoxImage.Information);
+            }
         }
 
         static MenuItem Item(string header, Action action, string gesture = null)
@@ -147,9 +185,9 @@ namespace Hamr
             return item;
         }
 
-        MenuItem Check(string header, Func<BajajMultiAssignmentTest, bool> get, Action<BajajMultiAssignmentTest, bool> set, string gesture = null)
+        MenuItem Check(string header, Func<BajajMultiAssignmentTest, bool> get, Action<BajajMultiAssignmentTest, bool> set, string gesture = null, string tip = null)
         {
-            MenuItem item = new() { Header = header, IsCheckable = true, InputGestureText = gesture };
+            MenuItem item = new() { Header = header, IsCheckable = true, InputGestureText = gesture, ToolTip = tip };
             item.Click += (_, _) =>
             {
                 if (CurrentView is { } v)
@@ -184,11 +222,12 @@ namespace Hamr
         {
             StackPanel stack = new() { Margin = new Thickness(8), Width = 240 };
 
-            void Field(string label, Control input, string tip)
+            void Field(string label, Control input, string tip, Panel into = null)
             {
-                stack.Children.Add(new TextBlock { Text = label, Margin = new Thickness(0, 6, 0, 2) });
+                into ??= stack;
+                into.Children.Add(new TextBlock { Text = label, Margin = new Thickness(0, 6, 0, 2) });
                 input.ToolTip = tip;
-                stack.Children.Add(input);
+                into.Children.Add(input);
             }
 
             Button signIn = new() { Content = "Sign in...", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(8, 0, 0, 0) };
@@ -215,15 +254,23 @@ namespace Hamr
                 stack.Children.Add(new TextBlock { Text = text, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 16, 0, 4) });
 
             Heading("Mesh");
-            Field("Volume or OData endpoint", _volume, "Pick a volume you can see, or type its name or an OData URL (-e)");
+            Field("Volume", _volume, "The dataset to mesh. Pick a volume from the list (sign in to see more), or type its name, for example RC1. A web address of an OData service also works.");
             stack.Children.Add(_volumeStatus);
-            Field("Structure IDs", _structures, "IDs or ranges separated by spaces (-s)");
+            Field("Structure IDs", _structures, "The structure IDs Viking shows for a cell, for example 180. Separate several with spaces or commas, or give a range such as 180-185. Each structure is meshed together with its child structures, such as synapses.");
             stack.Children.Add(new Border { Height = 6 });
             stack.Children.Add(_excludeChildren);
-            Field("Registration correction", _correction, "none, neighbor, all, ... (--correction); empty keeps the default");
-            Field("Stos group", _stosGroup, "Correction service stos group (--stos-group)");
-            Field("Contour vertex spacing (nm)", _simplifySpacing, "--contour-simplify-spacing-nm");
-            Field("Contour tolerance (nm)", _simplifyTolerance, "--contour-simplify-tol-nm");
+
+            //Settings most people never change; their values and effect are the same as when they sat in the panel.
+            StackPanel advancedPanel = new() { Margin = new Thickness(0, 0, 0, 4) };
+            Field("Registration correction", _correction,
+                "How the alignment correction between sections is applied to the outlines, so they line up from section to section. Leave empty for the default (neighbor), the correction Viking applies. Type none to mesh the outlines as annotated, or all to add a curve-fitting pass. Change it only to compare results.", advancedPanel);
+            Field("Stos group", _stosGroup,
+                "The name of the registration group the annotation positions were made in, for example SliceToVolume1 on RC1. With a name, Hamr applies the published correction of that group. Without one, no correction is applied.", advancedPanel);
+            Field("Contour vertex spacing (nm)", _simplifySpacing,
+                "How far apart, at most, the points of a simplified outline are, in nm. A larger value gives a lighter, coarser mesh and a smaller value follows the outline more closely and takes longer. 0 or less turns simplification off. The default is 50.", advancedPanel);
+            Field("Contour tolerance (nm)", _simplifyTolerance,
+                "How far a simplified outline may stray from the traced one, in nm. A smaller value keeps the mesh closer to the annotations. 0 or less turns simplification off. The default is 10.", advancedPanel);
+            stack.Children.Add(new Expander { Header = "Advanced", Margin = new Thickness(0, 8, 0, 0), IsExpanded = false, Content = advancedPanel });
 
             _meshButton.Click += (_, _) => StartMeshFromPanel();
             stack.Children.Add(_meshButton);
@@ -238,7 +285,7 @@ namespace Hamr
             _invertZ.Checked += ApplyInvertZ;
             _invertZ.Unchecked += ApplyInvertZ;
             stack.Children.Add(_invertZ);
-            _resetCameraButton.ToolTip = "Bring the whole mesh back into view (F)";
+            _resetCameraButton.ToolTip = "Bring the whole mesh back into view (key F)";
             _resetCameraButton.Click += (_, _) => ResetCamera();
             stack.Children.Add(_resetCameraButton);
 
@@ -544,7 +591,7 @@ namespace Hamr
             _progress.Value = done;
             _progressText.Text = done < total ? $"Meshing: {done} of {total} structures" : $"Meshed {total} structures";
             int failed = view.FailedSliceCount;
-            string failedText = failed == 0 ? "No failed slices" : $"{failed} failed slice(s)";
+            string failedText = HamrText.FailedSlices(failed, failed == 0 ? null : view.FailedSliceReportPath);
             _failedText.Text = view.NotFoundNotice is { } notice ? $"{notice}\n{failedText}" : failedText;
 
             IReadOnlyList<LegendEntry> entries = view.LegendEntries;

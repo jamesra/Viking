@@ -1145,6 +1145,9 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
     /// <summary>Failed slices across every structure so far.</summary>
     public int FailedSliceCount => CountFailedSlices().Total;
 
+    /// <summary>The failed-slice report file of this run when it exists on disk; null otherwise.</summary>
+    public string FailedSliceReportPath => _failedSliceLog?.Path is { } path && File.Exists(path) ? path : null;
+
     /// <summary>Asked for by Ctrl+S in the 3D view; the window shows its save dialog.</summary>
     public event Action SaveRequested;
 
@@ -1391,8 +1394,8 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
             }
 
             List<LegendEntry> entries = [.. byType.Values.OrderBy(e => e.Text, StringComparer.OrdinalIgnoreCase)];
-            entries.Add(new LegendEntry("Left click: select slice under cursor (empty clears)", Color.Magenta));
-            entries.Add(new LegendEntry("F: frame camera on the mesh centroid", Color.White));
+            entries.Add(new LegendEntry("Left click: select the slice under the cursor (click empty space to clear)", Color.Magenta));
+            entries.Add(new LegendEntry("F: bring the whole mesh into view", Color.White));
 
             _legendCacheWrapCount = views.Count;
             _cachedLegendEntries = entries;

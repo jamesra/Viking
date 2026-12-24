@@ -119,6 +119,9 @@ namespace Hamr
                 DrawCentered(view.LoadText);
             }
 
+            if (HamrText.FirstStepShown(view is not null))
+                DrawCentered(HamrText.FirstStep);
+
             //Meshes arrive from worker threads and the camera follows held keys, so keep drawing.  The host caps
             //presents at about 60 per second.
             RequestRender();
@@ -128,8 +131,11 @@ namespace Hamr
         void DrawCentered(string text)
         {
             Vector2 room = new(Device.Viewport.Width, Device.Viewport.Height);
+            Vector2 size = fontArial.MeasureString(text);
+            //Shrink text that is wider than the view instead of cutting it off.
+            float scale = Math.Min(1f, room.X * 0.9f / size.X);
             spriteBatch.Begin();
-            spriteBatch.DrawString(fontArial, text, (room - fontArial.MeasureString(text)) / 2, Color.White);
+            spriteBatch.DrawString(fontArial, text, (room - size * scale) / 2, Color.White, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
             spriteBatch.End();
         }
 

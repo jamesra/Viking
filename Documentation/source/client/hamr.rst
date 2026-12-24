@@ -9,17 +9,25 @@ saves the result as glTF (``.glb``), which Blender and most other 3D programs op
 Meshing in the window
 ---------------------
 
-#. Start ``Hamr.exe``.
-#. In the side panel enter the volume (for example ``RC1``) or an OData URL, and the structure IDs to mesh.
-#. Press **Mesh**. Slices appear as they are built.
+#. Start ``Hamr.exe``. Until the first mesh starts, the 3D area says what Hamr does and what to do first.
+#. In the side panel choose the **Volume** (for example ``RC1``) or type an OData URL, and enter the **Structure IDs**
+   to mesh (for example ``180``).
+#. Press **Mesh**. Slices appear as they are built. A slice is the gap between two neighbouring sections.
+
+The side panel has an **Advanced** section, closed at the start, with the registration correction, the stos group and
+the contour vertex spacing and tolerance. Most meshes need none of them; each has a tooltip that says what it does.
 
 The View menu holds:
 
-* slice status colours (a failed slice is marked red),
-* bounding boxes (``B``),
-* back-face culling (``K``),
-* invert Z (``I``),
-* frame the model (``F``).
+* **Problem highlighting**, the slice status colours: being built (gray), waiting to be joined (blue), small flaw
+  (yellow), holes or inside-out faces (orange), broken surface (red) and missing surface between linked outlines
+  (magenta). A failed slice is marked red, orange or magenta. The tooltip of each names the technical term,
+* show progress boxes (``B``),
+* hide inner faces (``K``),
+* reverse section order, which turns the view only (``I``),
+* reset camera (``F``).
+
+The Help menu opens this tutorial (**Getting started**), lists the hotkeys (``F1``) and shows the version (**About Hamr**).
 
 Right-click a slice to copy its LocationId or to open it in Viking.
 
@@ -75,5 +83,5 @@ Option                         Meaning
 ``--odata-concurrent``         Number of simultaneous OData requests
 =============================  ==========================================================
 
-Slices that could not be meshed are listed in ``bajajmultitest_failed_slices_<stamp>.txt`` (and
+When slices could not be meshed, the status bar says how many and names the report file. They are listed in ``bajajmultitest_failed_slices_<stamp>.txt`` (and
 ``bajajmultitest_failed_slices.txt``) in the output folder, or in the working directory when ``-o`` is not given.
