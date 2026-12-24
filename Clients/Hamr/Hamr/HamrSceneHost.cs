@@ -42,6 +42,7 @@ namespace Hamr
         int _wheel;
         readonly bool[] _buttonHeldFromInside = new bool[5];
         readonly List<Keys> _keysDown = [];
+        bool _altUsedInDrag;
 
         public HamrSceneHost()
         {
@@ -171,6 +172,21 @@ namespace Hamr
                 SetFocus(Handle);
         }
 
+        /// <summary>
+        /// Letting go of Alt opens the menu bar, which takes the keyboard from the view.  After a drag with Alt held it was
+        /// part of the drag, so keep it here.
+        /// </summary>
+        protected override void OnPreviewKeyUp(System.Windows.Input.KeyEventArgs e)
+        {
+            base.OnPreviewKeyUp(e);
+            System.Windows.Input.Key key = e.Key == System.Windows.Input.Key.System ? e.SystemKey : e.Key;
+            if (_altUsedInDrag && key is System.Windows.Input.Key.LeftAlt or System.Windows.Input.Key.RightAlt)
+            {
+                e.Handled = true;
+                _altUsedInDrag = false;
+            }
+        }
+
         /// <summary>Keys held while the view itself has focus, so typing in the side panel does not fire hotkeys.</summary>
         KeyboardState PollKeyboard()
         {
@@ -216,8 +232,12 @@ namespace Hamr
                 return down && _buttonHeldFromInside[index] ? ButtonState.Pressed : ButtonState.Released;
             }
 
+            ButtonState right = Button(2, VkRButton);
+            if (right == ButtonState.Pressed)
+                _altUsedInDrag = (GetAsyncKeyState((int)Keys.LeftAlt) & 0x8000) != 0 || (GetAsyncKeyState((int)Keys.RightAlt) & 0x8000) != 0;
+
             return new MouseState(client.X, client.Y, _wheel,
-                Button(0, VkLButton), Button(1, VkMButton), Button(2, VkRButton), Button(3, VkXButton1), Button(4, VkXButton2));
+                Button(0, VkLButton), Button(1, VkMButton), right, Button(3, VkXButton1), Button(4, VkXButton2));
         }
 
         protected override IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)

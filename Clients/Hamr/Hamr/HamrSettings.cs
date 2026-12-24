@@ -8,12 +8,13 @@ namespace Hamr
 {
     /// <summary>
     /// How the mouse and keyboard move the camera.  Speeds are relative to the view distance (how far away the thing
-    /// you look at is), so they feel the same up close and far out.  The defaults were chosen by eye on RC1 cells.
+    /// you look at is), so they feel the same up close and far out.  The mouse defaults are those of the
+    /// SBFSEM-pytools 3D view (see <see cref="MeshCameraControls"/>); the key defaults were chosen by eye on RC1 cells.
     /// </summary>
     public sealed class CameraSettings
     {
         /// <summary>How much of the way to the surface one wheel notch covers, in percent.</summary>
-        public double ZoomPercentPerNotch { get; set; } = 12;
+        public double ZoomPercentPerNotch { get; set; } = 5;
 
         /// <summary>Wheel forward moves away instead of closer.</summary>
         public bool ReverseWheel { get; set; }
@@ -21,8 +22,8 @@ namespace Hamr
         /// <summary>1 keeps the grabbed point under the cursor; 2 moves twice as far.</summary>
         public double PanSpeed { get; set; } = 1;
 
-        /// <summary>Degrees the view orbits when dragging across the full width.</summary>
-        public double OrbitDegreesPerWidth { get; set; } = 180;
+        /// <summary>Degrees the mesh turns when dragging across the full height.</summary>
+        public double OrbitDegreesPerHeight { get; set; } = 360;
 
         /// <summary>View distances travelled per second while a movement key is held.</summary>
         public double KeySpeed { get; set; } = 0.4;

@@ -2038,7 +2038,7 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
 
     volatile string _hoverText = "";
     Task _hoverTask = Task.CompletedTask;
-    (Point Cursor, Vector3 Position, double Yaw, double Pitch, int Done) _hovered;
+    (Point Cursor, Vector3 Position, Vector3 Rotation, int Done) _hovered;
 
     /// <summary>The location under the cursor, for the status bar; empty when the cursor is on no mesh.</summary>
     public string HoverText => _hoverText;
@@ -2056,7 +2056,7 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
             return;
         }
 
-        var now = (new Point(mouse.X, mouse.Y), scene3D.Camera.Position, scene3D.Camera.Yaw, scene3D.Camera.Pitch, StructureProgress.Done);
+        var now = (new Point(mouse.X, mouse.Y), scene3D.Camera.Position, scene3D.Camera.Rotation, StructureProgress.Done);
         bool dragging = mouse.MiddleButton == ButtonState.Pressed || mouse.RightButton == ButtonState.Pressed;
         if (dragging || !_hoverTask.IsCompleted || now == _hovered || !TryBuildVolumeRayAtScreen(mouse.X, mouse.Y, out Geometry.Ray3D ray))
             return;
@@ -2595,7 +2595,7 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
         {
             StandardCameraManipulator.Update(scene3D.Camera);
             _cameraControls.Update(scene3D.Camera, new Point(scene3D.Viewport.Width, scene3D.Viewport.Height), scene3D.FieldOfView,
-                HamrSettings.Current.Camera, _frameTime.Elapsed.TotalSeconds, keyboardState, mouseState, SurfaceDistanceAt);
+                HamrSettings.Current.Camera, _frameTime.Elapsed.TotalSeconds, keyboardState, mouseState, DisplayScale, SurfaceDistanceAt);
         }
 
         _frameTime.Restart();
@@ -2838,7 +2838,8 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
 
         scene3D.Camera.Position = position;
         scene3D.Camera.LookAt = lookAt;
-        _cameraControls.ViewDistance = distance;
+        scene3D.Camera.Roll = 0;
+        _cameraControls.Framed(distance);
     }
 
     public void UnloadContent()

@@ -22,13 +22,13 @@ namespace Hamr
         public CameraPageView()
         {
             Heading("Mouse");
-            Row("Wheel zoom (% closer per notch)", 5, 60, "F0", "One notch covers this much of the way to the surface under the cursor.",
+            Row("Wheel zoom (% closer per notch)", 1, 60, "F0", "One notch covers this much of the way to the surface under the cursor.",
                 c => c.ZoomPercentPerNotch, (c, v) => c.ZoomPercentPerNotch = v);
             _rows.Children.Add(_reverseWheel);
             Row("Pan speed (middle drag)", 0.25, 4, "F2", "1 keeps what you grabbed under the cursor.",
                 c => c.PanSpeed, (c, v) => c.PanSpeed = v);
-            Row("Orbit speed (right drag, degrees)", 90, 720, "F0", "How far a drag across the full view turns the mesh.",
-                c => c.OrbitDegreesPerWidth, (c, v) => c.OrbitDegreesPerWidth = v);
+            Row("Orbit speed (right drag, degrees)", 90, 720, "F0", "How far a drag across the full height of the view turns the mesh.",
+                c => c.OrbitDegreesPerHeight, (c, v) => c.OrbitDegreesPerHeight = v);
 
             Heading("Keyboard");
             Row("Move speed (W A S D, E C)", 0.1, 4, "F2", "View distances per second: slower near a surface, faster far away.",

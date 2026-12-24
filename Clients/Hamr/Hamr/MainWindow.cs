@@ -872,7 +872,8 @@ namespace Hamr
             Grid grid = new() { Margin = new Thickness(12) };
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             grid.ColumnDefinitions.Add(new ColumnDefinition());
-            List<HotkeyBinding> rows = [new("Middle drag / Right drag", "Pan / orbit around the point under the cursor"),
+            List<HotkeyBinding> rows = [new("Middle drag / Right drag", "Pan / turn the mesh"),
+                                        new("Shift, Ctrl, Alt + right drag", "Roll / tip up and down only / turn left and right only"),
                                         new("Wheel", "Zoom toward the cursor"),
                                         new("W A S D, E C", "Move the camera (Shift is faster)"),
                                         new("Arrow keys", "Orbit (Shift is faster)"),

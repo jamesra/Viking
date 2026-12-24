@@ -28,7 +28,22 @@ namespace HamrTests
             right ? ButtonState.Pressed : ButtonState.Released, ButtonState.Released, ButtonState.Released);
 
         void Step(MouseState mouse, float? surface, double seconds = 0.016, params Keys[] keys) =>
-            _controls.Update(_camera, View, FieldOfView, _settings, seconds, new KeyboardState(keys), mouse, _ => surface);
+            _controls.Update(_camera, View, FieldOfView, _settings, seconds, new KeyboardState(keys), mouse, 1, _ => surface);
+
+        /// <summary>Let the last drag glide to its end: ten seconds, far longer than one lasts.</summary>
+        void Settle(double seconds = 0.016)
+        {
+            for (double t = 0; t < 10; t += seconds)
+                Step(Mouse(Cursor), null, seconds);
+        }
+
+        void Drag(Point by, bool right = false, bool middle = false, params Keys[] keys)
+        {
+            Step(Mouse(Cursor), StartDistance, keys: keys);
+            Step(Mouse(Cursor, right: right, middle: middle), StartDistance, keys: keys);
+            Step(Mouse(Cursor + by, right: right, middle: middle), StartDistance, keys: keys);
+            Settle();
+        }
 
         Matrix Projection => Matrix.CreatePerspectiveFieldOfView(FieldOfView, View.X / (float)View.Y, 1, 1e6f);
 
@@ -123,7 +138,7 @@ namespace HamrTests
             Vector3 start = _camera.Position;
             for (int frame = 0; frame < 600; frame++) //About ten seconds.
             {
-                _controls.Update(_camera, View, FieldOfView, _settings, 0.016, new KeyboardState(Keys.W), Mouse(Cursor), _ => StartDistance - travelled);
+                _controls.Update(_camera, View, FieldOfView, _settings, 0.016, new KeyboardState(Keys.W), Mouse(Cursor), 1, _ => StartDistance - travelled);
                 travelled = Vector3.Dot(_camera.Position - start, forward);
             }
 
@@ -144,11 +159,9 @@ namespace HamrTests
         [TestMethod]
         public void PannedPointStaysUnderTheCursor()
         {
-            Point centre = new(View.X / 2, View.Y / 2), dragged = new(620, 180);
-            Vector3 grabbed = Under(centre, 4000);
-            Step(Mouse(centre), 4000);
-            Step(Mouse(centre, middle: true), 4000);
-            Step(Mouse(dragged, middle: true), 4000);
+            Point dragged = new(620, 180);
+            Vector3 grabbed = Under(Cursor, StartDistance);
+            Drag(dragged - Cursor, middle: true);
             AreClose(dragged.ToVector2(), Screen(grabbed), "grabbed point");
         }
 
@@ -166,21 +179,107 @@ namespace HamrTests
             Assert.AreEqual(start, _camera.View);
         }
 
+        /// <summary>The turn is about the middle of the view, at the depth last pointed at, and follows the drag.</summary>
         [TestMethod]
-        public void OrbitKeepsThePivotInPlaceAndFollowsTheDrag()
+        public void ATurnKeepsTheMiddleInPlaceAndFollowsTheDrag()
         {
-            const float surface = 4000;
-            Vector3 pivot = Under(Cursor, surface);
-            //A point in front of the pivot must follow the drag to the right.
+            Point centre = new(View.X / 2, View.Y / 2);
+            Vector3 pivot = Under(centre, StartDistance);
             Vector3 nearer = Vector3.Lerp(pivot, _camera.Position, 0.2f);
-            Step(Mouse(Cursor), surface);
-            Step(Mouse(Cursor, right: true), surface);
-            float before = Screen(nearer).X;
-            Step(Mouse(new Point(Cursor.X + 30, Cursor.Y + 10), right: true), surface);
+            Vector2 before = Screen(nearer);
+            Drag(new Point(30, 10), right: true);
 
-            AreClose(Cursor.ToVector2(), Screen(pivot), "pivot");
-            Assert.AreEqual(surface, Vector3.Distance(_camera.Position, pivot), 1);
-            Assert.IsTrue(Screen(nearer).X > before, "the near side follows the cursor");
+            AreClose(centre.ToVector2(), Screen(pivot), "pivot");
+            Assert.AreEqual(StartDistance, Vector3.Distance(_camera.Position, pivot), 1);
+            Assert.IsTrue(Screen(nearer).X > before.X && Screen(nearer).Y > before.Y, "the near side follows the cursor");
+        }
+
+        /// <summary>A drag down the whole view is one full turn: it passes straight up and down and ends where it began.</summary>
+        [TestMethod]
+        [DataRow(true, DisplayName = "Down")]
+        [DataRow(false, DisplayName = "Across")]
+        public void ADragOfTheViewHeightIsAFullTurnInAnyDirection(bool down)
+        {
+            const int steps = 50;
+            int pixels = View.Y / steps;
+            Vector3 position = _camera.Position;
+            _camera.GetAxes(out _, out Vector3 up, out Vector3 forward);
+            float furthest = 0;
+            Step(Mouse(Cursor), StartDistance);
+            Step(Mouse(Cursor, right: true), StartDistance);
+            for (int i = 1; i <= steps; i++)
+            {
+                _camera.GetAxes(out _, out _, out Vector3 before);
+                Step(Mouse(down ? new Point(Cursor.X, Cursor.Y + (i * pixels)) : new Point(Cursor.X + (i * pixels), Cursor.Y), right: true), StartDistance);
+                _camera.GetAxes(out _, out _, out Vector3 after);
+                Assert.IsTrue(Vector3.Dot(before, after) > 0.9f, $"no jump at step {i}");
+                furthest = MathF.Max(furthest, Vector3.Distance(position, _camera.Position));
+            }
+            Settle();
+
+            _camera.GetAxes(out _, out Vector3 upAfter, out Vector3 forwardAfter);
+            Assert.AreEqual(1, Vector3.Dot(forward, forwardAfter), 1e-4);
+            Assert.AreEqual(1, Vector3.Dot(up, upAfter), 1e-4);
+            Assert.AreEqual(2 * StartDistance, furthest, StartDistance / 20, "it went round the far side");
+        }
+
+        /// <summary>A turn in many small steps is as far as one large step, and goes on for a moment after the last one.</summary>
+        [TestMethod]
+        public void ATurnGlidesToTheSameEndAtAnyFrameRate()
+        {
+            Vector3 start = _camera.Position;
+            Vector3 End(double seconds)
+            {
+                _camera.Position = start;
+                _camera.LookAt = Vector3.Zero;
+                _camera.Roll = 0;
+                Step(Mouse(Cursor), StartDistance, seconds);
+                Step(Mouse(Cursor, right: true), StartDistance, seconds);
+                Step(Mouse(new Point(Cursor.X + 60, Cursor.Y), right: true), StartDistance, seconds);
+                Vector3 released = _camera.Position;
+                Settle(seconds);
+                Assert.IsTrue(Vector3.Distance(released, _camera.Position) > 1, "it glides");
+                return _camera.Position;
+            }
+
+            Assert.AreEqual(0, Vector3.Distance(End(1 / 60.0), End(1 / 25.0)), 5);
+        }
+
+        [TestMethod]
+        [DataRow(Keys.LeftShift, DisplayName = "Shift rolls")]
+        [DataRow(Keys.LeftControl, DisplayName = "Ctrl only tips")]
+        [DataRow(Keys.LeftAlt, DisplayName = "Alt only turns left and right")]
+        public void AHeldKeyLimitsTheTurnToOneAxis(Keys key)
+        {
+            _camera.GetAxes(out Vector3 across, out Vector3 up, out Vector3 forward);
+            Drag(new Point(40, 25), right: true, keys: key);
+            _camera.GetAxes(out Vector3 across2, out Vector3 up2, out Vector3 forward2);
+
+            float[] kept = [Vector3.Dot(across, across2), Vector3.Dot(up, up2), Vector3.Dot(forward, forward2)];
+            int axis = key == Keys.LeftShift ? 2 : key == Keys.LeftControl ? 0 : 1;
+            for (int i = 0; i < kept.Length; i++)
+                Assert.AreEqual(i == axis, kept[i] > 0.9999f, $"axis {i}: {kept[i]}");
+        }
+
+        /// <summary>The picture and the ray through a pixel must agree however the camera is rolled, or clicks miss.</summary>
+        [TestMethod]
+        public void ARolledViewStillPicksWhatItShows()
+        {
+            _camera.Roll = 0.7;
+            Vector3 seen = _camera.Position + (MeshCameraControls.RayThrough(_camera, View, MathF.Tan(FieldOfView / 2), Cursor.ToVector2()) * StartDistance);
+            AreClose(Cursor.ToVector2(), Screen(seen), "ray");
+        }
+
+        [TestMethod]
+        public void FramingStopsAGlide()
+        {
+            Step(Mouse(Cursor), StartDistance);
+            Step(Mouse(Cursor, right: true), StartDistance);
+            Step(Mouse(new Point(Cursor.X + 60, Cursor.Y), right: true), StartDistance);
+            _controls.Framed(StartDistance);
+            Matrix framed = _camera.View;
+            Settle();
+            Assert.AreEqual(framed, _camera.View);
         }
 
         [TestMethod]

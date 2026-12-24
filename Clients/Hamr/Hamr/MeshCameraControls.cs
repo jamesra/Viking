@@ -7,13 +7,38 @@ namespace Hamr
 {
     /// <summary>
     /// Moves the 3D camera around a mesh: the wheel zooms toward what is under the cursor, a middle drag pans, a right
-    /// drag orbits around the point it started on, and the keys fly.  The left button only selects.  Every speed follows <see cref="ViewDistance"/>, because a
-    /// mesh spans from a few nanometres to hundreds of micrometres and no fixed step suits both.
+    /// drag turns the mesh, and the keys fly.  The left button only selects.  Every speed follows
+    /// <see cref="ViewDistance"/>, because a mesh spans from a few nanometres to hundreds of micrometres and no fixed step
+    /// suits both.
+    /// <para>The moves and their speeds are those of the SBFSEM-pytools 3D view (sbfsem_web render3d.js, 2026-12-21) at
+    /// James's request, so a hand used to one is used to the other; the buttons are his choice for Hamr.  The mesh turns
+    /// about the screen's own axes without a fixed up, so no direction stops a drag.</para>
     /// </summary>
     internal sealed class MeshCameraControls
     {
-        /// <summary>Closest view distance, in nm: keeps the speeds above zero at a surface.  Chosen by eye, a vesicle or two.</summary>
-        internal const float MinViewDistance = 100f;
+        /// <summary>Closest view distance, in nm: keeps the speeds above zero at a surface.  render3d.js MIN_WORKING_UM.</summary>
+        internal const float MinViewDistance = 250f;
+
+        /// <summary>Share of a drag's remaining move made per frame, so it glides to a stop.  render3d.js dampingFactor.</summary>
+        const double GlideShare = 0.12;
+
+        /// <summary>Frames per second <see cref="GlideShare"/> was set for: a browser draws at the display's usual 60.</summary>
+        const double GlideFramesPerSecond = 60;
+
+        /// <summary>What is left of a turn, in radians, that is made at once.  render3d.js _applySpin.</summary>
+        const double GlideEnd = 1e-5;
+
+        /// <summary>Radians per unscaled pixel of a Shift drag.  render3d.js _bindEvents.</summary>
+        const double RollRadiansPerPixel = 0.01;
+
+        /// <summary>Radians per unscaled pixel of a Ctrl or Alt drag.  render3d.js _bindEvents.</summary>
+        const double OneAxisRadiansPerPixel = 0.008;
+
+        /// <summary>
+        /// How far the turning point may lie from the mesh in the middle of the view, as a share of the view's half height
+        /// there, before a turn measures it again.  pivot.js STALE_DEPTH.
+        /// </summary>
+        const float StaleDepth = 0.5f;
 
         /// <summary>Wheel notches closer together than this are one gesture and keep its target.  Chosen by eye.</summary>
         const double WheelGestureSeconds = 0.4;
@@ -27,8 +52,7 @@ namespace Hamr
         /// <summary>What one wheel notch reports (Win32 WHEEL_DELTA).</summary>
         const float WheelDelta = 120f;
 
-        /// <summary>Radians kept between the line of sight and straight up or down, where left and right are undefined.</summary>
-        const double PoleMargin = 0.01;
+        enum TurnKind { Free, Roll, PitchOnly, YawOnly }
 
         float _viewDistance = MinViewDistance;
         MouseState _lastMouse;
@@ -38,12 +62,26 @@ namespace Hamr
         double _sinceKeyPace = double.MaxValue;
         bool _keysWereHeld;
         Vector3 _pivot;
+        TurnKind _turn;
+        double _yawLeft, _pitchLeft;
+        Vector3 _panLeft;
 
-        /// <summary>Distance to what the user looks at.  Set when the camera is framed; the mouse updates it.</summary>
+        /// <summary>
+        /// How far along the line of sight what the user looks at is.  Set when the camera is framed; the mouse updates it.
+        /// </summary>
         public float ViewDistance
         {
             get => _viewDistance;
             set => _viewDistance = Math.Max(value, MinViewDistance);
+        }
+
+        /// <summary>The camera was placed anew, this far from the mesh: drop what is left of a drag.</summary>
+        public void Framed(float viewDistance)
+        {
+            ViewDistance = viewDistance;
+            _wheelTarget = null;
+            _yawLeft = _pitchLeft = 0;
+            _panLeft = Vector3.Zero;
         }
 
         /// <param name="camera">Camera to move.</param>
@@ -53,10 +91,11 @@ namespace Hamr
         /// <param name="seconds">Time since the last call.</param>
         /// <param name="keyboard">Keys held now.</param>
         /// <param name="mouse">Mouse now, in view pixels.</param>
+        /// <param name="displayScale">View pixels per unscaled pixel: 1.5 on a display at 150%.</param>
         /// <param name="surfaceDistance">Distance to the mesh under a pixel, or beside it when the pixel shows none; null when
         /// no mesh is ahead of the camera.</param>
         public void Update(Camera3D camera, Point viewport, float verticalFieldOfView, CameraSettings settings, double seconds,
-            KeyboardState keyboard, MouseState mouse, Func<Point, float?> surfaceDistance)
+            KeyboardState keyboard, MouseState mouse, float displayScale, Func<Point, float?> surfaceDistance)
         {
             if (viewport.X <= 0 || viewport.Y <= 0)
                 return;
@@ -64,49 +103,61 @@ namespace Hamr
             seconds = Math.Min(seconds, MaxFrameSeconds);
             _sinceWheel += seconds;
             if (_haveMouse)
-                UpdateFromMouse(camera, viewport, verticalFieldOfView, settings, mouse, surfaceDistance);
+                UpdateFromMouse(camera, viewport, verticalFieldOfView, settings, keyboard, mouse, displayScale, surfaceDistance);
+            Glide(camera, seconds);
             _lastMouse = mouse;
             _haveMouse = true;
 
             UpdateFromKeyboard(camera, settings, seconds, keyboard, () => surfaceDistance(new Point(viewport.X / 2, viewport.Y / 2)));
         }
 
-        void UpdateFromMouse(Camera3D camera, Point viewport, float fieldOfView, CameraSettings settings, MouseState mouse,
-            Func<Point, float?> surfaceDistance)
+        void UpdateFromMouse(Camera3D camera, Point viewport, float fieldOfView, CameraSettings settings,
+            KeyboardState keyboard, MouseState mouse, float displayScale, Func<Point, float?> surfaceDistance)
         {
             Point cursor = new(mouse.X, mouse.Y);
             Vector2 moved = new(mouse.X - _lastMouse.X, mouse.Y - _lastMouse.Y);
             float tan = (float)Math.Tan(fieldOfView / 2);
 
-            bool middle = mouse.MiddleButton == ButtonState.Pressed;
-            bool right = mouse.RightButton == ButtonState.Pressed;
-            bool pressed = (middle && _lastMouse.MiddleButton == ButtonState.Released)
-                        || (right && _lastMouse.RightButton == ButtonState.Released);
-            if (pressed)
+            bool pan = mouse.MiddleButton == ButtonState.Pressed;
+            bool turn = mouse.RightButton == ButtonState.Pressed;
+            if (pan && _lastMouse.MiddleButton == ButtonState.Released)
             {
-                Vector3 ray = RayThrough(camera, viewport, tan, cursor.ToVector2());
                 if (surfaceDistance(cursor) is { } hit)
                 {
-                    _pivot = camera.Position + (ray * hit);
-                    ViewDistance = hit;
-                }
-                else
-                {
-                    Basis(camera, out _, out _, out Vector3 forward);
-                    _pivot = camera.Position + (forward * ViewDistance);
+                    camera.GetAxes(out _, out _, out Vector3 forward);
+                    ViewDistance = hit * Vector3.Dot(RayThrough(camera, viewport, tan, cursor.ToVector2()), forward);
                 }
             }
-            else if (middle)
+            else if (turn && _lastMouse.RightButton == ButtonState.Released)
+            {
+                StartTurn(camera, tan, keyboard, () => surfaceDistance(new Point(viewport.X / 2, viewport.Y / 2)));
+            }
+            else if (pan)
             {
                 //World size of a pixel at the grabbed point, so that point stays under the cursor.
                 float perPixel = 2 * tan * ViewDistance / viewport.Y * (float)settings.PanSpeed;
-                Basis(camera, out Vector3 across, out Vector3 up, out _);
-                camera.Position += ((up * moved.Y) - (across * moved.X)) * perPixel;
+                camera.GetAxes(out Vector3 across, out Vector3 up, out _);
+                _panLeft += ((up * moved.Y) - (across * moved.X)) * perPixel;
             }
-            else if (right)
+            else if (turn)
             {
-                double perPixel = MathHelper.ToRadians((float)settings.OrbitDegreesPerWidth) / viewport.X;
-                Orbit(camera, _pivot, -moved.X * perPixel, moved.Y * perPixel);
+                switch (_turn)
+                {
+                    case TurnKind.Roll:
+                        Turn(camera, 0, 0, moved.X * RollRadiansPerPixel / displayScale);
+                        break;
+                    case TurnKind.PitchOnly:
+                        Turn(camera, 0, -moved.Y * OneAxisRadiansPerPixel / displayScale, 0);
+                        break;
+                    case TurnKind.YawOnly:
+                        Turn(camera, -moved.X * OneAxisRadiansPerPixel / displayScale, 0, 0);
+                        break;
+                    default:
+                        double perPixel = MathHelper.ToRadians((float)settings.OrbitDegreesPerHeight) / viewport.Y;
+                        _yawLeft -= moved.X * perPixel;
+                        _pitchLeft -= moved.Y * perPixel;
+                        break;
+                }
             }
 
             float notches = (mouse.ScrollWheelValue - _lastMouse.ScrollWheelValue) / WheelDelta;
@@ -131,20 +182,63 @@ namespace Hamr
                 _wheelTarget = surfaceDistance() is { } hit ? camera.Position + (ray * hit) : null;
             _sinceWheel = 0;
 
+            float remaining = (float)Math.Pow(1 - (percentPerNotch / 100), notches);
             if (_wheelTarget is { } target)
             {
-                ViewDistance = Vector3.Distance(camera.Position, target);
-                ray = Vector3.Normalize(target - camera.Position);
+                //Stop short of the surface, except that the closest view distance steps through it into the cell.
+                float distance = Math.Max(Vector3.Distance(camera.Position, target), MinViewDistance);
+                camera.Position += Vector3.Normalize(target - camera.Position) * distance * (1 - remaining);
+                camera.GetAxes(out _, out _, out Vector3 forward);
+                ViewDistance = Vector3.Dot(target - camera.Position, forward);
+                if (Vector3.Distance(camera.Position, target) < MinViewDistance)
+                    _wheelTarget = null;
+                return;
             }
 
-            float remaining = (float)Math.Pow(1 - (percentPerNotch / 100), notches);
-            float step = ViewDistance * (1 - remaining);
-            //Stop short of the surface, except that the closest view distance steps through it into the cell.
-            camera.Position += ray * step;
-            if (_wheelTarget is { } reached && Vector3.Distance(camera.Position, reached) < MinViewDistance)
-                _wheelTarget = null;
-            if (_wheelTarget is not null || notches < 0)
+            camera.Position += ray * ViewDistance * (1 - remaining);
+            if (notches < 0)
                 ViewDistance *= remaining;
+        }
+
+        /// <summary>
+        /// Choose what a right drag does, from the key held as it starts, and the point it turns about: in the middle of the
+        /// view, as far away as what was last pointed at, or as the mesh there when that is plainly somewhere else.
+        /// </summary>
+        void StartTurn(Camera3D camera, float tan, KeyboardState keyboard, Func<float?> distanceAhead)
+        {
+            bool Held(Keys left, Keys right) => keyboard.IsKeyDown(left) || keyboard.IsKeyDown(right);
+            _turn = Held(Keys.LeftShift, Keys.RightShift) ? TurnKind.Roll
+                : Held(Keys.LeftControl, Keys.RightControl) ? TurnKind.PitchOnly
+                : Held(Keys.LeftAlt, Keys.RightAlt) ? TurnKind.YawOnly
+                : TurnKind.Free;
+
+            if (distanceAhead() is { } ahead && Math.Abs(ViewDistance - ahead) > StaleDepth * tan * ahead)
+                ViewDistance = ahead;
+            camera.GetAxes(out _, out _, out Vector3 forward);
+            _pivot = camera.Position + (forward * ViewDistance);
+        }
+
+        /// <summary>Make the share of the drags' remaining moves that is due after <paramref name="seconds"/>.</summary>
+        void Glide(Camera3D camera, double seconds)
+        {
+            double share = 1 - Math.Pow(1 - GlideShare, seconds * GlideFramesPerSecond);
+
+            if (_yawLeft != 0 || _pitchLeft != 0)
+            {
+                double turnShare = Math.Max(Math.Abs(_yawLeft), Math.Abs(_pitchLeft)) < GlideEnd ? 1 : share;
+                double yaw = _yawLeft * turnShare, pitch = _pitchLeft * turnShare;
+                _yawLeft -= yaw;
+                _pitchLeft -= pitch;
+                Turn(camera, yaw, pitch, 0);
+            }
+
+            if (_panLeft != Vector3.Zero)
+            {
+                Vector3 step = _panLeft.Length() < GlideEnd * ViewDistance ? _panLeft : _panLeft * (float)share;
+                _panLeft -= step;
+                camera.Position += step;
+                _pivot += step; //A turn still gliding keeps its place on the screen.
+            }
         }
 
         void UpdateFromKeyboard(Camera3D camera, CameraSettings settings, double seconds, KeyboardState keyboard, Func<float?> distanceAhead)
@@ -156,7 +250,7 @@ namespace Hamr
             float Axis(Keys positive, Keys negative) => (keyboard.IsKeyDown(positive) ? 1 : 0) - (keyboard.IsKeyDown(negative) ? 1 : 0);
             double boost = keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.RightShift) ? settings.ShiftMultiplier : 1;
 
-            Basis(camera, out Vector3 across, out Vector3 up, out Vector3 forward);
+            camera.GetAxes(out Vector3 across, out Vector3 up, out Vector3 forward);
             Vector3 move = (forward * Axis(Keys.W, Keys.S)) + (across * Axis(Keys.D, Keys.A)) + (up * Axis(Keys.E, Keys.C))
                          + (Vector3.UnitZ * Axis(Keys.PageUp, Keys.PageDown));
             float yaw = Axis(Keys.Right, Keys.Left);
@@ -177,37 +271,42 @@ namespace Hamr
 
             double turn = MathHelper.ToRadians((float)settings.KeyOrbitDegreesPerSecond) * boost * seconds;
             if (yaw != 0 || pitch != 0)
-                Orbit(camera, camera.Position + (forward * ViewDistance), yaw * turn, pitch * turn);
+            {
+                _pivot = camera.Position + (forward * ViewDistance);
+                Turn(camera, yaw * turn, -pitch * turn, 0);
+            }
         }
 
-        /// <summary>Turn the camera about <paramref name="pivot"/>, which keeps its place on the screen.</summary>
-        static void Orbit(Camera3D camera, Vector3 pivot, double yaw, double pitch)
+        /// <summary>
+        /// Turn the camera about the pivot, which keeps its place on the screen: yaw about the screen's up, then pitch about
+        /// its right, then roll about the line of sight.  Radians, right-handed.
+        /// </summary>
+        void Turn(Camera3D camera, double yaw, double pitch, double roll)
         {
-            Basis(camera, out Vector3 across, out Vector3 up, out Vector3 forward);
-            Vector3 toPivot = pivot - camera.Position;
+            camera.GetAxes(out Vector3 across, out Vector3 up, out Vector3 forward);
+            Vector3 toPivot = _pivot - camera.Position;
             Vector3 seen = new(Vector3.Dot(toPivot, across), Vector3.Dot(toPivot, up), Vector3.Dot(toPivot, forward));
 
-            camera.Yaw += yaw;
-            camera.Pitch = Math.Clamp(camera.Pitch + pitch, PoleMargin, Math.PI - PoleMargin);
+            static void Rotate(ref Vector3 a, ref Vector3 b, double angle)
+            {
+                float cos = (float)Math.Cos(angle), sin = (float)Math.Sin(angle);
+                (a, b) = ((a * cos) + (b * sin), (b * cos) - (a * sin));
+            }
 
-            Basis(camera, out across, out up, out forward);
-            camera.Position = pivot - (across * seen.X) - (up * seen.Y) - (forward * seen.Z);
-        }
+            Rotate(ref across, ref forward, yaw);
+            Rotate(ref forward, ref up, pitch);
+            Rotate(ref up, ref across, roll);
+            camera.SetAxes(forward, up);
 
-        /// <summary>The camera's axes in world space.  Pitch is measured from straight up, as <see cref="Camera3D"/> does.</summary>
-        static void Basis(Camera3D camera, out Vector3 across, out Vector3 up, out Vector3 forward)
-        {
-            double yaw = camera.Yaw, pitch = camera.Pitch;
-            forward = new((float)(Math.Cos(yaw) * Math.Sin(pitch)), (float)(Math.Sin(yaw) * Math.Sin(pitch)), (float)Math.Cos(pitch));
-            across = new((float)Math.Sin(yaw), -(float)Math.Cos(yaw), 0);
-            up = Vector3.Cross(across, forward);
+            camera.GetAxes(out across, out up, out forward);
+            camera.Position = _pivot - (across * seen.X) - (up * seen.Y) - (forward * seen.Z);
         }
 
         /// <summary>Unit vector from the camera through a pixel.</summary>
         /// <param name="tan">Tangent of half the vertical field of view.</param>
         internal static Vector3 RayThrough(Camera3D camera, Point viewport, float tan, Vector2 pixel)
         {
-            Basis(camera, out Vector3 across, out Vector3 up, out Vector3 forward);
+            camera.GetAxes(out Vector3 across, out Vector3 up, out Vector3 forward);
             float x = ((2f * pixel.X / viewport.X) - 1) * tan * viewport.X / viewport.Y;
             float y = (1 - (2f * pixel.Y / viewport.Y)) * tan;
             return Vector3.Normalize(forward + (across * x) + (up * y));

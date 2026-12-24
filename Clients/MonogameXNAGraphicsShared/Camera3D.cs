@@ -39,7 +39,8 @@ namespace VikingXNA
             //two digits of it in single precision, which turned the view in steps of half a degree.
             Vector3 lineOfSight = CalculateLineOfSightUnitVector(Rotation.X, Rotation.Y);
             Vector3 up = lineOfSight == -_Up ? Vector3.UnitY : lineOfSight == _Up ? -Vector3.UnitY : Up;
-            _View = Matrix.CreateTranslation(-Position) * Matrix.CreateLookAt(Vector3.Zero, lineOfSight, up);
+            _View = Matrix.CreateTranslation(-Position) * Matrix.CreateLookAt(Vector3.Zero, lineOfSight, up)
+                  * Matrix.CreateRotationZ(Rotation.Z);
         }
 
         /// <summary>
@@ -179,6 +180,47 @@ namespace VikingXNA
             }
         }
 
+
+        /// <summary>Turn about the line of sight, in radians; positive leans the camera to its right.</summary>
+        public double Roll
+        {
+            get => Rotation.Z;
+            set => Rotation = new Vector3(Rotation.X, Rotation.Y, (float)value);
+        }
+
+        /// <summary>
+        /// Radians <see cref="SetAxes"/> keeps between the line of sight and straight up or down, where yaw is undefined.
+        /// Too small to see (a thousandth of a pixel), and several times the spacing of single precision numbers near pi.
+        /// </summary>
+        const double PoleMargin = 1e-6;
+
+        /// <summary>The screen's right and up and the line of sight, as unit vectors in world space.</summary>
+        public void GetAxes(out Vector3 across, out Vector3 up, out Vector3 forward)
+        {
+            LevelAxes(Yaw, Pitch, out Vector3 levelAcross, out Vector3 levelUp, out forward);
+            float cos = (float)Math.Cos(Roll), sin = (float)Math.Sin(Roll);
+            across = (levelAcross * cos) - (levelUp * sin);
+            up = (levelUp * cos) + (levelAcross * sin);
+        }
+
+        /// <summary>Aim along <paramref name="forward"/> with <paramref name="up"/> up on the screen.</summary>
+        public void SetAxes(Vector3 forward, Vector3 up)
+        {
+            double flat = Math.Sqrt(((double)forward.X * forward.X) + ((double)forward.Y * forward.Y));
+            double pitch = Math.Min(Math.Max(Math.Atan2(flat, forward.Z), PoleMargin), Math.PI - PoleMargin);
+            double yaw = flat < PoleMargin ? Yaw : Math.Atan2(forward.Y, forward.X);
+
+            LevelAxes(yaw, pitch, out Vector3 levelAcross, out Vector3 levelUp, out _);
+            Rotation = new Vector3((float)yaw, (float)pitch, (float)Math.Atan2(Vector3.Dot(up, levelAcross), Vector3.Dot(up, levelUp)));
+        }
+
+        /// <summary>The axes without roll, where right is level.</summary>
+        static void LevelAxes(double yaw, double pitch, out Vector3 across, out Vector3 up, out Vector3 forward)
+        {
+            forward = CalculateLineOfSightUnitVector((float)yaw, (float)pitch);
+            across = new((float)Math.Sin(yaw), -(float)Math.Cos(yaw), 0);
+            up = Vector3.Cross(across, forward);
+        }
 
         public Vector3 Up => _Up;
 
