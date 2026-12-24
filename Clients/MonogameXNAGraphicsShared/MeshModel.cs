@@ -46,6 +46,13 @@ namespace VikingXNAGraphics
         private bool _verticesDirty = true;
         private bool _indicesDirty = true;
 
+        /// <summary>Models are replaced and dropped in many places without a Dispose; see <see cref="ModelBuffers"/>.</summary>
+        ~MeshModel()
+        {
+            ModelBuffers.ReleaseLater(_vertexBuffer);
+            ModelBuffers.ReleaseLater(_indexBuffer);
+        }
+
         /// <summary>
         /// Vertex buffer for drawing. Valid after EnsureBuffers(device) returns true.
         /// </summary>
@@ -101,13 +108,18 @@ namespace VikingXNAGraphics
         /// <returns>True if buffers are valid and can be used for DrawIndexedPrimitives; false if geometry is empty or invalid.</returns>
         public bool EnsureBuffers(GraphicsDevice device)
         {
-            if (device == null || _verticies == null || _verticies.Length == 0 || _edges == null || _edges.Length == 0)
+            if (device == null)
+                return false;
+
+            ModelBuffers.ReleaseDropped();
+
+            if (_verticies == null || _verticies.Length == 0 || _edges == null || _edges.Length == 0)
                 return false;
 
             if (_vertexBuffer is null || _vertexBuffer.IsDisposed || _vertexBuffer.GraphicsDevice != device || _vertexBuffer.VertexCount != _verticies.Length)
             {
-                _vertexBuffer?.Dispose();
-                _vertexBuffer = new VertexBuffer(device, _verticies[0].VertexDeclaration, _verticies.Length, BufferUsage.None);
+                ModelBuffers.Release(_vertexBuffer);
+                _vertexBuffer = ModelBuffers.Keep(new VertexBuffer(device, _verticies[0].VertexDeclaration, _verticies.Length, BufferUsage.None));
                 _verticesDirty = true;
             }
 
@@ -119,8 +131,8 @@ namespace VikingXNAGraphics
 
             if (_indexBuffer is null || _indexBuffer.IsDisposed || _indexBuffer.GraphicsDevice != device || _indexBuffer.IndexCount != _edges.Length)
             {
-                _indexBuffer?.Dispose();
-                _indexBuffer = new IndexBuffer(device, IndexElementSize.ThirtyTwoBits, _edges.Length, BufferUsage.None);
+                ModelBuffers.Release(_indexBuffer);
+                _indexBuffer = ModelBuffers.Keep(new IndexBuffer(device, IndexElementSize.ThirtyTwoBits, _edges.Length, BufferUsage.None));
                 _indicesDirty = true;
             }
 
