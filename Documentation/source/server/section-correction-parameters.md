@@ -87,6 +87,18 @@ weights, 1/distance² in nm, were compared with a cutoff of 0.001. Points just o
 Sampling the same lattice with the fallback working improves InferiorMonkey by 1.2 nm [1.1, 1.3] and raises the share of
 annotations that get a correction from 89% to 96%. RC1, RC2 and RPC1 don't change measurably.
 
+**Pitch and kernel radius together.** The two changes were first measured one at a time. A second check, on a different set
+of set-aside structures, compared the settings of 2026-12-22 with both changes at once:
+
+| Volume | Test annotations | Before | After | Change | Annotations corrected |
+|---|---|---|---|---|---|
+| RC1 | 142,517 | 64.69 nm | 64.67 nm | −0.02 [−0.18, 0.20] | 97.1% to 99.7% |
+| RC2 | 79,584 | 69.51 nm | 69.08 nm | −0.43 [−0.69, −0.21] | 88.0% to 97.6% |
+| RPC1 | 33,862 | 58.62 nm | 58.52 nm | −0.10 [−0.21, 0.11] | 97.5% to 99.2% |
+
+RC2 improves. RC1 and RPC1 don't change measurably, and more of their annotations get a correction. The 95th percentile
+doesn't rise on any of the three. The errors differ from the table above because the structures set aside are different.
+
 ## The older pooled field, removed
 
 Until 2026-12-23 Hamr could also build a correction itself, without the service. For each annotation it predicted a position
