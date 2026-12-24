@@ -42,6 +42,31 @@ namespace HamrTests
         public void OtherErrorsAreLeftToTheCaller() =>
             Assert.IsNull(VolumeReadFailure.Message(new InvalidOperationException("x", new ArgumentException("y")), "RC1"));
 
+        /// <summary>A script sees exit code 1 and a sentence, not a crash.</summary>
+        [TestMethod]
+        [DoNotParallelize] //It redirects the console.
+        public async Task ACommandLineRunSaysWhyItStopped()
+        {
+            System.IO.TextWriter console = Console.Error;
+            using System.IO.StringWriter said = new();
+            Console.SetError(said);
+            int exitCode;
+            try
+            {
+                Hamr.HamrOptions options = new() { EndpointParam = $"http://localhost:{FreePort()}/RC1/OData", StructureIDs = { 180 } };
+                Hamr.Program.UseOptions(options);
+                exitCode = await Hamr.Program.RunHeadlessAsync(options);
+            }
+            finally
+            {
+                Console.SetError(console);
+                Hamr.Program.UseOptions(null);
+            }
+
+            Assert.AreEqual(1, exitCode);
+            StringAssert.Contains(said.ToString(), "could not reach the server of RC1");
+        }
+
         /// <summary>Meshing by ID and searching by label both fail with a message for the person at the window.</summary>
         static async Task AssertSaysAsync(Uri endpoint, string expected)
         {

@@ -118,13 +118,27 @@ namespace Hamr
 
         /// <summary>
         /// Mesh, save and exit: no window and no graphics device.  Materials take the same colours the window
-        /// draws with.
+        /// draws with.  A cell or volume that cannot be read ends the run with exit code 1 and the sentence the window
+        /// would show; the trace (-v, -l) keeps the full error.
         /// </summary>
-        static async Task<int> RunHeadlessAsync(HamrOptions o)
+        internal static async Task<int> RunHeadlessAsync(HamrOptions o)
         {
-            await MeshRun.RunAsync(o, Registration, o.OutputPath, RunStamp, ColladaColorForGraph, o.Verbose);
-            return 0;
+            try
+            {
+                await MeshRun.RunAsync(o, Registration, o.OutputPath, RunStamp, ColladaColorForGraph, o.Verbose);
+                return 0;
+            }
+            catch (Exception ex) when (ReadFailure(ex, o) is { } message)
+            {
+                Trace.WriteLine($"Meshing failed: {ex}");
+                Console.Error.WriteLine($"{Environment.NewLine}{message}");
+                return 1;
+            }
         }
+
+        /// <summary>Why the cell or its volume could not be read, for the person who asked; null for any other error.</summary>
+        internal static string ReadFailure(Exception ex, HamrOptions o) =>
+            ex is StructuresNotFoundException ? ex.Message : VolumeReadFailure.Message(ex, MeshFileNames.Volume(o, o.VolumeName));
 
         /// <summary>COLLADA diffuse colour matching the 3D view (<see cref="BajajMultiOTVAssignmentView.ColorForGraph"/>).</summary>
         internal static RgbaColor ColladaColorForGraph(AnnotationVizLib.MorphologyGraph structureGraph)

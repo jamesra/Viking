@@ -597,9 +597,7 @@ namespace Hamr
             catch (Exception ex)
             {
                 Trace.WriteLine($"Meshing failed: {ex}");
-                //The not-found message is already a whole sentence for the person at the window.
-                string text = ex is StructuresNotFoundException ? ex.Message
-                    : VolumeReadFailure.Message(ex, MeshFileNames.Volume(Program.options, Program.options.VolumeName)) ?? $"Meshing failed: {ex.Message}";
+                string text = Program.ReadFailure(ex, Program.options) ?? $"Meshing failed: {ex.Message}";
                 if (!view.Initialized && CurrentView == view)
                     DropView();
                 MessageBox.Show(this, text, Program.AppTitle, MessageBoxButton.OK, MessageBoxImage.Error);

@@ -24,7 +24,7 @@ namespace Hamr.Core
                 switch (ex)
                 {
                     case DataServiceTransportException or HttpRequestException { StatusCode: null } or WebException:
-                        return $"Hamr could not reach the server of {name}. Check your internet connection, and your VPN if the volume needs one, then press Mesh again.";
+                        return $"Hamr could not reach the server of {name}. Check your internet connection, and your VPN if the volume needs one, then try again.";
                     case HttpRequestException http:
                         return Answered((int)http.StatusCode, name);
                     case DataServiceQueryException { Response: { } response }:
