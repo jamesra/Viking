@@ -44,7 +44,7 @@ The View menu holds:
   (magenta). A failed slice is marked red, orange or magenta. The tooltip of each names the technical term,
 * show progress boxes (``B``),
 * hide inner faces (``K``),
-* reverse section order, which turns the view only (``I``),
+* invert Z axis, which turns the view only (``I``),
 * reset camera (``F``).
 
 The Help menu opens this tutorial (**Getting started**), lists the hotkeys (``F1``) and shows the version (**About Hamr**).
