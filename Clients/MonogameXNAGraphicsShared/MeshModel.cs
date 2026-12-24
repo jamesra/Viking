@@ -50,6 +50,13 @@ namespace VikingXNAGraphics
         private int _drawnVertexCount;
         private int _drawnIndexCount;
 
+        /// <summary>Models are replaced and dropped in many places without a Dispose; see <see cref="ModelBuffers"/>.</summary>
+        ~MeshModel()
+        {
+            ModelBuffers.ReleaseLater(_vertexBuffer);
+            ModelBuffers.ReleaseLater(_indexBuffer);
+        }
+
         /// <summary>
         /// Vertex buffer for drawing. Valid after EnsureBuffers(device) returns true.
         /// </summary>
@@ -123,6 +130,8 @@ namespace VikingXNAGraphics
             if (device == null)
                 return false;
 
+            ModelBuffers.ReleaseDropped();
+
             //Clear the flag before reading the arrays. A writer that swaps them after this point sets it again
             //and the next frame rebuilds; clearing at the end would swallow that and leave a stale buffer.
             bool wasDirty = _bufferDirty;
@@ -160,18 +169,18 @@ namespace VikingXNAGraphics
 
             if (_vertexBuffer is null || _vertexBuffer.IsDisposed || _gpuVertexCapacity < verticies.Length)
             {
-                _vertexBuffer?.Dispose();
+                ModelBuffers.Release(_vertexBuffer);
                 _gpuVertexCapacity = GrowBufferCapacity(_gpuVertexCapacity, verticies.Length);
-                _vertexBuffer = new VertexBuffer(device, typeof(VERTEXTYPE), _gpuVertexCapacity, BufferUsage.None);
+                _vertexBuffer = ModelBuffers.Keep(new VertexBuffer(device, typeof(VERTEXTYPE), _gpuVertexCapacity, BufferUsage.None));
             }
 
             _vertexBuffer.SetData(0, verticies, 0, verticies.Length, marshalSize);
 
             if (_indexBuffer is null || _indexBuffer.IsDisposed || _gpuIndexCapacity < edges.Length)
             {
-                _indexBuffer?.Dispose();
+                ModelBuffers.Release(_indexBuffer);
                 _gpuIndexCapacity = GrowBufferCapacity(_gpuIndexCapacity, edges.Length);
-                _indexBuffer = new IndexBuffer(device, IndexElementSize.ThirtyTwoBits, _gpuIndexCapacity, BufferUsage.None);
+                _indexBuffer = ModelBuffers.Keep(new IndexBuffer(device, IndexElementSize.ThirtyTwoBits, _gpuIndexCapacity, BufferUsage.None));
             }
 
             _indexBuffer.SetData(edges, 0, edges.Length);
