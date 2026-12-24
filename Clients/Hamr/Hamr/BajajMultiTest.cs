@@ -923,6 +923,30 @@ namespace Hamr
         void InvalidateRenderedBoundsCache() => _renderedBoundsValid = false;
 
         /// <summary>
+        /// Give <paramref name="add"/> every vertex drawn for this structure, in volume space.  Only a finished
+        /// assembly is read vertex by vertex: until <c>MeshAssembledEvent</c> is set, merge threads still add to the
+        /// composite.  A structure still assembling gives the eight corners of its bounds instead.
+        /// </summary>
+        /// <returns>False when the structure has no geometry yet.</returns>
+        internal bool TryAddRenderedVertices(Action<Vector3> add)
+        {
+            var composite = meshAssemblyPlan?.Root?.MeshModel?.composite;
+            if (meshAssemblyPlan?.MeshAssembledEvent.IsSet == true && composite is not null && composite.Vertices.Count > 0)
+            {
+                Vector3 offset = SliceGraphToVolumeOffset;
+                foreach (var v in composite.Vertices)
+                    add(v.Position.ToXNAVector3() + offset);
+                return true;
+            }
+
+            if (!TryGetRenderedMeshBounds(out Vector3 min, out Vector3 max))
+                return false;
+
+            CameraFit.ForEachCorner(min, max, add);
+            return true;
+        }
+
+        /// <summary>
         /// Axis-aligned bounds of mesh geometry actually drawn in 3D (volume XY, slice-graph Z).
         /// </summary>
         public bool TryGetRenderedMeshBounds(out Vector3 min, out Vector3 max)
@@ -2742,27 +2766,18 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
     FailedSliceReport _failedSliceLog;
 
     /// <summary>
-    /// Union bounding box of assembled mesh geometry, in volume space.
+    /// Give <paramref name="add"/> the geometry the camera frames, in volume space: every drawn vertex of a finished
+    /// structure, and the bounds corners of one still assembling.
     ///
     /// Falls back to the annotation bounds when no mesh exists yet.  The camera is framed as soon as meshing
     /// starts, which is before the first slice completes, and an unframed camera makes an empty view
     /// indistinguishable from geometry that is off screen.
     /// </summary>
-    bool TryGetSceneBounds(out Vector3 min, out Vector3 max)
+    bool TryAddSceneGeometry(Action<Vector3> add)
     {
-        min = new Vector3(float.MaxValue);
-        max = new Vector3(float.MinValue);
         bool any = false;
-
         foreach (var wrapView in WrapViews)
-        {
-            if (!wrapView.TryGetRenderedMeshBounds(out Vector3 viewMin, out Vector3 viewMax))
-                continue;
-
-            min = Vector3.Min(min, viewMin);
-            max = Vector3.Max(max, viewMax);
-            any = true;
-        }
+            any |= wrapView.TryAddRenderedVertices(add);
 
         if (any)
             return true;
@@ -2771,81 +2786,46 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
             return false;
 
         var bbox = graph.BoundingBox;
-        min = new Vector3((float)bbox.MinVals[0], (float)bbox.MinVals[1], (float)bbox.MinVals[2]);
-        max = new Vector3((float)bbox.MaxVals[0], (float)bbox.MaxVals[1], (float)bbox.MaxVals[2]);
+        CameraFit.ForEachCorner(
+            new Vector3((float)bbox.MinVals[0], (float)bbox.MinVals[1], (float)bbox.MinVals[2]),
+            new Vector3((float)bbox.MaxVals[0], (float)bbox.MaxVals[1], (float)bbox.MaxVals[2]), add);
         return true;
     }
 
     /// <summary>
-    /// Aim the 3D camera at the centroid of the scene bounds and back it off far enough to frame them.
+    /// Aim the 3D camera along a fixed viewing direction and back it off just far enough that every drawn vertex
+    /// is inside the view (<see cref="CameraFit"/>).
     /// </summary>
     void FrameCameraOnRenderedMesh(IMeshDrawHost window)
     {
-        if (!TryGetSceneBounds(out Vector3 min, out Vector3 max))
-            return;
-
         SyncViewport(scene3D, window.GraphicsDevice);
-
-        Vector3 worldMin = Vector3.Transform(min, ViewZAxisWorld);
-        Vector3 worldMax = Vector3.Transform(max, ViewZAxisWorld);
-        min = Vector3.Min(worldMin, worldMax);
-        max = Vector3.Max(worldMin, worldMax);
-
-        Vector3 center = (min + max) * 0.5f;
-        Vector3 halfExtent = (max - min) * 0.5f;
-        if (halfExtent.LengthSquared() < float.Epsilon)
-            halfExtent = Vector3.One;
 
         //Same viewing direction as before; the camera sits on this ray at the fitted distance.
         Vector3 direction = Vector3.Normalize(new Vector3(-1f, -0.35f, 0.2f));
 
-        //Match the basis CreateLookAt will use once Position and LookAt are set below.  zaxis points from the
-        //target toward the camera; x/y span the screen horizontally and vertically.
-        Vector3 zaxis = direction;
-        Vector3 cameraUp = Vector3.UnitZ;
-        Vector3 xaxis = Vector3.Cross(cameraUp, zaxis);
-        if (xaxis.LengthSquared() < 1e-6f)
-        {
-            cameraUp = Vector3.UnitY;
-            xaxis = Vector3.Cross(cameraUp, zaxis);
-        }
-        xaxis = Vector3.Normalize(xaxis);
-        Vector3 yaxis = Vector3.Normalize(Vector3.Cross(zaxis, xaxis));
-
-        //FieldOfView is vertical. A window wider than it is tall constrains vertically, but a narrow one
-        //constrains horizontally, so fit each screen axis separately and take the larger distance.
-        float halfFovVertical = scene3D.FieldOfView * 0.5f;
+        //FieldOfView is vertical; the fit takes each screen axis from the window's aspect ratio.
         float aspect = scene3D.Viewport.Height > 0
             ? scene3D.Viewport.Width / (float)scene3D.Viewport.Height
             : 1f;
-        float halfFovHorizontal = (float)Math.Atan(Math.Tan(halfFovVertical) * aspect);
+        var fit = new CameraFit(direction, scene3D.FieldOfView, aspect);
 
+        Matrix world = ViewZAxisWorld;
+        if (!TryAddSceneGeometry(p => fit.Add(Vector3.Transform(p, world))))
+            return;
+
+        //Chosen by eye.  A tighter fit puts the camera so close to a deep cell that its near end is drawn far too large.
         const float FrameMargin = 1.05f;
-        float tanVertical = (float)Math.Tan(halfFovVertical);
-        float tanHorizontal = (float)Math.Tan(halfFovHorizontal);
-
-        //Every corner of the box must fit.  One nearer the camera than the centre needs that much more distance.
-        float distance = 1f;
-        for (int corner = 0; corner < 8; corner++)
-        {
-            Vector3 offset = new((corner & 1) == 0 ? halfExtent.X : -halfExtent.X,
-                                 (corner & 2) == 0 ? halfExtent.Y : -halfExtent.Y,
-                                 (corner & 4) == 0 ? halfExtent.Z : -halfExtent.Z);
-            float sideways = Math.Max(Math.Abs(Vector3.Dot(offset, xaxis)) / tanHorizontal,
-                                      Math.Abs(Vector3.Dot(offset, yaxis)) / tanVertical);
-            distance = Math.Max(distance, sideways + Vector3.Dot(offset, zaxis));
-        }
-        distance *= FrameMargin;
-
-        float enclosingRadius = halfExtent.Length();
+        if (!fit.TrySolve(FrameMargin, MeshCameraControls.MinViewDistance, out Vector3 position, out Vector3 lookAt,
+                out float distance, out float farDepth))
+            return;
 
         //Leave the near plane where the scene was configured.  Pulling it out to bracket the geometry buys depth
         //precision but clips away everything in front of the fitted distance, so flying in toward a surface makes
         //it vanish long before the camera reaches it.
-        scene3D.MaxDrawDistance = Math.Max(scene3D.MaxDrawDistance, (distance + enclosingRadius) * 2f);
+        scene3D.MaxDrawDistance = Math.Max(scene3D.MaxDrawDistance, farDepth * 2f);
 
-        scene3D.Camera.Position = center + (direction * distance);
-        scene3D.Camera.LookAt = center;
+        scene3D.Camera.Position = position;
+        scene3D.Camera.LookAt = lookAt;
         _cameraControls.ViewDistance = distance;
     }
 

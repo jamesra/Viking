@@ -13,7 +13,7 @@ namespace Hamr
     internal sealed class MeshCameraControls
     {
         /// <summary>Closest view distance, in nm: keeps the speeds above zero at a surface.  Chosen by eye, a vesicle or two.</summary>
-        const float MinViewDistance = 100f;
+        internal const float MinViewDistance = 100f;
 
         /// <summary>Wheel notches closer together than this are one gesture and keep its target.  Chosen by eye.</summary>
         const double WheelGestureSeconds = 0.4;
