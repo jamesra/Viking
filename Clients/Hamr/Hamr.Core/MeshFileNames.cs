@@ -72,11 +72,13 @@ namespace Hamr.Core
 
         /// <summary>
         /// True when Windows looks to be protecting the folder.  Controlled folder access hides a file it kept a program from
-        /// creating behind "could not find file", which writing a new file never means otherwise.
+        /// creating behind "could not find file", which writing a new file never means otherwise.  Replacing an older file
+        /// there is refused as access denied, which a file marked read-only explains by itself.
         /// </summary>
         static bool FolderLooksProtected(string path, Exception cause) =>
             cause is FileNotFoundException
-            || (cause is UnauthorizedAccessException && !File.Exists(path) && Directory.Exists(Path.GetDirectoryName(path)));
+            || (cause is UnauthorizedAccessException && Directory.Exists(Path.GetDirectoryName(path))
+                && !(File.Exists(path) && File.GetAttributes(path).HasFlag(FileAttributes.ReadOnly)));
 
         /// <summary>Why there is no failed-slice report at <paramref name="path"/>, short enough for the status bar.</summary>
         public static string ReportFailure(string path, Exception error) =>

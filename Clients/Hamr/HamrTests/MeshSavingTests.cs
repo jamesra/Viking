@@ -335,6 +335,16 @@ namespace HamrTests
         }
 
         [TestMethod]
+        public void AProtectedFolderIsSaidSoWhenAnOlderFileIsThere()
+        {
+            string path = InFolder("RC1_180_failed_slices.txt");
+            File.WriteAllText(path, "older");
+            UnauthorizedAccessException error = new("Access is denied");
+            StringAssert.Contains(MeshFileNames.ReportFailure(path, error), "Windows may be protecting");
+            StringAssert.Contains(MeshFileNames.FailureMessage(path, error), "Ransomware protection");
+        }
+
+        [TestMethod]
         public void SavingEarlySaysHowManyAreFinished() =>
             StringAssert.StartsWith(MeshFileNames.UnfinishedQuestion(12, 40, stopped: false), "12 of 40 structures are finished. The others are still being meshed");
 
