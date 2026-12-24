@@ -267,6 +267,73 @@ namespace MorphologyMeshTest
             Assert.AreEqual(0, report.UnexpectedBoundaryEdges, report.ToString());
         }
 
+        /// <summary>
+        /// Circles far apart sideways walk one ring to its end before the other leaves its start, and the last step then
+        /// reused a diagonal that already had two faces, which left the tube open (RC1 180, locations 840326 and 840327).
+        /// The sweep covers every direction the upper circle can lie in, in both ring orders.
+        /// </summary>
+        [DataTestMethod]
+        [DataRow(7, 6)]
+        [DataRow(6, 7)]
+        [DataRow(5, 5)]
+        [DataRow(16, 16)]
+        [DataRow(16, 7)]
+        public void GenerateFaces_CirclesFarApart_CloseTheTube(int lowerSamples, int upperSamples)
+        {
+            const double radius = 50; //nm, like the thin processes of RC1 180 that failed
+            foreach (double shift in new[] { 0.5 * radius, 2 * radius, 20 * radius })
+            {
+                for (int degrees = 0; degrees < 360; degrees += 5)
+                {
+                    double angle = degrees * Math.PI / 180;
+                    Circle lowerCircle = new(0, 0, radius);
+                    Circle upperCircle = new(shift * Math.Cos(angle), shift * Math.Sin(angle), radius);
+                    SliceTopology topology = new(
+                        [SampledCircle(lowerCircle, lowerSamples), SampledCircle(upperCircle, upperSamples)],
+                        [false, true],
+                        [0.0, 70.0],
+                        shapeLocationTypes: [LocationType.CIRCLE, LocationType.CIRCLE],
+                        shapeCircles: [lowerCircle, upperCircle],
+                        sliceThickness: 70.0);
+
+                    BajajGeneratorMesh mesh = new(topology);
+                    BajajMeshGenerator.GenerateFaces(mesh);
+
+                    MeshManifoldReport report = MeshManifoldValidator.Validate(mesh);
+                    string where = $"shift {shift} nm at {degrees} degrees: {report}";
+                    Assert.AreEqual(lowerSamples + upperSamples, mesh.Faces.Count, where);
+                    Assert.IsTrue(report.IsValidSliceSurface, where);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Equal circles straight above each other have every point above its twin.  Those upright edges exist before the
+        /// walk; it must build on them, or each side of the tube is tiled one step askew.
+        /// </summary>
+        [DataTestMethod]
+        [DataRow(5)]
+        [DataRow(8)]
+        [DataRow(16)]
+        public void GenerateFaces_StackedEqualCircles_JoinPointsToTheirTwins(int samples)
+        {
+            Circle circle = new(0, 0, 50);
+            SliceTopology topology = new(
+                [SampledCircle(circle, samples), SampledCircle(circle, samples)],
+                [false, true],
+                [0.0, 70.0],
+                shapeLocationTypes: [LocationType.CIRCLE, LocationType.CIRCLE],
+                shapeCircles: [circle, circle],
+                sliceThickness: 70.0);
+
+            BajajGeneratorMesh mesh = new(topology);
+            BajajMeshGenerator.GenerateFaces(mesh);
+
+            int uprights = mesh.MorphEdges.Count(e => e.Faces.Count == 2 && mesh[e.A].Position.XY() == mesh[e.B].Position.XY());
+            Assert.AreEqual(samples, uprights, "Every point is joined to the one above it.");
+            Assert.IsTrue(mesh.ManifoldReport.IsValidSliceSurface, mesh.ManifoldReport.ToString());
+        }
+
         [TestMethod]
         public void GenerateFaces_AlignedUnequalCircles_AvoidsThinTwistedPairs()
         {

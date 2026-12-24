@@ -1,4 +1,5 @@
 using Geometry;
+using Geometry.Meshing;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -85,6 +86,13 @@ namespace MorphologyMesh
             return indices;
         }
 
+        /// <summary>
+        /// True when the edge exists and carries the two faces a surface allows.  Edges that join points at the same XY exist
+        /// before the walk without faces, and are the best ones to use.
+        /// </summary>
+        private static bool HasBothFaces(BajajGeneratorMesh mesh, int a, int b) =>
+            mesh.Edges.TryGetValue(new EdgeKey(a, b), out IEdge edge) && edge.Faces.Count >= 2;
+
         private static void LoftRings(BajajGeneratorMesh mesh, int[] upper, int[] lower)
         {
             int lowerStart = Enumerable.Range(0, lower.Length)
@@ -118,8 +126,16 @@ namespace MorphologyMesh
                 {
                     int upperNext = upper[(upperStep + 1) % upper.Length];
                     int lowerNext = lower[(lowerStart + lowerStep + 1) % lower.Length];
-                    advanceUpper = Vector3.DistanceSquared(mesh[upperNext].Position, mesh[lowerCurrent].Position)
-                        <= Vector3.DistanceSquared(mesh[upperCurrent].Position, mesh[lowerNext].Position);
+                    //The last step returns to the start.  When one ring was walked to its end before the other left its
+                    //start (circles far apart sideways), one of the two diagonals is already in use between two faces;
+                    //taking it again would leave the tube open.
+                    bool upperDiagonalUsed = HasBothFaces(mesh, upperNext, lowerCurrent);
+                    bool lowerDiagonalUsed = HasBothFaces(mesh, upperCurrent, lowerNext);
+                    if (upperDiagonalUsed != lowerDiagonalUsed)
+                        advanceUpper = lowerDiagonalUsed;
+                    else
+                        advanceUpper = Vector3.DistanceSquared(mesh[upperNext].Position, mesh[lowerCurrent].Position)
+                            <= Vector3.DistanceSquared(mesh[upperCurrent].Position, mesh[lowerNext].Position);
                 }
 
                 //CCW rings viewed from +Z: (U, L, U_next) / (U, L, L_next) have +radial normals. The previous
