@@ -22,7 +22,7 @@ namespace HamrTests
     [TestClass]
     public class StopTests
     {
-        const double SectionNm = 90;
+        internal const double SectionNm = 90;
         static readonly IScale Scale = new Scale(new AxisUnits(1, "nm"), new AxisUnits(1, "nm"), new AxisUnits(SectionNm, "nm"));
 
         #region The view

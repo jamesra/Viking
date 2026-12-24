@@ -659,7 +659,6 @@ namespace MorphologyMesh
             var options = new MeshWindingReorientation.Options
             {
                 RespectAnchorFaces = false,
-                AlwaysOrientOutward = false,
                 RunRepairPass = false,
                 SeedByInteriorRay = outwardShapeIndices.Count > 0,
                 InteriorSeeds = WindingInteriorSeeds,

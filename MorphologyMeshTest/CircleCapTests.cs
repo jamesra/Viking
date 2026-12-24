@@ -216,8 +216,8 @@ namespace MorphologyMeshTest
 
             Assert.IsTrue(mesh.WindingInteriorSeeds.Any(seed =>
                     seed.ShapeIndex == 0
-                    && Vector2.Distance(seed.Position.XY(), (lowerCircle.Center + upperCircle.Center) / 2.0) < 0.05),
-                "The pre-cooked circle loft must retain its centerline as the outward-winding seed.");
+                    && Vector2.Distance(seed.Position.XY(), lowerCircle.Center + (upperCircle.Center - lowerCircle.Center) / 4.0) < 0.05),
+                "The outward-winding seed lies on the centerline, inside the lower half: at the middle these circles' two cones touch.");
 
             double lowerX = mesh.MorphVerticies
                 .Where(v => v.ShapeIndex is PolygonIndex pi && pi.ShapeIndex == 0)

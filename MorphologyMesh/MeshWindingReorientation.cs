@@ -28,9 +28,6 @@ namespace MorphologyMesh
             /// <summary>When true, medial-axis cap faces are never reversed during propagation.</summary>
             public bool RespectAnchorFaces { get; init; }
 
-            /// <summary>When true, flip each closed component via signed volume after propagation (even if an anchor seed was used).</summary>
-            public bool AlwaysOrientOutward { get; init; }
-
             /// <summary>When false, skip the greedy repair pass (run outward orientation first, then repair separately).</summary>
             public bool RunRepairPass { get; init; }
 
@@ -163,7 +160,7 @@ namespace MorphologyMesh
         /// <summary>Re-run BFS propagation only (no volume flip, no repair).</summary>
         public static int PropagateConsistencyOnly(Mesh3D<MorphMeshVertex> mesh)
         {
-            var options = new Options { RespectAnchorFaces = false, AlwaysOrientOutward = false, RunRepairPass = false };
+            var options = new Options { RespectAnchorFaces = false, RunRepairPass = false };
             return Reorient(mesh, options).TotalReversals;
         }
 
@@ -214,17 +211,17 @@ namespace MorphologyMesh
                             ? anchors
                             : [componentFaces[0]];
                         PlanPropagation(mesh, seeds, options, facesToReverse);
+                    }
 
-                        IFace anchorSeed = anchors.Count > 0 ? anchors[0] : null;
-                        if ((options.AlwaysOrientOutward || anchorSeed is null)
-                            && ComponentHasBoundaryEdge(mesh, componentFaces) == false)
-                        {
-                            if (PlannedSignedVolume(mesh, componentFaces, facesToReverse) > 0)
-                            {
-                                InvertPlannedFlips(componentFaces, facesToReverse);
-                                flippedByVolume = true;
-                            }
-                        }
+                    //The interior ray can misjudge a thin and strongly slanted tube, and the whole surface then faces inward
+                    //(RC1 133063, two circles).  The volume of a closed surface settles it.  Only when the surface is the
+                    //whole mesh: beside others it may be a cavity, which faces the other way.
+                    if (componentFaces.Count == mesh.Faces.Count
+                        && ComponentHasBoundaryEdge(mesh, componentFaces) == false
+                        && PlannedSignedVolume(mesh, componentFaces, facesToReverse) < 0)
+                    {
+                        InvertPlannedFlips(componentFaces, facesToReverse);
+                        flippedByVolume = true;
                     }
                 }
                 catch (InvalidOperationException ex)

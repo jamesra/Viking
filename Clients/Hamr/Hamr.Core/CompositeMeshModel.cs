@@ -188,7 +188,6 @@ namespace Hamr.Core
             var options = new MeshWindingReorientation.Options
             {
                 RespectAnchorFaces = false,
-                AlwaysOrientOutward = false,
                 RunRepairPass = false,
                 SeedByInteriorRay = _outwardMorphShapeIndices.Count > 0,
                 InteriorSeeds = _windingInteriorSeeds,

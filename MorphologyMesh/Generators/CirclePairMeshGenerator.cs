@@ -45,8 +45,11 @@ namespace MorphologyMesh
             Vector2 upperCenter = circles is not null && circles.Length > iUpper && circles[iUpper].Radius > 0
                 ? circles[iUpper].Center
                 : ((Polygon)mesh.Shapes[iUpper]).Centroid;
-            Vector2 centerAtMidSlice = (lowerCenter + upperCenter) / 2.0;
-            mesh.AddWindingInteriorSeed(centerAtMidSlice.ToVector3(mesh.SliceCenterZ), iLower);
+            //Halfway between the lower ring and mid-slice.  At mid-slice the axis itself is no good: circles two radii or more
+            //apart are lofted as two cones that touch there, and a ray that starts on their shared edge counts wrongly.
+            Vector3 lowerEnd = lowerCenter.ToVector3(mesh.ShapeZ[iLower]);
+            Vector3 middle = ((lowerCenter + upperCenter) / 2.0).ToVector3(mesh.SliceCenterZ);
+            mesh.AddWindingInteriorSeed((lowerEnd + middle) / 2.0, iLower);
 
             foreach (MorphMeshEdge edge in mesh.MorphEdges.Where(e => e.Type == EdgeType.UNKNOWN))
                 edge.Type = mesh[edge.A].Position.XY() == mesh[edge.B].Position.XY() ? EdgeType.CORRESPONDING : EdgeType.SURFACE;

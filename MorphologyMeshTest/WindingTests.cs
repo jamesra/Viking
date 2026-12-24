@@ -696,7 +696,6 @@ namespace MorphologyMeshTest
         private static MeshWindingReorientation.Options CompositeStyleOptions() => new()
         {
             RespectAnchorFaces = false,
-            AlwaysOrientOutward = false,
             RunRepairPass = false
         };
 
