@@ -63,12 +63,12 @@ namespace Hamr
                 try
                 {
                     await install(percent => bar.Dispatcher.BeginInvoke(() => text.Text = $"Downloading Hamr {version}: {percent} %"));
-                    text.Text = $"Hamr {version} is ready.";
+                    text.Text = $"Hamr {version} is downloaded. Press Update and restart again when the mesh is saved.";
                 }
                 catch (Exception ex)
                 {
                     Trace.WriteLine($"[Velopack] Update failed: {ex}");
-                    text.Text = $"Hamr {version} could not be installed: {ex.Message}";
+                    text.Text = $"Hamr {version} could not be installed, so this version stays: {ex.Message}";
                 }
                 update.IsEnabled = later.IsEnabled = true;
             };
