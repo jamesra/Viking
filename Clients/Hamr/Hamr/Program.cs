@@ -2,6 +2,7 @@ using CommandLine;
 using CommandLine.Text;
 using ColladaIO;
 using Hamr.Core;
+using Microsoft.Xna.Framework.Graphics;
 using MorphologyMesh;
 using System;
 using System.Diagnostics;
@@ -123,12 +124,37 @@ namespace Hamr
                 if (parsed.Quiet)
                     return RunHeadlessAsync(parsed).GetAwaiter().GetResult();
 
+                if (GraphicsProblem() is { } problem)
+                {
+                    Console.Error.WriteLine(problem);
+                    System.Windows.MessageBox.Show(problem, AppTitle, System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
+                    return 1;
+                }
+
                 System.Windows.Application app = new() { ShutdownMode = System.Windows.ShutdownMode.OnMainWindowClose };
                 return app.Run(new MainWindow(parsed));
             }
             finally
             {
                 StopDiagnostics();
+            }
+        }
+
+        /// <summary>
+        /// Why the 3D view cannot be drawn on this computer now; null when it can.  Asked before the window opens, because a
+        /// failure while WPF builds the view ends the program without a word.
+        /// </summary>
+        static string GraphicsProblem()
+        {
+            try
+            {
+                GraphicsAdapter adapter = GraphicsAdapter.DefaultAdapter;
+                return adapter.IsProfileSupported(GraphicsProfile.HiDef) || adapter.IsProfileSupported(GraphicsProfile.Reach) ? null : HamrText.NoGraphics;
+            }
+            catch (Exception ex) //MonoGame's list of adapters is empty without a display, and its type initializer throws.
+            {
+                Trace.WriteLine($"No graphics adapter: {ex}");
+                return HamrText.NoGraphics;
             }
         }
 

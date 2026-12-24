@@ -53,6 +53,12 @@ namespace Hamr
         /// <summary>How the hotkey list marks a button of a gamepad; its rows come after the keys.</summary>
         public const string Gamepad = "Gamepad ";
 
+        /// <summary>Said instead of opening the window when Windows offers no graphics adapter.</summary>
+        public const string NoGraphics =
+            "Hamr could not start its 3D view, because Windows reports no display or no graphics adapter that supports DirectX 11.\n\n" +
+            "If you use Remote Desktop, start Hamr again while you are connected. Otherwise update the graphics driver.\n\n" +
+            "Meshing without a window still works: add -q and an output folder (-o) to the command line.";
+
         /// <summary>What a slice is, said wherever the word first meets the user.</summary>
         public const string SliceDefinition = "a slice is the gap between two neighbouring sections";
 
