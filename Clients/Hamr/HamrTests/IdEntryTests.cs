@@ -139,6 +139,33 @@ namespace HamrTests
             Assert.AreEqual("Structures 5, 7 were not found in RC1, or have no annotations. They are left out.", StructureLookup.NotFoundMessage([5, 7], "RC1", anyFound: true));
         }
 
+        /// <summary>Hamr used to mesh structure 180 of RC1 when the structure or the volume was missing, and said nothing.</summary>
+        [TestMethod]
+        public async System.Threading.Tasks.Task NothingStandsInForAMissingCellOrVolume()
+        {
+            foreach ((MeshingOptions options, string missing) in new[]
+            {
+                (new MeshingOptions { EndpointParam = "RPC1" }, "No structure"),
+                (new MeshingOptions { EndpointParam = "RPC1", LocationIDs = { 274718 } }, "whole structures"),
+                (new MeshingOptions { StructureIDs = { 476 } }, "No volume"),
+            })
+            {
+                StringAssert.Contains(Assert.ThrowsException<ArgumentException>(options.RequireCell).Message, missing);
+                ArgumentException loading = await Assert.ThrowsExceptionAsync<ArgumentException>(() => StructureLoader.LoadAsync(options));
+                StringAssert.Contains(loading.Message, missing);
+            }
+        }
+
+        [TestMethod]
+        public void AVolumeNameIsReadInAnyCaseAndAnUnknownOneStaysAnError()
+        {
+            Assert.AreEqual(new MeshingOptions { EndpointParam = "RC1" }.EndpointUri, new MeshingOptions { EndpointParam = " rc1 " }.EndpointUri);
+
+            MeshingOptions unknown = new() { EndpointParam = "RC99", StructureIDs = { 180 } };
+            for (int look = 1; look <= 2; look++)
+                StringAssert.Contains(Assert.ThrowsException<ArgumentException>(() => unknown.EndpointUri).Message, "'RC99'", $"look {look}");
+        }
+
         [DataTestMethod]
         [DataRow("50", 50)]
         [DataRow(" 12.5 ", 12.5)]

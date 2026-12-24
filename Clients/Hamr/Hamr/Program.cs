@@ -111,6 +111,8 @@ namespace Hamr
                 try
                 {
                     parsed.ProcessStrings();
+                    if (parsed.Quiet)
+                        parsed.RequireCell();
                 }
                 catch (Exception ex) when (ex is ArgumentException or FileNotFoundException or FormatException or JsonException)
                 {

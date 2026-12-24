@@ -204,7 +204,7 @@ namespace Hamr.Core
         public static IEnumerable<string> DescribeRunForReport(MorphologyGraph graph, MeshingOptions options)
         {
             yield return $"Command line: {string.Join(' ', Environment.GetCommandLineArgs().Skip(1))}";
-            yield return $"Endpoint: {options?.EndpointUri?.ToString() ?? "(hard coded test case)"}";
+            yield return $"Endpoint: {options?.EndpointUri?.ToString() ?? "(none)"}";
 
             ulong[] roots = [.. graph.Subgraphs.Keys.OrderBy(id => id)];
             yield return $"Structures: {string.Join(' ', roots)}" + (options?.IncludeChildren == false ? " (children excluded)" : " (with children)");

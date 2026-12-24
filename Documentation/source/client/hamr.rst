@@ -98,14 +98,14 @@ Command line
 ``Hamr.exe -s 180 -e RC1 -o C:\out -q`` meshes structure 180 of RC1, saves COLLADA files to ``C:\out`` and exits without
 opening a window: ``BajajMultitest.dae`` with everything, and one ``Morphology-<ID>.dae`` per structure, all enlarged
 (1 m = 1 µm). Without ``-q`` the window opens on the structures given.
-When the cell or its volume cannot be read, a ``-q`` run says why and ends with exit code 1.
+Both ``-s`` and ``-e`` are needed with ``-q``. When one is missing, or the cell or its volume cannot be read, the run says
+why and ends with exit code 1.
 
 =============================  ==========================================================
 Option                         Meaning
 =============================  ==========================================================
 ``-s``                         Structure IDs to mesh
-``-i``                         Location IDs to mesh
-``-e``                         Volume name or OData endpoint
+``-e``                         Volume name (upper or lower case) or OData endpoint
 ``-b``                         Boundaries
 ``-xc``                        Mesh only the IDs given, not their children
 ``--invert-z``                 Invert Z

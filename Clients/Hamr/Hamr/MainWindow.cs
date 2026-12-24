@@ -425,7 +425,7 @@ namespace Hamr
             {
                 _ = options.EndpointUri;
             }
-            catch (UriFormatException)
+            catch (ArgumentException)
             {
                 throw new ArgumentException($"'{typed}' is not a volume in the list or an OData URL. Sign in to list the volumes you can see.");
             }
@@ -469,17 +469,12 @@ namespace Hamr
                 //Without a choice, or with one made for another volume, the run asks the service itself.
                 options.CorrectionStosGroup = group == CorrectionGroup.None ? null : group?.Name;
                 options.ProcessStrings();
+                options.RequireCell();
             }
             catch (Exception ex)
             {
                 Trace.WriteLine($"The panel's settings cannot be meshed: {ex}");
                 Ask(ex.Message, MessageBoxImage.Warning);
-                return;
-            }
-
-            if (options.StructureIDs.Count == 0)
-            {
-                Ask("Enter at least one structure ID or label.", MessageBoxImage.Information);
                 return;
             }
 

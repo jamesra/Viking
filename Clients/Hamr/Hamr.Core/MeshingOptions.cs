@@ -31,7 +31,7 @@ namespace Hamr.Core
         /// <summary>
         /// The raw LocationID arguments
         /// </summary>
-        [Option('i', "LIDs", Required = false, HelpText = "Location IDs", Separator = ' ')]
+        [Option('i', "LIDs", Required = false, HelpText = "Location IDs (Hamr meshes whole structures and refuses these; use -s)", Separator = ' ')]
         public IEnumerable<string> LocationIDParams { get; set; }
 
         public List<ulong> LocationIDs { get; set; } = [];
@@ -56,9 +56,10 @@ namespace Hamr.Core
         bool _endpointUriResolved;
 
         /// <summary>
-        /// OData endpoint for <see cref="EndpointParam"/>: a named <see cref="Endpoint"/> or a URL.  Null when no
-        /// endpoint was given.
+        /// OData endpoint for <see cref="EndpointParam"/>: a named <see cref="Endpoint"/>, in upper or lower case, or a URL.
+        /// Null when no endpoint was given.
         /// </summary>
+        /// <exception cref="ArgumentException">What was given is neither.</exception>
         public Uri EndpointUri
         {
             get
@@ -66,27 +67,32 @@ namespace Hamr.Core
                 if (_endpointUriResolved)
                     return _endpointUri;
 
+                if (!string.IsNullOrWhiteSpace(EndpointParam))
+                {
+                    string given = EndpointParam.Trim();
+                    _endpointUri = DataSource.EndpointMap.FirstOrDefault(e => e.Key.ToString().Equals(given, StringComparison.OrdinalIgnoreCase)).Value;
+                    if (_endpointUri is null && !Uri.TryCreate(given, UriKind.Absolute, out _endpointUri))
+                        throw new ArgumentException($"'{given}' is not a volume Hamr knows by name, or an OData URL.");
+                }
+
                 _endpointUriResolved = true;
-                if (string.IsNullOrWhiteSpace(EndpointParam))
-                    return null;
-
-                try
-                {
-                    var endpoint = EndpointParam.ToEnum<Endpoint>();
-                    if (DataSource.EndpointMap.TryGetValue(endpoint, out Uri mapped))
-                    {
-                        _endpointUri = mapped;
-                        return _endpointUri;
-                    }
-                }
-                catch
-                {
-                }
-
-                Console.WriteLine($"Could not convert {EndpointParam} to predefined Endpoint.  Trying as URI");
-                _endpointUri = new Uri(EndpointParam);
                 return _endpointUri;
             }
+        }
+
+        /// <summary>
+        /// Refuse a run that does not say what to mesh.  Nothing may stand in for it: another cell's mesh would pass for the
+        /// one that was asked for.
+        /// </summary>
+        /// <exception cref="ArgumentException">No structure or no volume was given; the message says which.</exception>
+        public void RequireCell()
+        {
+            if (StructureIDs.Count == 0)
+                throw new ArgumentException(LocationIDs.Count > 0
+                    ? "Hamr meshes whole structures, not single locations. Give the structure's ID (-s 180)."
+                    : "No structure was given. Enter at least one structure ID or label (-s 180 on the command line).");
+            if (EndpointUri is null)
+                throw new ArgumentException("No volume was given. Choose a volume first (-e RC1 on the command line).");
         }
 
         [Option('b', "boundaries", Required = false, HelpText = "TypeID's defining surfaces boundaries to include in output", Separator = ' ', Default = null)]
