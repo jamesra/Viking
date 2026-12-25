@@ -6,7 +6,8 @@
     Run this after PublishVelopack.ps1 has written .\releases. It:
 
     1. Requires RELEASES and Viking-win-Setup.exe in ReleasesDir (plus any .nupkg files).
-    2. Copies that folder to ServerPath when DeploymentMethod is Copy.
+    2. Copies that folder to ServerPath when DeploymentMethod is Copy, leaving out every full package but the
+       newest. Nothing is deleted from ServerPath.
     3. Checks that Setup.exe and RELEASES exist at the destination.
     4. On a verified Copy, increments the patch of ApplicationVersion / FileVersion /
        AssemblyVersion in Viking.csproj (1.2.0.0 -> 1.2.1.0) so the next publish is newer.
@@ -260,8 +261,21 @@ switch ($DeploymentMethod) {
             New-Item -ItemType Directory -Path $ServerPath -Force | Out-Null
         }
         
-        # Copy all files from releases directory
-        Copy-Item -Path "$ReleasesDir\*" -Destination $ServerPath -Recurse -Force
+        # An installed Viking updates from the full package it already has plus the deltas, or from the newest full
+        # package, so older full packages would only fill the server's disk.
+        $fullPackages = @($nupkgFiles | Where-Object { $_.Name -match "^$PackId-(\d+\.\d+\.\d+)-full\.nupkg$" } |
+            Sort-Object { [version]($_.Name -replace "^$PackId-|-full\.nupkg$") } -Descending)
+        if ($fullPackages.Count -eq 0) {
+            throw "No $PackId full package in $ReleasesDir; run PublishVelopack.ps1 first."
+        }
+        $olderFullPackages = @($fullPackages | Select-Object -Skip 1 | ForEach-Object Name)
+
+        # The index files go last, so a copy that stops (a full disk) leaves the feed offering the release before.
+        $indexFiles = "assets.win.json", "RELEASES", "releases.win.json"
+        $files = @(Get-ChildItem -Path $ReleasesDir -File | Where-Object { $olderFullPackages -notcontains $_.Name })
+        $files | Where-Object { $indexFiles -notcontains $_.Name } | Copy-Item -Destination $ServerPath -Force
+        $files | Where-Object { $indexFiles -contains $_.Name } | Copy-Item -Destination $ServerPath -Force
+        Write-Host "Newest full package: $($fullPackages[0].Name); $($olderFullPackages.Count) older ones not copied" -ForegroundColor Gray
         
         Write-Host "Files copied successfully!" -ForegroundColor Green
     }

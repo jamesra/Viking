@@ -79,7 +79,7 @@ Does **not** upload. Does **not** touch `Software/Viking`.
 .\DeployVelopack.ps1 -TestChannel -ServerPath "<test feed share (environment map)>"
 ```
 
-- Copies `releases-test\*` to the VikingTest feed folder.
+- Copies `releases-test\*` to the VikingTest feed folder. Every full package but the newest is left out (updates use the newest full or the deltas), and the index files go last.
 - Expects public installer `Viking-win-Setup.exe` + `RELEASES` (creates the alias from `VikingTest-win-Setup.exe` if needed).
 - Does **not** bump `Viking.csproj` version (production versioning stays separate). Each Test build needs a new version, so before packing raise `ApplicationVersion`, `FileVersion` and `AssemblyVersion` in `Clients/Viking/Viking/Viking.csproj` (all three alike) by hand when they equal the last Test build (as the "Viking Test 1.2.155: bump version" commit did), and update the "Last Viking Test build" line at the top of `VikingChangelog.md` once the feed is live.
 - Public HTTP base: the test feed URL (environment map; HTTPS install link above).
