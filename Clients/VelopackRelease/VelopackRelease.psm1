@@ -226,19 +226,28 @@ function Invoke-VelopackPack {
 
 function Publish-VelopackFeed {
     <#
-    .SYNOPSIS Copies what users download from a release folder to a feed share.
-    .DESCRIPTION Copies the packages the new index lists and the public Setup.exe first, checks each arrived whole, and the
-    index last, so a copy that stops (a full disk) leaves the feed offering the release before.
+    .SYNOPSIS Copies what users download from a release folder to a feed share: the newest full package, every delta
+    and the public Setup.exe.
+    .DESCRIPTION An installed app updates from its own copy of its full package plus the deltas since, or from the newest
+    full package, so older full packages only fill the server's disk. They are left out of the feed's index and removed
+    from the feed; ReleaseDir keeps them. Deltas the feed already lists stay listed.
+    Packages and Setup.exe go first, each checked that it arrived whole, and the index last, so a copy that stops
+    (a full disk) leaves the feed offering the release before.
     #>
     param([Parameter(Mandatory)][string]$ReleaseDir, [Parameter(Mandatory)][string]$ServerPath,
           [Parameter(Mandatory)][string]$SetupName)
-    $indexPath = Join-Path $ReleaseDir 'releases.win.json'
+    $indexName = 'releases.win.json'
+    $indexPath = Join-Path $ReleaseDir $indexName
     foreach ($f in $indexPath, (Join-Path $ReleaseDir $SetupName)) {
         if (-not (Test-Path $f)) { throw "$f not found; run the publish script first." }
     }
     New-Item -ItemType Directory -Path $ServerPath -Force | Out-Null
-    $packages = @((Get-Content $indexPath -Raw | ConvertFrom-Json).Assets.FileName)
-    foreach ($name in $packages + $SetupName + 'RELEASES' + 'releases.win.json') {
+
+    $index = Get-Content $indexPath -Raw | ConvertFrom-Json
+    $newestFull = $index.Assets | Where-Object Type -eq 'Full' | Sort-Object { [version]$_.Version } -Descending | Select-Object -First 1
+    if (-not $newestFull) { throw "$indexPath lists no full package." }
+    $deltas = @($index.Assets | Where-Object Type -eq 'Delta')
+    foreach ($name in @($newestFull.FileName) + @($deltas | ForEach-Object FileName) + $SetupName) {
         $from = Join-Path $ReleaseDir $name
         $to = Join-Path $ServerPath $name
         $hash = (Get-FileHash -LiteralPath $from).Hash
@@ -247,6 +256,31 @@ function Publish-VelopackFeed {
         if ((Get-FileHash -LiteralPath $to).Hash -ne $hash) { throw "$name did not arrive whole at $ServerPath" }
         Write-Host "Copied $name" -ForegroundColor Gray
     }
+
+    $serverIndexPath = Join-Path $ServerPath $indexName
+    if (Test-Path $serverIndexPath) {
+        $listed = @($deltas | ForEach-Object FileName)
+        $deltas += @((Get-Content $serverIndexPath -Raw | ConvertFrom-Json).Assets | Where-Object {
+            $_.Type -eq 'Delta' -and $listed -notcontains $_.FileName -and (Test-Path (Join-Path $ServerPath $_.FileName)) })
+    }
+    $index.Assets = @($newestFull) + @($deltas | Sort-Object { [version]$_.Version } -Descending)
+    # RELEASES is the same list for apps installed before Velopack; it holds full packages only.
+    $legacy = Get-Content (Join-Path $ReleaseDir 'RELEASES') | Where-Object { $_ -like "* $($newestFull.FileName) *" }
+    $texts = [ordered]@{ 'RELEASES' = "$legacy"; $indexName = ($index | ConvertTo-Json -Depth 5 -Compress) }
+    foreach ($name in $texts.Keys) {
+        # Written beside the old file and moved over it, so a full disk cannot leave a cut-off index.
+        $to = Join-Path $ServerPath $name
+        [System.IO.File]::WriteAllText("$to.new", $texts[$name])
+        Move-Item -LiteralPath "$to.new" -Destination $to -Force
+    }
+
+    $fullName = "^$([regex]::Escape($newestFull.PackageId))-(\d+\.\d+\.\d+)-full\.nupkg$"
+    Get-ChildItem -LiteralPath $ServerPath -File |
+        Where-Object { $_.Name -match $fullName -and [version]$matches[1] -lt [version]$newestFull.Version } |
+        ForEach-Object {
+            Remove-Item -LiteralPath $_.FullName -Force
+            Write-Host "Removed $($_.Name), which $($newestFull.FileName) replaces" -ForegroundColor Gray
+        }
     Write-Host "Deployed to $ServerPath" -ForegroundColor Green
 }
 
