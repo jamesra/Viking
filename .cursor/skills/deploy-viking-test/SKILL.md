@@ -78,7 +78,7 @@ Does **not** upload. Does **not** touch `Software/Viking`.
 .\DeployVelopack.ps1 -TestChannel -ServerPath "<UNC or local path to Software\VikingTest>"
 ```
 
-- Copies `releases-test\*` to the VikingTest feed folder.
+- Copies `releases-test\*` to the VikingTest feed folder. Every full package but the newest is left out (updates use the newest full or the deltas), and the index files go last.
 - Expects public installer `Viking-win-Setup.exe` + `RELEASES` (creates the alias from `VikingTest-win-Setup.exe` if needed).
 - Does **not** bump `Viking.csproj` version (production versioning stays separate).
 - Public HTTP base: `http://websvc.codepharm.net/Software/VikingTest` (HTTPS install link above).
