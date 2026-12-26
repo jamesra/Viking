@@ -9,7 +9,7 @@ This is the working Identity (identity.codepharm.net), deployed from `D:\Docker\
 `stack.ps1 viking-identity` (identity.connectomes.pitt.edu) is a placeholder for network tests only;
 changes there go through HypV1's session, not this skill.
 
-Ask James before deploying unless he asked for it. The build uses the live `D:\src\git\Viking\Servers` tree, so other
+Deploy at any time without asking; the restart takes seconds (James, 2026-12-26). The build uses the live `D:\src\git\Viking\Servers` tree, so other
 sessions' uncommitted edits there go live too: check `git status -- Servers` first.
 
 Which programs read each volume through Identity (contexts, endpoints, service assignments), and what to check before
