@@ -46,6 +46,16 @@ namespace Viking.Identity.Server
             string.Equals(GetClientId(user), VikingOAuthClients.SbfsemTools, StringComparison.Ordinal);
 
         /// <summary>
+        /// True when <paramref name="clientId"/> called with its own client-credentials token, which names no person
+        /// (a token from a user's login has a subject).
+        /// </summary>
+        public static bool IsServiceTokenOf(ClaimsPrincipal user, string clientId) =>
+            user != null
+            && string.Equals(GetClientId(user), clientId, StringComparison.Ordinal)
+            && user.FindFirst("sub") == null
+            && user.FindFirst(ClaimTypes.NameIdentifier) == null;
+
+        /// <summary>
         /// True when the token was issued to a confidential web client that may open the desktop client for its user:
         /// sbfsem-tools and the SAM2 annotation galleries. A generic Viking.Annotation token is not enough.
         /// </summary>

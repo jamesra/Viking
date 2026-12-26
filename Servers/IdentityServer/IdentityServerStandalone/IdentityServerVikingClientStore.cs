@@ -37,7 +37,7 @@ namespace Viking.Identity
         public const string GalleryTemClientId = "sam2-gallery-tem";
         public const string GallerySemClientId = "sam2-gallery-sem";
 
-        /// <summary>Client id of the review site's browser login (authorization code with PKCE, openid profile only).</summary>
+        /// <summary>Client id of the review site's browser login (authorization code with PKCE) and its own calls to the WebApi (client credentials, scope review.scope).</summary>
         public const string ReviewKitClientId = VikingOAuthClients.ReviewKit;
 
         /// <summary>Client ids of the review site's agents: client credentials, scope review.api only.</summary>
@@ -100,7 +100,8 @@ namespace Viking.Identity
             // created volumes (e.g. Yiu) are usable without restarting Identity Server.
             var allResources = await _resourceStore.GetAllResourcesAsync();
 
-            // review.api belongs to the review-kit agents alone, identity.volumes.create to capture-watcher alone.
+            // review.api belongs to the review-kit agents alone, review.scope to review-kit alone,
+            // identity.volumes.create to capture-watcher alone.
             var scopes = allResources.ApiScopes.Where(s => s != null)
                 .Select(s => s.Name)
                 .Except(IdentityServerCustomResourceStore.RestrictedScopeNames)
@@ -186,13 +187,14 @@ namespace Viking.Identity
                     AccessTokenType = AccessTokenType.Reference
                 };
             }
-            else if (clientId == ReviewKitClientId) /* Review site: browser login through its confidential backend */
+            else if (clientId == ReviewKitClientId) /* Review site: browser login through its confidential backend, and the backend's own calls */
             {
                 return new Client
                 {
                     ClientId = clientId,
                     ClientName = "Review site (review-kit)",
-                    AllowedGrantTypes = new[] { GrantType.AuthorizationCode },
+                    // Client credentials: the site asks GET /api/review-scope with its own token (review.scope).
+                    AllowedGrantTypes = new[] { GrantType.AuthorizationCode, GrantType.ClientCredentials },
                     RequirePkce = true,
                     RequireConsent = false,
                     ClientSecrets = { clientSecret },
@@ -206,7 +208,8 @@ namespace Viking.Identity
                         IdentityServerConstants.StandardScopes.OpenId,
                         IdentityServerConstants.StandardScopes.Profile,
                         IdentityServerCustomResourceStore.RolesScope
-                    }.Concat(IdentityServerCustomResourceStore.StandardScopes.Select(s => s.Name)).ToList(),
+                    }.Concat(IdentityServerCustomResourceStore.StandardScopes.Select(s => s.Name))
+                     .Concat(IdentityServerCustomResourceStore.ReviewSiteScopes.Select(s => s.Name)).ToList(),
                     AccessTokenType = AccessTokenType.Reference
                 };
             }

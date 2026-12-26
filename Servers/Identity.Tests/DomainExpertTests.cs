@@ -100,6 +100,66 @@ namespace TestIdentityModel
             Assert.Contains(other.Id, units);
         }
 
+        private async Task<string> VolumeAsync(OrganizationalUnit unit, string name = null)
+        {
+            name ??= "Vol-" + Unique();
+            _db.AnnotationContexts.Add(new AnnotationContext { Name = name, ResourceTypeId = nameof(AnnotationContext), ParentID = unit?.Id });
+            await _db.SaveChangesAsync();
+            return name;
+        }
+
+        [Fact]
+        public async Task Volumes_AreThoseOfTheGrantedUnitAndItsSubUnits()
+        {
+            var (lab, child, grandchild, other) = await TreeAsync();
+            var userId = await UserAsync();
+            _db.GrantedUserPermissions.Add(new GrantedUserPermission { UserId = userId, ResourceId = child.Id, PermissionId = OrgUnitPermission.DomainExpert.Id() });
+            await _db.SaveChangesAsync();
+            var onChild = await VolumeAsync(child);
+            var onGrandchild = await VolumeAsync(grandchild);
+            await VolumeAsync(lab);
+            await VolumeAsync(other);
+            await VolumeAsync(null);
+            var ambiguous = await VolumeAsync(child);
+            await VolumeAsync(other, ambiguous.ToUpperInvariant());
+
+            var (siteWide, volumes) = await _db.DomainExpertVolumesAsync(userId);
+
+            Assert.False(siteWide);
+            Assert.Equal(new[] { onChild, onGrandchild }.OrderBy(n => n, StringComparer.OrdinalIgnoreCase), volumes);
+        }
+
+        [Fact]
+        public async Task Volumes_OfADomainExpertsGroupMember_AreSiteWide()
+        {
+            var (_, _, grandchild, other) = await TreeAsync();
+            var userId = await UserAsync();
+            _db.UserToGroupAssignments.Add(new UserToGroupAssignment { GroupId = Special.Groups.DomainExperts.Id, UserId = userId });
+            await _db.SaveChangesAsync();
+            var first = await VolumeAsync(grandchild);
+            var second = await VolumeAsync(other);
+
+            var (siteWide, volumes) = await _db.DomainExpertVolumesAsync(userId);
+
+            Assert.True(siteWide);
+            Assert.Contains(first, volumes);
+            Assert.Contains(second, volumes);
+        }
+
+        [Fact]
+        public async Task Volumes_AreEmptyForAdministratorsAndUnknownPeople()
+        {
+            var (lab, _, _, _) = await TreeAsync();
+            await VolumeAsync(lab);
+
+            foreach (var id in new[] { _adminUserId, Guid.NewGuid().ToString(), null })
+            {
+                var (siteWide, volumes) = await _db.DomainExpertVolumesAsync(id);
+                Assert.False(siteWide);
+                Assert.Empty(volumes);
+            }
+        }
+
         [Fact]
         public async Task AdministratorRoleAlone_IsNotDomainExpert()
         {

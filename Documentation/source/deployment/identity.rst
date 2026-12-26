@@ -77,7 +77,11 @@ Consumers that need the new URLs:
   only when its secret (host ``secrets.env``) is set:
 
   * ``review-kit``, browser login: authorization code with PKCE, client secret
-    ``VIKING_REVIEW_CLIENT_SECRET``, scopes ``openid profile``. Its callback has no default and the
+    ``VIKING_REVIEW_CLIENT_SECRET``, scopes ``openid profile roles Viking.Annotation``. With the same
+    secret the site gets its own token (client credentials, scope ``review.scope``) for the WebApi's
+    ``GET /api/review-scope?sub=<subject id>``, which answers
+    ``{"site_wide": bool, "volumes": [names]}``: the volumes that person is a Domain Expert for. No
+    other client can call it. The browser login's callback has no default and the
     client is not served until it is set:
     ``VikingIdentityServerOptions__ReviewKitRedirectUris__0=https://<review host>/auth/callback``
     and ``VikingIdentityServerOptions__ReviewKitPostLogoutRedirectUris__0=https://<review host>/``.

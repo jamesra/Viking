@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Security.Claims;
 using System.Threading.Tasks;
 using Duende.IdentityServer.Models;
 using Microsoft.AspNetCore.Identity;
@@ -104,17 +105,17 @@ namespace TestIdentityModel
         }
 
         [Fact]
-        public async Task ReviewKit_IsCodeFlowWithPkceAndSecret_OpenIdProfileRolesAndPermissionsApi()
+        public async Task ReviewKit_IsCodeFlowWithPkceAndSecret_PlusItsOwnReviewScopeToken()
         {
             var client = await Find(VikingOAuthClients.ReviewKit, Options());
-            Assert.Equal(new[] { GrantType.AuthorizationCode }, client.AllowedGrantTypes);
+            Assert.Equal(new[] { GrantType.AuthorizationCode, GrantType.ClientCredentials }, client.AllowedGrantTypes);
             Assert.True(client.RequirePkce);
             Assert.True(client.RequireClientSecret);
             Assert.Single(client.ClientSecrets);
             Assert.False(client.AllowOfflineAccess);
             // Viking.Annotation lets the site call GET /webapi/Permissions with the signed-in user's token; "roles"
-            // carries the Domain Expert role the site requires.
-            Assert.Equal(new[] { IdentityApiResources.PermissionsApiResourceName, "openid", "profile", "roles" },
+            // carries the Domain Expert role the site requires; review.scope is for GET /api/review-scope.
+            Assert.Equal(new[] { IdentityApiResources.PermissionsApiResourceName, "openid", "profile", IdentityApiResources.ReviewScopeScope, "roles" },
                 client.AllowedScopes.OrderBy(s => s, StringComparer.Ordinal));
         }
 
@@ -190,6 +191,51 @@ namespace TestIdentityModel
 
             var all = await resources.GetAllResourcesAsync();
             Assert.Contains(all.ApiScopes, s => s.Name == IdentityApiResources.ReviewApiScope);
+        }
+
+        [Theory]
+        [InlineData("mvc")]
+        [InlineData("api")]
+        [InlineData("Viking")]
+        [InlineData("ro.viking")]
+        [InlineData(VikingOAuthClients.GalleryTem)]
+        [InlineData(VikingOAuthClients.ReviewKitAgentWorkstation)]
+        [InlineData(VikingOAuthClients.ReviewKitAgentBuild2)]
+        [InlineData(VikingOAuthClients.PyreReview)]
+        [InlineData(VikingOAuthClients.CaptureWatcher)]
+        public async Task OtherClients_DoNotGetReviewScope(string clientId)
+        {
+            var client = await Find(clientId, Options(o =>
+            {
+                o.Secret = "viking-secret";
+                o.RoVikingSecret = "ro-secret";
+            }));
+            Assert.NotNull(client);
+            Assert.DoesNotContain(IdentityApiResources.ReviewScopeScope, client.AllowedScopes);
+        }
+
+        [Fact]
+        public async Task ReviewScope_BelongsToTheWebApiResource()
+        {
+            var resources = Stores(Options()).Resources;
+            var scope = new[] { IdentityApiResources.ReviewScopeScope };
+
+            Assert.Equal(IdentityApiResources.PermissionsApiResourceName, Assert.Single(await resources.FindApiResourcesByScopeNameAsync(scope)).Name);
+            Assert.Equal(scope, (await resources.FindApiScopesByNameAsync(scope)).Select(s => s.Name));
+            Assert.Contains((await resources.GetAllResourcesAsync()).ApiScopes, s => s.Name == scope[0]);
+        }
+
+        [Theory]
+        [InlineData(VikingOAuthClients.ReviewKit, null, true)]
+        [InlineData(VikingOAuthClients.ReviewKit, "sub", false)]
+        [InlineData(VikingOAuthClients.ReviewKit, ClaimTypes.NameIdentifier, false)]
+        [InlineData(VikingOAuthClients.ReviewKitAgentWorkstation, null, false)]
+        public void IsServiceTokenOf_RefusesOtherClientsAndPeople(string clientId, string subjectClaim, bool expected)
+        {
+            var identity = new ClaimsIdentity(new[] { new Claim("client_id", clientId) }, "test");
+            if (subjectClaim != null)
+                identity.AddClaim(new Claim(subjectClaim, "a-person"));
+            Assert.Equal(expected, OAuthTokenClient.IsServiceTokenOf(new ClaimsPrincipal(identity), VikingOAuthClients.ReviewKit));
         }
 
         private static readonly string[] CaptureWatcherScopes =

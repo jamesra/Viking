@@ -300,6 +300,31 @@ namespace Viking.Identity.Data
         }
 
         /// <summary>
+        /// Whether the user is a site-wide Domain Expert (a member of the site-defined group), and the names of the
+        /// annotation contexts owned by the units in <see cref="DomainExpertOrgUnitIdsAsync"/>, sorted. A name that is
+        /// also used by a context outside those units is left out: the caller knows a volume by its name only.
+        /// </summary>
+        public static async Task<(bool SiteWide, List<string> Volumes)> DomainExpertVolumesAsync(this ApplicationDbContext context, string userId)
+        {
+            // An unknown id stops here, before any group that covers everyone could count for it.
+            if (string.IsNullOrEmpty(userId) || !await context.Users.AnyAsync(u => u.Id == userId))
+                return (false, new List<string>());
+
+            var siteWide = (await context.RecursiveMemberOfGroups(userId)).Any(g => g.Id == Special.Groups.DomainExperts.Id);
+            var units = await context.DomainExpertOrgUnitIdsAsync(userId);
+
+            var volumes = (await context.AnnotationContexts.AsNoTracking()
+                    .Select(c => new { c.Name, c.ParentID })
+                    .ToListAsync())
+                .GroupBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
+                .Where(g => g.All(c => c.ParentID.HasValue && units.Contains(c.ParentID.Value)))
+                .Select(g => g.Key)
+                .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            return (siteWide, volumes);
+        }
+
+        /// <summary>
         /// The organizational units on which the user is a Domain Expert: every unit for a member of the site-defined
         /// Domain Experts group (directly or through a nested group); otherwise each unit the user, or a group they
         /// belong to, was granted Domain Expert on, with every unit below it. The Administrator role alone confers

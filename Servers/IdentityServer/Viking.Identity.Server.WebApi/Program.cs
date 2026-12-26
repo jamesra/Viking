@@ -52,6 +52,9 @@ public class Program
     /// <summary>Authorization policy of POST /api/organizationalUnits (scope identity.organizations.create).</summary>
     public const string OrganizationCreatePolicy = "OrganizationCreate";
 
+    /// <summary>Policy of GET /api/review-scope: only the review site's own token.</summary>
+    public const string ReviewScopePolicy = "ReviewScope";
+
     public static void Main(string[] args)
     {
         // Configure Serilog
@@ -217,6 +220,12 @@ public class Program
                     .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme, IntrospectionScheme)
                     .RequireAuthenticatedUser()
                     .RequireAssertion(ctx => OAuthTokenClient.HasScope(ctx.User, IdentityApiResources.OrganizationCreateScope)));
+                options.AddPolicy(ReviewScopePolicy, policy => policy
+                    .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme, IntrospectionScheme)
+                    .RequireAuthenticatedUser()
+                    .RequireAssertion(ctx =>
+                        OAuthTokenClient.IsServiceTokenOf(ctx.User, VikingOAuthClients.ReviewKit)
+                        && OAuthTokenClient.HasScope(ctx.User, IdentityApiResources.ReviewScopeScope)));
             });
 
             builder.Services.AddScoped<IAuthorizationHandler, ResourceIdPermissionsAuthorizationHandler>();
