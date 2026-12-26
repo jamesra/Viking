@@ -51,7 +51,7 @@ $releaseDir = Join-Path $PSScriptRoot $(if ($TestChannel) { 'releases-test' } el
 $packId = if ($TestChannel) { 'HamrTest' } else { 'VikingHamr' }
 $packTitle = if ($TestChannel) { 'Hamr Test' } else { 'Hamr' }
 $feedUrl = if ($TestChannel) { 'https://websvc.codepharm.net/Software/HamrTest' } else { 'https://websvc.codepharm.net/Software/Hamr' }
-$iconPath = Join-Path $PSScriptRoot '..\..\MonogameTestbed\Icon.ico'
+$iconPath = Join-Path $PSScriptRoot 'Hamr.ico'
 
 if (-not $Version) { $Version = ([xml](Get-Content $projectPath)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1 }
 $Version = ConvertTo-VelopackVersion $Version

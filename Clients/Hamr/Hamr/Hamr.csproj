@@ -16,7 +16,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <StartupObject>Hamr.Program</StartupObject>
     <EnableDefaultApplicationDefinition>false</EnableDefaultApplicationDefinition>
-    <ApplicationIcon>..\..\MonogameTestbed\Icon.ico</ApplicationIcon>
+    <ApplicationIcon>Hamr.ico</ApplicationIcon>
     <!-- Same GC choice as the MonogameTestbed BajajMultiTest it replaces: whole-cell meshing allocates per slice at a
          high rate, and the parallel Server GC halved wall clock on RC1 410 and RPC1 2628. -->
     <ServerGarbageCollection>true</ServerGarbageCollection>
