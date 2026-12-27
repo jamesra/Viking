@@ -22,7 +22,8 @@ namespace WebAnnotation.UI.AutoPolygonize.OverlapResolution
     /// <param name="DrawnVolume">A's outline as drawn, before the trim (volume control polygon).</param>
     /// <param name="DrawnMosaic">The same in mosaic space.</param>
     /// <param name="Downsample">The tile downsample the runs are expected at.</param>
-    /// <param name="Sigma">The smoothing applied to D, as <c>SegmentationSmoothingSigma</c>.</param>
+    /// <param name="Sigma">The smoothing applied to each run's logits, as <c>SegmentationSmoothingSigma</c>.</param>
+    /// <param name="ClaimLogit">The logit a run must exceed to claim a pixel: the user's <c>SegmentationMaskThreshold</c> (James, 2026-12-21, q002262).</param>
     internal sealed record OverlapSettleInput(
         long LocationId,
         long StructureId,
@@ -31,7 +32,8 @@ namespace WebAnnotation.UI.AutoPolygonize.OverlapResolution
         IReadOnlyList<OverlapNeighbour> Neighbours,
         IVolumeToSectionTransform Transform,
         int Downsample,
-        double Sigma);
+        double Sigma,
+        double ClaimLogit);
 
     /// <summary>
     /// What a settle produced: A's outline after every settled part (null when nothing was settled), each neighbour whose
@@ -44,8 +46,9 @@ namespace WebAnnotation.UI.AutoPolygonize.OverlapResolution
 
     /// <summary>
     /// Settles the overlaps of a drawn outline with its neighbours, off the UI thread (plan overlap-segmentation-resolution,
-    /// "Flow" 4). Pairs go in sequence and each part of a pair's overlap on its own; a part that fails stays as the trim left
-    /// it. Touches no store and no UI: the queue applies the outcome.
+    /// "Flow" 4), by the rule James approved on 2026-12-27 (<see cref="OverlapSettleRule"/>). Pairs go in sequence and each
+    /// part of a pair's overlap on its own, largest first, on the outlines the earlier parts left; a part that fails stays as
+    /// the trim left it. Touches no store and no UI: the queue applies the outcome.
     /// </summary>
     internal static class OverlapSettler
     {
@@ -55,7 +58,12 @@ namespace WebAnnotation.UI.AutoPolygonize.OverlapResolution
         /// <summary>How far, in grid pixels, the new border is extended past the old outline so the splice crosses it.</summary>
         public const double SpliceExtensionPixels = 4;
 
-        /// <summary>A splice is kept when it differs from the target outline by at most this fraction of the crop's area.</summary>
+        /// <summary>
+        /// A splice is kept when it differs from the rebuilt outline by at most this fraction of the change it makes (the old
+        /// outline's difference from the rebuilt one); otherwise the rebuilt outline is saved whole. PROVISIONAL: 2% of the change
+        /// is chosen to keep the splice from dropping a visible part of it; settle by measuring the splice's deviation on the
+        /// reviewed prototype pairs.
+        /// </summary>
         public const double SpliceDeviationFraction = 0.02;
 
         private static long nextRequestId = (long)(DateTime.UtcNow.Ticks & 0x0000FFFFFFFFFFFF);
@@ -65,7 +73,6 @@ namespace WebAnnotation.UI.AutoPolygonize.OverlapResolution
         {
             Polygon aVolume = input.DrawnVolume;
             Polygon? aMosaic = input.DrawnMosaic;
-            List<Polygon> aExtras = [];
             List<(OverlapNeighbour, SettledOutline)> settled = [];
             List<string> failures = [];
             double pixel = input.Downsample;
@@ -74,11 +81,15 @@ namespace WebAnnotation.UI.AutoPolygonize.OverlapResolution
             {
                 Polygon bVolume = neighbour.Volume;
                 Polygon? bMosaic = neighbour.Mosaic;
-                List<Polygon> bExtras = [];
                 bool changed = false;
-                foreach (Polygon part in OverlapCrop.Parts(aVolume, bVolume).OrderByDescending(p => p.Area).ToList())
+                foreach (Polygon original in OverlapCrop.Parts(aVolume, bVolume).Take(OverlapSettleRule.MaxParts).ToList())
                 {
                     cancellationToken.ThrowIfCancellationRequested();
+                    // An earlier part's crop may already have settled this one, or changed its shape.
+                    Polygon? part = OverlapCrop.Parts(aVolume, bVolume).FirstOrDefault(now => now.Intersects(original));
+                    if (part is null)
+                        continue;
+
                     PartResult result = await SettlePartAsync(input, neighbour, aVolume, bVolume, part, segmenter, cancellationToken).ConfigureAwait(false);
                     if (result.Failure is not null)
                     {
@@ -86,16 +97,9 @@ namespace WebAnnotation.UI.AutoPolygonize.OverlapResolution
                         continue;
                     }
 
-                    double maxDeviation = SpliceDeviationFraction * result.Crop.Width * result.Crop.Height;
-                    SettledOutline? newA = WriteBack(aVolume, aMosaic, result.Shares!.ShareA, result, result.KeepA, input.Transform, pixel, maxDeviation);
-                    SettledOutline? newB = WriteBack(bVolume, bMosaic, result.Shares.ShareB, result, result.KeepB, input.Transform, pixel, maxDeviation);
-                    if (newA is null || newB is null)
-                    {
-                        failures.Add("a settled outline was empty");
-                        continue;
-                    }
-
-                    if (OverlapOutlineSplice.Check(aVolume, newA, bVolume, newB, result.Crop) is string refused)
+                    SettledOutline newA = WriteBack(aVolume, aMosaic, result.A!, input.Transform, pixel);
+                    SettledOutline newB = WriteBack(bVolume, bMosaic, result.B!, input.Transform, pixel);
+                    if (OverlapOutlineSplice.Check(newA, newB, result.Crop) is string refused)
                     {
                         failures.Add(refused);
                         continue;
@@ -103,72 +107,68 @@ namespace WebAnnotation.UI.AutoPolygonize.OverlapResolution
 
                     aVolume = newA.Volume;
                     aMosaic = newA.Mosaic;
-                    aExtras.AddRange(newA.Extras);
                     bVolume = newB.Volume;
                     bMosaic = newB.Mosaic;
-                    bExtras.AddRange(newB.Extras);
                     changed = true;
                 }
 
                 if (changed)
-                    settled.Add((neighbour, new SettledOutline(bVolume, bMosaic, bExtras)));
+                    settled.Add((neighbour, new SettledOutline(bVolume, bMosaic, [])));
             }
 
-            SettledOutline? a = settled.Count > 0 ? new SettledOutline(aVolume, aMosaic, aExtras) : null;
+            SettledOutline? a = settled.Count > 0 ? new SettledOutline(aVolume, aMosaic, []) : null;
             return new OverlapSettleOutcome(a, settled, failures);
         }
 
-        private sealed record PartResult(OverlapShares? Shares, Rectangle Crop, Vector2 KeepA, Vector2 KeepB, string? Failure)
+        /// <summary>The rebuilt outlines of one part and its crop, or why the part keeps the trim.</summary>
+        internal sealed record PartResult(Polygon? A, Polygon? B, Rectangle Crop, string? Failure)
         {
-            public static PartResult Failed(string reason) => new(null, default, default, default, reason);
+            public static PartResult Failed(string reason) => new(null, null, default, reason);
         }
 
         /// <summary>
-        /// The outline after one part: the splice into the stored control ring when there is one and it matches the target,
-        /// else the fallback polygon. Null when nothing is left.
+        /// The outline to save: <paramref name="rebuilt"/> thinned (<see cref="OverlapOutlineRebuild.Thin"/>), spliced into the
+        /// stored control ring when there is one and it matches, else saved whole from volume space.
         /// </summary>
-        private static SettledOutline? WriteBack(Polygon volume, Polygon? mosaic, SqlGeometry share, PartResult part, Vector2 keep,
-            IVolumeToSectionTransform transform, double pixel, double maxDeviation)
+        internal static SettledOutline WriteBack(Polygon volume, Polygon? mosaic, Polygon rebuilt, IVolumeToSectionTransform transform, double pixel)
         {
-            SqlGeometry target = OverlapOutlineSplice.Target(volume, part.Crop, share);
-            List<Polygon> parts = OverlapGeometry.Parts(target);
-            if (parts.Count == 1 && mosaic is not null)
+            Polygon target = OverlapOutlineRebuild.Thin(rebuilt, volume, pixel);
+            if (mosaic is not null)
             {
-                SettledOutline? spliced = OverlapOutlineSplice.TrySplice(volume, mosaic, parts[0], transform,
+                double maxDeviation = SpliceDeviationFraction * OverlapGeometry.Area(OverlapGeometry.Valid(volume).STSymDifference(OverlapGeometry.Valid(target)));
+                SettledOutline? spliced = OverlapOutlineSplice.TrySplice(volume, mosaic, target, transform,
                     SpliceTolerancePixels * pixel, SpliceExtensionPixels * pixel, maxDeviation);
                 if (spliced is not null)
                     return spliced;
             }
 
-            return OverlapOutlineSplice.Fallback(target, keep);
+            return new SettledOutline(target, null, []);
         }
 
-        /// <summary>Settles one connected part of A ∩ B: the shares of A and B in its crop, or why not.</summary>
+        /// <summary>Settles one connected part of A ∩ B: the two seeds, the two runs, then <see cref="Resolve"/>.</summary>
         private static async Task<PartResult> SettlePartAsync(OverlapSettleInput input, OverlapNeighbour neighbour, Polygon aVolume, Polygon bVolume,
             Polygon part, IOverlapSegmenter segmenter, CancellationToken cancellationToken)
         {
             int downsample = input.Downsample;
-            Rectangle crop = OverlapCrop.Crop(part, downsample);
-            OverlapLattice lattice = OverlapCrop.Lattice(crop, downsample);
-            OverlapRasters rasters = OverlapRasters.Build(lattice, aVolume, bVolume, downsample);
-            OverlapCores? cores = OverlapPromptErosion.TryBuild(rasters, out string failure);
+            OverlapPlan plan = OverlapCrop.Plan(aVolume, bVolume, part, downsample);
+            OverlapLattice lattice = OverlapCrop.Lattice(plan.Crop, downsample);
+            OverlapRasters rasters = OverlapRasters.Build(lattice, aVolume, bVolume, part, downsample);
+            OverlapCores? cores = OverlapSeeds.TryBuild(rasters, out string failure);
             if (cores is null)
                 return PartResult.Failed(failure);
 
-            bool[] coreA = cores.CoreA;
-            bool[] coreB = cores.CoreB;
             // Every overlap, however thin, goes to the server; without an answer the trim stands (James, 2026-12-10: "The
             // plan was always to use the segmentation server. If the segmentation server was not available we should use
             // the existing behavior that is in production.").
-            IReadOnlyList<Polygon> polygonsA = OverlapPromptErosion.Trace(lattice, coreA);
-            IReadOnlyList<Polygon> polygonsB = OverlapPromptErosion.Trace(lattice, coreB);
+            IReadOnlyList<Polygon> polygonsA = OverlapSeeds.Trace(lattice, cores.CoreA);
+            IReadOnlyList<Polygon> polygonsB = OverlapSeeds.Trace(lattice, cores.CoreB);
             if (polygonsA.Count == 0 || polygonsB.Count == 0)
                 return PartResult.Failed("a prompt could not be traced");
 
-            IReadOnlyList<TileCell> TilesFor(int ds) => OverlapCrop.Tiles(crop, ds);
+            IReadOnlyList<TileCell> TilesFor(int ds) => OverlapCrop.Tiles(plan.Crop, ds);
             long[] structures = [input.StructureId, neighbour.StructureId];
-            OverlapRun runA = new(polygonsA, Interiors(lattice, coreA, polygonsA), polygonsB, TilesFor, structures, NextRequestId());
-            OverlapRun runB = new(polygonsB, Interiors(lattice, coreB, polygonsB), polygonsA, TilesFor, structures, NextRequestId());
+            OverlapRun runA = new(polygonsA, Interiors(lattice, cores.CoreA, polygonsA), polygonsB, TilesFor, structures, NextRequestId());
+            OverlapRun runB = new(polygonsB, Interiors(lattice, cores.CoreB, polygonsB), polygonsA, TilesFor, structures, NextRequestId());
             OverlapRunResult[] results = await Task.WhenAll(segmenter.SegmentAsync(runA, cancellationToken), segmenter.SegmentAsync(runB, cancellationToken))
                 .ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
@@ -177,24 +177,59 @@ namespace WebAnnotation.UI.AutoPolygonize.OverlapResolution
             if (results.Any(r => r.Downsample != downsample))
                 return PartResult.Failed("the zoom changed while the server worked");
 
-            float[] logitsA = OverlapLogitAssignment.Sample(lattice, results[0].Islands, downsample);
-            float[] logitsB = OverlapLogitAssignment.Sample(lattice, results[1].Islands, downsample);
-            float[] d = OverlapLogitAssignment.Difference(lattice, logitsA, logitsB, input.Sigma);
-            sbyte[] labels = OverlapLogitAssignment.Label(lattice, rasters.InA, rasters.InB, d, coreA, coreB);
+            float[] logitsA = OverlapLogitAssignment.Smooth(lattice, OverlapLogitAssignment.Sample(lattice, results[0].Islands, downsample), input.Sigma);
+            float[] logitsB = OverlapLogitAssignment.Smooth(lattice, OverlapLogitAssignment.Sample(lattice, results[1].Islands, downsample), input.Sigma);
+            double unseen = OverlapLogitAssignment.UnseenInOverlap(logitsA, logitsB, rasters.InA, rasters.InB);
+            if (unseen > OverlapSettleRule.UnseenMax)
+                return PartResult.Failed($"neither segmentation run saw {unseen:P0} of the overlap");
 
-            OverlapLogitAssignment.ReassignStrays(lattice, labels, coreA, coreB, rasters.InA, rasters.InB);
-            OverlapShares? shares = OverlapLogitAssignment.Shares(lattice, labels, d, aVolume, bVolume, crop);
-            if (shares is null)
-                return PartResult.Failed("the segmentation gave one cell all of the overlap's surroundings");
-
-            // Guard (prototype, 2026-12-10): the settle may move the border near the overlap, not redraw the cells.
-            if (OverlapLogitAssignment.ChangedOutsideOverlap(shares, aVolume, bVolume) > part.Area)
-                return PartResult.Failed("the segmentation would move more of the border than the overlap itself");
-
-            return new PartResult(shares, crop, FirstCentre(lattice, coreA), FirstCentre(lattice, coreB), null);
+            return Resolve(plan, lattice, logitsA, logitsB, input.ClaimLogit, aVolume, bVolume, downsample);
         }
 
-        /// <summary>For each traced core polygon, the centre of a core sample inside it.</summary>
+        /// <summary>
+        /// The new outlines of A and B for one part from the two runs' smoothed logits: who gets each pixel
+        /// (<see cref="OverlapLogitAssignment.Assign"/>), then each outline rebuilt toward its new area
+        /// (<see cref="OverlapOutlineRebuild"/>). Pure.
+        /// </summary>
+        /// <param name="pixel">World units per grid pixel.</param>
+        internal static PartResult Resolve(OverlapPlan plan, OverlapLattice lattice, float[] logitsA, float[] logitsB, double claimLogit,
+            Polygon a, Polygon b, double pixel)
+        {
+            try
+            {
+                // The reassigned area: every overlap inside the crop (one left outside would stay overlapping), plus the padded
+                // overlap (James, 2026-12-16, q002068: everything in it can be redrawn from the segmentation).
+                SqlGeometry crop = OverlapGeometry.Rect(plan.Crop);
+                SqlGeometry overlaps = OverlapGeometry.Valid(OverlapGeometry.Valid(a).STIntersection(OverlapGeometry.Valid(b)));
+                SqlGeometry reassigned = OverlapGeometry.Valid(OverlapGeometry.Valid(overlaps.STUnion(plan.Padded)).STIntersection(crop));
+                OverlapAssignment assignment = OverlapLogitAssignment.Assign(lattice, logitsA, logitsB, claimLogit, a, b, reassigned, plan.Part);
+
+                OverlapRebuildFields fields = OverlapOutlineRebuild.Fields(plan.Crop, reassigned, pixel);
+                (double[] targetA, double[] targetB) = OverlapOutlineRebuild.Targets(fields, assignment);
+                Polygon? newA = OverlapOutlineRebuild.Rebuild(a, targetA, fields, out double collapsedA);
+                Polygon? newB = OverlapOutlineRebuild.Rebuild(b, targetB, fields, out double collapsedB);
+                if (newA is null || newB is null)
+                    return PartResult.Failed("a settled outline was empty");
+
+                SqlGeometry band = OverlapGeometry.Valid(reassigned.STBuffer(OverlapSettleRule.BlendOutPixels * pixel).STIntersection(crop));
+                double lossA = OverlapOutlineSplice.Loss(a, newA, band);
+                double lossB = OverlapOutlineSplice.Loss(b, newB, band);
+                if (lossA > OverlapSettleRule.ReportLossFraction || lossB > OverlapSettleRule.ReportLossFraction || collapsedA > 0 || collapsedB > 0)
+                {
+                    System.Diagnostics.Trace.WriteLine($"Overlap settle: A loses {lossA:P0}, B {lossB:P0} near the overlap; " +
+                        $"lobes collapsed A {collapsedA:F0}, B {collapsedB:F0} (area)", "WebAnnotation");
+                }
+
+                return new PartResult(newA, newB, plan.Crop, null);
+            }
+            catch (Exception ex) when (ex is ArgumentException or FormatException or InvalidOperationException)
+            {
+                System.Diagnostics.Trace.WriteLine($"Overlap settle failed: {ex.Message}", "WebAnnotation");
+                return PartResult.Failed("the settled outlines could not be built");
+            }
+        }
+
+        /// <summary>For each traced seed polygon, the centre of a seed sample inside it.</summary>
         private static List<Vector2> Interiors(OverlapLattice lattice, bool[] core, IReadOnlyList<Polygon> polygons)
         {
             List<Vector2> centres = [.. Enumerable.Range(0, core.Length).Where(i => core[i]).Select(i => lattice.Center(i))];
@@ -208,12 +243,6 @@ namespace WebAnnotation.UI.AutoPolygonize.OverlapResolution
 
                 return polygon.Centroid;
             })];
-        }
-
-        private static Vector2 FirstCentre(OverlapLattice lattice, bool[] mask)
-        {
-            int index = Array.IndexOf(mask, true);
-            return index >= 0 ? lattice.Center(index) : lattice.Footprint.Center;
         }
 
         private static ulong NextRequestId() => (ulong)Interlocked.Increment(ref nextRequestId);

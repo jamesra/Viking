@@ -16,8 +16,7 @@ namespace WebAnnotationTests.Commands.OverlapResolution
 {
     /// <summary>
     /// Writing a settle back into the outlines (plan overlap-segmentation-resolution, "Write back"): the splice replaces only the
-    /// new section of the stored control ring; the fallback rebuilds the outline from polygon operations; the checks refuse a
-    /// bad result.
+    /// new section of the stored control ring; the checks refuse a bad result.
     /// </summary>
     [TestClass]
     public class OverlapOutlineSpliceTests
@@ -76,22 +75,13 @@ namespace WebAnnotationTests.Commands.OverlapResolution
         }
 
         [TestMethod]
-        public void SharedLineIsIdenticalAndControlPointsOutsideTheSectionAreUnchanged()
+        public void ControlPointsOutsideTheNewSectionAreUnchanged()
         {
             Polygon a = Disc(0, 0, 100, 24);
-            Polygon b = Disc(170, 0, 100, 24);
-            Rectangle crop = OverlapCrop.Crop(OverlapCrop.Parts(a, b)[0], 1);
-            // A gives up the whole overlap: its share is the union in the crop left of x = 70, B's the rest.
-            SqlGeometry inCrop = a.ToSqlGeometry().STUnion(b.ToSqlGeometry()).STIntersection(OverlapGeometry.Rect(crop));
-            SqlGeometry shareA = inCrop.STIntersection(OverlapGeometry.Rect(new Rectangle(-1000, 70, -1000, 1000)));
-            SqlGeometry shareB = inCrop.STDifference(shareA);
-            Assert.AreEqual(0, shareA.STIntersection(shareB).STArea().Value, 1e-9);
+            // A gives up everything right of x = 70.
+            Polygon target = a.ToSqlGeometry().STIntersection(OverlapGeometry.Rect(new Rectangle(-1000, 70, -1000, 1000))).ToPolygon();
 
-            SqlGeometry targetA = OverlapOutlineSplice.Target(a, crop, shareA);
-            SqlGeometry targetB = OverlapOutlineSplice.Target(b, crop, shareB);
-            Assert.IsTrue(targetA.STIntersection(targetB).STArea().Value <= CellOverlapGeometry.MinRegionArea, "the targets share one line");
-
-            SettledOutline? spliced = OverlapOutlineSplice.TrySplice(a, a, targetA.ToPolygon(), Identity, tolerance: 1, extension: 4,
+            SettledOutline? spliced = OverlapOutlineSplice.TrySplice(a, a, target, Identity, tolerance: 1, extension: 4,
                 maxDeviation: 0.05 * a.Area);
 
             Assert.IsNotNull(spliced, "the target differs from A in one section");
@@ -99,24 +89,6 @@ namespace WebAnnotationTests.Commands.OverlapResolution
             foreach (Vector2 point in a.ExteriorRing.Where(p => p.X < 40))
                 Assert.IsTrue(spliced.Mosaic.ExteriorRing.Contains(point), $"control point {point} moved");
             Assert.IsTrue(spliced.Volume.ExteriorRing.All(p => p.X <= 70 + 1), "the kept side is A's");
-        }
-
-        [TestMethod]
-        public void FallbackKeepsHolesAndSplitsOffPieces()
-        {
-            Polygon old = new(Box(0, 0, 300, 100).ExteriorRing, [Box(20, 40, 40, 60).ExteriorRing]);
-            Rectangle crop = new(140, 160, -10, 110);
-            SqlGeometry emptyShare = SqlGeometry.STGeomFromText(new System.Data.SqlTypes.SqlChars("POLYGON EMPTY"), 0);
-
-            SqlGeometry target = OverlapOutlineSplice.Target(old, crop, emptyShare);
-            SettledOutline? fallback = OverlapOutlineSplice.Fallback(target, new Vector2(10, 10));
-
-            Assert.IsNotNull(fallback);
-            Assert.IsNull(fallback.Mosaic, "a fallback outline is saved from its volume polygon");
-            Assert.AreEqual(1, fallback.Volume.InteriorRings.Count, "the hole stays");
-            Assert.IsTrue(fallback.Volume.Contains(new Vector2(10, 10)));
-            Assert.AreEqual(1, fallback.Extras.Count, "the far piece becomes a new location");
-            Assert.AreEqual(140 * 100, fallback.Extras[0].Area, 1e-6);
         }
 
         [TestMethod]
@@ -130,18 +102,20 @@ namespace WebAnnotationTests.Commands.OverlapResolution
         }
 
         [TestMethod]
-        public void ChecksRefuseOverlapAndLargeLosses()
+        public void ChecksRefuseOverlapInTheCropAndOnlyReportLosses()
         {
-            Polygon oldA = Box(0, 0, 100, 100);
-            Polygon oldB = Box(80, 0, 200, 100);
             Rectangle crop = new(40, 160, -10, 110);
 
-            Assert.IsNull(OverlapOutlineSplice.Check(oldA, new SettledOutline(Box(0, 0, 90, 100), null, []), oldB,
+            Assert.IsNull(OverlapOutlineSplice.Check(new SettledOutline(Box(0, 0, 90, 100), null, []),
                 new SettledOutline(Box(90, 0, 200, 100), null, []), crop));
-            Assert.IsNotNull(OverlapOutlineSplice.Check(oldA, new SettledOutline(Box(0, 0, 95, 100), null, []), oldB,
+            Assert.IsNotNull(OverlapOutlineSplice.Check(new SettledOutline(Box(0, 0, 95, 100), null, []),
                 new SettledOutline(Box(90, 0, 200, 100), null, []), crop), "still overlapping");
-            Assert.IsNotNull(OverlapOutlineSplice.Check(oldA, new SettledOutline(Box(0, 0, 45, 100), null, []), oldB,
-                new SettledOutline(Box(45, 0, 200, 100), null, []), crop), "A loses most of its area in the crop");
+            Assert.IsNull(OverlapOutlineSplice.Check(new SettledOutline(Box(0, 0, 300, 100), null, []),
+                new SettledOutline(Box(170, 0, 200, 100), null, []), crop), "an overlap outside the crop is another part's");
+
+            SqlGeometry near = OverlapGeometry.Rect(crop);
+            Assert.AreEqual(0.9, OverlapOutlineSplice.Loss(Box(0, 0, 100, 100), Box(0, 0, 46, 100), near), 1e-9,
+                "a large loss is measured for the report, not refused (James, 2026-12-11)");
         }
     }
 }

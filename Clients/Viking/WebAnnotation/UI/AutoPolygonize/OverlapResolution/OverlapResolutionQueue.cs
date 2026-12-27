@@ -251,7 +251,7 @@ namespace WebAnnotation.UI.AutoPolygonize.OverlapResolution
             }
 
             OverlapSettleInput input = new(a.ID, request.StructureId, request.DrawnVolume, request.DrawnMosaic, neighbours, request.Transform, downsample,
-                Global.AnnotationSettings.SegmentationSmoothingSigma);
+                Global.AnnotationSettings.SegmentationSmoothingSigma, Global.AnnotationSettings.SegmentationMaskThreshold);
             ShowPending(job, neighbours, downsample);
             OutlineOverlapClip.ShowStatus(request.Owner, $"Settling overlap with {names}…");
             CancellationToken token = job.Cancellation.Token;

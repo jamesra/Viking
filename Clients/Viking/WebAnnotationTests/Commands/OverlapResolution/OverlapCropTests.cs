@@ -16,14 +16,38 @@ namespace WebAnnotationTests.Commands.OverlapResolution
     public class OverlapCropTests
     {
         [TestMethod]
-        public void CropIsTheOverlapPaddedBy64Pixels()
+        public void TheOverlapIsPaddedByItsDepthAndTheCropReachesPastIt()
         {
-            Rectangle crop = OverlapCrop.Crop(Box(100, 200, 140, 260), downsample: 2);
+            // Two boxes overlapping in a strip 20 wide. Near-touch grows each by NearTouchPixels / 2, so the strip measured is
+            // 20 + NearTouchPixels wide, and its depth (largest inscribed circle's diameter) is that width.
+            Polygon a = Box(0, 0, 120, 300);
+            Polygon b = Box(100, 0, 300, 300);
+            Polygon part = OverlapCrop.Parts(a, b).Single();
 
-            Assert.AreEqual(100 - 128, crop.Left, 1e-9);
-            Assert.AreEqual(140 + 128, crop.Right, 1e-9);
-            Assert.AreEqual(200 - 128, crop.Bottom, 1e-9);
-            Assert.AreEqual(260 + 128, crop.Top, 1e-9);
+            OverlapPlan plan = OverlapCrop.Plan(a, b, part, downsample: 1);
+
+            double depth = 20 + OverlapSettleRule.NearTouchPixels;
+            Assert.AreEqual(depth, plan.Pad, 1, "padded by the overlap's depth");
+            Rectangle padded = OverlapGeometry.Bounds(plan.Padded)!.Value;
+            Assert.AreEqual(100 - (OverlapSettleRule.NearTouchPixels / 2) - depth, padded.Left, 1.5);
+            Assert.AreEqual(120 + (OverlapSettleRule.NearTouchPixels / 2) + depth, padded.Right, 1.5);
+            Assert.AreEqual(padded.Left - OverlapSettleRule.CropPaddingPixels, plan.Crop.Left, 1e-9);
+            Assert.AreEqual(padded.Top + OverlapSettleRule.CropPaddingPixels, plan.Crop.Top, 1e-9);
+        }
+
+        [TestMethod]
+        public void AThinOverlapIsPaddedByTheNearTouchDistanceAndJoinsItsNearTouchingStretch()
+        {
+            // The boxes overlap by 2 over y 0..40 and run 4 apart (closer than NearTouchPixels) over y 40..300.
+            Polygon a = new([new Vector2(0, 0), new Vector2(102, 0), new Vector2(102, 40), new Vector2(98, 40), new Vector2(98, 300),
+                new Vector2(0, 300), new Vector2(0, 0)]);
+            Polygon b = Box(100, 0, 300, 300);
+            Polygon part = OverlapCrop.Parts(a, b).Single();
+
+            OverlapPlan plan = OverlapCrop.Plan(a, b, part, downsample: 1);
+
+            Assert.IsTrue(plan.Pad >= OverlapSettleRule.NearTouchPixels, "at least the near-touch distance");
+            Assert.IsTrue(OverlapGeometry.Bounds(plan.Padded)!.Value.Top > 250, "the near-touching stretch is padded too (q001999)");
         }
 
         [TestMethod]

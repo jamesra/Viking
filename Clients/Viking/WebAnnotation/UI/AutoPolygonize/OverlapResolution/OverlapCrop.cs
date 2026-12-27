@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Geometry;
+using Microsoft.SqlServer.Types;
 using WebAnnotation.UI.CellOverlap;
 using WebAnnotation.UI.Commands.Segmentation;
 
@@ -78,6 +79,116 @@ namespace WebAnnotation.UI.AutoPolygonize.OverlapResolution
             int column = index % Width;
             int row = index / Width;
             return column == 0 || row == 0 || column == Width - 1 || row == Height - 1;
+        }
+
+        /// <summary>
+        /// <paramref name="field"/> at <paramref name="point"/>, interpolated bilinearly between sample centres; beyond the
+        /// outermost centres the nearest sample's value (as SciPy's <c>map_coordinates</c>, order 1, mode "nearest").
+        /// </summary>
+        public double Interpolate(double[] field, Vector2 point)
+        {
+            double fx = Math.Max(0, Math.Min(Width - 1, ((point.X - Left) / Step) - 0.5));
+            double fy = Math.Max(0, Math.Min(Height - 1, ((Top - point.Y) / Step) - 0.5));
+            int x0 = Math.Min(Width - 2, (int)Math.Floor(fx));
+            int y0 = Math.Min(Height - 2, (int)Math.Floor(fy));
+            if (Width == 1 || Height == 1)
+            {
+                x0 = Math.Max(0, Math.Min(Width - 1, (int)Math.Round(fx)));
+                y0 = Math.Max(0, Math.Min(Height - 1, (int)Math.Round(fy)));
+                return field[(y0 * Width) + x0];
+            }
+
+            x0 = Math.Max(0, x0);
+            y0 = Math.Max(0, y0);
+            double tx = fx - x0;
+            double ty = fy - y0;
+            int i = (y0 * Width) + x0;
+            double top = (field[i] * (1 - tx)) + (field[i + 1] * tx);
+            double bottom = (field[i + Width] * (1 - tx)) + (field[i + Width + 1] * tx);
+            return (top * (1 - ty)) + (bottom * ty);
+        }
+
+        /// <summary>
+        /// The signed world distance from every sample centre to the outline of <paramref name="cell"/>, positive inside,
+        /// exact up to <paramref name="reach"/> and capped at it beyond. An empty cell is -<paramref name="reach"/> everywhere.
+        /// </summary>
+        public double[] SignedDistance(IReadOnlyList<Polygon> cell, double reach)
+        {
+            double[] signed = new double[Count];
+            bool[] inside = new bool[Count];
+            List<(Vector2 P, Vector2 Q)> segments = [];
+            Rectangle near = Rectangle.Pad(Footprint, reach);
+            foreach (Polygon part in cell)
+            {
+                bool[] raster = Rasterize(part);
+                for (int i = 0; i < inside.Length; i++)
+                    inside[i] ^= raster[i];
+                foreach (Vector2[] ring in new[] { part.ExteriorRing }.Concat(part.InteriorRings))
+                {
+                    for (int i = 0; i < ring.Length - 1; i++)
+                    {
+                        Vector2 p = ring[i];
+                        Vector2 q = ring[i + 1];
+                        if (Math.Max(p.X, q.X) >= near.Left && Math.Min(p.X, q.X) <= near.Right &&
+                            Math.Max(p.Y, q.Y) >= near.Bottom && Math.Min(p.Y, q.Y) <= near.Top)
+                            segments.Add((p, q));
+                    }
+                }
+            }
+
+            // Segments are bucketed on a coarse grid over the near rectangle; each sample searches outward ring by ring until
+            // no nearer bucket can hold a nearer segment or the reach is passed.
+            double bucketSize = Math.Max(Step * 8, reach / 8);
+            int bucketsX = Math.Max(1, (int)Math.Ceiling(near.Width / bucketSize));
+            int bucketsY = Math.Max(1, (int)Math.Ceiling(near.Height / bucketSize));
+            List<int>[] buckets = new List<int>[bucketsX * bucketsY];
+            for (int s = 0; s < segments.Count; s++)
+            {
+                (Vector2 p, Vector2 q) = segments[s];
+                int bx0 = Math.Max(0, (int)Math.Floor((Math.Min(p.X, q.X) - near.Left) / bucketSize));
+                int bx1 = Math.Min(bucketsX - 1, (int)Math.Floor((Math.Max(p.X, q.X) - near.Left) / bucketSize));
+                int by0 = Math.Max(0, (int)Math.Floor((Math.Min(p.Y, q.Y) - near.Bottom) / bucketSize));
+                int by1 = Math.Min(bucketsY - 1, (int)Math.Floor((Math.Max(p.Y, q.Y) - near.Bottom) / bucketSize));
+                for (int by = by0; by <= by1; by++)
+                {
+                    for (int bx = bx0; bx <= bx1; bx++)
+                        (buckets[(by * bucketsX) + bx] ??= []).Add(s);
+                }
+            }
+
+            int maxRing = (int)Math.Ceiling(reach / bucketSize) + 1;
+            for (int index = 0; index < signed.Length; index++)
+            {
+                Vector2 c = Center(index);
+                int cx = (int)Math.Floor((c.X - near.Left) / bucketSize);
+                int cy = (int)Math.Floor((c.Y - near.Bottom) / bucketSize);
+                double best = reach * reach;
+                for (int r = 0; r <= maxRing; r++)
+                {
+                    double ringDistance = Math.Max(0, (r - 1) * bucketSize);
+                    if (ringDistance * ringDistance > best)
+                        break;
+                    for (int by = cy - r; by <= cy + r; by++)
+                    {
+                        if (by < 0 || by >= bucketsY)
+                            continue;
+                        for (int bx = cx - r; bx <= cx + r; bx++)
+                        {
+                            if (bx < 0 || bx >= bucketsX || (Math.Abs(bx - cx) != r && Math.Abs(by - cy) != r))
+                                continue;
+                            if (buckets[(by * bucketsX) + bx] is not List<int> list)
+                                continue;
+                            foreach (int s in list)
+                                best = Math.Min(best, SegmentDistanceSquared(c, segments[s].P, segments[s].Q));
+                        }
+                    }
+                }
+
+                double d = Math.Min(Math.Sqrt(best), reach);
+                signed[index] = inside[index] ? d : -d;
+            }
+
+            return signed;
         }
 
         /// <summary>
@@ -310,27 +421,80 @@ namespace WebAnnotation.UI.AutoPolygonize.OverlapResolution
     }
 
     /// <summary>
+    /// Where one overlap part is settled (prototype <c>settle_part</c>, first block): the overlap grown by the stretches where
+    /// the two outlines run close beside it, padded by its own depth, and the crop around that.
+    /// </summary>
+    /// <param name="Part">The overlap part I.</param>
+    /// <param name="Padded">I with its near-touching stretches, grown by <see cref="Pad"/>: everything in it is reassigned.</param>
+    /// <param name="Pad">World padding: the depth of I (the diameter of its largest inscribed circle), at least <see cref="OverlapSettleRule.NearTouchPixels"/>.</param>
+    /// <param name="Crop">The padded overlap's bounding box grown by <see cref="OverlapSettleRule.CropPaddingPixels"/>.</param>
+    internal sealed record OverlapPlan(Polygon Part, SqlGeometry Padded, double Pad, Rectangle Crop);
+
+    /// <summary>
     /// The first step of settling an overlap: the parts of the overlap I = A_drawn ∩ B, the crop each is settled in, and the
-    /// tiles the segmentation server is asked for (plan <c>overlap-segmentation-resolution.md</c>, "Crop and tile" as changed by
-    /// "Changes from the prototype"). Pure.
+    /// tiles the segmentation server is asked for. Pure.
     /// </summary>
     internal static class OverlapCrop
     {
-        /// <summary>Grid pixels the crop reaches past the overlap's bounding box on every side.</summary>
-        public const double PaddingPixels = 64;
-
         /// <summary>Grid pixels per SAM2 logit sample.</summary>
-        public const int LogitPixels = 4;
+        public const int LogitPixels = OverlapSettleRule.LogitPixels;
 
-        /// <summary>The connected parts of A_drawn ∩ B larger than <see cref="CellOverlapGeometry.MinRegionArea"/>; each is settled on its own.</summary>
-        public static IReadOnlyList<Polygon> Parts(Polygon aDrawn, Polygon b) => CellOverlapGeometry.Intersection(aDrawn, b);
+        /// <summary>The connected parts of A_drawn ∩ B larger than <see cref="CellOverlapGeometry.MinRegionArea"/>, largest first.</summary>
+        public static IReadOnlyList<Polygon> Parts(Polygon aDrawn, Polygon b) => [.. CellOverlapGeometry.Intersection(aDrawn, b).OrderByDescending(p => p.Area)];
 
-        /// <summary>The bounding box of <paramref name="part"/> padded by <see cref="PaddingPixels"/> grid pixels at <paramref name="downsample"/>.</summary>
-        public static Rectangle Crop(Polygon part, int downsample)
+        /// <summary>
+        /// The plan for settling <paramref name="part"/> of <paramref name="a"/> ∩ <paramref name="b"/> at <paramref name="downsample"/>.
+        /// </summary>
+        /// <remarks>
+        /// Near-touching counts (James, 2026-12-16, q001999): where the outlines run within
+        /// <see cref="OverlapSettleRule.NearTouchPixels"/> of each other next to I, that stretch joins I before padding; only pieces
+        /// that touch I count. The padding is I's depth (James, 2026-12-21: how far the disputed strip reaches into a cell depends
+        /// on its depth); switched off, the reviewed borders scored 4.51 / 9.34 px instead of 4.09 / 7.71.
+        /// </remarks>
+        public static OverlapPlan Plan(Polygon a, Polygon b, Polygon part, int downsample)
         {
-            Rectangle box = part.BoundingBox;
-            double pad = PaddingPixels * downsample;
-            return new Rectangle(box.Left - pad, box.Right + pad, box.Bottom - pad, box.Top + pad);
+            double halfTouch = OverlapSettleRule.NearTouchPixels * downsample / 2;
+            SqlGeometry overlap = OverlapGeometry.Valid(part);
+            SqlGeometry near = overlap;
+            try
+            {
+                SqlGeometry touching = OverlapGeometry.Valid(OverlapGeometry.Valid(a).STBuffer(halfTouch).STIntersection(OverlapGeometry.Valid(b).STBuffer(halfTouch)));
+                foreach (SqlGeometry piece in AutoPolygonizeSelection.EnumeratePolygons(touching))
+                {
+                    if (piece.STIntersects(overlap).IsTrue)
+                        near = OverlapGeometry.Valid(near.STUnion(piece));
+                }
+            }
+            catch (Exception ex) when (ex is ArgumentException or FormatException or InvalidOperationException)
+            {
+                near = overlap;
+            }
+
+            double pad = Math.Max(OverlapSettleRule.NearTouchPixels * downsample, 2 * InscribedRadius(OverlapGeometry.Parts(near), downsample / 2.0));
+            SqlGeometry padded = OverlapGeometry.Valid(near.STBuffer(pad));
+            Rectangle box = OverlapGeometry.Bounds(padded) ?? part.BoundingBox;
+            return new OverlapPlan(part, padded, pad, Rectangle.Pad(box, OverlapSettleRule.CropPaddingPixels * downsample));
+        }
+
+        /// <summary>
+        /// The radius of the largest circle inside <paramref name="parts"/>, to within <paramref name="resolution"/> (world): the
+        /// largest distance from a sample inside to the outline, on a lattice of that step.
+        /// </summary>
+        internal static double InscribedRadius(IReadOnlyList<Polygon> parts, double resolution)
+        {
+            double best = 0;
+            foreach (Polygon part in parts)
+            {
+                OverlapLattice lattice = OverlapLattice.Covering(part.BoundingBox, resolution);
+                bool[] inside = lattice.Rasterize(part);
+                foreach (double d in lattice.DistanceToBoundary(part, inside))
+                {
+                    if (!double.IsInfinity(d))
+                        best = Math.Max(best, d);
+                }
+            }
+
+            return best;
         }
 
         /// <summary>

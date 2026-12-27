@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Library</OutputType>
     <TargetFrameworks>net48</TargetFrameworks>
@@ -161,7 +161,9 @@
     <Compile Include="Commands\CellOverlapIndexTests.cs" />
     <Compile Include="Commands\OverlapResolution\OverlapShapes.cs" />
     <Compile Include="Commands\OverlapResolution\OverlapCropTests.cs" />
-    <Compile Include="Commands\OverlapResolution\OverlapPromptErosionTests.cs" />
+    <Compile Include="Commands\OverlapResolution\OverlapSeedsTests.cs" />
+    <Compile Include="Commands\OverlapResolution\OverlapOutlineRebuildTests.cs" />
+    <Compile Include="Commands\OverlapResolution\OverlapSettleFixtureTests.cs" />
     <Compile Include="Commands\OverlapResolution\OverlapLogitAssignmentTests.cs" />
     <Compile Include="Commands\OverlapResolution\OverlapOutlineSpliceTests.cs" />
     <Compile Include="Commands\OverlapResolution\OverlapResolutionQueueTests.cs" />
@@ -235,6 +237,8 @@
     <None Include="app.config" />
     <Content Include="TestData\RC1_c8892_z334_volume_ring.txt" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="TestData\RC1_c8892_z312_volume_ring.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="TestData\RC1_z251_1446930_3483_settle.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="TestData\make_overlap_settle_fixture.py" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="FsCheck" Version="2.16.3" />

@@ -227,15 +227,16 @@ namespace WebAnnotationTests.Commands.OverlapResolution
 
             Assert.AreEqual(2, segmenter.Runs.Count, "two runs, A's and B's");
             Polygon overlap = OverlapCrop.Parts(DrawnA, ShapeB).Single();
+            SqlGeometry clear = overlap.ToSqlGeometry().STBuffer(OverlapSettleRule.SeedMarginPixels - OverlapCrop.LogitPixels);
             foreach (OverlapRun run in segmenter.Runs)
             {
-                foreach (Polygon core in run.Foreground.Concat(run.Background))
+                foreach (Polygon seed in run.Foreground.Concat(run.Background))
                 {
-                    Assert.IsTrue(core.Area < 0.5 * DrawnA.Area, "a core, not a whole outline");
-                    Assert.IsFalse(core.Intersects(overlap), "no core reaches into the overlap");
+                    Assert.IsTrue(seed.Area < DrawnA.Area - overlap.Area, "a seed, not a whole outline");
+                    Assert.IsTrue(seed.ToSqlGeometry().STIntersection(clear).STArea().Value < 1, "no seed reaches the overlap's margin");
                 }
 
-                CollectionAssert.AreEquivalent(OverlapCrop.Tiles(OverlapCrop.Crop(overlap, 1), 1), run.Tiles(1).ToList());
+                CollectionAssert.AreEquivalent(OverlapCrop.Tiles(OverlapCrop.Plan(DrawnA, ShapeB, overlap, 1).Crop, 1), run.Tiles(1).ToList());
                 CollectionAssert.AreEquivalent(new long[] { 10, 11 }, run.ExcludeStructureIds.ToArray());
             }
 

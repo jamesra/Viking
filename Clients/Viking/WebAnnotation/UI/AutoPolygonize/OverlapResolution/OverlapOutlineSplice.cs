@@ -21,38 +21,14 @@ namespace WebAnnotation.UI.AutoPolygonize.OverlapResolution
     internal sealed record SettledOutline(Polygon Volume, Polygon? Mosaic, IReadOnlyList<Polygon> Extras);
 
     /// <summary>
-    /// Writes a settle's shares back into the two outlines (plan "Write back"): splices the new section into the stored control
-    /// ring where possible, otherwise rebuilds the outline as (old − crop) ∪ share; then checks the pair before anything is
-    /// saved. Pure apart from the transform it maps new points with.
+    /// Writes a rebuilt outline back (plan "Write back"): splices its new section into the stored control ring where possible,
+    /// otherwise saves the rebuilt outline whole; then checks the pair before anything is saved. Pure apart from the transform
+    /// it maps new points with.
     /// </summary>
     internal static class OverlapOutlineSplice
     {
         /// <summary>World distance within which a vertex of the new outline counts as lying on the old one.</summary>
         public const double OnOutlineTolerance = 1e-3;
-
-        /// <summary>Largest share of a cell's area inside the crop the settle may take from it.</summary>
-        public const double MaxLossFraction = 0.5;
-
-        /// <summary>
-        /// (old − crop) ∪ share: the target outline of a cell whose part inside <paramref name="crop"/> is now
-        /// <paramref name="share"/>. Outside the crop nothing changes.
-        /// </summary>
-        public static SqlGeometry Target(Polygon old, Rectangle crop, SqlGeometry share) =>
-            OverlapGeometry.DropSpecks(OverlapGeometry.Valid(OverlapGeometry.Valid(old).STDifference(OverlapGeometry.Rect(crop)).STUnion(share)));
-
-        /// <summary>
-        /// The fallback outline: the target's part holding <paramref name="keepPoint"/> (else the largest) and every other part
-        /// as an extra. Null when the target is empty.
-        /// </summary>
-        public static SettledOutline? Fallback(SqlGeometry target, Vector2 keepPoint)
-        {
-            List<Polygon> parts = OverlapGeometry.Parts(target);
-            if (parts.Count == 0)
-                return null;
-
-            Polygon primary = parts.FirstOrDefault(part => part.Contains(keepPoint)) ?? parts.OrderByDescending(part => part.Area).First();
-            return new SettledOutline(primary, null, [.. parts.Where(part => !ReferenceEquals(part, primary))]);
-        }
 
         /// <summary>
         /// The section of <paramref name="target"/>'s exterior ring that is not on <paramref name="old"/>'s outline, from the
@@ -189,12 +165,11 @@ namespace WebAnnotation.UI.AutoPolygonize.OverlapResolution
         }
 
         /// <summary>
-        /// Checks a settled pair before it is saved: both outlines are valid polygons, they overlap by no more than
-        /// <see cref="CellOverlapGeometry.MinRegionArea"/>, and neither lost more than <see cref="MaxLossFraction"/> of its area
-        /// inside the crop. Returns why not, or null when the pair may be saved. Mapping is checked when the outlines are
-        /// assigned (all points or none).
+        /// Checks a settled pair before it is saved: both outlines are valid polygons and they overlap inside the crop by no more
+        /// than <see cref="CellOverlapGeometry.MinRegionArea"/> (other overlap parts are settled in their own crops). Returns why
+        /// not, or null when the pair may be saved. Mapping is checked when the outlines are assigned (all points or none).
         /// </summary>
-        public static string? Check(Polygon oldA, SettledOutline a, Polygon oldB, SettledOutline b, Rectangle crop)
+        public static string? Check(SettledOutline a, SettledOutline b, Rectangle crop)
         {
             try
             {
@@ -207,12 +182,8 @@ namespace WebAnnotation.UI.AutoPolygonize.OverlapResolution
                 if (b.Mosaic is not null && !b.Mosaic.ToSqlGeometry().STIsValid().IsTrue)
                     return "a settled outline is not a valid shape in section coordinates";
 
-                if (OverlapGeometry.Area(newA.STIntersection(newB)) > CellOverlapGeometry.MinRegionArea)
+                if (OverlapGeometry.Area(newA.STIntersection(newB).STIntersection(OverlapGeometry.Rect(crop))) > CellOverlapGeometry.MinRegionArea)
                     return "the settled outlines still overlap";
-
-                SqlGeometry cropShape = OverlapGeometry.Rect(crop);
-                if (Lost(OverlapGeometry.Valid(oldA), newA, cropShape) || Lost(OverlapGeometry.Valid(oldB), newB, cropShape))
-                    return "the segmentation would take more than half of one cell here";
 
                 return null;
             }
@@ -222,6 +193,18 @@ namespace WebAnnotation.UI.AutoPolygonize.OverlapResolution
             }
         }
 
+        /// <summary>
+        /// The share of <paramref name="old"/>'s area inside <paramref name="near"/> that <paramref name="settled"/> no longer
+        /// covers. Large losses are reported, not refused (James, 2026-12-11: "let me see the data. I will tell you what is a
+        /// failure"; the review approved a flagged pair, q002358).
+        /// </summary>
+        public static double Loss(Polygon old, Polygon settled, SqlGeometry near)
+        {
+            double was = OverlapGeometry.Area(OverlapGeometry.Valid(old).STIntersection(near));
+            double now = OverlapGeometry.Area(OverlapGeometry.Valid(settled).STIntersection(near));
+            return was > 0 ? 1 - (now / was) : 0;
+        }
+
         private static SqlGeometry Whole(SettledOutline outline)
         {
             SqlGeometry whole = OverlapGeometry.Valid(outline.Volume);
@@ -229,13 +212,6 @@ namespace WebAnnotation.UI.AutoPolygonize.OverlapResolution
                 whole = whole.STUnion(OverlapGeometry.Valid(extra));
 
             return whole;
-        }
-
-        private static bool Lost(SqlGeometry before, SqlGeometry after, SqlGeometry crop)
-        {
-            double was = OverlapGeometry.Area(before.STIntersection(crop));
-            double now = OverlapGeometry.Area(after.STIntersection(crop));
-            return was > 0 && now < was * (1 - MaxLossFraction);
         }
 
         private static Vector2 Extend(Vector2 end, Vector2 inner, double extension)

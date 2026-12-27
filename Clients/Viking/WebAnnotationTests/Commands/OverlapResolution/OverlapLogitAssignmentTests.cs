@@ -10,98 +10,107 @@ using static WebAnnotationTests.Commands.OverlapResolution.OverlapShapes;
 
 namespace WebAnnotationTests.Commands.OverlapResolution
 {
-    /// <summary>
-    /// Assigning the crop's samples to A or B from the two runs' logits and tracing the line between them (plan
-    /// overlap-segmentation-resolution, "Assign pixels").
-    /// </summary>
+    /// <summary>Who gets each pixel of the reassigned area from the two runs' logits (<see cref="OverlapLogitAssignment"/>).</summary>
     [TestClass]
     public class OverlapLogitAssignmentTests
     {
-        // A is drawn over x 0..120, B over 80..200: the overlap is x 80..120. The crop is the whole 200 x 100 area.
+        // A is drawn over x 0..120, B over 80..200: the overlap is x 80..120. The crop is the whole 200 x 100 area, and the
+        // reassigned area is the overlap.
         private static readonly Polygon A = Box(0, 0, 120, 100);
         private static readonly Polygon B = Box(80, 0, 200, 100);
+        private static readonly Polygon Overlap = Box(80, 0, 120, 100);
         private static readonly Rectangle Crop = new(0, 200, 0, 100);
+        private const double Claim = 0;
 
         private static OverlapLattice Lattice => OverlapCrop.Lattice(Crop, 1);
-
-        private static bool[] Where(OverlapLattice lattice, System.Func<Vector2, bool> test) =>
-            [.. Enumerable.Range(0, lattice.Count).Select(i => test(lattice.Center(i)))];
 
         private static float[] Field(OverlapLattice lattice, System.Func<Vector2, float> value) =>
             [.. Enumerable.Range(0, lattice.Count).Select(i => value(lattice.Center(i)))];
 
-        [TestMethod]
-        public void LinearFieldsPutTheBoundaryWhereDIsZero()
+        private static OverlapAssignment Assign(System.Func<Vector2, float> a, System.Func<Vector2, float> b, Polygon? reassigned = null)
         {
             OverlapLattice lattice = Lattice;
-            float[] la = Field(lattice, c => (float)((110 - c.X) * 0.1));
-            float[] lb = Field(lattice, c => (float)((c.X - 110) * 0.1));
-            bool[] coreA = Where(lattice, c => c.X > 0 && c.X < 50 && c.Y > 0 && c.Y < 100);
-            bool[] coreB = Where(lattice, c => c.X > 150 && c.X < 200 && c.Y > 0 && c.Y < 100);
+            return OverlapLogitAssignment.Assign(lattice, Field(lattice, a), Field(lattice, b), Claim, A, B,
+                (reassigned ?? Overlap).ToSqlGeometry(), Overlap);
+        }
 
-            float[] d = OverlapLogitAssignment.Difference(lattice, la, lb, SegmentationLogitField.DefaultSmoothingSigma);
-            sbyte[] labels = OverlapLogitAssignment.Label(lattice, lattice.Rasterize(A), lattice.Rasterize(B), d, coreA, coreB);
-            OverlapShares? shares = OverlapLogitAssignment.Shares(lattice, labels, d, A, B, Crop);
+        private static double Area(SqlGeometry g, Polygon within) => g.STIntersection(within.ToSqlGeometry()).STArea().Value;
 
-            Assert.IsNotNull(shares);
-            Assert.AreEqual(110 * 100, shares.ShareA.STArea().Value, 100, "A's share ends at x = 110, where D = 0");
-            Assert.AreEqual(90 * 100, shares.ShareB.STArea().Value, 100);
-            Assert.AreEqual(0, shares.ShareA.STIntersection(shares.ShareB).STArea().Value, 1e-6, "the shares meet along one line");
-            Assert.AreEqual(200 * 100, shares.ShareA.STUnion(shares.ShareB).STArea().Value, 1e-3, "together they are the whole union in the crop");
-            Assert.AreEqual(0, OverlapLogitAssignment.ChangedOutsideOverlap(shares, A, B), 1, "nothing outside the overlap changed hands");
+        [TestMethod]
+        public void TheHigherClaimWinsAndTheBorderIsWhereTheRunsAgree()
+        {
+            // A's run is confident left of x = 100, B's right of it: the overlap splits at x = 100.
+            OverlapAssignment result = Assign(c => (float)((100 - c.X) * 0.5), c => (float)((c.X - 100) * 0.5));
+
+            Assert.AreEqual(20 * 100, Area(result.A, Overlap), 150, "A keeps x 80..100 of the overlap");
+            Assert.AreEqual(20 * 100, Area(result.B, Overlap), 150, "B keeps x 100..120");
+            Assert.IsTrue(result.A.STIntersection(result.B).STArea().Value <= CellOverlapGeometry.MinRegionArea, "no overlap is left");
         }
 
         [TestMethod]
-        public void TiesInsideTheOverlapGoToTheNearerCoreAndEqualDistanceToB()
+        public void ANearTieStaysWithTheOlderOutline()
         {
-            OverlapLattice lattice = new(0, 8, 4, 5, 2);
-            bool[] union = Enumerable.Repeat(true, lattice.Count).ToArray(); // every sample in both cells: all of it is I
-            bool[] coreA = new bool[lattice.Count];
-            bool[] coreB = new bool[lattice.Count];
-            coreA[0] = coreA[5] = true;    // column 0
-            coreB[4] = coreB[9] = true;    // column 4
-            float[] d = new float[lattice.Count]; // every sample a tie
+            // Both runs claim the whole overlap, A ahead by less than TieToOlder in probability: B (the existing outline) keeps it.
+            OverlapAssignment result = Assign(c => c.X < 130 ? 1.2f : -5f, c => c.X > 70 ? 1.0f : -5f);
 
-            sbyte[] labels = OverlapLogitAssignment.Label(lattice, union, union, d, coreA, coreB);
-
-            Assert.AreEqual(1, labels[1], "column 1 is nearer A's core");
-            Assert.AreEqual(-1, labels[3], "column 3 is nearer B's core");
-            Assert.AreEqual(-1, labels[2], "column 2 is equally near: the existing outline, B, keeps it");
+            Assert.IsTrue(Area(result.A, Overlap) <= CellOverlapGeometry.MinRegionArea, $"A took {Area(result.A, Overlap)} of a near tie");
+            Assert.AreEqual(Overlap.Area, Area(result.B, Overlap), 150);
         }
 
         [TestMethod]
-        public void ConfidentLogitsOverruleTheNearerCore()
+        public void ACellNeverTakesAreaItDidNotHave()
         {
-            OverlapLattice lattice = new(0, 8, 4, 5, 2);
-            bool[] union = Enumerable.Repeat(true, lattice.Count).ToArray();
-            bool[] coreA = new bool[lattice.Count];
-            bool[] coreB = new bool[lattice.Count];
-            coreA[0] = true;
-            coreB[4] = true;
-            float[] d = Enumerable.Repeat(-3f, lattice.Count).ToArray();
+            // A's run claims everything; nothing outside A's drawn outline may become A's.
+            OverlapAssignment result = Assign(_ => 10f, _ => -10f, reassigned: Box(60, 0, 140, 100));
 
-            sbyte[] labels = OverlapLogitAssignment.Label(lattice, union, union, d, coreA, coreB);
-
-            Assert.AreEqual(-1, labels[1]);
+            Assert.IsTrue(result.A.STDifference(A.ToSqlGeometry()).STArea().Value <= CellOverlapGeometry.MinRegionArea, "shrink only");
+            Assert.AreEqual(Box(140, 0, 200, 100).Area, Area(result.B, Box(140, 0, 200, 100)), 1e-6, "outside the reassigned area B keeps its outline");
+            Assert.IsTrue(Area(result.B, Box(120, 0, 140, 100)) <= CellOverlapGeometry.MinRegionArea,
+                "B-only tissue its own run does not claim is left to neither cell");
         }
 
         [TestMethod]
-        public void TiesOutsideTheOverlapKeepTheirOwner()
+        public void WhereOnlyOneCellWasDrawnItKeepsWhatItsOwnRunClaims()
         {
-            OverlapLattice lattice = new(0, 4, 4, 5, 1);
-            bool[] inA = [true, true, true, false, false];
-            bool[] inB = [false, false, true, true, true];
-            bool[] coreA = [true, false, false, false, false];
-            bool[] coreB = [false, false, false, false, true];
-            float[] d = new float[lattice.Count];
-            d[1] = -0.4f; // a tie in A's own area, nearer B's core than... still A's
-            d[3] = 0.4f;
+            // The reassigned area reaches into B-only tissue (x 120..140); A's run is far more confident there, but B's own run
+            // claims it too and A never had it: B keeps it.
+            OverlapAssignment result = Assign(_ => 10f, c => c.X > 110 ? 2f : -10f, reassigned: Box(80, 0, 140, 100));
 
-            sbyte[] labels = OverlapLogitAssignment.Label(lattice, inA, inB, d, coreA, coreB);
+            Assert.AreEqual(20 * 100, Area(result.B, Box(120, 0, 140, 100)), 150);
+        }
 
-            Assert.AreEqual(1, labels[1], "A's own sample stays A's on a tie");
-            Assert.AreEqual(-1, labels[3], "B's own sample stays B's on a tie");
-            Assert.AreEqual(-1, labels[2], "the contested sample is equally near both cores: B keeps it");
+        [TestMethod]
+        public void OutsideTheReassignedAreaNothingChanges()
+        {
+            OverlapAssignment result = Assign(c => (float)((100 - c.X) * 0.5), c => (float)((c.X - 100) * 0.5));
+
+            Assert.AreEqual(80 * 100, Area(result.A, Box(0, 0, 80, 100)), 1e-6);
+            Assert.AreEqual(80 * 100, Area(result.B, Box(120, 0, 200, 100)), 1e-6);
+        }
+
+        [TestMethod]
+        public void UnseenSamplesKeepTheirOldOwner()
+        {
+            // Neither run saw anything: the reassigned area falls back to the overlap and both cells keep their drawn outlines'
+            // share of what was seen... here nothing, so neither changes outside the overlap and the overlap is a gap.
+            float missing = OverlapLogitAssignment.MissingLogit;
+            OverlapAssignment result = Assign(_ => missing, _ => missing);
+
+            Assert.AreEqual(80 * 100, Area(result.A, Box(0, 0, 80, 100)), 1e-6);
+            Assert.AreEqual(80 * 100, Area(result.B, Box(120, 0, 200, 100)), 1e-6);
+        }
+
+        [TestMethod]
+        public void TheUnseenShareCountsOnlySamplesInBothCells()
+        {
+            OverlapLattice lattice = Lattice;
+            bool[] inA = lattice.Rasterize(A);
+            bool[] inB = lattice.Rasterize(B);
+            float missing = OverlapLogitAssignment.MissingLogit;
+            float[] a = Field(lattice, c => c.X < 100 ? 3f : missing);
+            float[] b = Field(lattice, _ => missing);
+
+            Assert.AreEqual(0.5, OverlapLogitAssignment.UnseenInOverlap(a, b, inA, inB), 0.1);
         }
 
         [TestMethod]
@@ -131,42 +140,14 @@ namespace WebAnnotationTests.Commands.OverlapResolution
         }
 
         [TestMethod]
-        public void StraysGoToTheOtherCell()
+        public void ARegionIsTracedWhereTheFieldIsZero()
         {
             OverlapLattice lattice = Lattice;
-            bool[] inA = lattice.Rasterize(A);
-            bool[] inB = lattice.Rasterize(B);
-            bool[] coreA = Where(lattice, c => c.X < 40 && c.Y > 0 && c.Y < 100);
-            bool[] coreB = Where(lattice, c => c.X > 160 && c.X < 200 && c.Y > 0 && c.Y < 100);
-            sbyte[] labels = [.. Enumerable.Range(0, lattice.Count).Select(i =>
-            {
-                Vector2 c = lattice.Center(i);
-                if (!(inA[i] || inB[i]))
-                    return (sbyte)0;
-                bool islandOfA = c.X > 140 && c.X < 160 && c.Y > 40 && c.Y < 60;
-                return c.X < 100 || islandOfA ? (sbyte)1 : (sbyte)-1;
-            })];
+            SqlGeometry? region = OverlapLogitAssignment.Region(lattice, Field(lattice, c => (float)(c.X - 50.0)));
 
-            OverlapLogitAssignment.ReassignStrays(lattice, labels, coreA, coreB, inA, inB);
-
-            int middle = Enumerable.Range(0, lattice.Count).First(i => lattice.Center(i).X > 148 && lattice.Center(i).Y > 48 && lattice.Center(i).Y < 52);
-            Assert.AreEqual(-1, labels[middle], "an A piece detached from A goes to B");
-            int kept = Enumerable.Range(0, lattice.Count).First(i => lattice.Center(i).X > 60 && lattice.Center(i).X < 64 && lattice.Center(i).Y > 48 && lattice.Center(i).Y < 52);
-            Assert.AreEqual(1, labels[kept]);
-        }
-
-        [TestMethod]
-        public void NothingOutsideTheCropChanges()
-        {
-            Polygon a = Box(-100, 0, 120, 100);
-            SqlGeometry share = Box(0, 0, 110, 100).ToSqlGeometry();
-
-            SqlGeometry target = OverlapOutlineSplice.Target(a, Crop, share);
-
-            SqlGeometry outside = OverlapGeometry.Rect(new Rectangle(-1000, 1000, -1000, 1000)).STDifference(OverlapGeometry.Rect(Crop));
-            double changed = target.STSymDifference(a.ToSqlGeometry()).STIntersection(outside).STArea().Value;
-            Assert.IsTrue(changed <= CellOverlapGeometry.MinRegionArea, $"changed {changed} outside the crop");
-            Assert.AreEqual((100 + 110) * 100, target.STArea().Value, 1e-6);
+            Assert.IsNotNull(region);
+            Rectangle? box = OverlapGeometry.Bounds(region);
+            Assert.AreEqual(50, box!.Value.Left, 0.5, "the edge is at the field's zero, interpolated between samples");
         }
     }
 }

@@ -33,6 +33,10 @@ version recorded in Clients/Viking/Viking/Viking.csproj when that work shipped. 
 Documentation/source/Client/versionhistory.rst.
 -->
 
+## 1.2.182 — not yet released
+
+- **Settled overlaps follow the membrane more closely.** When two cells of the same type overlap and the segmentation server settles the border, each cell is now judged from all of its own area next to the overlap, so the new border runs along the membrane between them. Where the server is nearly undecided, the cell that was there first keeps the area. The SAM2 mask threshold on the toolbar now applies to settling too. <!-- James Anderson approved batch overlap-settling-2026-12-23a (q002354-q002373) on 2026-12-27: the prototype rule in VikingSlackUsersAI overlap-settling-prototype/settle_overlaps.py (out_23final). Seeds = own area > 2 x LATTICE from the overlap; near tie (|dP| < 0.2) to the older outline B; near-touch, depth padding, own-run claim, normal-graph rebuild; halfway seeds, seed gate, size equalising and the 50% loss refusal removed (losses are traced). OverlapSettleRule holds the constants. Claim threshold = SegmentationMaskThreshold as a logit (James q002262). -->
+
 ## 1.2.181 — 2026-12-24 (Viking Test, unsigned)
 
 - **Segmentation outlines snap to membranes over the same distance on every volume.** The distance an outline may move to reach an image edge is now measured in nanometres instead of image pixels. Outlines on RC1 at full resolution are unchanged; they can differ on volumes with another pixel size, and when segmenting zoomed out. <!-- James Anderson 2026-12-23, review q002318 item 1. EdgeSnapOptions.ForPixelSize. -->

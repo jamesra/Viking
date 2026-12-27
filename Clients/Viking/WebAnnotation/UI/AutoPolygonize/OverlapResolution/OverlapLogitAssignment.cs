@@ -12,22 +12,34 @@ using WebAnnotation.UI.Commands.Segmentation;
 namespace WebAnnotation.UI.AutoPolygonize.OverlapResolution
 {
     /// <summary>
-    /// The new shares of A and B inside one crop: P_A and P_B, which together are exactly (A_drawn ∪ B) ∩ crop and meet along
-    /// one line, P_B being computed from P_A by polygon operations.
+    /// The new areas of A and B near one overlap, before their outlines are rebuilt: who gets each pixel of the reassigned
+    /// area from the two runs' logits (prototype <c>settle_part</c>, "Who gets a pixel"). Volume space.
     /// </summary>
-    internal sealed record OverlapShares(SqlGeometry ShareA, SqlGeometry ShareB);
+    /// <param name="A">A's new area: its old area outside the reassigned area, and what it wins inside it.</param>
+    /// <param name="B">B's new area.</param>
+    internal sealed record OverlapAssignment(SqlGeometry A, SqlGeometry B);
 
     /// <summary>
-    /// Assigns every sample of (A ∪ B) in the crop to A or B from the two runs' logits (plan "Assign pixels"), and traces the
-    /// boundary between them. Pure; the labels are +1 for A, -1 for B and 0 outside A ∪ B.
+    /// Decides who gets each pixel of the reassigned area from the two runs' logits. Only the reassigned area changes (James,
+    /// 2026-12-14, q001997). In it:
+    /// <list type="bullet">
+    /// <item>a cell takes a pixel when its run claims it (logit above the user's mask threshold, James, 2026-12-21, q002262)
+    /// and its probability is higher than the other run's (q002217);</item>
+    /// <item>where both runs claim it and their probabilities differ by less than <see cref="OverlapSettleRule.TieToOlder"/>,
+    /// the older outline B keeps it (q002312 review);</item>
+    /// <item>where only one cell was drawn, that cell keeps what its own run claims (q002217);</item>
+    /// <item>a cell never takes area its outline did not have (shrink only, James, 2026-12-17, q002085);</item>
+    /// <item>a pixel neither run saw keeps its old owner; anything else goes to neither (a gap).</item>
+    /// </list>
+    /// Pure.
     /// </summary>
     internal static class OverlapLogitAssignment
     {
         /// <summary>Logit for a sample no island of a run covers: SAM2's confident background.</summary>
         public const float MissingLogit = -20f;
 
-        /// <summary>D = L_A − L_B above this goes to A, below its negative to B; in between is a tie.</summary>
-        public const float DecisionMargin = 0.5f;
+        /// <summary>A sample counts as seen by a run when its logit is above <see cref="MissingLogit"/> by more than this.</summary>
+        public const float SeenMargin = 1f;
 
         /// <summary>
         /// The run's logit at each lattice sample: the largest over its islands, <see cref="MissingLogit"/> where none covers it.
@@ -56,183 +68,112 @@ namespace WebAnnotation.UI.AutoPolygonize.OverlapResolution
             return values;
         }
 
-        /// <summary>
-        /// D = L_A − L_B, smoothed as <see cref="SegmentationLogitField.Decode"/> smooths a field before tracing.
-        /// </summary>
-        public static float[] Difference(OverlapLattice lattice, float[] logitsA, float[] logitsB, double sigma)
-        {
-            float[] d = new float[lattice.Count];
-            for (int i = 0; i < d.Length; i++)
-                d[i] = logitsA[i] - logitsB[i];
+        /// <summary>A run's logits smoothed as <see cref="SegmentationLogitField.Decode"/> smooths a field before tracing.</summary>
+        public static float[] Smooth(OverlapLattice lattice, float[] logits, double sigma) =>
+            SegmentationLogitField.Smooth(logits, lattice.Width, lattice.Height, sigma);
 
-            return SegmentationLogitField.Smooth(d, lattice.Width, lattice.Height, sigma);
-        }
+        private static bool Seen(float logit) => logit > MissingLogit + SeenMargin;
 
-        /// <summary>
-        /// Labels the samples of A ∪ B: D above <see cref="DecisionMargin"/> is A, below its negative is B. A tie keeps its
-        /// current owner outside I; inside I it goes to the nearer core, B (the existing outline) when equally near. Keeping the
-        /// owner outside I matters: with unequally eroded cores, nearer-core ties moved borders up to 1600 px² away from the
-        /// overlap in the prototype (2026-12-10).
-        /// </summary>
-        public static sbyte[] Label(OverlapLattice lattice, bool[] inA, bool[] inB, float[] d, bool[] coreA, bool[] coreB)
+        /// <summary>The share of the samples inside both cells that neither run saw.</summary>
+        public static double UnseenInOverlap(float[] logitsA, float[] logitsB, bool[] inA, bool[] inB)
         {
-            double[] toA = lattice.DistanceTo(coreA);
-            double[] toB = lattice.DistanceTo(coreB);
-            sbyte[] labels = new sbyte[lattice.Count];
-            for (int i = 0; i < labels.Length; i++)
+            int both = 0;
+            int unseen = 0;
+            for (int i = 0; i < logitsA.Length; i++)
             {
-                if (!inA[i] && !inB[i])
+                if (!inA[i] || !inB[i])
                     continue;
-                if (d[i] > DecisionMargin)
-                    labels[i] = 1;
-                else if (d[i] < -DecisionMargin)
-                    labels[i] = -1;
-                else if (inA[i] != inB[i])
-                    labels[i] = inA[i] ? (sbyte)1 : (sbyte)-1;
-                else
-                    labels[i] = toA[i] < toB[i] ? (sbyte)1 : (sbyte)-1;
+                both++;
+                if (!Seen(logitsA[i]) && !Seen(logitsB[i]))
+                    unseen++;
             }
 
-            return labels;
+            return both == 0 ? 0 : unseen / (double)both;
+        }
+
+        private static double Probability(float logit) => 1 / (1 + Math.Exp(-Math.Max(-60, Math.Min(60, logit))));
+
+        /// <summary>
+        /// The new areas of A and B (see the class summary).
+        /// </summary>
+        /// <param name="logitsA">A's run, smoothed, on <paramref name="lattice"/>.</param>
+        /// <param name="claimLogit">The logit a run must exceed to claim a pixel: the user's mask threshold.</param>
+        /// <param name="reassigned">The area that may change: every overlap in the crop plus the padded overlap, within the crop.</param>
+        /// <param name="part">The overlap part, used as the reassigned area where the runs saw nothing of it.</param>
+        public static OverlapAssignment Assign(OverlapLattice lattice, float[] logitsA, float[] logitsB, double claimLogit,
+            Polygon a, Polygon b, SqlGeometry reassigned, Polygon part)
+        {
+            int n = lattice.Count;
+            float[] scoreA = new float[n];
+            float[] scoreB = new float[n];
+            float[] ownA = new float[n];
+            float[] ownB = new float[n];
+            float[] seen = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                float la = logitsA[i];
+                float lb = logitsB[i];
+                double dP = Probability(la) - Probability(lb);
+                bool tie = la > claimLogit && lb > claimLogit && Math.Abs(dP) < OverlapSettleRule.TieToOlder;
+                scoreA[i] = tie ? -1f : (float)Math.Min(la - claimLogit, dP);
+                scoreB[i] = tie ? 1f : (float)Math.Min(lb - claimLogit, -dP);
+                ownA[i] = (float)(la - claimLogit);
+                ownB[i] = (float)(lb - claimLogit);
+                seen[i] = Seen(la) || Seen(lb) ? 0.5f : -0.5f;
+            }
+
+            SqlGeometry a0 = OverlapGeometry.Valid(a);
+            SqlGeometry b0 = OverlapGeometry.Valid(b);
+            SqlGeometry? seenRegion = Region(lattice, seen);
+            SqlGeometry z = seenRegion is null ? OverlapGeometry.Empty : OverlapGeometry.Valid(reassigned.STIntersection(seenRegion));
+            if (OverlapGeometry.Area(z) <= 0)
+                z = OverlapGeometry.Valid(part);
+
+            SqlGeometry newA = NewArea(a0, b0, z, Region(lattice, scoreA), Region(lattice, ownA));
+            SqlGeometry newB = NewArea(b0, a0, z, Region(lattice, scoreB), Region(lattice, ownB));
+            return new OverlapAssignment(newA, newB);
+        }
+
+        /// <summary>(old − Z) ∪ (claimed ∩ Z), where claimed = (won ∩ old) ∪ (own run's claim ∩ (old − other)).</summary>
+        private static SqlGeometry NewArea(SqlGeometry old, SqlGeometry other, SqlGeometry z, SqlGeometry? won, SqlGeometry? ownClaim)
+        {
+            SqlGeometry claimed = won is null ? OverlapGeometry.Empty : OverlapGeometry.Valid(won.STIntersection(old));
+            if (ownClaim is not null)
+                claimed = OverlapGeometry.Valid(OverlapGeometry.Valid(ownClaim.STIntersection(OverlapGeometry.Valid(old.STDifference(other)))).STUnion(claimed));
+
+            return OverlapGeometry.Valid(OverlapGeometry.Valid(old.STDifference(z)).STUnion(OverlapGeometry.Valid(claimed.STIntersection(z))));
         }
 
         /// <summary>
-        /// World area that changes owner outside the overlap: what A's share takes from B's own area plus what B's share takes
-        /// from A's. The settle gives up when this exceeds the area of I (prototype guard, 2026-12-10).
+        /// Where <paramref name="field"/> is at least 0, traced between sample centres (linear interpolation, as the prototype's
+        /// contour). Null when no sample is.
         /// </summary>
-        public static double ChangedOutsideOverlap(OverlapShares shares, Polygon aDrawn, Polygon b) =>
-            OverlapGeometry.Area(shares.ShareA.STDifference(OverlapGeometry.Valid(aDrawn))) +
-            OverlapGeometry.Area(shares.ShareB.STDifference(OverlapGeometry.Valid(b)));
-
-        /// <summary>
-        /// Gives each stray piece to the other cell: a connected piece of one label that holds none of its core and does not
-        /// reach the crop's edge through the cell's own (uncontested) samples is not attached to the cell, so it changes side.
-        /// </summary>
-        public static void ReassignStrays(OverlapLattice lattice, sbyte[] labels, bool[] coreA, bool[] coreB, bool[] inA, bool[] inB)
+        internal static SqlGeometry? Region(OverlapLattice lattice, float[] field)
         {
-            foreach (sbyte side in new sbyte[] { 1, -1 })
-            {
-                bool[] mask = [.. labels.Select(label => label == side)];
-                int[] component = lattice.Components(mask, out List<int> sizes);
-                bool[] keep = new bool[sizes.Count];
-                bool[] core = side == 1 ? coreA : coreB;
-                bool[] own = side == 1 ? inA : inB;
-                bool[] other = side == 1 ? inB : inA;
-                for (int i = 0; i < labels.Length; i++)
-                {
-                    if (component[i] < 0)
-                        continue;
-                    if (core[i] || (lattice.IsOnBorder(i) && own[i] && !other[i]))
-                        keep[component[i]] = true;
-                }
-
-                for (int i = 0; i < labels.Length; i++)
-                {
-                    if (component[i] >= 0 && !keep[component[i]])
-                        labels[i] = (sbyte)-side;
-                }
-            }
-        }
-
-        /// <summary>
-        /// The soft field whose 127.5 contour is the boundary: the zero contour of D where the label agrees with D's sign,
-        /// pushed to the label's side where a tie or a stray changed it, and outside A ∪ B the label of the nearest labelled
-        /// sample, so the trace does not shrink back from the cells' outer edges.
-        /// </summary>
-        internal static byte[] BoundaryField(OverlapLattice lattice, sbyte[] labels, float[] d)
-        {
-            sbyte[] filled = FillOutside(lattice, labels);
-            byte[] soft = new byte[labels.Length];
-            for (int i = 0; i < soft.Length; i++)
-            {
-                if (labels[i] == 0)
-                {
-                    soft[i] = filled[i] > 0 ? (byte)255 : (byte)0;
-                    continue;
-                }
-
-                byte value = SegmentationLogitField.ToSoftByte(d[i], 0);
-                soft[i] = labels[i] > 0 ? Math.Max(value, SegmentationMaskPolygonizer.SoftMaskForeground) : Math.Min(value, (byte)(SegmentationMaskPolygonizer.SoftMaskForeground - 1));
-            }
-
-            return soft;
-        }
-
-        /// <summary>Each unlabelled sample takes the label of the nearest labelled one (breadth first, 8-connected).</summary>
-        private static sbyte[] FillOutside(OverlapLattice lattice, sbyte[] labels)
-        {
-            sbyte[] filled = (sbyte[])labels.Clone();
-            Queue<int> queue = new();
-            for (int i = 0; i < filled.Length; i++)
-            {
-                if (filled[i] != 0)
-                    queue.Enqueue(i);
-            }
-
-            while (queue.Count > 0)
-            {
-                int index = queue.Dequeue();
-                int x = index % lattice.Width;
-                int y = index / lattice.Width;
-                for (int dy = -1; dy <= 1; dy++)
-                {
-                    for (int dx = -1; dx <= 1; dx++)
-                    {
-                        int nx = x + dx;
-                        int ny = y + dy;
-                        if (nx < 0 || ny < 0 || nx >= lattice.Width || ny >= lattice.Height)
-                            continue;
-                        int next = (ny * lattice.Width) + nx;
-                        if (filled[next] != 0)
-                            continue;
-                        filled[next] = filled[index];
-                        queue.Enqueue(next);
-                    }
-                }
-            }
-
-            return filled;
-        }
-
-        /// <summary>
-        /// P_A, A's share of (A_drawn ∪ B) ∩ crop: the traced A side of the boundary, clipped to that union; P_B is the rest of
-        /// the union, by polygon difference, so both share one line exactly. Specks below
-        /// <see cref="CellOverlapGeometry.MinRegionArea"/> are dropped from each. Null when the geometry fails or a share is empty.
-        /// </summary>
-        public static OverlapShares? Shares(OverlapLattice lattice, sbyte[] labels, float[] d, Polygon aDrawn, Polygon b, Rectangle crop)
-        {
-            try
-            {
-                SqlGeometry union = OverlapGeometry.Valid(aDrawn).STUnion(OverlapGeometry.Valid(b));
-                SqlGeometry inCrop = OverlapGeometry.Valid(union.STIntersection(OverlapGeometry.Rect(crop)));
-                SqlGeometry? traced = null;
-                foreach (Polygon piece in lattice.Trace(BoundaryField(lattice, labels, d)))
-                {
-                    SqlGeometry valid = OverlapGeometry.Valid(piece);
-                    traced = traced is null ? valid : traced.STUnion(valid);
-                }
-
-                if (traced is null)
-                    return null;
-
-                SqlGeometry shareA = OverlapGeometry.DropSpecks(OverlapGeometry.Valid(traced.STIntersection(inCrop)));
-                SqlGeometry shareB = OverlapGeometry.DropSpecks(OverlapGeometry.Valid(inCrop.STDifference(shareA)));
-                if (shareA.IsNull || shareB.IsNull || shareA.STIsEmpty().IsTrue || shareB.STIsEmpty().IsTrue)
-                    return null;
-
-                return new OverlapShares(shareA, shareB);
-            }
-            catch (Exception ex) when (ex is ArgumentException or FormatException or InvalidOperationException)
-            {
-                System.Diagnostics.Trace.WriteLine($"Overlap shares failed: {ex.Message}", "WebAnnotation");
+            if (!field.Any(v => v >= 0))
                 return null;
+
+            // The tracer reads soft bytes with the boundary at 127.5; scaling by the field's own range keeps the interpolation
+            // linear in the field instead of clipping it.
+            double range = field.Max(v => Math.Abs(v));
+            double scale = range > 0 ? 127 / range : 1;
+            byte[] soft = [.. field.Select(v => (byte)Math.Max(0, Math.Min(255, Math.Round(127.5 + (v * scale), MidpointRounding.AwayFromZero))))];
+            SqlGeometry? region = null;
+            foreach (Polygon piece in lattice.Trace(soft))
+            {
+                SqlGeometry valid = OverlapGeometry.Valid(piece);
+                region = region is null ? valid : OverlapGeometry.Valid(region.STUnion(valid));
             }
+
+            return region;
         }
     }
 
     /// <summary>SqlGeometry helpers shared by the overlap settling steps; volume space.</summary>
     internal static class OverlapGeometry
     {
+        public static SqlGeometry Empty => SqlGeometry.STGeomFromText(new System.Data.SqlTypes.SqlChars("POLYGON EMPTY"), 0);
+
         public static SqlGeometry Valid(Polygon polygon) => AutoPolygonizeSelection.EnsureValid(polygon.ToSqlGeometry());
 
         public static SqlGeometry Valid(SqlGeometry geometry) => AutoPolygonizeSelection.EnsureValid(geometry);
@@ -264,18 +205,24 @@ namespace WebAnnotation.UI.AutoPolygonize.OverlapResolution
             return parts;
         }
 
-        /// <summary><paramref name="geometry"/> without polygon parts smaller than <see cref="CellOverlapGeometry.MinRegionArea"/>.</summary>
-        public static SqlGeometry DropSpecks(SqlGeometry geometry)
+        /// <summary>The bounding box of <paramref name="geometry"/>, null when it is empty.</summary>
+        public static Rectangle? Bounds(SqlGeometry geometry)
         {
-            SqlGeometry? kept = null;
-            foreach (SqlGeometry part in AutoPolygonizeSelection.EnumeratePolygons(geometry))
+            if (geometry is null || geometry.IsNull || geometry.STIsEmpty().IsTrue)
+                return null;
+
+            SqlGeometry envelope = geometry.STEnvelope();
+            double left = double.PositiveInfinity, right = double.NegativeInfinity, bottom = double.PositiveInfinity, top = double.NegativeInfinity;
+            for (int i = 1; i <= envelope.STNumPoints().Value; i++)
             {
-                if (part.STArea().Value <= CellOverlapGeometry.MinRegionArea)
-                    continue;
-                kept = kept is null ? part : kept.STUnion(part);
+                SqlGeometry point = envelope.STPointN(i);
+                left = Math.Min(left, point.STX.Value);
+                right = Math.Max(right, point.STX.Value);
+                bottom = Math.Min(bottom, point.STY.Value);
+                top = Math.Max(top, point.STY.Value);
             }
 
-            return kept ?? SqlGeometry.STGeomFromText(new System.Data.SqlTypes.SqlChars("POLYGON EMPTY"), 0);
+            return new Rectangle(left, right, bottom, top);
         }
 
         public static double Area(SqlGeometry geometry) => geometry is null || geometry.IsNull ? 0 : geometry.STArea().Value;
