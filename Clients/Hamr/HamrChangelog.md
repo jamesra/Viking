@@ -12,6 +12,7 @@ How to write it: .cursor/rules/user-changelog.mdc. The newest heading is <Versio
 * **Fix: open branch ends.** A branch that ended where its neighbour went on was left open. Every end is now closed.
 * **Fix: twisted tubes.** Between two circles far apart sideways, the surface could cut through itself.
 * **Saving starts in Downloads.** **Save Mesh** opens in your Downloads folder instead of `Documents\Morphology`, which Windows can keep Hamr from writing to. The list of slices that could not be meshed goes there too, and so does **Save Each Structure** until you save a mesh to another folder.
+* **Turn about any point.** Press `P` with the cursor on the mesh, and every turn then pivots about that point, so a branch at the edge of the view stays in place as it turns. Press `P` again or `Esc` to let it go; it also lets go when the point leaves the view, when you zoom far out, or when you reset the camera. The status bar says while it is set. This is the `P` key of SBFSEM-pytools.
 * **A new icon.** Hamr now has its own icon: a feather from Freyja's feather cloak, which turns its wearer into a falcon. In Old Norse the cloak is a *fjaðrhamr*, and *hamr* means a shape that can be put on.
 
 ## 0.6.0 — 2026-12-24

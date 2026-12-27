@@ -881,6 +881,7 @@ namespace Hamr
                                         new("Wheel", "Zoom toward the cursor"),
                                         new("W A S D, E C", "Move the camera (Shift is faster)"),
                                         new("Arrow keys", "Orbit (Shift is faster)"),
+                                        new("P", "Turn about the point under the cursor; P again or Esc lets it go"),
                                         new("Right click", "On a slice: copy its location ID or open it in Viking"),
                                         .. bindings.OrderBy(b => b.Keys.StartsWith(HamrText.Gamepad))]; //A stable sort: keys first.
             for (int i = 0; i < rows.Count; i++)

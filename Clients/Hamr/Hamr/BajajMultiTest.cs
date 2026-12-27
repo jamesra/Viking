@@ -2040,8 +2040,11 @@ class BajajMultiAssignmentTest : ITestLegend, ITestHotkeyHelp
     Task _hoverTask = Task.CompletedTask;
     (Point Cursor, Vector3 Position, Vector3 Rotation, int Done) _hovered;
 
-    /// <summary>The location under the cursor, for the status bar; empty when the cursor is on no mesh.</summary>
-    public string HoverText => _hoverText;
+    /// <summary>
+    /// The location under the cursor, for the status bar, empty when the cursor is on no mesh; and whether turns pivot
+    /// about a point set with P.
+    /// </summary>
+    public string HoverText => _cameraControls.PivotSet ? $"{_hoverText}    {HamrText.PivotSet}".TrimStart() : _hoverText;
 
     /// <summary>
     /// Look up what is under the cursor when it or the camera moved.  Finding a face takes a while on a large cell, so it

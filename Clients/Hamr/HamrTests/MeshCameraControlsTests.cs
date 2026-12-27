@@ -281,6 +281,72 @@ namespace HamrTests
             Assert.AreEqual(framed, _camera.View);
         }
 
+        /// <summary>Press P over the mesh, as SBFSEM-pytools does, and release it.</summary>
+        void PressP(float? surface)
+        {
+            Step(Mouse(Cursor), surface, keys: Keys.P);
+            Step(Mouse(Cursor), surface);
+        }
+
+        /// <summary>After P, a turn keeps the point under the cursor in place, not the middle of the view.</summary>
+        [TestMethod]
+        public void ATurnPivotsAboutThePointSetWithP()
+        {
+            const float surface = StartDistance / 2;
+            Vector3 point = Under(Cursor, surface);
+            PressP(surface);
+            Assert.IsTrue(_controls.PivotSet);
+
+            Drag(new Point(30, 10), left: true);
+            AreClose(Cursor.ToVector2(), Screen(point), "set point");
+            Assert.AreEqual(surface, Vector3.Distance(_camera.Position, point), 1);
+            Assert.IsTrue(_controls.PivotSet, "a turn keeps the point");
+
+            Step(Mouse(Cursor), null, keys: Keys.Right);
+            AreClose(Cursor.ToVector2(), Screen(point), "an arrow key turns about it too");
+        }
+
+        [TestMethod]
+        public void PEscOrFramingLetsTheSetPointGo()
+        {
+            PressP(StartDistance);
+            PressP(StartDistance);
+            Assert.IsFalse(_controls.PivotSet, "P again");
+
+            PressP(StartDistance);
+            Step(Mouse(Cursor), StartDistance, keys: Keys.Escape);
+            Assert.IsFalse(_controls.PivotSet, "Esc");
+
+            PressP(StartDistance);
+            _controls.Framed(StartDistance);
+            Assert.IsFalse(_controls.PivotSet, "framed");
+
+            PressP(null);
+            Assert.IsFalse(_controls.PivotSet, "no mesh under the cursor");
+        }
+
+        /// <summary>The set point lets go when it leaves the view, or the view moves PivotZoomOut (4) times as far from it.</summary>
+        [TestMethod]
+        [DataRow(false, DisplayName = "Out of view")]
+        [DataRow(true, DisplayName = "Zoomed out")]
+        public void TheSetPointLetsGoWhenItIsLostFromView(bool zoomOut)
+        {
+            PressP(StartDistance);
+            _camera.GetAxes(out Vector3 across, out _, out Vector3 forward);
+            Vector3 point = Under(Cursor, StartDistance);
+            float depth = Vector3.Dot(point - _camera.Position, forward);
+
+            //Just short of the limit it holds; just past it, it lets go.
+            Vector3 start = _camera.Position;
+            Vector3 Away(float share) => zoomOut ? -forward * depth * (4 * share - 1) : across * (Vector3.Dot(point - start, across) +(depth * MathF.Tan(FieldOfView / 2) * View.X / View.Y * share));
+            _camera.Position = start + Away(0.99f);
+            Step(Mouse(Cursor), null);
+            Assert.IsTrue(_controls.PivotSet, "inside the limit");
+            _camera.Position = start + Away(1.01f);
+            Step(Mouse(Cursor), null);
+            Assert.IsFalse(_controls.PivotSet, "past the limit");
+        }
+
         [TestMethod]
         public void KeysMoveByViewDistancePerSecondAndShiftMultiplies()
         {

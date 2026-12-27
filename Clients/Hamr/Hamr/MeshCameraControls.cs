@@ -53,6 +53,12 @@ namespace Hamr
         /// <summary>What one wheel notch reports (Win32 WHEEL_DELTA).</summary>
         const float WheelDelta = 120f;
 
+        /// <summary>
+        /// How far the view may move away from a point set with P, as a multiple of its distance along the view when set,
+        /// before the point lets go.  pivot.js PIVOT_ZOOM_OUT (there of the scale, which in perspective follows that distance).
+        /// </summary>
+        const float PivotZoomOut = 4;
+
         enum TurnKind { Free, Roll, PitchOnly, YawOnly }
 
         float _viewDistance = MinViewDistance;
@@ -66,6 +72,16 @@ namespace Hamr
         TurnKind _turn;
         double _yawLeft, _pitchLeft;
         Vector3 _panLeft;
+        KeyboardState _lastKeyboard;
+        Vector3? _setPivot;
+        float _setPivotDepth;
+
+        /// <summary>
+        /// Whether every turn pivots about a point set with P (SBFSEM-pytools pivot.js).  It lets go with P or Esc, when the
+        /// camera is framed, when the point leaves the view, or when the view moves <see cref="PivotZoomOut"/> times as far
+        /// from it.
+        /// </summary>
+        public bool PivotSet => _setPivot.HasValue;
 
         /// <summary>
         /// How far along the line of sight what the user looks at is.  Set when the camera is framed; the mouse updates it.
@@ -83,6 +99,7 @@ namespace Hamr
             _wheelTarget = null;
             _yawLeft = _pitchLeft = 0;
             _panLeft = Vector3.Zero;
+            _setPivot = null;
         }
 
         /// <param name="camera">Camera to move.</param>
@@ -103,6 +120,7 @@ namespace Hamr
 
             seconds = Math.Min(seconds, MaxFrameSeconds);
             _sinceWheel += seconds;
+            UpdateSetPivot(camera, viewport, (float)Math.Tan(verticalFieldOfView / 2), keyboard, mouse, surfaceDistance);
             if (_haveMouse)
                 UpdateFromMouse(camera, viewport, verticalFieldOfView, settings, keyboard, mouse, displayScale, surfaceDistance);
             Glide(camera, seconds);
@@ -110,6 +128,46 @@ namespace Hamr
             _haveMouse = true;
 
             UpdateFromKeyboard(camera, settings, seconds, keyboard, () => surfaceDistance(new Point(viewport.X / 2, viewport.Y / 2)));
+            _lastKeyboard = keyboard;
+        }
+
+        /// <summary>
+        /// P puts the turning point on the mesh under the cursor, or lets a set one go; Esc lets it go.  A set point also
+        /// lets go when it leaves the view or the view moves far from it.
+        /// </summary>
+        void UpdateSetPivot(Camera3D camera, Point viewport, float tan, KeyboardState keyboard, MouseState mouse,
+            Func<Point, float?> surfaceDistance)
+        {
+            bool Pressed(Keys key) => keyboard.IsKeyDown(key) && !_lastKeyboard.IsKeyDown(key);
+            if (Pressed(Keys.Escape) || (Pressed(Keys.P) && _setPivot.HasValue))
+            {
+                _setPivot = null;
+                return;
+            }
+
+            camera.GetAxes(out Vector3 across, out Vector3 up, out Vector3 forward);
+            if (Pressed(Keys.P))
+            {
+                Point cursor = new(mouse.X, mouse.Y);
+                bool inView = cursor.X >= 0 && cursor.Y >= 0 && cursor.X < viewport.X && cursor.Y < viewport.Y;
+                if (inView && surfaceDistance(cursor) is { } hit)
+                {
+                    Vector3 point = camera.Position + (RayThrough(camera, viewport, tan, cursor.ToVector2()) * hit);
+                    _setPivot = point;
+                    _setPivotDepth = Vector3.Dot(point - camera.Position, forward);
+                }
+                return;
+            }
+
+            if (_setPivot is not { } pivot)
+                return;
+            Vector3 toPivot = pivot - camera.Position;
+            float depth = Vector3.Dot(toPivot, forward);
+            float halfHeight = tan * depth;
+            float halfWidth = halfHeight * viewport.X / viewport.Y;
+            bool left = depth <= 0 || Math.Abs(Vector3.Dot(toPivot, across)) > halfWidth || Math.Abs(Vector3.Dot(toPivot, up)) > halfHeight;
+            if (left || depth > PivotZoomOut * _setPivotDepth)
+                _setPivot = null;
         }
 
         void UpdateFromMouse(Camera3D camera, Point viewport, float fieldOfView, CameraSettings settings,
@@ -204,7 +262,8 @@ namespace Hamr
 
         /// <summary>
         /// Choose what a left drag does, from the key held as it starts, and the point it turns about: in the middle of the
-        /// view, as far away as what was last pointed at, or as the mesh there when that is plainly somewhere else.
+        /// view, as far away as what was last pointed at, or as the mesh there when that is plainly somewhere else.  A point set
+        /// with P takes the place of all that.
         /// </summary>
         void StartTurn(Camera3D camera, float tan, KeyboardState keyboard, Func<float?> distanceAhead)
         {
@@ -214,6 +273,11 @@ namespace Hamr
                 : Held(Keys.LeftAlt, Keys.RightAlt) ? TurnKind.YawOnly
                 : TurnKind.Free;
 
+            if (_setPivot is { } set)
+            {
+                _pivot = set;
+                return;
+            }
             if (distanceAhead() is { } ahead && Math.Abs(ViewDistance - ahead) > StaleDepth * tan * ahead)
                 ViewDistance = ahead;
             camera.GetAxes(out _, out _, out Vector3 forward);
@@ -239,7 +303,8 @@ namespace Hamr
                 Vector3 step = _panLeft.Length() < GlideEnd * ViewDistance ? _panLeft : _panLeft * (float)share;
                 _panLeft -= step;
                 camera.Position += step;
-                _pivot += step; //A turn still gliding keeps its place on the screen.
+                if (!_setPivot.HasValue)
+                    _pivot += step; //A turn still gliding keeps its place on the screen; a set point stays where it is in the mesh.
             }
         }
 
@@ -274,7 +339,7 @@ namespace Hamr
             double turn = MathHelper.ToRadians((float)settings.KeyOrbitDegreesPerSecond) * boost * seconds;
             if (yaw != 0 || pitch != 0)
             {
-                _pivot = camera.Position + (forward * ViewDistance);
+                _pivot = _setPivot ?? camera.Position + (forward * ViewDistance);
                 Turn(camera, yaw * turn, -pitch * turn, 0);
             }
         }

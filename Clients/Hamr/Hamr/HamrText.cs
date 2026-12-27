@@ -51,6 +51,9 @@ namespace Hamr
         /// <summary>A menu command's name in running text: "Save Mesh", not "_Save Mesh...".</summary>
         public static string Plain(string menuHeader) => menuHeader.Replace("_", "").TrimEnd('.');
 
+        /// <summary>Status bar text while turns pivot about a point set with P.</summary>
+        public const string PivotSet = "Turning about the point set with P (P or Esc lets it go)";
+
         /// <summary>How the hotkey list marks a button of a gamepad; its rows come after the keys.</summary>
         public const string Gamepad = "Gamepad ";
 

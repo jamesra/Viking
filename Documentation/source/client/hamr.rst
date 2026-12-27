@@ -43,6 +43,10 @@ stos groups are the corrections that the correction service publishes for the vo
 had nothing for some of the cell's annotations, such as a damaged section. Outlines there can jump against their
 neighbours.
 
+In the 3D view a left drag turns the mesh about the middle of the view. Press ``P`` with the cursor on the mesh to turn
+about that point instead; ``P`` again or ``Esc`` lets it go, and so does moving it out of view, zooming far out or
+resetting the camera. ``F1`` lists all the mouse controls and keys.
+
 The status bar shows the location IDs and sections of the triangle under the cursor. On a magenta outline it says which
 location has no surface to its neighbour. The text in the **Details** box can be selected and copied.
 
