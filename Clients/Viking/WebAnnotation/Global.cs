@@ -1588,7 +1588,7 @@ namespace WebAnnotation
         }
 
         /// <summary>The shared settings file a volume without <c>&lt;DefaultWebAnnotationUserSettings&gt;</c> uses.</summary>
-        private const string FallbackUserSettingsUri = "http://rogue1.codepharm.net/RABBIT/WebAnnotationUserSettings.xml";
+        private const string FallbackUserSettingsUri = "https://websvc.codepharm.net/Software/VikingSettings/DefaultWebAnnotationUserSettings.xml";
 
         /// <summary>
         /// The settings file to download: the volume's <c>&lt;DefaultWebAnnotationUserSettings Uri&gt;</c>, else
