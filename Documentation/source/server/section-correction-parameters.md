@@ -153,9 +153,51 @@ uses the published correction, or none.
 - **No tested setting** beat no correction on RC1 or RPC1. The settings that came closest did so by correcting less, or by
   averaging over a very wide area.
 
+## Checked on outlines
+
+Smoothness along a process is what the fit itself minimises, so it can't show every kind of harm. The CurveFit step was
+removed in October 2026 because it made linked outlines overlap less, although it made processes smoother. A change to
+the correction is therefore also judged by how well the linked outlines of a cell overlap: shared area divided by the
+smaller area.
+
+Measured on 2026-12-27 on database copies of six volumes: linked circles of a fifth of the structures, which the fit never
+saw. Changes are in the mean overlap, with 95% intervals from resampling structures. "Pairs" counts linked outlines whose
+overlap rises or falls by more than 0.1. The test fits damaged sections like any other and leaves out polygons.
+
+| Volume | Pairs tested | No correction | Correction with the settings of 2026-12-22 | Change by the settings of 2026-12-23 | Pairs up / down |
+|---|---|---|---|---|---|
+| RC1 | 206,133 | 0.646 | +0.0063 | +0.0001 [0.0000, 0.0003] | 617 / 635 |
+| RC2 | 88,309 | 0.838 | +0.0106 | +0.0005 [0.0002, 0.0007] | 295 / 306 |
+| RPC1 | 36,328 | 0.637 | +0.0075 | −0.0001 [−0.0002, 0.0001] | 15 / 12 |
+| RPC2 | 31,443 | 0.755 | +0.0009 | −0.0001 [−0.0002, 0.0001] | 19 / 18 |
+| InferiorMonkey | 323,248 | 0.607 | +0.0571 | +0.0074 [0.0062, 0.0088] | 9,978 / 2,725 |
+| CPED | 39,762 | 0.484 | +0.1262 | +0.0014 [−0.0004, 0.0031] | 891 / 681 |
+
+The correction helps on all six. The wider lattice and the working kernel radius help InferiorMonkey, and make no
+practical difference on the others.
+
+## Proposed and not adopted
+
+Two changes were proposed in December 2026 to correct more of the jumps that neighbouring cells share: choosing the
+settings by the mean error instead of the median, and judging an outlier against the cells around it instead of by its size.
+They halved what is left of such jumps on RC1 (811 to 348 nm). James Anderson asked for them to be weighed against the
+history of this code, and they were withdrawn on the outline test:
+
+| Volume | Change in mean overlap, both together | Pairs up / down |
+|---|---|---|
+| RC1 | +0.0011 [0.0007, 0.0015] | 3,262 / 3,016 |
+| RC2 | +0.0004 [−0.0004, 0.0012] | 1,867 / 1,795 |
+| RPC1 | −0.0001 [−0.0005, 0.0003] | 418 / 414 |
+| RPC2 | −0.0001 [−0.0001, 0.0000] | 1 / 6 |
+| InferiorMonkey | +0.0000 | 19 / 3 |
+| CPED | +0.0015 [0.0008, 0.0023] | 156 / 35 |
+
+On RC1 they move thousands of outlines and worsen nearly as many as they improve. Choosing by the mean alone lowers RC1's
+overlap by 0.0014. A large jump that a whole section shares is better cured by registering that section again.
+
 ## Limits of this test
 
-- It measures smoothness along processes, which is also what the fit aims for. It can't see a slow drift through the
+- The held-out error measures smoothness along processes, which is also what the fit aims for. It can't see a slow drift through the
   volume.
 - For InferiorMonkey, and for RC1 and RC2 apart from the pitch, the smoothing weights were held at the ones chosen for the
   current values.
@@ -168,6 +210,6 @@ field.
 
 ## When you change a value
 
-Repeat the held-out comparison on at least RC1, RC2, RPC1 and InferiorMonkey, and update the table here in the same commit.
+Repeat the held-out comparison and the outline check on at least RC1, RC2, RPC1 and InferiorMonkey, and update the table here in the same commit.
 A new list of pitches makes the service rebuild the sets whose pitch is no longer on it. `section-correction/draw_diagrams.py` draws the two
 diagrams.
