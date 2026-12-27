@@ -514,9 +514,10 @@ namespace MorphologyMesh
         }
 
         /// <summary>
-        /// Tile one slice.  An exclusive linked CIRCLE pair lofts matching samples; a slice with any other polygon
-        /// takes the Bajaj polygon path (regions, medial-axis closing); a polyline-only slice is a ruled ribbon.
-        /// All three end in <see cref="FinishSliceMesh"/> for virtual-overlap restore, caps, normals, and validation.
+        /// Tile one slice.  An exclusive linked CIRCLE pair lofts matching samples; a fork with a branch beside its parent is
+        /// divided between its branches (<see cref="SplitForkMeshGenerator"/>); a slice with any other polygon takes the
+        /// Bajaj polygon path (regions, medial-axis closing); a polyline-only slice is a ruled ribbon.
+        /// All of them end in <see cref="FinishSliceMesh"/> for virtual-overlap restore, caps, normals, and validation.
         /// </summary>
         public static void GenerateFaces(BajajGeneratorMesh mesh)
         {
@@ -534,6 +535,9 @@ namespace MorphologyMesh
                 //out as a zero-thickness disc with the two slices' fills lying back to back.  Only the cap applies.
             }
             else if (CirclePairMeshGenerator.TryGenerateFaces(mesh))
+            {
+            }
+            else if (SplitForkMeshGenerator.TryGenerateFaces(mesh))
             {
             }
             else if (mesh.HasPolygonShapes)
@@ -635,13 +639,8 @@ namespace MorphologyMesh
 
             if (mesh.Slice != null)
             {
-
-                if (mesh.Slice.HasSliceAbove == false)
-                    mesh.CapMeshEnd(true);
-
-                if (mesh.Slice.HasSliceBelow == false)
-                    mesh.CapMeshEnd(false);
-
+                mesh.CapMeshEnd(true);
+                mesh.CapMeshEnd(false);
             }
 
             mesh.RemoveIsolatedNonContourEdges();

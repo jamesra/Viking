@@ -425,7 +425,7 @@ namespace MorphologyMesh
                         continue;
                     if (Topology.MayTile(i, j) == false)
                         continue;
-                    if (CountFacesSpanning(i, j) > 0)
+                    if (LoftedPairs.Contains((i, j)) || CountFacesSpanning(i, j) > 0)
                         continue;
 
                     missing.Add((i, j));
@@ -443,6 +443,9 @@ namespace MorphologyMesh
             string[] pairText = [.. missing.Select(p => DescribeLinkedPair(p.a, p.b))];
             RecordGenerationError($"untiled linked pair(s): {string.Join(", ", pairText)}");
         }
+
+        /// <summary>Linked shapes (lower index first) joined by a closed band that may pass through vertices of neither shape.</summary>
+        internal HashSet<(int, int)> LoftedPairs { get; } = [];
 
         /// <summary>Faces whose vertices touch both shape indices (caps / medial verts with null ShapeIndex ignored).</summary>
         public int CountFacesSpanning(int iShapeA, int iShapeB)

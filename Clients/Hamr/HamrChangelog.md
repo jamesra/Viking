@@ -8,6 +8,9 @@ How to write it: .cursor/rules/user-changelog.mdc. The newest heading is <Versio
 
 ## 0.6.1 — 2026-12-24
 
+* **Better branches.** Where a branch leaves a process sideways, the outline is now divided between the branches, in proportion to their sizes, and each part leads into its own branch. Many such places used to fail or shrink to a thin neck.
+* **Fix: open branch ends.** A branch that ended where its neighbour went on was left open. Every end is now closed.
+* **Fix: twisted tubes.** Between two circles far apart sideways, the surface could cut through itself.
 * **Saving starts in Downloads.** **Save Mesh** opens in your Downloads folder instead of `Documents\Morphology`, which Windows can keep Hamr from writing to. The list of slices that could not be meshed goes there too, and so does **Save Each Structure** until you save a mesh to another folder.
 * **A new icon.** Hamr now has its own icon: a feather from Freyja's feather cloak, which turns its wearer into a falcon. In Old Norse the cloak is a *fjaðrhamr*, and *hamr* means a shape that can be put on.
 

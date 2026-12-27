@@ -11,8 +11,9 @@ namespace MorphologyMesh
     /// Tiles a slice that is exactly one CIRCLE annotation per section by lofting matching samples, instead of
     /// running Bajaj on polygons.
     ///
-    /// Two linked circles are a frustum between ordered rings. This path leaves contours in annotation XY and
-    /// zippers the rings together using the shorter available cross-ring edge at each step.
+    /// Two linked circles are a frustum between ordered rings. This path leaves contours in annotation XY and joins the
+    /// rings with <see cref="RingLoft"/>, which matches them as if they lay over each other, so circles far apart sideways
+    /// do not twist the tube through itself.
     ///
     /// Called from <see cref="BajajMeshGenerator.GenerateFaces"/> before the polygon path.  Forks, mixed
     /// polygon/circle slices, and unlinked pairs fall through to Bajaj.
@@ -58,7 +59,7 @@ namespace MorphologyMesh
             return true;
         }
 
-        private static int[] RingVertexIndices(BajajGeneratorMesh mesh, int shape)
+        internal static int[] RingVertexIndices(BajajGeneratorMesh mesh, int shape)
         {
             if (mesh.Shapes[shape] is not Polygon poly)
                 return null;
@@ -89,72 +90,12 @@ namespace MorphologyMesh
             return indices;
         }
 
-        /// <summary>
-        /// True when the edge exists and carries the two faces a surface allows.  Edges that join points at the same XY exist
-        /// before the walk without faces, and are the best ones to use.
-        /// </summary>
-        private static bool HasBothFaces(BajajGeneratorMesh mesh, int a, int b) =>
-            mesh.Edges.TryGetValue(new EdgeKey(a, b), out IEdge edge) && edge.Faces.Count >= 2;
-
         private static void LoftRings(BajajGeneratorMesh mesh, int[] upper, int[] lower)
         {
-            int lowerStart = Enumerable.Range(0, lower.Length)
-                .MinBy(i => Vector3.DistanceSquared(mesh[upper[0]].Position, mesh[lower[i]].Position));
-            int upperStep = 0;
-            int lowerStep = 0;
-
-            while (upperStep < upper.Length || lowerStep < lower.Length)
+            foreach ((bool OnUpper, int Index)[] corners in RingLoft.Band([.. upper.Select(v => mesh[v].Position)], [.. lower.Select(v => mesh[v].Position)]))
             {
-                int upperCurrent = upper[upperStep % upper.Length];
-                int lowerCurrent = lower[(lowerStart + lowerStep) % lower.Length];
-                bool advanceUpper;
-
-                if (upperStep == upper.Length - 1 && lowerStep < lower.Length - 1)
-                {
-                    advanceUpper = false;
-                }
-                else if (lowerStep == lower.Length - 1 && upperStep < upper.Length - 1)
-                {
-                    advanceUpper = true;
-                }
-                else if (lowerStep == lower.Length)
-                {
-                    advanceUpper = true;
-                }
-                else if (upperStep == upper.Length)
-                {
-                    advanceUpper = false;
-                }
-                else
-                {
-                    int upperNext = upper[(upperStep + 1) % upper.Length];
-                    int lowerNext = lower[(lowerStart + lowerStep + 1) % lower.Length];
-                    //The last step returns to the start.  When one ring was walked to its end before the other left its
-                    //start (circles far apart sideways), one of the two diagonals is already in use between two faces;
-                    //taking it again would leave the tube open.
-                    bool upperDiagonalUsed = HasBothFaces(mesh, upperNext, lowerCurrent);
-                    bool lowerDiagonalUsed = HasBothFaces(mesh, upperCurrent, lowerNext);
-                    if (upperDiagonalUsed != lowerDiagonalUsed)
-                        advanceUpper = lowerDiagonalUsed;
-                    else
-                        advanceUpper = Vector3.DistanceSquared(mesh[upperNext].Position, mesh[lowerCurrent].Position)
-                            <= Vector3.DistanceSquared(mesh[upperCurrent].Position, mesh[lowerNext].Position);
-                }
-
-                //CCW rings viewed from +Z: (U, L, U_next) / (U, L, L_next) have +radial normals. The previous
-                //(U, U_next, L) winding was inward and relied on OrientComponentsOutward to undo it.
-                if (advanceUpper)
-                {
-                    int upperNext = upper[(upperStep + 1) % upper.Length];
-                    mesh.AddFace(new MorphMeshFace(upperCurrent, lowerCurrent, upperNext));
-                    upperStep++;
-                }
-                else
-                {
-                    int lowerNext = lower[(lowerStart + lowerStep + 1) % lower.Length];
-                    mesh.AddFace(new MorphMeshFace(upperCurrent, lowerCurrent, lowerNext));
-                    lowerStep++;
-                }
+                int[] v = [.. corners.Select(c => c.OnUpper ? upper[c.Index] : lower[c.Index])];
+                mesh.AddFace(new MorphMeshFace(v[0], v[1], v[2]));
             }
         }
     }

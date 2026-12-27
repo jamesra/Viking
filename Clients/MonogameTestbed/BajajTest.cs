@@ -324,7 +324,8 @@ namespace MonogameTestbed
             Trace.WriteLine(temp);
 
             //Mirror BajajMeshGenerator.GenerateFaces: a single-band slice (isolated annotation) has nothing to tile,
-            //an exclusive linked CIRCLE pair lofts matching samples, a polyline-only slice is a ribbon, anything
+            //an exclusive linked CIRCLE pair lofts matching samples, a fork with a branch beside its parent is split,
+            //a polyline-only slice is a ribbon, anything
             //else with a polygon takes the Bajaj region path.
             bool singleBand = FirstPassTriangulation.UpperShapeIndicies.Count == 0 || FirstPassTriangulation.LowerShapeIndicies.Count == 0;
             if (singleBand)
@@ -333,6 +334,11 @@ namespace MonogameTestbed
             {
                 AddMeshView(FirstPassTriangulation, "Circle pair loft");
                 AddLineView(FirstPassTriangulation, "Circle pair loft");
+            }
+            else if (SplitForkMeshGenerator.TryGenerateFaces(FirstPassTriangulation))
+            {
+                AddMeshView(FirstPassTriangulation, "Split fork");
+                AddLineView(FirstPassTriangulation, "Split fork");
             }
             else if (FirstPassTriangulation.HasPolygonShapes)
                 RunPolygonStages(FirstPassTriangulation);
@@ -343,15 +349,15 @@ namespace MonogameTestbed
             // circle poles are placed in annotation XY rather than through stacked contour verts.
             FirstPassTriangulation.RestoreVirtualOverlapTranslation();
 
-            // Match BajajMeshGenerator.GenerateFaces: only cap open stack ends, not interior slice pairs.
-            if (FirstPassTriangulation.Slice?.HasSliceAbove == false)
+            // Match BajajMeshGenerator.FinishSliceMesh: CapMeshEnd leaves out annotations that go on in another slice.
+            if (FirstPassTriangulation.Slice is not null)
             {
                 FirstPassTriangulation.CapMeshEnd(true, OnTriangulateRegionProgress);
                 AddMeshView(FirstPassTriangulation, "Cap upper polygons");
                 AddLineView(FirstPassTriangulation, "Cap upper polygons");
             }
 
-            if (FirstPassTriangulation.Slice?.HasSliceBelow == false)
+            if (FirstPassTriangulation.Slice is not null)
             {
                 FirstPassTriangulation.CapMeshEnd(false, OnTriangulateRegionProgress);
                 AddMeshView(FirstPassTriangulation, "Cap lower polygons");

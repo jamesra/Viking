@@ -274,32 +274,25 @@ namespace MorphologyMesh
 
                 foreach (var pair in SlicesForMorphNode.ToArray().CombinationPairs<ulong>())
                 {
-                    Edge<ulong> edge = new(pair.A, pair.B, false);
+                    //Record that the annotation goes on in the other slice and needs no cap here.  Two slices may share several
+                    //annotations, so this is done for each of them and the edge is added once.
+                    Slice A = output[pair.A];
+                    Slice B = output[pair.B];
 
-                    if (output.Edges.ContainsKey(edge))
-                        continue;
-
-                    output.AddEdge(edge);
-
-                    ////////////////////////////////////////////////////////////////////////////
-                    //Record that the slices have a connection above/below and do not need a cap
+                    if (A.NodesAbove.Contains(morph_id) && B.NodesBelow.Contains(morph_id))
                     {
-                        Slice A = output[pair.A];
-                        Slice B = output[pair.B];
-
-                        if (A.NodesAbove.Contains(morph_id) && B.NodesBelow.Contains(morph_id))
-                        {
-                            A.HasSliceAbove = true;
-                            B.HasSliceBelow = true;
-                        }
-                        else if (B.NodesAbove.Contains(morph_id) && A.NodesBelow.Contains(morph_id))
-                        {
-                            //Debug.Assert(B.NodesAbove.Contains(morph_id));
-                            A.HasSliceBelow = true;
-                            B.HasSliceAbove = true;
-                        }
+                        A.ContinuesAbove.Add(morph_id);
+                        B.ContinuesBelow.Add(morph_id);
                     }
-                    /////////////////////////////////////////////////////////////////////////// 
+                    else if (B.NodesAbove.Contains(morph_id) && A.NodesBelow.Contains(morph_id))
+                    {
+                        A.ContinuesBelow.Add(morph_id);
+                        B.ContinuesAbove.Add(morph_id);
+                    }
+
+                    Edge<ulong> edge = new(pair.A, pair.B, false);
+                    if (output.Edges.ContainsKey(edge) == false)
+                        output.AddEdge(edge);
                 }
             }
 
@@ -722,8 +715,9 @@ namespace MorphologyMesh
             //recognised from the annotator's links rather than from whatever survived the filter.
             bool[,] sliceLinks = BuildShapeLinkMatrix(group, sliceShapes, reportUnlinked: false);
             LocationType[] sliceTypes = [.. sliceShapes.Select(s => s.LocationType)];
-            bool exclusiveCirclePair = SliceTopology.IsExclusiveCirclePair(sliceShapes.Count, sliceIsUpper, sliceTypes, sliceLinks);
-            Vector2[] virtualOverlapOffsets = exclusiveCirclePair
+            bool loftedInPlace = SliceTopology.IsExclusiveCirclePair(sliceShapes.Count, sliceIsUpper, sliceTypes, sliceLinks)
+                || SliceTopology.IsSplitForkSlice(workingShapes, sliceIsUpper, sliceLinks);
+            Vector2[] virtualOverlapOffsets = loftedInPlace
                 ? null
                 : SliceTopology.TryTranslateNonOverlappingShapes(workingShapes, sliceIsUpper, sliceLinks, sliceTypes);
             if (virtualOverlapOffsets is not null)
@@ -733,9 +727,9 @@ namespace MorphologyMesh
                 ShapeList = [.. workingShapes];
             }
 
-            //Circle pairs loft by walking their ordered rings. Intersection verts would alter that ordering, and
+            //Circle pairs and split forks loft by walking their ordered rings. Intersection verts would alter that ordering, and
             //centroid-snap (skipped above) is what used to make those intersections exist in the first place.
-            if (exclusiveCirclePair == false)
+            if (loftedInPlace == false)
             {
                 var correspondingPoints = ShapeList.AddCorrespondingVertices();
 
@@ -955,8 +949,14 @@ namespace MorphologyMesh
 
         public readonly double SliceThickness;
 
-        public bool HasSliceAbove { get; internal set; } = false;
-        public bool HasSliceBelow { get; internal set; } = false;
+        /// <summary>Annotations of this slice that another slice carries on upward.  The others end here and get a cap on top.</summary>
+        public SortedSet<ulong> ContinuesAbove { get; } = [];
+
+        /// <summary>Annotations of this slice that another slice carries on downward.</summary>
+        public SortedSet<ulong> ContinuesBelow { get; } = [];
+
+        public bool HasSliceAbove => ContinuesAbove.Count > 0;
+        public bool HasSliceBelow => ContinuesBelow.Count > 0;
 
         public Slice(ulong key, SortedSet<ulong> nodesAbove, SortedSet<ulong> nodesBelow, SortedSet<MorphologyEdge> edges) : base(key)
         {

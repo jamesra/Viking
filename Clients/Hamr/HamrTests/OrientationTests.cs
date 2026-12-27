@@ -41,28 +41,55 @@ namespace HamrTests
             Assert.AreEqual(0, insideOut.Count, $"Inside out: {string.Join("; ", insideOut)}");
         }
 
+        /// <summary>
+        /// A cell whose fork has one branch that ends there and one that goes on, and two branches that join again: every end is
+        /// capped, and an annotation shared by two slices is not capped between them.
+        /// </summary>
+        [TestMethod]
+        public async Task ACellWithForksIsOneClosedSurfaceFacingOutward()
+        {
+            //ID, section, centre X and Y, radius
+            (ulong, int, double, double, double)[] stopsBeside = [(1, 1, 0, 0, 300), (2, 2, 0, 0, 300), (3, 3, 100, 0, 280), (4, 3, -700, 0, 120), (5, 4, 100, 0, 280)];
+            (ulong, int, double, double, double)[] rejoins = [(1, 1, 0, 0, 300), (2, 2, 500, 0, 150), (3, 2, -500, 0, 150), (4, 3, 0, 0, 300)];
+            foreach ((string name, MorphologyGraph graph) in new[]
+            {
+                ("one branch stops", Circles(stopsBeside, (1, 2), (2, 3), (2, 4), (3, 5))),
+                ("the branches join again", Circles(rejoins, (1, 2), (1, 3), (2, 4), (3, 4)))
+            })
+            {
+                MeshAssemblyPlanner plan = await StructureMesher.MeshAsync(graph, Vector2.Zero, ContourSimplifyOptions.Default);
+                Mesh3D<MorphMeshVertex> mesh = plan.Root.MeshModel.composite;
+                Assert.AreEqual(0, mesh.Edges.Values.Count(e => e.Faces.Count != 2), $"{name}: edges without exactly two faces");
+                Assert.AreEqual(mesh.Faces.Count * 3, mesh.Faces.SelectMany(f => Enumerable.Range(0, 3).Select(i => (f.iVerts[i], f.iVerts[(i + 1) % 3]))).Distinct().Count(),
+                    $"{name}: neighbouring faces that disagree on the outside");
+                Assert.IsTrue(Volume(mesh) > 0, $"{name}: inside out");
+            }
+        }
+
         static double Volume(Mesh3D<MorphMeshVertex> mesh) => mesh.Faces.Sum(f =>
             Vector3.Dot(mesh[f.iVerts[0]].Position, Vector3.Cross(mesh[f.iVerts[1]].Position, mesh[f.iVerts[2]].Position))) / 6;
 
-        static MorphologyGraph Circles(double radius, Vector2 shift)
+        static MorphologyGraph Circles(double radius, Vector2 shift) =>
+            Circles([(1, 1, 0, 0, radius), (2, 2, shift.X, shift.Y, radius)], (1, 2));
+
+        static MorphologyGraph Circles((ulong ID, int Section, double X, double Y, double Radius)[] circles, params (ulong A, ulong B)[] links)
         {
             MorphologyGraph graph = new(180, StopTests.Process(1).scale);
-            Vector2[] centers = [Vector2.Zero, shift];
-            for (int i = 0; i < centers.Length; i++)
+            foreach ((ulong id, int section, double x, double y, double radius) in circles)
             {
-                (double x, double y) = (centers[i].X, centers[i].Y);
-                graph.AddNode(new MorphologyNode((ulong)i + 1, new TestLocation
+                graph.AddNode(new MorphologyNode(id, new TestLocation
                 {
-                    ID = (ulong)i + 1,
+                    ID = id,
                     ParentID = 180,
-                    UnscaledZ = i + 1,
-                    Z = (i + 1) * StopTests.SectionNm,
+                    UnscaledZ = section,
+                    Z = section * StopTests.SectionNm,
                     TypeCode = LocationType.CIRCLE,
                     VolumeGeometryWKT = string.Create(CultureInfo.InvariantCulture,
                         $"CURVEPOLYGON(CIRCULARSTRING({x + radius} {y}, {x} {y + radius}, {x - radius} {y}, {x} {y - radius}, {x + radius} {y}))")
                 }, graph));
             }
-            graph.AddEdge(new MorphologyEdge(graph, 1, 2));
+            foreach ((ulong a, ulong b) in links)
+                graph.AddEdge(new MorphologyEdge(graph, a, b));
             return graph;
         }
     }

@@ -717,7 +717,8 @@ namespace MorphologyMesh
         }
 
         /// <summary>
-        /// Called on a bajaj mesh to cap either the upper or lower polygons using a method similar to closing an untiled region
+        /// Called on a bajaj mesh to cap either the upper or lower polygons using a method similar to closing an untiled region.
+        /// Annotations that go on in another slice are left open; without a slice every shape on the end is capped.
         /// </summary>
         /// <param name="mesh"></param>
         /// <param name="region"></param>
@@ -741,6 +742,10 @@ namespace MorphologyMesh
             for (int iPoly = 0; iPoly < mesh.Shapes.Length; iPoly++)
             {
                 if (mesh.IsUpperShape[iPoly] != capBandIsUpper)
+                    continue;
+
+                if (mesh.Slice is not null && mesh.Topology.ShapeIndexToMorphNodeIndex is { } ids
+                    && (CloseUpper ? mesh.Slice.ContinuesAbove : mesh.Slice.ContinuesBelow).Contains(ids[iPoly]))
                     continue;
 
                 if (mesh.Shapes[iPoly] is Polygon poly)

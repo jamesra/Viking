@@ -11,7 +11,8 @@ namespace MorphologyMeshTest
     /// One polygon linked to two polygons that overlap neither it nor each other.  Cell 476 in RC1 does this near the
     /// bottom of the cell.  Every candidate chord midpoint falls outside both contours, so the chords classify FLYING,
     /// RemoveInvalidEdges discards them, and the wall between the polygons degrades to an untiled region or a hole.
-    /// Virtual overlap has to recognise the fork and move both partners far enough to be tiled.
+    /// Such a fork is split (<see cref="SplitForkMeshGenerator"/>, tested in <see cref="SplitForkTests"/>).  Outlines with
+    /// holes cannot be split; for them virtual overlap has to recognise the fork and move both partners far enough to be tiled.
     /// </summary>
     [TestClass]
     public class NonOverlappingForkTests
@@ -40,6 +41,10 @@ namespace MorphologyMeshTest
             return new Polygon(ring);
         }
 
+        /// <summary>A circle with a hole in it, which keeps a fork on the virtual overlap path.</summary>
+        private static Polygon CircleWithHole(double radius, Vector2 center) =>
+            new(Circle(radius, center).ExteriorRing, [Circle(radius / 4, center).ExteriorRing]);
+
         private static bool[,] LinkMatrix(int count, params (int A, int B)[] links)
         {
             bool[,] linked = new bool[count, count];
@@ -59,9 +64,9 @@ namespace MorphologyMeshTest
         /// The trunk sits at the origin with a partner up and to the right and another down and to the right, so the
         /// partners approach the trunk from different directions and cannot land on each other.
         /// </summary>
-        private static SliceTopology ForkTopology()
+        private static SliceTopology ForkTopology(Polygon trunk = null)
         {
-            Polygon trunk = Circle(20, new Vector2(0, 0));
+            trunk ??= Circle(20, new Vector2(0, 0));
             Polygon partnerA = Circle(6, new Vector2(60, 40));
             Polygon partnerB = Circle(6, new Vector2(60, -40));
 
@@ -117,7 +122,7 @@ namespace MorphologyMeshTest
         [TestMethod]
         public void Fork_MovesEachPartnerOntoTheTrunkWithoutStackingThem()
         {
-            SliceTopology topology = ForkTopology();
+            SliceTopology topology = ForkTopology(CircleWithHole(20, Vector2.Zero));
 
             Assert.IsTrue(topology.HasVirtualOverlapTranslation, "The fork's disjoint partners must be translated.");
             Assert.AreEqual(Vector2.Zero, topology.GetVirtualOverlapOffset(Trunk), "The forking shape is the fixed frame.");
@@ -177,7 +182,7 @@ namespace MorphologyMeshTest
         {
             //The sibling straddles the trunk boundary just off the line the free partner travels along, so a shallow
             //placement reaches the trunk cleanly and only a deeper one collides.
-            Polygon trunk = Circle(20, new Vector2(0, 0));
+            Polygon trunk = CircleWithHole(20, new Vector2(0, 0));
             Polygon sibling = Circle(10, new Vector2(12.42, 12));
             Polygon free = Circle(6, new Vector2(58, 0));
 
@@ -199,21 +204,14 @@ namespace MorphologyMeshTest
         }
 
         [TestMethod]
-        public void Fork_RestoresPartnerVerticiesToTheirAnnotatedPositions()
+        public void Fork_KeepsPartnerVerticiesAtTheirAnnotatedPositions()
         {
-            SliceTopology topology = ForkTopology();
-            Vector2 offsetA = topology.GetVirtualOverlapOffset(PartnerA);
-            Vector2 offsetB = topology.GetVirtualOverlapOffset(PartnerB);
-
-            BajajGeneratorMesh mesh = new(topology);
+            BajajGeneratorMesh mesh = new(ForkTopology());
             BajajMeshGenerator.GenerateFaces(mesh);
 
             AssertContourVerticiesAreNear(mesh, PartnerA, new Vector2(60, 40), 6, "Partner A");
             AssertContourVerticiesAreNear(mesh, PartnerB, new Vector2(60, -40), 6, "Partner B");
             AssertContourVerticiesAreNear(mesh, Trunk, new Vector2(0, 0), 20, "The trunk, which never moved,");
-
-            //The partners approach from opposite sides, so equal offsets would mean the fork was treated as one move.
-            Assert.AreNotEqual(offsetA, offsetB, "Each partner is translated by its own amount.");
         }
 
         /// <summary>
@@ -225,7 +223,7 @@ namespace MorphologyMeshTest
         {
             //A (lower) forks to B and C; B (upper) forks to A and D.  A↔B are mutual linked forks.
             const int forkA = 0, forkB = 1, leafC = 2, leafD = 3;
-            Polygon shapeA = Circle(20, new Vector2(0, 0));
+            Polygon shapeA = CircleWithHole(20, new Vector2(0, 0));
             Polygon shapeB = Circle(20, new Vector2(100, 0));
             Polygon shapeC = Circle(6, new Vector2(50, 40));
             Polygon shapeD = Circle(6, new Vector2(150, 40));
@@ -253,7 +251,7 @@ namespace MorphologyMeshTest
         public void MutualLinkedForks_LeafLinksTileAfterFaces()
         {
             const int forkA = 0, forkB = 1, leafC = 2, leafD = 3;
-            Polygon shapeA = Circle(20, new Vector2(0, 0));
+            Polygon shapeA = CircleWithHole(20, new Vector2(0, 0));
             Polygon shapeB = Circle(20, new Vector2(100, 0));
             Polygon shapeC = Circle(6, new Vector2(50, 40));
             Polygon shapeD = Circle(6, new Vector2(150, 40));

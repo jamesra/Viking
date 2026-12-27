@@ -122,6 +122,41 @@ trust for $\rho \le 0.5$, a cosine fall to 0 at $\rho = 0.95$ (`circle_diameter_
 
 ## Algorithmic decisions
 
+- **2026-12-27 Forks with a branch beside its parent are split, not slid.** (James Anderson, reviews q002376, q002384, q002388,
+  q002394.)
+  - **Before:** each branch was moved over its parent, tiled there and moved back. Many slices failed, and others narrowed
+    to a thin neck, because all chords to a far branch leave the parent at one place.
+  - **Now:** the parent's outline is divided by a straight cut across the line between the branches, areas in proportion to the
+    branches (with more branches, again). Each part is lofted to its branch. The cut's interior points lie half a section
+    towards the branches: with roof and floor both starting at the parent's section, a tube had no height there. At a
+    branch beside its parent, the far half of the branch's outline is likewise reached half a section early.
+  - **Matching** (`RingLoft`): the closed band with the shortest total cross edges, by dynamic programming over every start
+    (Fuchs, Kedem and Uselton 1977), after moving both outlines to one centre and size. Triangles through an earlier tube cost
+    more than any clean band.
+  - **Measured** on RC1 180, neighbor correction: failed slices 57 to 0 of 1,347. RC1 410: 16 to 9 of 2,826; the 9 have other
+    causes. Tubes to sideways branches keep a median 70% of the section's thickness at their thinnest place.
+  - **Rejected:** two round ports inscribed in the parent circle, solid between them (James's idea, q002391): side branches start
+    round, but the largest branch passes through a port with a median 42% of the parent's area, against 81% with the cut. A
+    tongue-shaped port along the branch's footprint (q002388).
+  - **Also fixed:** circle pairs use the same matching, which removes 44 of 1,226 tubes on RC1 180 that cut through themselves;
+    end caps are decided per annotation, not per slice, which closes 51 open branch ends there.
+  - **Whole cells before and after** (RC1, without children, neighbor correction). RC1 180 is now closed, with two faces on
+    every edge and the winding consistent and outward:
+
+    | Cell | Pieces | Edges with one face | Edges with more than two | Face pairs that cut through each other |
+    |---|---|---|---|---|
+    | 180 | 62 to 3 | 749 to 0 | 12 to 0 | 537 to 52 |
+    | 410 | 7 to 2 | 1,318 to 155 | 49 to 3 | 782 to 2,068 |
+    | 476 | 77 to 3 | 1,014 to 0 | 117 to 37 | 2,154 to 724 |
+    | 514 | 123 to 1 | 1,655 to 10 | 29 to 0 | 2,750 to 200 |
+    | 593 | 75 to 3 | 1,011 to 7 | 4 to 0 | 682 to 3 |
+    | 606 | 378 to 5 | 5,576 to 9 | 173 to 0 | 5,224 to 586 |
+
+  - **Open:** forks whose branches overlap each other still cross: RC1 5730, 6109 and 6179; and on 410 the polygon forks at
+    199775, 200043 and 383879, which hold nearly all of its crossings (two of the three failed before). RC1 476: 8924, 8925 and
+    8926 are linked in a triangle, so two slices cover the same stretch.
+  - Where: `MorphologyMesh/SplitForkPartition.cs`, `Generators/SplitForkMeshGenerator.cs`, `Generators/RingLoft.cs`; tests
+    `SplitForkTests`, `OrientationTests`.
 - **2026-12-27 Annotations in a region are found with a bounding-box index, not the spatial index (DBVersion 113).**
   - **Why:** SQL Server's spatial index covers one shape column and cannot include the section number, so a search of one
     section read candidates from every section. James Anderson chose the box index (review q002375).
@@ -738,9 +773,13 @@ trust for $\rho \le 0.5$, a cosine fall to 0 at $\rho = 0.95$ (`circle_diameter_
   `FitCurveSegmentWithTValues`.
 - Catmull, E. & Rom, R. (1974). A class of local interpolating splines. In *Computer Aided Geometric Design*, Academic
   Press, 317–326 (verify). Used for: the interpolating curve through annotation control points.
+- Fuchs, H., Kedem, Z. M., Uselton, S. P. (1977). Optimal surface reconstruction from planar contours. *Communications of
+  the ACM* 20(10), 693-702. (verify) Used for: the shortest closed band between two outlines (`RingLoft`).
 - Garcia-Castellanos, D. & Lombardo, U. (2007). Poles of inaccessibility: a calculation algorithm for the remotest
   places on Earth. *Scottish Geographical Journal* 123(3), 227–233. doi:10.1080/14702540801897809 (verify). Used for: the
   pole of inaccessibility as the label anchor.
+- Möller, T., Trumbore, B. (1997). Fast, minimum storage ray/triangle intersection. *Journal of Graphics Tools* 2(1),
+  21-28. (verify) Used for: the test for surfaces that cut through each other (`RingLoft.Pierces`).
 - Ravi, N., et al. (2024). SAM 2: Segment Anything in Images and Videos. arXiv:2408.00714. Used for: the segmentation
   server's model.
 - Yuksel, C., Schaefer, S. & Keyser, J. (2011). Parameterization and applications of Catmull-Rom curves. *Computer-Aided

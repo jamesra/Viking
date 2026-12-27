@@ -24,6 +24,9 @@
 | `MorphologyMesh/MorphMeshRegion.cs` | Region polygon, perimeter, Z levels |
 | `MorphologyMesh/MorphMeshRegionGraph.cs` | Graph of regions for pairing/closing |
 | `Generators/BajajMeshGenerator.cs` | `ConvertToMesh`, `GenerateFaces`, Delaunay, OTV, theorems |
+| `Generators/CirclePairMeshGenerator.cs` | One circle per section: a tube, no Bajaj |
+| `SplitForkPartition.cs`, `SplitForkCutSearch.cs`, `Generators/SplitForkMeshGenerator.cs` | Forks with a branch beside its parent: divide the contour, one tube per branch |
+| `Generators/RingLoft.cs` | Matches two closed outlines with a band of triangles (circle pairs and split forks) |
 | `RegionGraphExtensions.cs` | `MergeAndCloseRegionsPass`, `TryClosingUntiledRegion` |
 | `SliceChord.cs` | Slice chord representation |
 | `MorphMeshOutwardOrientation.cs` | Outward normal / winding checks |

@@ -181,6 +181,28 @@ namespace MorphologyMesh
         }
 
         /// <summary>
+        /// True when this slice forks and either a linked pair does not overlap or two branches of one shape do, so
+        /// <see cref="SplitForkMeshGenerator"/> tiles it instead of Bajaj.
+        /// </summary>
+        public bool IsSplitFork => SplitFork is not null;
+
+        /// <summary>How the forking contours are divided between their branches, or null when Bajaj tiles this slice.</summary>
+        public readonly SplitForkPartition SplitFork;
+
+        internal static bool IsSplitForkSlice(IShape2D[] shapes, bool[] isUpper, bool[,] shapesAreLinked)
+        {
+            if (shapes is null || isUpper is null || shapes.Any(s => s is Polygon { HasInteriorRings: true }))
+                return false;
+
+            //Polylines are not tiled beside polygons (SliceGraph.IsTileableForBajaj), so they have no say here.
+            List<int>[] partners = [.. LinkedPartnersByShape(shapes.Length, isUpper, shapesAreLinked)
+                .Select((p, i) => shapes[i] is Polygon ? p.Where(j => shapes[j] is Polygon).ToList() : [])];
+            return partners.Any(p => p.Count >= 2)
+                && (Enumerable.Range(0, shapes.Length).Any(i => partners[i].Any(j => j > i && OverlapsInterior(shapes[i], shapes[j]) == false))
+                    || partners.Any(p => p.Any(a => p.Any(b => b > a && OverlapsInterior(shapes[a], shapes[b])))));
+        }
+
+        /// <summary>
         /// True when the slice is exactly two linked CIRCLE annotations on opposite bands.
         /// Those pairs loft by walking their ordered rings; virtual overlap and correspondence densify must not run on them.
         /// </summary>
@@ -270,6 +292,9 @@ namespace MorphologyMesh
             if (virtualOverlapOffsets is not null && virtualOverlapOffsets.Length != Shapes.Length)
                 throw new ArgumentException($"virtualOverlapOffsets has {virtualOverlapOffsets.Length} entries for {Shapes.Length} shapes.  These must be indexed in lockstep.", nameof(virtualOverlapOffsets));
 
+            SplitFork = virtualOverlapOffsets is null && Shapes.All(s => s is Polygon) && IsSplitForkSlice(Shapes, IsUpper, shapesAreLinked)
+                ? SplitForkPartition.Create(Shapes, LinkedPartnersByShape(Shapes.Length, IsUpper, shapesAreLinked))
+                : null;
             VirtualOverlapOffsets = virtualOverlapOffsets ?? TryTranslateNonOverlappingShapes(Shapes, IsUpper, shapesAreLinked, ShapeLocationTypes);
 
             //Assign polys to sets for convenience later
@@ -732,6 +757,9 @@ namespace MorphologyMesh
                 return null;
 
             List<int>[] partners = LinkedPartnersByShape(shapes.Length, isUpper, shapesAreLinked);
+
+            if (IsSplitForkSlice(shapes, isUpper, shapesAreLinked))
+                return null;
 
             //Two linked CIRCLE annotations loft by walking their ordered rings; centroid-snap would stack their XY and collapse a cap.
             if (IsExclusiveCirclePair(shapes.Length, isUpper, locationTypes, shapesAreLinked))

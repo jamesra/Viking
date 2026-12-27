@@ -408,7 +408,12 @@ then reconstructs a surface between consecutive contours using a branching-aware
 tiling approach: it computes a constrained Delaunay triangulation of the paired
 contours, builds a region graph, selects optimal tiling vertices, and generates
 validated "slice chords" that connect contour pairs while respecting branching
-and avoiding self-intersection [CITE: Bajaj contour tiling]. The resulting mesh
+and avoiding self-intersection [CITE: Bajaj contour tiling]. Two cases are lofted
+directly instead. A pair of circle annotations becomes a tube. Where a branch lies
+beside the profile it leaves, the profile is divided by straight cuts into one
+part per branch, with areas in proportion to the branches, and each part is
+lofted to its branch; the points on a cut lie half a section towards the branches
+and are shared by the tubes on both sides, so the surface stays closed. The resulting mesh
 can be exported to COLLADA via `MorphologyColladaView` for visualization and for
 import into 3D analysis tools. Hamr ("Viking Mesh";
 [`Clients/Hamr`](../../../Clients/Hamr)) is the tool that does this for whole
