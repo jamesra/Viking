@@ -11,6 +11,10 @@ How to write it: .cursor/rules/user-changelog.mdc. The newest heading is <Versio
 * **Better branches.** Where a branch leaves a process sideways, the outline is now divided between the branches, in proportion to their sizes, and each part leads into its own branch. Many such places used to fail or shrink to a thin neck.
 * **Fix: open branch ends.** A branch that ended where its neighbour went on was left open. Every end is now closed.
 * **Fix: twisted tubes.** Between two circles far apart sideways, the surface could cut through itself.
+* **Branches from long outlines start beside the branch.** A small branch on a long drawn outline used to leave from the outline's far end. It now leaves from the edge next to it.
+* **Fix: small gaps.** Where two outlines cross, a slice could be left with a gap of a few triangles and was reported as failed.
+* **Fix: outlines with holes.** The surfaces above and below such an outline did not always join.
+* **One tube where a link passes over an annotation.** When the annotation between is linked to both ends, the longer link is no longer meshed as a second tube inside the first.
 * **Saving starts in Downloads.** **Save Mesh** opens in your Downloads folder instead of `Documents\Morphology`, which Windows can keep Hamr from writing to. The list of slices that could not be meshed goes there too, and so does **Save Each Structure** until you save a mesh to another folder.
 * **Turn about any point.** Press `P` with the cursor on the mesh, and every turn then pivots about that point, so a branch at the edge of the view stays in place as it turns. Press `P` again or `Esc` to let it go; it also lets go when the point leaves the view, when you zoom far out, or when you reset the camera. The status bar says while it is set. This is the `P` key of SBFSEM-pytools.
 * **A new icon.** Hamr now has its own icon: a feather from Freyja's feather cloak, which turns its wearer into a falcon. In Old Norse the cloak is a *fjaðrhamr*, and *hamr* means a shape that can be put on.

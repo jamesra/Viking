@@ -26,6 +26,9 @@
 | `Generators/BajajMeshGenerator.cs` | `ConvertToMesh`, `GenerateFaces`, Delaunay, OTV, theorems |
 | `Generators/CirclePairMeshGenerator.cs` | One circle per section: a tube, no Bajaj |
 | `SplitForkPartition.cs`, `SplitForkCutSearch.cs`, `Generators/SplitForkMeshGenerator.cs` | Forks with a branch beside its parent: divide the contour, one tube per branch |
+| `SplitForkNotch.cs` | The share of a branch beside a long drawn outline: a round notch in its edge |
+| `Generators/SmallGapCloser.cs` | Last step of the polygon path: fills gaps of 4 or 5 edges |
+| `RedundantLinks.cs` | Leaves out links that pass over an annotation linked to both ends |
 | `Generators/RingLoft.cs` | Matches two closed outlines with a band of triangles (circle pairs and split forks) |
 | `RegionGraphExtensions.cs` | `MergeAndCloseRegionsPass`, `TryClosingUntiledRegion` |
 | `SliceChord.cs` | Slice chord representation |

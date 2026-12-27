@@ -37,27 +37,38 @@ namespace MorphologyMeshTest
         /// The contours are offset from one another rather than stacked so correspondence has intersections to insert
         /// verticies at, which is what makes the vertex lists differ in the first place.
         /// </summary>
-        static MorphologyGraph BuildChainWithADistantSection()
+        /// <param name="holes">Gives the two distant sections a hole each; the holes cross, so both get more vertices (RC1 361021).</param>
+        /// <param name="distantFirst">Puts the distant pair where its slice is built before the one that adds the vertices.</param>
+        static MorphologyGraph BuildChainWithADistantSection(bool holes, bool distantFirst)
         {
             MorphologyGraph graph = new(9100, TestScale);
+            Polygon third = Square(600, 0, 100), fourth = Square(640, 20, 100);
+            if (holes)
+            {
+                third.AddInteriorRing(Square(645, 30, 40));
+                fourth.AddInteriorRing(Square(665, 45, 40));
+            }
 
-            graph.AddNode(new MorphologyNode(1, PolygonLocation(1, Square(0, 0, 100), 1), graph));
-            graph.AddNode(new MorphologyNode(2, PolygonLocation(2, Square(50, 0, 100), 2), graph));
-            graph.AddNode(new MorphologyNode(3, PolygonLocation(3, Square(600, 0, 100), 3), graph));
-            graph.AddNode(new MorphologyNode(4, PolygonLocation(4, Square(640, 20, 100), 4), graph));
+            //Of a chain's slices the last is built first.
+            Polygon[] shapes = distantFirst ? [fourth, third, Square(50, 0, 130)] : [Square(0, 0, 100), Square(50, 0, 100), third, fourth];
+            for (int i = 0; i < shapes.Length; i++)
+                graph.AddNode(new MorphologyNode((ulong)i + 1, PolygonLocation((ulong)i + 1, shapes[i], i + 1), graph));
 
-            graph.AddEdge(new MorphologyEdge(graph, 1, 2));
-            graph.AddEdge(new MorphologyEdge(graph, 2, 3));
-            graph.AddEdge(new MorphologyEdge(graph, 3, 4));
+            for (ulong id = 1; id < (ulong)shapes.Length; id++)
+                graph.AddEdge(new MorphologyEdge(graph, id, id + 1));
 
             return graph;
         }
 
         [TestMethod]
         [Timeout(120000)]
-        public async Task SlicesSharingAContourAgreeOnItsVerticies()
+        [DataRow(false, false)]
+        [DataRow(false, true)]
+        [DataRow(true, false)]
+        [DataRow(true, true)]
+        public async Task SlicesSharingAContourAgreeOnItsVerticies(bool holes, bool distantFirst)
         {
-            SliceGraph slices = await SliceGraph.Create(BuildChainWithADistantSection(), 2.0);
+            SliceGraph slices = await SliceGraph.Create(BuildChainWithADistantSection(holes, distantFirst), 2.0);
 
             //morph node -> the vertex list each slice using it presented
             Dictionary<ulong, List<(ulong Slice, string Signature)>> byNode = [];
@@ -145,7 +156,7 @@ namespace MorphologyMeshTest
         {
             Vector2[] points = shape switch
             {
-                Polygon p => p.ExteriorRing,
+                Polygon p => [.. p.ExteriorRing, .. p.InteriorRings.SelectMany(hole => hole)],
                 Polyline l => [.. l.Points.Select(pt => new Vector2(pt.X, pt.Y))],
                 _ => []
             };
@@ -178,7 +189,7 @@ namespace MorphologyMeshTest
         static string ToWkt(Polygon shape)
         {
             StringBuilder sb = new("POLYGON(");
-            sb.Append(RingWkt(shape.ExteriorRing));
+            sb.Append(string.Join(", ", shape.InteriorRings.Prepend(shape.ExteriorRing).Select(RingWkt)));
             sb.Append(')');
             return sb.ToString();
         }

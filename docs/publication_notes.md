@@ -133,28 +133,36 @@ trust for $\rho \le 0.5$, a cosine fall to 0 at $\rho = 0.95$ (`circle_diameter_
   - **Matching** (`RingLoft`): the closed band with the shortest total cross edges, by dynamic programming over every start
     (Fuchs, Kedem and Uselton 1977), after moving both outlines to one centre and size. Triangles through an earlier tube cost
     more than any clean band.
-  - **Measured** on RC1 180, neighbor correction: failed slices 57 to 0 of 1,347. RC1 410: 16 to 9 of 2,826; the 9 have other
-    causes. Tubes to sideways branches keep a median 70% of the section's thickness at their thinnest place.
+  - **Long drawn outlines** get a round notch beside the branch when the straight cut's part lies farther from the branch than
+    the outline does, by more than that part's own radius (`SplitForkNotch`). The straight cut took off the outline's far end,
+    up to 3.5 um from the branch (RC1 200043). Circles are always cut straight, as James chose.
+  - **Two drawn outlines that differ too much** for one band (one runs on past the other) are tiled with Bajaj as a slice of
+    their own, when that leaves fewer crossings.
+  - **Also in the polygon path:** gaps of 4 or 5 edges are filled (`SmallGapCloser`); all 9 slices that still failed on RC1 410
+    were such gaps beside a point where the outlines cross.
+  - **Redundant links** (`RedundantLinks`): A-B-C linked in a row and also A-C, with B on the line between A and C: A-C is not
+    meshed. About 230 places in RC1. Another 161 links there pass over an annotation that is a dead end; only an annotator can
+    say which link is right.
+  - **Measured** on RC1 180, neighbor correction: failed slices 57 to 0 of 1,347. RC1 410: 16 to 0 of 2,826. Tubes to sideways branches keep a median 70% of the section's thickness at their thinnest place.
   - **Rejected:** two round ports inscribed in the parent circle, solid between them (James's idea, q002391): side branches start
     round, but the largest branch passes through a port with a median 42% of the parent's area, against 81% with the cut. A
     tongue-shaped port along the branch's footprint (q002388).
   - **Also fixed:** circle pairs use the same matching, which removes 44 of 1,226 tubes on RC1 180 that cut through themselves;
     end caps are decided per annotation, not per slice, which closes 51 open branch ends there.
   - **Whole cells before and after** (RC1, without children, neighbor correction). RC1 180 is now closed, with two faces on
-    every edge and the winding consistent and outward:
+    every edge and the winding consistent and outward; so are 410 and 476:
 
     | Cell | Pieces | Edges with one face | Edges with more than two | Face pairs that cut through each other |
     |---|---|---|---|---|
     | 180 | 62 to 3 | 749 to 0 | 12 to 0 | 537 to 52 |
-    | 410 | 7 to 2 | 1,318 to 155 | 49 to 3 | 782 to 2,068 |
-    | 476 | 77 to 3 | 1,014 to 0 | 117 to 37 | 2,154 to 724 |
-    | 514 | 123 to 1 | 1,655 to 10 | 29 to 0 | 2,750 to 200 |
+    | 410 | 7 to 1 | 1,318 to 0 | 49 to 0 | 782 to 948 |
+    | 476 | 77 to 3 | 1,014 to 0 | 117 to 0 | 2,154 to 515 |
+    | 514 | 123 to 1 | 1,655 to 4 | 29 to 0 | 2,750 to 196 |
     | 593 | 75 to 3 | 1,011 to 7 | 4 to 0 | 682 to 3 |
-    | 606 | 378 to 5 | 5,576 to 9 | 173 to 0 | 5,224 to 586 |
+    | 606 | 378 to 5 | 5,576 to 9 | 173 to 0 | 5,224 to 548 |
 
-  - **Open:** forks whose branches overlap each other still cross: RC1 5730, 6109 and 6179; and on 410 the polygon forks at
-    199775, 200043 and 383879, which hold nearly all of its crossings (two of the three failed before). RC1 476: 8924, 8925 and
-    8926 are linked in a triangle, so two slices cover the same stretch.
+  - **Open:** forks whose branches lie over each other still cross, because no surface can pass both without it: RC1 5730, 6109
+    and 6179, and on 410 the fork at 383879, which holds nearly all of its crossings. Most are links that pass over a dead end.
   - Where: `MorphologyMesh/SplitForkPartition.cs`, `Generators/SplitForkMeshGenerator.cs`, `Generators/RingLoft.cs`; tests
     `SplitForkTests`, `OrientationTests`.
 - **2026-12-27 Annotations in a region are found with a bounding-box index, not the spatial index (DBVersion 113).**

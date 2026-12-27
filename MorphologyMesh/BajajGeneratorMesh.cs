@@ -381,6 +381,24 @@ namespace MorphologyMesh
                 _generationErrors.Enqueue(reason);
         }
 
+        private readonly List<string> _regionErrors = [];
+
+        /// <summary>
+        /// Remember why a region could not be tiled.  Later passes may still cover it, so it becomes an error only if the
+        /// finished slice has a gap (<see cref="ReportRegionErrors"/>).
+        /// </summary>
+        internal void RecordRegionError(string reason) => _regionErrors.Add(reason);
+
+        /// <summary>Called with the finished slice's report: region failures count when the surface is not whole.</summary>
+        public void ReportRegionErrors()
+        {
+            if (ManifoldReport.IsFreeOfUnexpectedHoles && ManifoldReport.IsolatedEdges == 0)
+                return;
+
+            foreach (string reason in _regionErrors)
+                RecordGenerationError(reason);
+        }
+
         /// <summary>
         /// True when at least one LocationLinked cross-band shape pair has no spanning face after generation.
         /// Distinct from a manifold hole: the surface can look valid while a link was never meshed.

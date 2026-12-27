@@ -500,6 +500,10 @@ namespace MonogameTestbed
             BajajMeshGenerator.FirstPassFaceGeneration(FirstPassTriangulation);
             AddMeshView(FirstPassTriangulation, "Second FirstPassFaceGeneration");
             AddLineView(FirstPassTriangulation, "Second FirstPassFaceGeneration");
+
+            BajajMeshGenerator.CloseSmallGaps(FirstPassTriangulation);
+            AddMeshView(FirstPassTriangulation, "CloseSmallGaps");
+            AddLineView(FirstPassTriangulation, "CloseSmallGaps");
         }
 
         private void AddLineView(BajajGeneratorMesh mesh, string name)
@@ -582,6 +586,8 @@ namespace MonogameTestbed
             try
             {
                 FinalReport = MeshManifoldValidator.Validate(mesh, mesh.IsForkGapBoundaryEdge, 0, mesh.IsRibbonBoundaryEdge);
+                mesh.ManifoldReport = FinalReport.Value;
+                mesh.ReportRegionErrors();
                 FinalDefects = MeshManifoldValidator.DescribeDefects(mesh, mesh.IsForkGapBoundaryEdge, mesh.IsRibbonBoundaryEdge,
                     isAnchored: anchoredBeforeRepair.Contains);
                 GeometryNotes = DescribeGeometryNotes(mesh);

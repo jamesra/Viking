@@ -69,10 +69,9 @@ namespace MorphologyMesh
             if (closedRegions + skippedRegions > 0)
                 Trace.WriteLine($"MergeAndCloseRegionsPass on mesh {mesh}: closed {closedRegions} of {closedRegions + skippedRegions} untiled regions ({skippedRegions} skipped).");
 
-            //A skipped region leaves an open hole in the mesh.  Flag the mesh so callers do not treat it as a
-            //fully successful reconstruction.
+            //A skipped region leaves a hole unless a later pass covers it.
             if (skippedRegions > 0)
-                mesh.RecordGenerationError($"{skippedRegions} of {closedRegions + skippedRegions} untiled region(s) could not be closed");
+                mesh.RecordRegionError($"{skippedRegions} of {closedRegions + skippedRegions} untiled region(s) could not be closed");
 
             rTree ??= mesh.CreateChordTree(graph.ZLevels);
 
@@ -311,7 +310,7 @@ namespace MorphologyMesh
                 //The medial axis approximation produced no usable interior points (none, or all fell outside
                 //the region polygon). Skip rather than Debug.Assert/FailFast — one bad region must not kill the process.
                 Trace.WriteLine($"Skipping untiled region {region} in mesh {mesh}: medial axis produced no interior points inside the face.");
-                mesh.RecordGenerationError($"region {region}: medial axis produced no interior points");
+                mesh.RecordRegionError($"region {region}: medial axis produced no interior points");
                 return false;
             }
 
@@ -367,7 +366,7 @@ namespace MorphologyMesh
             {
                 //No mesh verticies have been committed yet, so there is nothing to roll back.
                 Trace.WriteLine($"Skipping untiled region {region}: fewer than 3 unique perimeter points after cleaning.");
-                mesh.RecordGenerationError($"region {region}: fewer than 3 unique perimeter points");
+                mesh.RecordRegionError($"region {region}: fewer than 3 unique perimeter points");
                 return false;
             }
 
@@ -383,7 +382,7 @@ namespace MorphologyMesh
                 //aborting the entire region-closing pass for this mesh.  No mesh verticies were committed yet,
                 //so the failed region leaves no orphan geometry behind.
                 Trace.WriteLine($"Skipping untiled region {region} in mesh {mesh}: triangulation failed ({e.GetType().Name}: {e.Message})\n{DescribeTriangulationInput(cleanedPerimeter, cleanedInterior)}");
-                mesh.RecordGenerationError($"region {region}: triangulation failed ({e.GetType().Name}: {e.Message})");
+                mesh.RecordRegionError($"region {region}: triangulation failed ({e.GetType().Name}: {e.Message})");
                 return false;
             }
 
@@ -393,7 +392,7 @@ namespace MorphologyMesh
             if (TryFindEdgeAtFaceCapacity(mesh, polyMesh, out string fullEdge))
             {
                 Trace.WriteLine($"Skipping untiled region {region} in mesh {mesh}: perimeter edge {fullEdge} already has its full complement of faces.");
-                mesh.RecordGenerationError($"region {region}: perimeter edge {fullEdge} already at face capacity");
+                mesh.RecordRegionError($"region {region}: perimeter edge {fullEdge} already at face capacity");
                 return false;
             }
 
@@ -489,7 +488,7 @@ namespace MorphologyMesh
             if (patch.Count == 0)
             {
                 Trace.WriteLine($"Skipping pinched untiled region {region} in mesh {mesh}: perimeter could not be split into loops.");
-                mesh.RecordGenerationError($"region {region}: pinched perimeter could not be tiled");
+                mesh.RecordRegionError($"region {region}: pinched perimeter could not be tiled");
                 return false;
             }
 
@@ -539,7 +538,7 @@ namespace MorphologyMesh
             if (ring.Count < 3)
             {
                 Trace.WriteLine($"Skipping untiled region {region} in mesh {mesh}: perimeter has fewer than 3 verticies.");
-                mesh.RecordGenerationError($"region {region}: perimeter has fewer than 3 verticies");
+                mesh.RecordRegionError($"region {region}: perimeter has fewer than 3 verticies");
                 return false;
             }
 
@@ -577,7 +576,7 @@ namespace MorphologyMesh
                     if (edge.Faces.Count >= capacity)
                     {
                         Trace.WriteLine($"Skipping untiled region {region} in mesh {mesh}: perimeter edge {edge} already has its full complement of faces.");
-                        mesh.RecordGenerationError($"region {region}: perimeter edge {edge} already at face capacity");
+                        mesh.RecordRegionError($"region {region}: perimeter edge {edge} already at face capacity");
                         return false;
                     }
                 }

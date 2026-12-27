@@ -576,7 +576,7 @@ namespace MorphologyMesh
         /// the medial axis, then OTV slice chords and face generation in two passes.  Polylines never reach here as
         /// tileable shapes; SliceGraph keeps them correspondence-only when the slice has a polygon.
         /// </summary>
-        private static void GeneratePolygonFaces(BajajGeneratorMesh mesh, out int chordPassCalls, out int chordsAdded)
+        internal static void GeneratePolygonFaces(BajajGeneratorMesh mesh, out int chordPassCalls, out int chordsAdded)
         {
             int vertCount = mesh.Vertices.Count;
             chordPassCalls = 0;
@@ -624,8 +624,15 @@ namespace MorphologyMesh
             }
 
             using (MeshPhaseTimings.Measure(MeshPhase.FaceClosing, vertCount))
+            {
                 BajajMeshGenerator.FirstPassFaceGeneration(mesh);
+                CloseSmallGaps(mesh);
+            }
         }
+
+        /// <summary>Last step of the polygon path: fills the small gaps the other steps left (<see cref="SmallGapCloser"/>).</summary>
+        /// <returns>The number of gaps filled.</returns>
+        public static int CloseSmallGaps(BajajGeneratorMesh mesh) => SmallGapCloser.Close(mesh);
 
         /// <summary>
         /// Steps shared by the polygon, polyline, and circle-pair paths once the band between sections has faces.
@@ -650,6 +657,7 @@ namespace MorphologyMesh
 
             using (MeshPhaseTimings.Measure(MeshPhase.ManifoldValidate, mesh.Faces.Count))
                 mesh.ManifoldReport = MeshManifoldValidator.Validate(mesh, mesh.IsForkGapBoundaryEdge, singleTrianglePolylinePairs, mesh.IsRibbonBoundaryEdge);
+            mesh.ReportRegionErrors();
 
             if (mesh.ManifoldReport.IsValidSliceSurface == false)
             {

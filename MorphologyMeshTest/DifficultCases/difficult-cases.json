@@ -669,25 +669,6 @@
                   {
                       "volume":  "RC1",
                       "locations":  [
-                                        199775,
-                                        199776,
-                                        1430415
-                                    ],
-                      "open":  true,
-                      "problem":  "structure=410 [InvalidSurface] faces:532 manifold:540 nonManifold:0 inconsistent:0 contourSeam:508 holes:8 isolated:4 forkGap:0 ribbonEdge:0 singleTriPolyline:0 | Tracked from RC1 structure 410 BajajMultiTest (C:\\\\Temp\\\\Perf\\\\RC1_410_ws1_after, 2026-09-12).",
-                      "fix":  "Open — not yet fixed. Clear open and accept baselines when this slice meshes to a complete surface.",
-                      "cameras":  [
-                                      {
-                                          "preset":  "side"
-                                      },
-                                      {
-                                          "preset":  "oblique"
-                                      }
-                                  ]
-                  },
-                  {
-                      "volume":  "RC1",
-                      "locations":  [
                                         200001,
                                         200005,
                                         201520
@@ -5506,6 +5487,112 @@
                                       }
                                   ],
                       "failureKind":  "InvalidSurface"
+                  },
+                  {
+                      "volume":  "RC1",
+                      "locations":  [
+                                        176176,
+                                        176178
+                                    ],
+                      "problem":  "Two outlines that touch at one point: a triangle was laid across the gap beside that point and left five open edges no triangle could fill (holes:5).",
+                      "fix":  "SmallGapCloser.TryReplaceFace: the triangle across the gap is taken out and the two halves are filled.",
+                      "cameras":  [
+                                      {
+                                          "preset":  "oblique"
+                                      },
+                                      {
+                                          "preset":  "below"
+                                      }
+                                  ]
+                  },
+                  {
+                      "volume":  "RC1",
+                      "locations":  [
+                                        197768,
+                                        197769
+                                    ],
+                      "problem":  "A four-sided gap beside a point where the outlines cross: one contour edge had no face (holes:3).",
+                      "fix":  "SmallGapCloser: a loop of edges without a face gets the triangles of least area.",
+                      "cameras":  [
+                                      {
+                                          "preset":  "oblique"
+                                      },
+                                      {
+                                          "preset":  "below"
+                                      }
+                                  ]
+                  },
+                  {
+                      "volume":  "RC1",
+                      "locations":  [
+                                        54680,
+                                        359415
+                                    ],
+                      "problem":  "The same five-sided gap on outlines with holes, after region closing refused one region.",
+                      "fix":  "SmallGapCloser.TryReplaceFace; a refused region counts as an error only when the finished slice has a gap.",
+                      "cameras":  [
+                                      {
+                                          "preset":  "oblique"
+                                      },
+                                      {
+                                          "preset":  "below"
+                                      }
+                                  ]
+                  },
+                  {
+                      "volume":  "RC1",
+                      "locations":  [
+                                        202988,
+                                        1418754,
+                                        1418756
+                                    ],
+                      "problem":  "The same five-sided gap between two branches of one outline (holes:4).",
+                      "fix":  "SmallGapCloser.TryReplaceFace.",
+                      "cameras":  [
+                                      {
+                                          "preset":  "oblique"
+                                      },
+                                      {
+                                          "preset":  "below"
+                                      }
+                                  ]
+                  },
+                  {
+                      "volume":  "RC1",
+                      "locations":  [
+                                        199775,
+                                        199776,
+                                        1430415
+                                    ],
+                      "problem":  "A small branch beside the middle of a long outline: the straight cut took its share off the outline\u0027s far end, 700 nm away, and its tube ran through the main one.",
+                      "fix":  "SplitForkNotch: the share is a notch in the edge beside the branch.",
+                      "cameras":  [
+                                      {
+                                          "preset":  "oblique"
+                                      },
+                                      {
+                                          "preset":  "below"
+                                      }
+                                  ]
+                  },
+                  {
+                      "volume":  "RC1",
+                      "locations":  [
+                                        200038,
+                                        200043,
+                                        200620,
+                                        201468
+                                    ],
+                      "problem":  "As 199775, with the share 3.5 um from its branch, and two outlines that differ too much for one band of triangles.",
+                      "fix":  "SplitForkNotch, and SplitForkMeshGenerator.TryAddBajajTube for the two outlines.",
+                      "cameras":  [
+                                      {
+                                          "preset":  "oblique"
+                                      },
+                                      {
+                                          "preset":  "below"
+                                      }
+                                  ]
                   }
               ]
 }

@@ -293,7 +293,7 @@ namespace MorphologyMesh
                 throw new ArgumentException($"virtualOverlapOffsets has {virtualOverlapOffsets.Length} entries for {Shapes.Length} shapes.  These must be indexed in lockstep.", nameof(virtualOverlapOffsets));
 
             SplitFork = virtualOverlapOffsets is null && Shapes.All(s => s is Polygon) && IsSplitForkSlice(Shapes, IsUpper, shapesAreLinked)
-                ? SplitForkPartition.Create(Shapes, LinkedPartnersByShape(Shapes.Length, IsUpper, shapesAreLinked))
+                ? SplitForkPartition.Create(Shapes, LinkedPartnersByShape(Shapes.Length, IsUpper, shapesAreLinked), [.. ShapeLocationTypes.Select(t => t == LocationType.CIRCLE)])
                 : null;
             VirtualOverlapOffsets = virtualOverlapOffsets ?? TryTranslateNonOverlappingShapes(Shapes, IsUpper, shapesAreLinked, ShapeLocationTypes);
 

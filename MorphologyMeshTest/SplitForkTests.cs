@@ -108,10 +108,52 @@ namespace MorphologyMeshTest
             }
         }
 
+        private const double OutlineLength = 4000;
+        private const double OutlineWidth = 400;
+
+        /// <summary>A long outline with corners every 50 nm, bent by <paramref name="sag"/> at its middle.</summary>
+        private static Polygon Band(double left, double right, double sag, double y = 0)
+        {
+            int n = (int)Math.Round((right - left) / 50);
+            Vector2 At(int i, double side) => new(left + (right - left) * i / n, y + side + sag * Math.Sin(Math.PI * i / n));
+            List<Vector2> ring = [.. Enumerable.Range(0, n + 1).Select(i => At(i, -OutlineWidth / 2)), .. Enumerable.Range(0, n + 1).Reverse().Select(i => At(i, OutlineWidth / 2))];
+            return new([.. ring, ring[0]]);
+        }
+
+        /// <summary>RC1 199775 and 200043: long outlines with a small branch beside the middle, and one that runs on past the other.</summary>
+        private static IEnumerable<(string Name, SliceTopology Topology)> OutlineForks()
+        {
+            foreach (double along in new[] { 0.3, 0.5, 0.7 })
+                foreach (int side in new[] { -1, 1 })
+                    foreach (double shift in new[] { 0, 1000.0, 2000.0 })
+                    {
+                        Polygon[] shapes = [Band(0, OutlineLength, 200), Band(shift, OutlineLength + shift, 250 - shift),
+                            Circle(80, new Vector2(along * OutlineLength, side * 1.5 * OutlineWidth))];
+                        //Branches that lie over each other leave no surface without a crossing.
+                        if (SliceTopology.OverlapsInterior(shapes[1], Circle(OutlineWidth, shapes[2].Centroid)))
+                            continue;
+                        yield return ($"branch at {along} of the length, side {side}, shifted {shift} nm", Topology(shapes, [false, true, true], (0, 1), (0, 2)));
+                    }
+        }
+
+        /// <summary>The straight cut took the share off the outline's far end, micrometres from the branch it belongs to.</summary>
+        [TestMethod]
+        public void ASmallBranchOfALongOutlineGetsTheShareBesideIt()
+        {
+            foreach ((string name, SliceTopology topology) in OutlineForks())
+            {
+                List<Vector2> part = topology.SplitFork.Parts[(0, 2)];
+                Polygon trunk = (Polygon)topology.Shapes[0], branch = (Polygon)topology.Shapes[2];
+                Assert.AreEqual(branch.Area / (branch.Area + ((Polygon)topology.Shapes[1]).Area), Area(part) / trunk.Area, AreaTolerance, name);
+                double nearest = trunk.ExteriorRing.Min(p => Vector2.Distance(p, branch.Centroid));
+                Assert.AreEqual(nearest, part.Min(p => Vector2.Distance(p, branch.Centroid)), 1, $"{name}: distance to the branch");
+            }
+        }
+
         [TestMethod]
         public void AForkIsOneClosedSurfaceThatNeverCutsThroughItself()
         {
-            foreach ((string name, SliceTopology topology) in Forks())
+            foreach ((string name, SliceTopology topology) in Forks().Concat(OutlineForks()))
             {
                 BajajGeneratorMesh mesh = new(topology);
                 BajajMeshGenerator.GenerateFaces(mesh);

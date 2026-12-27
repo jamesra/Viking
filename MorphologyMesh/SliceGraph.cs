@@ -187,6 +187,7 @@ namespace MorphologyMesh
         /// its per-slice bookkeeping (and start showing contours) while topologies are still being computed.
         /// Do not call <see cref="GetTopology(ulong)"/> before <see cref="InitializeTopologyAsync"/> finishes:
         /// it would build a topology outside the initializer that serializes slices sharing a shape.
+        /// Links that repeat a stretch other links already cover are taken out of <paramref name="graph"/> (<see cref="RedundantLinks"/>).
         /// </summary>
         public static async Task<SliceGraph> CreateWithoutTopology(MorphologyGraph graph, ContourSimplifyOptions simplify, Vector2? xyOrigin = null)
         {
@@ -206,6 +207,7 @@ namespace MorphologyMesh
             SliceGraph output = new(graph, origin);
             output._simplify = simplify;
 
+            RedundantLinks.Remove(graph);
             SortedSet<MorphologyEdge> Edges = [.. graph.Edges.Values];
 
             Dictionary<ulong, SortedSet<ulong>> MorphNodeToSliceNodes = []; //Map a morphology node to all slice nodes it appears in.  Used to create edges
@@ -492,17 +494,15 @@ namespace MorphologyMesh
                     if (topology.Shapes[i] is not Polygon moved || cached is not Polygon source)
                         continue;
 
-                    //Interior rings would have to be reconciled the same way, and a contour with holes is not the
-                    //case this addresses, so leave those alone rather than half-updating them.
-                    if (moved.InteriorRings.Count > 0 || source.InteriorRings.Count > 0)
-                        continue;
-
                     //Rebuilt from the cached ring rather than patched vertex by vertex.  Inserting the missing points
                     //into the copy would give it the same points but not necessarily at the same indices, since an
                     //insertion can land at index zero and rotate the ring, and the weld key is the index.  Assigning
                     //the whole ring makes the order identical by construction.  Mutating this shape rather than
                     //replacing it matters: the topology's upper and lower arrays hold the same reference.
                     moved.ExteriorRing = [.. source.ExteriorRing.Select(p => p + offset)];
+                    while (moved.TryRemoveInteriorRing(moved.InteriorRings.Count - 1)) { }
+                    foreach (Vector2[] hole in source.InteriorRings)
+                        moved.AddInteriorRing(hole.Select(p => p + offset));
                 }
             }
         }
@@ -801,7 +801,7 @@ namespace MorphologyMesh
                 if (sliceShapes[i].Shape is not Polygon moved || cached is not Polygon target)
                     continue;
 
-                foreach (Vector2 vertex in moved.ExteriorRing)
+                foreach (Vector2 vertex in moved.ExteriorRing.Concat(moved.InteriorRings.SelectMany(hole => hole)))
                     target.AddVertex(vertex - offset);
             }
         }

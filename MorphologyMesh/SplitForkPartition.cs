@@ -9,6 +9,9 @@ namespace MorphologyMesh
     /// Divides every forking contour of a slice into one part per linked branch, each part's area in proportion to the branch it
     /// feeds (James, 2026-12-26).  A cut runs straight across the direction from one group of branches to the other.
     ///
+    /// A drawn outline can be long and bent, and the end that a straight cut takes off can then be micrometres from the branch
+    /// it feeds (RC1 199775, 200043).  Such a branch gets a round notch in the edge beside it instead (<see cref="SplitForkNotch"/>).
+    ///
     /// The two ends of a cut are added to the contour itself.  The contour is shared with the slice on its other side, so both
     /// slices keep the same vertices.
     /// </summary>
@@ -28,7 +31,8 @@ namespace MorphologyMesh
 
         private readonly Dictionary<(int shape, int partner), List<Vector2>> _parts = [];
 
-        public static SplitForkPartition Create(IShape2D[] shapes, List<int>[] partners)
+        /// <param name="isCircle">Which shapes are circle annotations; those are always cut straight.</param>
+        public static SplitForkPartition Create(IShape2D[] shapes, List<int>[] partners, bool[] isCircle)
         {
             Polygon[] polygons = [.. shapes.Cast<Polygon>()];
             SplitForkPartition result = new();
@@ -36,16 +40,60 @@ namespace MorphologyMesh
             double[] weight = [.. polygons.Select(p => p.Area)];
             Vector2[] centre = [.. polygons.Select(p => p.Centroid)];
 
+            HashSet<Vector2>[] interior = [.. polygons.Select(_ => new HashSet<Vector2>())];
             for (int i = 0; i < polygons.Length; i++)
             {
                 List<List<Vector2>> rings = [[.. polygons[i].ExteriorRing[..^1]]];
-                result.Divide(polygons[i], i, rings, 0, partners[i], weight, centre, []);
+                result.Divide(polygons[i], rings, 0, partners[i], weight, centre, isCircle[i] ? null : polygons, interior[i]);
                 foreach ((int partner, int ring) in result._ringOf)
                     result._parts[(i, partner)] = rings[ring];
                 result._ringOf.Clear();
             }
 
+            foreach ((int i, int j) in result._parts.Keys.Where(k => k.shape < k.partner && isCircle[k.shape] == false && isCircle[k.partner] == false).Order().ToArray())
+            {
+                if (result._parts.ContainsKey((j, i)))
+                    result.ShareIntersections(polygons, interior, i, j);
+            }
+
             return result;
+        }
+
+        /// <summary>
+        /// Adds the points where two drawn outlines cross to both, which <see cref="SplitForkMeshGenerator"/> needs in case it
+        /// tiles them with Bajaj.
+        /// </summary>
+        private void ShareIntersections(Polygon[] polygons, HashSet<Vector2>[] interior, int i, int j)
+        {
+            Polygon[] parts = [new(SplitForkCutSearch.Closed(_parts[(i, j)])), new(SplitForkCutSearch.Closed(_parts[(j, i)]))];
+            if (SliceTopology.OverlapsInterior(parts[0], parts[1]) == false)
+                return;
+
+            HashSet<Vector2> crossings = [.. parts.AddCorrespondingVertices()];
+
+            foreach ((int shape, int partner, Polygon part) in new[] { (i, j, parts[0]), (j, i, parts[1]) })
+            {
+                HashSet<Vector2> old = [.. _parts[(shape, partner)]];
+                List<Vector2> points = [.. part.ExteriorRing[..^1]];
+                int first = points.FindIndex(old.Contains);
+                points = [.. points[first..], .. points[..first]];
+                //Bajaj needs a point between two crossings that follow each other.  Halfway, so that the outline keeps its shape.
+                points = [.. points.SelectMany((p, k) => points[(k + 1) % points.Count] is Vector2 q && crossings.Contains(p) && crossings.Contains(q)
+                    ? new[] { p, (p + q) / 2 }
+                    : [p])];
+                List<List<Vector2>> rings = [.. _parts.Where(p => p.Key.shape == shape).Select(p => p.Value)];
+                Vector2 before = points[0];
+                for (int k = 1; k < points.Count; k++)
+                {
+                    if (old.Contains(points[k]) == false)
+                    {
+                        int next = points.FindIndex(k, old.Contains);
+                        Insert(polygons[shape], rings, interior[shape], before, next < 0 ? points[0] : points[next], points[k]);
+                    }
+
+                    before = points[k];
+                }
+            }
         }
 
         private readonly Dictionary<int, int> _ringOf = [];
@@ -60,11 +108,11 @@ namespace MorphologyMesh
             int split = Enumerable.Range(1, ordered.Count - 1)
                 .MaxBy(k => Vector2.Dot(centre[ordered[k]] - centre[ordered[k - 1]], axis));
             List<int> first = ordered[..split], second = ordered[split..];
-            Vector2 GroupCentre(List<int> group) => group.Aggregate(Vector2.Zero, (sum, b) => sum + centre[b] * weight[b]) * (1 / group.Sum(b => weight[b]));
-            return (first, second, GroupCentre(first) - GroupCentre(second));
+            return (first, second, GroupCentre(first, weight, centre) - GroupCentre(second, weight, centre));
         }
 
-        private void Divide(Polygon contour, int shape, List<List<Vector2>> rings, int ring, List<int> branches, double[] weight, Vector2[] centre, HashSet<Vector2> interior)
+        /// <param name="outlines">All shapes when a branch may get a notch, null when every cut is straight.</param>
+        private void Divide(Polygon contour, List<List<Vector2>> rings, int ring, List<int> branches, double[] weight, Vector2[] centre, Polygon[] outlines, HashSet<Vector2> interior)
         {
             if (branches.Count == 0)
                 return;
@@ -76,45 +124,53 @@ namespace MorphologyMesh
 
             (List<int> first, List<int> second, Vector2 direction) = Separate(branches, weight, centre);
             double share = first.Sum(b => weight[b]) / branches.Sum(b => weight[b]);
-
             double spacing = contour.Perimeter / (contour.ExteriorRing.Length - 1);
-            if (TryStraightCut(rings[ring], share, direction, out (int edge, Vector2 point) leave, out (int edge, Vector2 point) enter))
-            {
-                //Both edges are found again after the first insertion, which shifts indices.
-                Vector2 leaveA = rings[ring][leave.edge], leaveB = rings[ring][(leave.edge + 1) % rings[ring].Count];
-                Vector2 enterA = rings[ring][enter.edge], enterB = rings[ring][(enter.edge + 1) % rings[ring].Count];
-                Vector2 end = Insert(contour, rings, interior, leaveA, leaveB, leave.point);
-                if (leave.edge == enter.edge)
-                    enterA = end;
-                Vector2 start = Insert(contour, rings, interior, enterA, enterB, enter.point);
-                Cut(contour, shape, rings, ring, start, end, spacing, first, second, share, weight, centre, interior);
-            }
-            else if (SplitForkCutSearch.TryCut(rings[ring], share, direction, out int s, out int e))
-            {
-                Cut(contour, shape, rings, ring, rings[ring][s], rings[ring][e], spacing, first, second, share, weight, centre, interior);
-            }
-        }
-
-        private void Cut(Polygon contour, int shape, List<List<Vector2>> rings, int ring, Vector2 start, Vector2 end, double spacing,
-            List<int> first, List<int> second, double share, double[] weight, Vector2[] centre, HashSet<Vector2> interior)
-        {
             List<Vector2> whole = rings[ring];
-            int s = whole.IndexOf(start), e = whole.IndexOf(end);
-            List<Vector2> firstRing = Arc(whole, s, e), secondRing = Arc(whole, e, s);
+
+            //The first part is the outline from start to end, closed by the cut from end back to start.
+            if (TryStraightCut(whole, share, direction, out (int edge, Vector2 point) end, out (int edge, Vector2 point) start) == false)
+            {
+                if (SplitForkCutSearch.TryCut(whole, share, direction, out int s, out int e) == false)
+                    return;
+                (start, end) = ((s, whole[s]), (e, whole[e]));
+            }
 
             //At least one point inside the cut, so a cut is never mistaken for a contour edge.
-            int segments = Math.Max(2, (int)Math.Round(Vector2.Distance(start, end) / spacing));
-            List<Vector2> points = [.. Enumerable.Range(1, segments - 1).Select(k => start + (end - start) * (k / (double)segments))];
-            interior.UnionWith(points);
-            firstRing.AddRange(Enumerable.Reverse(points));
-            secondRing.AddRange(points);
+            int segments = Math.Max(2, (int)Math.Round(Vector2.Distance(start.point, end.point) / spacing));
+            List<Vector2> points = [.. Enumerable.Range(1, segments - 1).Select(k => start.point + (end.point - start.point) * (k / (double)segments))];
 
-            rings[ring] = firstRing;
-            rings.Add(secondRing);
+            if (outlines is not null)
+            {
+                bool firstMisses = SplitForkNotch.IsAwayFrom([.. SplitForkNotch.Between(whole, start, end), .. Enumerable.Reverse(points)], whole, [.. first.Select(b => outlines[b])]);
+                bool secondMisses = SplitForkNotch.IsAwayFrom([.. SplitForkNotch.Between(whole, end, start), .. points], whole, [.. second.Select(b => outlines[b])]);
+                //When neither part lies at its branches, the notch goes to the smaller one.
+                bool notchFirst = firstMisses && (secondMisses == false || share <= 0.5);
+                if ((firstMisses || secondMisses)
+                    && SplitForkNotch.TryCut(whole, interior, notchFirst ? share : 1 - share, GroupCentre(notchFirst ? first : second, weight, centre), spacing, SnapToVertexFraction,
+                        out (int edge, Vector2 point) into, out (int edge, Vector2 point) outOf, out List<Vector2> arc))
+                {
+                    (start, end) = notchFirst ? (into, outOf) : (outOf, into);
+                    points = notchFirst ? arc : [.. Enumerable.Reverse(arc)];
+                }
+            }
+
+            //Both edges are read before the first insertion, which shifts indices.  They are never the same edge.
+            (Vector2 a, Vector2 b) startEdge = (whole[start.edge], whole[(start.edge + 1) % whole.Count]), endEdge = (whole[end.edge], whole[(end.edge + 1) % whole.Count]);
+            Vector2 from = Insert(contour, rings, interior, startEdge.a, startEdge.b, start.point);
+            Vector2 to = Insert(contour, rings, interior, endEdge.a, endEdge.b, end.point);
+
+            interior.UnionWith(points);
+            whole = rings[ring];
+            int s1 = whole.IndexOf(from), e1 = whole.IndexOf(to);
+            rings[ring] = [.. Arc(whole, s1, e1), .. Enumerable.Reverse(points)];
+            rings.Add([.. Arc(whole, e1, s1), .. points]);
             int secondIndex = rings.Count - 1;
-            Divide(contour, shape, rings, ring, first, weight, centre, interior);
-            Divide(contour, shape, rings, secondIndex, second, weight, centre, interior);
+            Divide(contour, rings, ring, first, weight, centre, outlines, interior);
+            Divide(contour, rings, secondIndex, second, weight, centre, outlines, interior);
         }
+
+        private static Vector2 GroupCentre(List<int> group, double[] weight, Vector2[] centre) =>
+            group.Aggregate(Vector2.Zero, (sum, b) => sum + centre[b] * weight[b]) * (1 / group.Sum(b => weight[b]));
 
         private static List<Vector2> Arc(List<Vector2> ring, int start, int end)
         {

@@ -40,7 +40,8 @@ namespace Hamr.Core
         /// </summary>
         /// <param name="newVertices">Composite vertices created by this append, in the order they were added
         /// (their indices continue from the previous vertex count).</param>
-        /// <param name="newFaceVertexIndices">Composite vertex indices of the appended faces, three per triangle.</param>
+        /// <param name="newFaceVertexIndices">Composite vertex indices of the appended faces, three per triangle.  A face
+        /// appended earlier can have been cancelled by this append; the arrays are rebuilt without it when the composite is finalized.</param>
         /// <param name="meshToGlobal">Appended mesh vertex index to composite vertex index; their normals changed.</param>
         protected virtual void OnGeometryAppended(IReadOnlyList<MorphMeshVertex> newVertices, int[] newFaceVertexIndices, int[] meshToGlobal)
         {
@@ -121,12 +122,9 @@ namespace Hamr.Core
 
         private int[] AddFacesToComposite(SortedSet<IFace> faces, int[] mesh_to_global)
         {
-            Face[] composite_faces = new Face[faces.Count];
-            int[] NewModelEdges = new int[faces.Count * 3];
+            List<Face> composite_faces = new(faces.Count);
+            List<int> NewModelEdges = new(faces.Count * 3);
 
-            int iCompositeFace = 0;
-
-            int iModelFace = 0;
             foreach (Face f in faces.Cast<Face>())
             {
                 int[] iMapped = new int[f.iVerts.Length];
@@ -134,17 +132,21 @@ namespace Hamr.Core
                     iMapped[i] = mesh_to_global[f.iVerts[i]];
 
                 Face composite_face = new(iMapped);
-                composite_faces[iCompositeFace] = composite_face;
+                //Slices above and below an outline can both cut the same corner off it, each with a triangle flat in its plane.
+                //The two lie back to back with nothing between them, so neither is part of the surface.
+                if (composite.Contains(composite_face))
+                {
+                    composite.RemoveFace(composite_face);
+                    continue;
+                }
 
-                Array.Copy(iMapped, 0, NewModelEdges, iModelFace, iMapped.Length);
-
-                iModelFace += iMapped.Length;
-                iCompositeFace += 1;
+                composite_faces.Add(composite_face);
+                NewModelEdges.AddRange(iMapped);
             }
 
-            composite.AddFaces(composite_faces);
+            composite.AddFaces([.. composite_faces]);
 
-            return NewModelEdges;
+            return [.. NewModelEdges];
         }
 
         private void AccumulateSliceTopology(SliceTopology topology)
