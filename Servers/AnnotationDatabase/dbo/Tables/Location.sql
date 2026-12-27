@@ -20,6 +20,14 @@
     [VolumeY]      AS               (isnull([VolumeShape].[STCentroid]().STY,isnull([VolumeShape].[STY],isnull([VolumeShape].[STEnvelope]().STCentroid().STY,(0))))) PERSISTED NOT NULL,
     [Width]        FLOAT (53)       NULL,
     [Radius]       AS               (case [MosaicShape].[STDimension]() when (0) then (0) when (1) then [MosaicShape].[STLength]()/(2.0) when (2) then sqrt([MosaicShape].[STArea]()/pi())  end) PERSISTED NOT NULL,
+    [MosaicMinX] AS ([MosaicShape].[STEnvelope]().STPointN((1)).STX) PERSISTED,
+    [MosaicMinY] AS ([MosaicShape].[STEnvelope]().STPointN((1)).STY) PERSISTED,
+    [MosaicMaxX] AS ([MosaicShape].[STEnvelope]().STPointN((3)).STX) PERSISTED,
+    [MosaicMaxY] AS ([MosaicShape].[STEnvelope]().STPointN((3)).STY) PERSISTED,
+    [VolumeMinX] AS ([VolumeShape].[STEnvelope]().STPointN((1)).STX) PERSISTED,
+    [VolumeMinY] AS ([VolumeShape].[STEnvelope]().STPointN((1)).STY) PERSISTED,
+    [VolumeMaxX] AS ([VolumeShape].[STEnvelope]().STPointN((3)).STX) PERSISTED,
+    [VolumeMaxY] AS ([VolumeShape].[STEnvelope]().STPointN((3)).STY) PERSISTED,
     CONSTRAINT [PK_Location] PRIMARY KEY CLUSTERED ([ID] ASC) WITH (FILLFACTOR = 90),
     CONSTRAINT [chk_Location_Width] CHECK ((0)=[TypeCode] AND [Width] IS NULL OR (1)=[TypeCode] AND [Width] IS NULL OR (2)=[TypeCode] AND [Width] IS NULL OR (3)=[TypeCode] AND [Width] IS NOT NULL OR (4)=[TypeCode] AND [Width] IS NULL OR (5)=[TypeCode] AND [Width] IS NOT NULL OR (6)=[TypeCode] AND [Width] IS NULL OR (7)=[TypeCode] AND [Width] IS NOT NULL),
     CONSTRAINT [FK_Location_StructureBase1] FOREIGN KEY ([ParentID]) REFERENCES [dbo].[Structure] ([ID]) ON DELETE CASCADE
@@ -39,6 +47,16 @@ CREATE NONCLUSTERED INDEX [ParentID]
 GO
 CREATE NONCLUSTERED INDEX [LastModified]
     ON [dbo].[Location]([LastModified] ASC) WITH (FILLFACTOR = 90);
+
+
+GO
+CREATE NONCLUSTERED INDEX [MosaicBox] ON [dbo].[Location] ([Z] ASC, [MosaicMinX] ASC)
+    INCLUDE ([MosaicMaxX], [MosaicMinY], [MosaicMaxY], [Radius], [ParentID]);
+
+
+GO
+CREATE NONCLUSTERED INDEX [VolumeBox] ON [dbo].[Location] ([Z] ASC, [VolumeMinX] ASC)
+    INCLUDE ([VolumeMaxX], [VolumeMinY], [VolumeMaxY], [Radius], [ParentID]);
 
 
 GO

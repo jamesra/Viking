@@ -10940,5 +10940,627 @@ END
 	 COMMIT TRANSACTION onehundredtwelve
 	 END
 	end
+
+	if(not(exists(select (1) from DBVersion where DBVersionID = 113)))
+	begin
+     print N'Region searches use a bounding box index on Location'
+	 BEGIN TRANSACTION onehundredthirteen
+
+	 /*James, 2026-12-26 (review q002375): find a section's annotations with a bounding box index.
+	   - Location gets the box of each shape as computed columns, in mosaic and in volume space. SQL Server works them out
+	     from the shape, so they cannot go out of date. The envelope's first and third points are its lowest and highest
+	     corners. A circle's envelope is slightly larger than the circle (about 1e-6 of its width), never smaller.
+	   - The indexes MosaicBox and VolumeBox hold them by section and MinX. A search reads its section up to the right edge
+	     of the region, drops the boxes that miss it, and opens only the remaining shapes for the exact test.
+	   - All ten region procedures find their locations through the functions below. The two that DBVersion 83 left
+	     returning no rows, SelectSectionLocationsAndLinksInMosaicBounds and ...InVolumeBounds, return them again.
+	   The spatial indexes stay: other queries may use them.*/
+	 EXEC('ALTER TABLE [dbo].[Location] ADD
+		[MosaicMinX] AS ([MosaicShape].[STEnvelope]().STPointN((1)).STX) PERSISTED,
+		[MosaicMinY] AS ([MosaicShape].[STEnvelope]().STPointN((1)).STY) PERSISTED,
+		[MosaicMaxX] AS ([MosaicShape].[STEnvelope]().STPointN((3)).STX) PERSISTED,
+		[MosaicMaxY] AS ([MosaicShape].[STEnvelope]().STPointN((3)).STY) PERSISTED,
+		[VolumeMinX] AS ([VolumeShape].[STEnvelope]().STPointN((1)).STX) PERSISTED,
+		[VolumeMinY] AS ([VolumeShape].[STEnvelope]().STPointN((1)).STY) PERSISTED,
+		[VolumeMaxX] AS ([VolumeShape].[STEnvelope]().STPointN((3)).STX) PERSISTED,
+		[VolumeMaxY] AS ([VolumeShape].[STEnvelope]().STPointN((3)).STY) PERSISTED')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 EXEC('CREATE NONCLUSTERED INDEX [MosaicBox] ON [dbo].[Location] ([Z] ASC, [MosaicMinX] ASC) INCLUDE ([MosaicMaxX], [MosaicMinY], [MosaicMaxY], [Radius], [ParentID])')
+	 EXEC('CREATE NONCLUSTERED INDEX [VolumeBox] ON [dbo].[Location] ([Z] ASC, [VolumeMinX] ASC) INCLUDE ([VolumeMaxX], [VolumeMinY], [VolumeMaxY], [Radius], [ParentID])')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 EXEC('-- LocationBoxesInMosaicBounds: locations whose box (MosaicMinX ... MosaicMaxY, the envelope of MosaicShape) touches the
+-- envelope of @BBox and whose Radius is at least @MinRadius, on section @Z, or on every section when @Z is NULL. The box
+-- only narrows a search: test MosaicShape itself for an exact answer.
+CREATE FUNCTION [dbo].[LocationBoxesInMosaicBounds] (@Z bigint, @BBox geometry, @MinRadius float)
+RETURNS @Boxes TABLE (ID bigint NOT NULL PRIMARY KEY, ParentID bigint NOT NULL, Z bigint NOT NULL)
+AS
+BEGIN
+	--The corners are worked out once, here: written inside the query they are worked out again for every row it reads.
+	DECLARE @Envelope geometry = @BBox.STEnvelope()
+	DECLARE @MinX float = @Envelope.STPointN(1).STX, @MinY float = @Envelope.STPointN(1).STY,
+			@MaxX float = @Envelope.STPointN(3).STX, @MaxY float = @Envelope.STPointN(3).STY
+
+	IF @Z IS NOT NULL
+		INSERT INTO @Boxes (ID, ParentID, Z)
+			SELECT ID, ParentID, Z FROM dbo.Location WITH (INDEX ([MosaicBox]))
+				WHERE Z = @Z AND MosaicMinX <= @MaxX AND MosaicMaxX >= @MinX AND MosaicMinY <= @MaxY AND MosaicMaxY >= @MinY
+				  AND Radius >= @MinRadius
+	ELSE
+		INSERT INTO @Boxes (ID, ParentID, Z)
+			SELECT ID, ParentID, Z FROM dbo.Location WITH (INDEX ([MosaicBox]))
+				WHERE MosaicMinX <= @MaxX AND MosaicMaxX >= @MinX AND MosaicMinY <= @MaxY AND MosaicMaxY >= @MinY
+				  AND Radius >= @MinRadius
+	RETURN
+END')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 EXEC('-- LocationsInMosaicBounds: locations on section @Z whose MosaicShape intersects @BBox and whose Radius is at least
+-- @MinRadius. Every procedure that answers for a region of a section finds its locations here.
+CREATE FUNCTION [dbo].[LocationsInMosaicBounds] (@Z bigint, @BBox geometry, @MinRadius float)
+RETURNS TABLE
+AS
+RETURN
+(
+	SELECT B.ID, B.ParentID
+	FROM dbo.LocationBoxesInMosaicBounds(@Z, @BBox, @MinRadius) AS B
+	INNER JOIN dbo.Location AS L ON L.ID = B.ID
+	WHERE L.MosaicShape.STIntersects(@BBox) = 1
+)')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 EXEC('-- SelectSectionAnnotationsInMosaicBounds: locations on section @Z that intersect @BBox, their structures, and the
+-- links of both. With @QueryDate, only what changed since then.
+ALTER PROCEDURE [dbo].[SelectSectionAnnotationsInMosaicBounds]
+				-- Add the parameters for the stored procedure here
+				@Z bigint,
+				@BBox geometry,
+				@MinRadius float,
+				@QueryDate datetime
+			AS
+			BEGIN
+				-- SET NOCOUNT ON added to prevent extra result sets from
+				-- interfering with SELECT statements.
+				SET NOCOUNT ON;
+
+				DECLARE @LocationsInBounds [dbo].[udtParentChildIDMap]
+				DECLARE @ModifiedStructuresInBounds mem_integer_list
+				DECLARE @SectionStructureIDsInBounds mem_integer_list
+				DECLARE @ModifiedLocationsInBounds mem_integer_list
+				 
+				INSERT into @LocationsInBounds (ParentID, ID)
+					SELECT ParentID, ID FROM dbo.LocationsInMosaicBounds(@Z, @BBox, @MinRadius)
+
+				INSERT INTO @SectionStructureIDsInBounds (ID) 
+					select distinct L.ParentID as ID from @LocationsInBounds L
+								 
+				IF @QueryDate IS NOT NULL
+					BEGIN
+						--Grab all structures who have had a link or location in the region updated. 
+						--This ensures each location in the region has a structure
+						INSERT INTO @ModifiedStructuresInBounds (ID) 
+	  					  select SIB.ID from (
+							select S.ID as ID from Structure S
+								inner join @SectionStructureIDsInBounds SIB ON SIB.ID  = S.ID
+									where S.LastModified >= @QueryDate
+							union
+							select S.ID as ID from @SectionStructureIDsInBounds S
+								inner join StructureLink SLS ON SLS.SourceID = S.ID
+								where SLS.LastModified >= @QueryDate
+							union 
+							select S.ID as ID from @SectionStructureIDsInBounds S
+								inner join StructureLink SLT ON SLT.TargetID = S.ID
+								where SLT.LastModified >= @QueryDate ) SIB
+
+
+						select S.* from Structure S
+							inner join @ModifiedStructuresInBounds Modified ON Modified.ID = S.ID
+
+						Select * from StructureLink L
+							where (L.TargetID in (Select ID from @ModifiedStructuresInBounds))
+								OR (L.SourceID in (Select ID from @ModifiedStructuresInBounds)) 
+
+						INSERT INTO @ModifiedLocationsInBounds (ID)
+  						  select ML.ID from (
+							select L.ID from @LocationsInBounds LIB
+								inner join Location L ON L.ID = LIB.ID
+								where L.LastModified >= @QueryDate
+							UNION
+							select L.ID from @LocationsInBounds L
+								inner join LocationLink LL ON LL.A = L.ID
+									where LL.Created >= @QueryDate
+							UNION
+							select L.ID from @LocationsInBounds L
+								inner join LocationLink LL ON LL.B = L.ID
+									where LL.Created >= @QueryDate
+						) ML
+
+						Select L.* from Location L	
+							inner join @ModifiedLocationsInBounds MLIB ON MLIB.ID = L.ID 
+
+						Select * from LocationLink
+							WHERE ((A in (select ID from @ModifiedLocationsInBounds))
+								OR	
+								   (B in (select ID from @ModifiedLocationsInBounds)))
+								    
+					END
+				ELSE
+					BEGIN
+						select S.* from Structure S
+							inner join @SectionStructureIDsInBounds SIB ON SIB.ID = S.ID
+
+						Select * from StructureLink L
+							where (L.TargetID in (Select ID from @SectionStructureIDsInBounds))
+								OR (L.SourceID in (Select ID from @SectionStructureIDsInBounds)) 
+
+						Select L.* from Location L 
+							inner join @LocationsInBounds LIB ON LIB.ID = L.ID
+
+						Select * from LocationLink
+							WHERE ((A in (select ID from @LocationsInBounds))
+								OR	
+								   (B in (select ID from @LocationsInBounds)))
+					END
+	  
+			END')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 EXEC('-- SelectSectionLocationsAndLinksInMosaicBounds: locations on section @Z that intersect @BBox, and every location link with
+-- an end among them. With @QueryDate, only the locations modified and the links created since then.
+ALTER PROCEDURE [dbo].[SelectSectionLocationsAndLinksInMosaicBounds]
+	@Z float,
+	@BBox geometry,
+	@Radius float,
+	@QueryDate datetime
+AS
+BEGIN
+	SET NOCOUNT ON;
+
+	DECLARE @LocationIDsInBounds TABLE (ID bigint NOT NULL PRIMARY KEY)
+
+	INSERT INTO @LocationIDsInBounds (ID)
+		SELECT ID FROM dbo.LocationsInMosaicBounds(@Z, @BBox, @Radius)
+
+	SELECT L.* FROM Location L
+		INNER JOIN @LocationIDsInBounds IDs ON IDs.ID = L.ID
+		WHERE @QueryDate IS NULL OR L.LastModified >= @QueryDate
+		ORDER BY L.ID
+
+	SELECT LL.* FROM LocationLink LL
+		WHERE (LL.A IN (SELECT ID FROM @LocationIDsInBounds) OR LL.B IN (SELECT ID FROM @LocationIDsInBounds))
+		  AND (@QueryDate IS NULL OR LL.Created >= @QueryDate)
+END')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 EXEC('-- SelectSectionLocationLinksInMosaicBounds: location links that pass through or end on section @Z with both ends inside
+-- @BBox. The ends may be on any section, so the boxes and the links are matched first and only the shapes of linked
+-- locations are tested.
+ALTER PROCEDURE [dbo].[SelectSectionLocationLinksInMosaicBounds]
+	@Z float,
+	@bbox geometry,
+	@MinRadius float,
+	@QueryDate datetime
+AS
+BEGIN
+	SET NOCOUNT ON;
+
+	DECLARE @Boxes TABLE (ID bigint NOT NULL PRIMARY KEY, Z bigint NOT NULL)
+	DECLARE @Links TABLE (A bigint NOT NULL, B bigint NOT NULL, PRIMARY KEY (A, B))
+	DECLARE @LinkedIDsInBounds TABLE (ID bigint NOT NULL PRIMARY KEY)
+
+	INSERT INTO @Boxes (ID, Z)
+		SELECT ID, Z FROM dbo.LocationBoxesInMosaicBounds(NULL, @bbox, @MinRadius)
+
+	INSERT INTO @Links (A, B)
+		SELECT LL.A, LL.B FROM LocationLink LL
+			INNER JOIN @Boxes BA ON BA.ID = LL.A
+			INNER JOIN @Boxes BB ON BB.ID = LL.B
+			WHERE ((BA.Z >= @Z AND BB.Z <= @Z) OR (BA.Z <= @Z AND BB.Z >= @Z))
+			  AND (@QueryDate IS NULL OR LL.Created >= @QueryDate)
+
+	INSERT INTO @LinkedIDsInBounds (ID)
+		SELECT L.ID FROM Location L
+			INNER JOIN (SELECT A AS ID FROM @Links UNION SELECT B FROM @Links) IDs ON IDs.ID = L.ID
+			WHERE L.MosaicShape.STIntersects(@bbox) = 1
+
+	SELECT LL.* FROM LocationLink LL
+		INNER JOIN @Links K ON K.A = LL.A AND K.B = LL.B
+		INNER JOIN @LinkedIDsInBounds A ON A.ID = LL.A
+		INNER JOIN @LinkedIDsInBounds B ON B.ID = LL.B
+END')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 EXEC('-- SelectSectionStructuresInMosaicBounds: structures with a location on section @Z that intersects @BBox. With @QueryDate,
+-- only those modified since then.
+ALTER PROCEDURE [dbo].[SelectSectionStructuresInMosaicBounds]
+	@Z float,
+	@BBox geometry,
+	@MinRadius float,
+	@QueryDate datetime
+AS
+BEGIN
+	SET NOCOUNT ON;
+
+	DECLARE @StructureIDsInBounds TABLE (ID bigint NOT NULL PRIMARY KEY)
+
+	INSERT INTO @StructureIDsInBounds (ID)
+		SELECT DISTINCT ParentID FROM dbo.LocationsInMosaicBounds(@Z, @BBox, @MinRadius)
+
+	SELECT S.* FROM Structure S
+		INNER JOIN @StructureIDsInBounds IDs ON IDs.ID = S.ID
+		WHERE @QueryDate IS NULL OR S.LastModified >= @QueryDate
+END')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 EXEC('-- SelectSectionStructuresAndLinksInMosaicBounds: structures with a location on section @Z that intersects @BBox, and every
+-- structure link with an end among them. With @QueryDate, only the structures that were modified, or had a link
+-- modified, since then.
+ALTER PROCEDURE [dbo].[SelectSectionStructuresAndLinksInMosaicBounds]
+	@Z float,
+	@BBox geometry,
+	@MinRadius float,
+	@QueryDate datetime
+AS
+BEGIN
+	SET NOCOUNT ON;
+
+	DECLARE @StructureIDs TABLE (ID bigint NOT NULL PRIMARY KEY)
+
+	INSERT INTO @StructureIDs (ID)
+		SELECT DISTINCT ParentID FROM dbo.LocationsInMosaicBounds(@Z, @BBox, @MinRadius)
+
+	IF @QueryDate IS NOT NULL
+		DELETE IDs FROM @StructureIDs IDs
+			WHERE NOT EXISTS (SELECT 1 FROM Structure S WHERE S.ID = IDs.ID AND S.LastModified >= @QueryDate)
+			  AND NOT EXISTS (SELECT 1 FROM StructureLink SL WHERE SL.SourceID = IDs.ID AND SL.LastModified >= @QueryDate)
+			  AND NOT EXISTS (SELECT 1 FROM StructureLink SL WHERE SL.TargetID = IDs.ID AND SL.LastModified >= @QueryDate)
+
+	SELECT S.* FROM Structure S
+		INNER JOIN @StructureIDs IDs ON IDs.ID = S.ID
+
+	SELECT SL.* FROM StructureLink SL
+		WHERE SL.TargetID IN (SELECT ID FROM @StructureIDs) OR SL.SourceID IN (SELECT ID FROM @StructureIDs)
+END')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 EXEC('-- LocationBoxesInVolumeBounds: locations whose box (VolumeMinX ... VolumeMaxY, the envelope of VolumeShape) touches the
+-- envelope of @BBox and whose Radius is at least @MinRadius, on section @Z, or on every section when @Z is NULL. The box
+-- only narrows a search: test VolumeShape itself for an exact answer.
+CREATE FUNCTION [dbo].[LocationBoxesInVolumeBounds] (@Z bigint, @BBox geometry, @MinRadius float)
+RETURNS @Boxes TABLE (ID bigint NOT NULL PRIMARY KEY, ParentID bigint NOT NULL, Z bigint NOT NULL)
+AS
+BEGIN
+	--The corners are worked out once, here: written inside the query they are worked out again for every row it reads.
+	DECLARE @Envelope geometry = @BBox.STEnvelope()
+	DECLARE @MinX float = @Envelope.STPointN(1).STX, @MinY float = @Envelope.STPointN(1).STY,
+			@MaxX float = @Envelope.STPointN(3).STX, @MaxY float = @Envelope.STPointN(3).STY
+
+	IF @Z IS NOT NULL
+		INSERT INTO @Boxes (ID, ParentID, Z)
+			SELECT ID, ParentID, Z FROM dbo.Location WITH (INDEX ([VolumeBox]))
+				WHERE Z = @Z AND VolumeMinX <= @MaxX AND VolumeMaxX >= @MinX AND VolumeMinY <= @MaxY AND VolumeMaxY >= @MinY
+				  AND Radius >= @MinRadius
+	ELSE
+		INSERT INTO @Boxes (ID, ParentID, Z)
+			SELECT ID, ParentID, Z FROM dbo.Location WITH (INDEX ([VolumeBox]))
+				WHERE VolumeMinX <= @MaxX AND VolumeMaxX >= @MinX AND VolumeMinY <= @MaxY AND VolumeMaxY >= @MinY
+				  AND Radius >= @MinRadius
+	RETURN
+END')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 EXEC('-- LocationsInVolumeBounds: locations on section @Z whose VolumeShape intersects @BBox and whose Radius is at least
+-- @MinRadius. Every procedure that answers for a region of a section finds its locations here.
+CREATE FUNCTION [dbo].[LocationsInVolumeBounds] (@Z bigint, @BBox geometry, @MinRadius float)
+RETURNS TABLE
+AS
+RETURN
+(
+	SELECT B.ID, B.ParentID
+	FROM dbo.LocationBoxesInVolumeBounds(@Z, @BBox, @MinRadius) AS B
+	INNER JOIN dbo.Location AS L ON L.ID = B.ID
+	WHERE L.VolumeShape.STIntersects(@BBox) = 1
+)')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 EXEC('-- SelectSectionAnnotationsInVolumeBounds: locations on section @Z that intersect @BBox, their structures, and the
+-- links of both. With @QueryDate, only what changed since then.
+ALTER PROCEDURE [dbo].[SelectSectionAnnotationsInVolumeBounds]
+				-- Add the parameters for the stored procedure here
+				@Z float,
+				@BBox geometry,
+				@MinRadius float,
+				@QueryDate datetime
+			AS
+			BEGIN
+				-- SET NOCOUNT ON added to prevent extra result sets from
+				-- interfering with SELECT statements.
+				SET NOCOUNT ON;
+
+				DECLARE @LocationsInBounds [dbo].[udtParentChildIDMap]
+				DECLARE @ModifiedStructuresInBounds mem_integer_list
+				DECLARE @SectionStructureIDsInBounds mem_integer_list
+				DECLARE @ModifiedLocationsInBounds mem_integer_list
+				 
+				INSERT into @LocationsInBounds (ParentID, ID)
+					SELECT ParentID, ID FROM dbo.LocationsInVolumeBounds(@Z, @BBox, @MinRadius)
+
+				INSERT INTO @SectionStructureIDsInBounds (ID) 
+					select distinct L.ParentID as ID from @LocationsInBounds L
+								 
+				IF @QueryDate IS NOT NULL
+					BEGIN
+						--Grab all structures who have had a link or location in the region updated. 
+						--This ensures each location in the region has a structure
+						INSERT INTO @ModifiedStructuresInBounds (ID) 
+	  					  select SIB.ID from (
+							select S.ID as ID from Structure S
+								inner join @SectionStructureIDsInBounds SIB ON SIB.ID  = S.ID
+									where S.LastModified >= @QueryDate
+							union
+							select S.ID as ID from @SectionStructureIDsInBounds S
+								inner join StructureLink SLS ON SLS.SourceID = S.ID
+								where SLS.LastModified >= @QueryDate
+							union 
+							select S.ID as ID from @SectionStructureIDsInBounds S
+								inner join StructureLink SLT ON SLT.TargetID = S.ID
+								where SLT.LastModified >= @QueryDate ) SIB
+
+
+						select S.* from Structure S
+							inner join @ModifiedStructuresInBounds Modified ON Modified.ID = S.ID
+
+						Select * from StructureLink L
+							where (L.TargetID in (Select ID from @ModifiedStructuresInBounds))
+								OR (L.SourceID in (Select ID from @ModifiedStructuresInBounds)) 
+
+						INSERT INTO @ModifiedLocationsInBounds (ID)
+  						  select ML.ID from (
+							select L.ID from @LocationsInBounds LIB
+								inner join Location L ON L.ID = LIB.ID
+								where L.LastModified >= @QueryDate
+							UNION
+							select L.ID from @LocationsInBounds L
+								inner join LocationLink LL ON LL.A = L.ID
+									where LL.Created >= @QueryDate
+							UNION
+							select L.ID from @LocationsInBounds L
+								inner join LocationLink LL ON LL.B = L.ID
+									where LL.Created >= @QueryDate
+						) ML
+
+						Select L.* from Location L	
+							inner join @ModifiedLocationsInBounds MLIB ON MLIB.ID = L.ID 
+
+						Select * from LocationLink
+							WHERE ((A in (select ID from @ModifiedLocationsInBounds))
+								OR	
+								   (B in (select ID from @ModifiedLocationsInBounds)))
+								    
+					END
+				ELSE
+					BEGIN
+						select S.* from Structure S
+							inner join @SectionStructureIDsInBounds SIB ON SIB.ID = S.ID
+
+						Select * from StructureLink L
+							where (L.TargetID in (Select ID from @SectionStructureIDsInBounds))
+								OR (L.SourceID in (Select ID from @SectionStructureIDsInBounds)) 
+
+						Select L.* from Location L 
+							inner join @LocationsInBounds LIB ON LIB.ID = L.ID
+
+						Select * from LocationLink
+							WHERE ((A in (select ID from @LocationsInBounds))
+								OR	
+								   (B in (select ID from @LocationsInBounds)))
+					END
+	  
+			END')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 EXEC('-- SelectSectionLocationsAndLinksInVolumeBounds: locations on section @Z that intersect @BBox, and every location link with
+-- an end among them. With @QueryDate, only the locations modified and the links created since then.
+ALTER PROCEDURE [dbo].[SelectSectionLocationsAndLinksInVolumeBounds]
+	@Z float,
+	@BBox geometry,
+	@Radius float,
+	@QueryDate datetime
+AS
+BEGIN
+	SET NOCOUNT ON;
+
+	DECLARE @LocationIDsInBounds TABLE (ID bigint NOT NULL PRIMARY KEY)
+
+	INSERT INTO @LocationIDsInBounds (ID)
+		SELECT ID FROM dbo.LocationsInVolumeBounds(@Z, @BBox, @Radius)
+
+	SELECT L.* FROM Location L
+		INNER JOIN @LocationIDsInBounds IDs ON IDs.ID = L.ID
+		WHERE @QueryDate IS NULL OR L.LastModified >= @QueryDate
+		ORDER BY L.ID
+
+	SELECT LL.* FROM LocationLink LL
+		WHERE (LL.A IN (SELECT ID FROM @LocationIDsInBounds) OR LL.B IN (SELECT ID FROM @LocationIDsInBounds))
+		  AND (@QueryDate IS NULL OR LL.Created >= @QueryDate)
+END')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 EXEC('-- SelectSectionLocationLinksInVolumeBounds: location links that pass through or end on section @Z with both ends inside
+-- @BBox. The ends may be on any section, so the boxes and the links are matched first and only the shapes of linked
+-- locations are tested.
+ALTER PROCEDURE [dbo].[SelectSectionLocationLinksInVolumeBounds]
+	@Z float,
+	@bbox geometry,
+	@MinRadius float,
+	@QueryDate datetime
+AS
+BEGIN
+	SET NOCOUNT ON;
+
+	DECLARE @Boxes TABLE (ID bigint NOT NULL PRIMARY KEY, Z bigint NOT NULL)
+	DECLARE @Links TABLE (A bigint NOT NULL, B bigint NOT NULL, PRIMARY KEY (A, B))
+	DECLARE @LinkedIDsInBounds TABLE (ID bigint NOT NULL PRIMARY KEY)
+
+	INSERT INTO @Boxes (ID, Z)
+		SELECT ID, Z FROM dbo.LocationBoxesInVolumeBounds(NULL, @bbox, @MinRadius)
+
+	INSERT INTO @Links (A, B)
+		SELECT LL.A, LL.B FROM LocationLink LL
+			INNER JOIN @Boxes BA ON BA.ID = LL.A
+			INNER JOIN @Boxes BB ON BB.ID = LL.B
+			WHERE ((BA.Z >= @Z AND BB.Z <= @Z) OR (BA.Z <= @Z AND BB.Z >= @Z))
+			  AND (@QueryDate IS NULL OR LL.Created >= @QueryDate)
+
+	INSERT INTO @LinkedIDsInBounds (ID)
+		SELECT L.ID FROM Location L
+			INNER JOIN (SELECT A AS ID FROM @Links UNION SELECT B FROM @Links) IDs ON IDs.ID = L.ID
+			WHERE L.VolumeShape.STIntersects(@bbox) = 1
+
+	SELECT LL.* FROM LocationLink LL
+		INNER JOIN @Links K ON K.A = LL.A AND K.B = LL.B
+		INNER JOIN @LinkedIDsInBounds A ON A.ID = LL.A
+		INNER JOIN @LinkedIDsInBounds B ON B.ID = LL.B
+END')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 EXEC('-- SelectSectionStructuresInVolumeBounds: structures with a location on section @Z that intersects @BBox. With @QueryDate,
+-- only those modified since then.
+ALTER PROCEDURE [dbo].[SelectSectionStructuresInVolumeBounds]
+	@Z float,
+	@BBox geometry,
+	@MinRadius float,
+	@QueryDate datetime
+AS
+BEGIN
+	SET NOCOUNT ON;
+
+	DECLARE @StructureIDsInBounds TABLE (ID bigint NOT NULL PRIMARY KEY)
+
+	INSERT INTO @StructureIDsInBounds (ID)
+		SELECT DISTINCT ParentID FROM dbo.LocationsInVolumeBounds(@Z, @BBox, @MinRadius)
+
+	SELECT S.* FROM Structure S
+		INNER JOIN @StructureIDsInBounds IDs ON IDs.ID = S.ID
+		WHERE @QueryDate IS NULL OR S.LastModified >= @QueryDate
+END')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	 EXEC('-- SelectSectionStructuresAndLinksInVolumeBounds: structures with a location on section @Z that intersects @BBox, and every
+-- structure link with an end among them. With @QueryDate, only the structures that were modified, or had a link
+-- modified, since then.
+ALTER PROCEDURE [dbo].[SelectSectionStructuresAndLinksInVolumeBounds]
+	@Z float,
+	@BBox geometry,
+	@MinRadius float,
+	@QueryDate datetime
+AS
+BEGIN
+	SET NOCOUNT ON;
+
+	DECLARE @StructureIDs TABLE (ID bigint NOT NULL PRIMARY KEY)
+
+	INSERT INTO @StructureIDs (ID)
+		SELECT DISTINCT ParentID FROM dbo.LocationsInVolumeBounds(@Z, @BBox, @MinRadius)
+
+	IF @QueryDate IS NOT NULL
+		DELETE IDs FROM @StructureIDs IDs
+			WHERE NOT EXISTS (SELECT 1 FROM Structure S WHERE S.ID = IDs.ID AND S.LastModified >= @QueryDate)
+			  AND NOT EXISTS (SELECT 1 FROM StructureLink SL WHERE SL.SourceID = IDs.ID AND SL.LastModified >= @QueryDate)
+			  AND NOT EXISTS (SELECT 1 FROM StructureLink SL WHERE SL.TargetID = IDs.ID AND SL.LastModified >= @QueryDate)
+
+	SELECT S.* FROM Structure S
+		INNER JOIN @StructureIDs IDs ON IDs.ID = S.ID
+
+	SELECT SL.* FROM StructureLink SL
+		WHERE SL.TargetID IN (SELECT ID FROM @StructureIDs) OR SL.SourceID IN (SELECT ID FROM @StructureIDs)
+END')
+
+	 if(@@error <> 0)
+		 begin
+		   ROLLBACK TRANSACTION
+		   RETURN
+		 end
+
+	INSERT INTO DBVersion values (113,
+		      N'Bounding box columns and indexes on Location, used by every region procedure' ,getDate(),User_ID())
+	 COMMIT TRANSACTION onehundredthirteen
+	end
 		   
 COMMIT TRANSACTION main

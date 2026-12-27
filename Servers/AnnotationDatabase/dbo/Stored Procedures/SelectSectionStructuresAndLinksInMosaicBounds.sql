@@ -1,51 +1,29 @@
-﻿
-			CREATE PROCEDURE [dbo].[SelectSectionStructuresAndLinksInMosaicBounds]
-			-- Add the parameters for the stored procedure here
-			@Z float,
-			@BBox geometry,
-			@MinRadius float,
-			@QueryDate datetime
-			AS
-			BEGIN 
-					SET NOCOUNT ON;
+﻿-- SelectSectionStructuresAndLinksInMosaicBounds: structures with a location on section @Z that intersects @BBox, and every
+-- structure link with an end among them. With @QueryDate, only the structures that were modified, or had a link
+-- modified, since then.
+CREATE PROCEDURE [dbo].[SelectSectionStructuresAndLinksInMosaicBounds]
+	@Z float,
+	@BBox geometry,
+	@MinRadius float,
+	@QueryDate datetime
+AS
+BEGIN
+	SET NOCOUNT ON;
 
-					IF OBJECT_ID('tempdb..#SectionIDsInBounds') IS NOT NULL DROP TABLE #SectionIDsInBounds
-					IF OBJECT_ID('tempdb..#AllSectionStructuresInBounds') IS NOT NULL DROP TABLE #AllSectionStructuresInBounds
-					select S.* into #SectionStructuresInBounds from Structure S
-						inner join (Select distinct ParentID from Location where (@bbox.STIntersects(MosaicShape) = 1 and Z = @Z AND Radius >= @MinRadius)) L ON L.ParentID = S.ID
-						
-					IF @QueryDate IS NOT NULL
-						BEGIN
-							select SIB.ID into #SectionIDsInBounds from (
-								select S.ID as ID from #SectionStructuresInBounds S
-									where S.LastModified >= @QueryDate
-								union
-								select S.ID as ID from #SectionStructuresInBounds S
-									inner join StructureLink SLS ON SLS.SourceID = S.ID
-									where SLS.LastModified >= @QueryDate
-								union 
-								select S.ID as ID from #SectionStructuresInBounds S
-									inner join StructureLink SLT ON SLT.TargetID = S.ID
-									where SLT.LastModified >= @QueryDate ) SIB
+	DECLARE @StructureIDs TABLE (ID bigint NOT NULL PRIMARY KEY)
 
-							select S.* from #SectionStructuresInBounds S
-								inner join #SectionIDsInBounds Modified ON Modified.ID = S.ID
+	INSERT INTO @StructureIDs (ID)
+		SELECT DISTINCT ParentID FROM dbo.LocationsInMosaicBounds(@Z, @BBox, @MinRadius)
 
-							Select * from StructureLink L
-								where (L.TargetID in (Select ID from #SectionIDsInBounds))
-									OR (L.SourceID in (Select ID from #SectionIDsInBounds)) 
+	IF @QueryDate IS NOT NULL
+		DELETE IDs FROM @StructureIDs IDs
+			WHERE NOT EXISTS (SELECT 1 FROM Structure S WHERE S.ID = IDs.ID AND S.LastModified >= @QueryDate)
+			  AND NOT EXISTS (SELECT 1 FROM StructureLink SL WHERE SL.SourceID = IDs.ID AND SL.LastModified >= @QueryDate)
+			  AND NOT EXISTS (SELECT 1 FROM StructureLink SL WHERE SL.TargetID = IDs.ID AND SL.LastModified >= @QueryDate)
 
-							DROP TABLE #SectionIDsInBounds
-						END
-					ELSE
-						BEGIN
-							select * from #SectionStructuresInBounds
+	SELECT S.* FROM Structure S
+		INNER JOIN @StructureIDs IDs ON IDs.ID = S.ID
 
-							Select * from StructureLink L
-							where (L.TargetID in (Select ID from #SectionStructuresInBounds))
-								OR (L.SourceID in (Select ID from #SectionStructuresInBounds)) 
-						END
-			  
-					DROP TABLE #SectionStructuresInBounds
-			END 
-		
+	SELECT SL.* FROM StructureLink SL
+		WHERE SL.TargetID IN (SELECT ID FROM @StructureIDs) OR SL.SourceID IN (SELECT ID FROM @StructureIDs)
+END

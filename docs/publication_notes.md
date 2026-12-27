@@ -122,6 +122,22 @@ trust for $\rho \le 0.5$, a cosine fall to 0 at $\rho = 0.95$ (`circle_diameter_
 
 ## Algorithmic decisions
 
+- **2026-12-27 Annotations in a region are found with a bounding-box index, not the spatial index (DBVersion 113).**
+  - **Why:** SQL Server's spatial index covers one shape column and cannot include the section number, so a search of one
+    section read candidates from every section. James Anderson chose the box index (review q002375).
+  - **How:** each location's envelope is stored as computed columns, in mosaic and in volume space, and indexed by
+    (Z, MinX) with the other three edges beside them. A search reads one section up to the region's right edge, drops the
+    boxes that miss the region, and tests only the remaining shapes exactly. It needs no bounds for the volume.
+  - **Measured** on copies of RC1 (1.37 M locations) and InferiorMonkey (1.72 M), 16 regions centred on annotations
+    chosen by hash, median time, every row set equal to the old answer. RC1, 8,000 px wide: locations with structures
+    and links 86 to 23 ms in mosaic space and 2,990 to 27 ms in volume space; links whose ends may lie on any section 772
+    to 210 ms. InferiorMonkey, the same in mosaic space: 354 to 62 ms. For views of 30,000 px the exact shape tests
+    dominate, and two of the small InferiorMonkey searches got slower (30 to 54 ms, and 34 to 70 ms).
+  - **Cost:** about 100 MB of index per space and volume. Saving an annotation takes the same time (6.6 ms before and
+    6.4 ms after, best of three runs of 300 updates on RC1).
+  - Where: `Servers/SQL/DatabaseCreateUpdate/CreateUpdateDatabase.sql` step 113 (`LocationsInMosaicBounds`,
+    `LocationsInVolumeBounds`); test `Servers/AnnotationDatabase/scripts/tests/RegionBounds.tests.sql`.
+
 - **2026-11-05 A person's traced outline is a cached row of its own; reviewed outlines are retired.** Why: the
   gallery stored approved and retraced outlines in a side table and sent them alongside the model's logits, mixing human
   and model output in one answer. A traced outline belongs in the annotation database, which the gallery cannot write

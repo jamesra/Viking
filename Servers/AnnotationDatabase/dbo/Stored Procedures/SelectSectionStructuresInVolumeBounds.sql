@@ -1,26 +1,20 @@
-﻿
-				CREATE PROCEDURE [dbo].[SelectSectionStructuresInVolumeBounds]
-					-- Add the parameters for the stored procedure here
-					@Z float,
-					@BBox geometry,
-					@MinRadius float,
-					@QueryDate datetime
-				AS
-				BEGIN 
-						-- SET NOCOUNT ON added to prevent extra result sets from
-						-- interfering with SELECT statements.
-						SET NOCOUNT ON;
+﻿-- SelectSectionStructuresInVolumeBounds: structures with a location on section @Z that intersects @BBox. With @QueryDate,
+-- only those modified since then.
+CREATE PROCEDURE [dbo].[SelectSectionStructuresInVolumeBounds]
+	@Z float,
+	@BBox geometry,
+	@MinRadius float,
+	@QueryDate datetime
+AS
+BEGIN
+	SET NOCOUNT ON;
 
-						IF @QueryDate IS NOT NULL
-							select S.* from Structure S
-								inner join (Select distinct ParentID from Location 
-									where (@bbox.STIntersects(VolumeShape) = 1) and Z = @Z AND Radius >= @MinRadius) L 
-										ON L.ParentID = S.ID
-							WHERE S.LastModified >= @QueryDate
-						ELSE
-							select S.* from Structure S
-								inner join (Select distinct ParentID from Location 
-									where (@bbox.STIntersects(VolumeShape) = 1) and Z = @Z AND Radius >= @MinRadius) L 
-										ON L.ParentID = S.ID
-				END
-			
+	DECLARE @StructureIDsInBounds TABLE (ID bigint NOT NULL PRIMARY KEY)
+
+	INSERT INTO @StructureIDsInBounds (ID)
+		SELECT DISTINCT ParentID FROM dbo.LocationsInVolumeBounds(@Z, @BBox, @MinRadius)
+
+	SELECT S.* FROM Structure S
+		INNER JOIN @StructureIDsInBounds IDs ON IDs.ID = S.ID
+		WHERE @QueryDate IS NULL OR S.LastModified >= @QueryDate
+END

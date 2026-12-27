@@ -221,6 +221,22 @@
     <Build Include="Security\AD_OpR-Marc-DBBackupAcc.sql" />
     <Build Include="Security\AD_OpR-Marc-DBBackupAcc_1.sql" />
     <Build Include="Security\RoleMemberships.sql" />
+    <Build Include="dbo\Functions\LocationBoxesInMosaicBounds.sql">
+      <AnsiNulls>On</AnsiNulls>
+      <QuotedIdentifier>On</QuotedIdentifier>
+    </Build>
+    <Build Include="dbo\Functions\LocationBoxesInVolumeBounds.sql">
+      <AnsiNulls>On</AnsiNulls>
+      <QuotedIdentifier>On</QuotedIdentifier>
+    </Build>
+    <Build Include="dbo\Functions\LocationsInMosaicBounds.sql">
+      <AnsiNulls>On</AnsiNulls>
+      <QuotedIdentifier>On</QuotedIdentifier>
+    </Build>
+    <Build Include="dbo\Functions\LocationsInVolumeBounds.sql">
+      <AnsiNulls>On</AnsiNulls>
+      <QuotedIdentifier>On</QuotedIdentifier>
+    </Build>
     <Build Include="dbo\Functions\TypeIDToName.sql">
       <AnsiNulls>On</AnsiNulls>
       <QuotedIdentifier>On</QuotedIdentifier>

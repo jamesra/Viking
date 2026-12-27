@@ -1,4 +1,6 @@
-﻿CREATE PROCEDURE [dbo].[SelectSectionAnnotationsInVolumeBounds]
+﻿-- SelectSectionAnnotationsInVolumeBounds: locations on section @Z that intersect @BBox, their structures, and the
+-- links of both. With @QueryDate, only what changed since then.
+CREATE PROCEDURE [dbo].[SelectSectionAnnotationsInVolumeBounds]
 				-- Add the parameters for the stored procedure here
 				@Z float,
 				@BBox geometry,
@@ -15,10 +17,8 @@
 				DECLARE @SectionStructureIDsInBounds integer_list
 				DECLARE @ModifiedLocationsInBounds integer_list
 				 
-				--Selecting all columns once into LocationsInBounds and then selecting the temp table is a huge time saver.  3-4 seconds instead of 20.
-
-				INSERT into @LocationsInBounds (ParentID, ID) SELECT L.ParentID, L.ID FROM Location L
-					WHERE Z = @Z AND (@BBox.STIntersects(VolumeShape) = 1) AND Radius >= @MinRadius order by ID
+				INSERT into @LocationsInBounds (ParentID, ID)
+					SELECT ParentID, ID FROM dbo.LocationsInVolumeBounds(@Z, @BBox, @MinRadius)
 
 				INSERT INTO @SectionStructureIDsInBounds (ID) 
 					select distinct L.ParentID as ID from @LocationsInBounds L

@@ -1,43 +1,25 @@
-﻿
-				CREATE PROCEDURE [dbo].[SelectSectionLocationsAndLinksInVolumeBounds]
-					-- Add the parameters for the stored procedure here
-					@Z float,
-					@BBox geometry,
-					@Radius float,
-					@QueryDate datetime
-				AS
-				BEGIN
-					-- SET NOCOUNT ON added to prevent extra result sets from
-					-- interfering with SELECT statements.
-					SET NOCOUNT ON;
+﻿-- SelectSectionLocationsAndLinksInVolumeBounds: locations on section @Z that intersect @BBox, and every location link with
+-- an end among them. With @QueryDate, only the locations modified and the links created since then.
+CREATE PROCEDURE [dbo].[SelectSectionLocationsAndLinksInVolumeBounds]
+	@Z float,
+	@BBox geometry,
+	@Radius float,
+	@QueryDate datetime
+AS
+BEGIN
+	SET NOCOUNT ON;
 
-					IF OBJECT_ID('tempdb..#LocationsInBounds') IS NOT NULL DROP TABLE #LocationsInBounds
+	DECLARE @LocationIDsInBounds TABLE (ID bigint NOT NULL PRIMARY KEY)
 
-					--Selecting all columns once into LocationsInBounds and then selecting the temp table is a huge time saver.  3-4 seconds instead of 20.
+	INSERT INTO @LocationIDsInBounds (ID)
+		SELECT ID FROM dbo.LocationsInVolumeBounds(@Z, @BBox, @Radius)
 
-					select * into #LocationsInBounds FROM Location where Z = @Z AND (@BBox.STIntersects(VolumeShape) = 1) AND Radius >= @Radius order by ID
-	 
-					IF @QueryDate IS NOT NULL
-						Select * from #LocationsInBounds where LastModified >= @QueryDate
-					ELSE
-						Select * from #LocationsInBounds
-	 
-					IF @QueryDate IS NOT NULL
-						-- Insert statements for procedure here
-						Select * from LocationLink
-						 WHERE ((A in 
-						(select ID from #LocationsInBounds))
-						  OR
-						  (B in 
-						(select ID from #LocationsInBounds)))
-						 AND Created >= @QueryDate
-					ELSE
-						-- Insert statements for procedure here
-						Select * from LocationLink
-						 WHERE ((A in (select ID from #LocationsInBounds))
-								OR	
-								(B in (select ID from #LocationsInBounds)))
-	
-					DROP TABLE #LocationsInBounds
-				END 
-			
+	SELECT L.* FROM Location L
+		INNER JOIN @LocationIDsInBounds IDs ON IDs.ID = L.ID
+		WHERE @QueryDate IS NULL OR L.LastModified >= @QueryDate
+		ORDER BY L.ID
+
+	SELECT LL.* FROM LocationLink LL
+		WHERE (LL.A IN (SELECT ID FROM @LocationIDsInBounds) OR LL.B IN (SELECT ID FROM @LocationIDsInBounds))
+		  AND (@QueryDate IS NULL OR LL.Created >= @QueryDate)
+END

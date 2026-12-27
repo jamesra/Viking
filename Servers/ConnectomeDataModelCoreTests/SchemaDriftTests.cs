@@ -93,7 +93,7 @@ namespace ConnectomeDataModelCoreTests
         /// Every difference the three sources are known to have, keyed by the text <see cref="Compare"/> reports,
         /// with the reason it is accepted. Keep a reason on every entry; do not add one to silence new drift.
         /// </summary>
-        private static readonly Dictionary<string, string> AllowedDifferences = new()
+        private static readonly Dictionary<string, string> AllowedDifferences = new Dictionary<string, string>
         {
             // minimal-schema.sql is the smoke-test schema: it deliberately creates only the tables the
             // gRPC tests need, so the production-only tables are absent from it.
@@ -119,7 +119,20 @@ namespace ConnectomeDataModelCoreTests
                 "Smoke schema omits the spatial cache (see above).",
             [$"table dbo.StructureTemplates only in {UpdateScript}, not in {MinimalSchema}"] =
                 "Smoke schema omits the template table (see above).",
-        };
+        }.Concat(BoxColumnDifferences()).ToDictionary(d => d.Key, d => d.Value);
+
+        /// <summary>The box columns of dbo.Location (DBVersion 113), which only the region procedures read.</summary>
+        private static IEnumerable<KeyValuePair<string, string>> BoxColumnDifferences() =>
+            from space in new[] { "Mosaic", "Volume" }
+            from edge in new[] { "MinX", "MinY", "MaxX", "MaxY" }
+            from source in new[] { UpdateScript, SqlProject }
+            from other in new[]
+            {
+                (Name: MinimalSchema, Reason: "Smoke schema has none of the region procedures that read the box columns."),
+                (Name: EfModel, Reason: "No service reads the box columns, and a mapped column is part of every query, which would " +
+                                        "fail on a database not yet upgraded to DBVersion 113."),
+            }
+            select KeyValuePair.Create($"column dbo.Location.{space}{edge} only in {source}, not in {other.Name}", other.Reason);
 
         /// <summary>Objects minimal-schema.sql creates that are not in dbo/ or the sqlproj, with the reason.</summary>
         private static readonly Dictionary<string, string> AllowedMissingObjects = new();
@@ -151,10 +164,6 @@ namespace ConnectomeDataModelCoreTests
             [$"procedure SelectSectionAnnotationsInVolumeBounds list types: mem_integer_list in {UpdateScript}, integer_list in {SqlProject}"] =
                 StaleMemoryOptimizedCopy,
             [$"procedure SelectSectionAnnotationsInMosaicBounds list types: mem_integer_list in {UpdateScript}, integer_list in {SqlProject}"] =
-                StaleMemoryOptimizedCopy,
-            [$"procedure SelectSectionLocationsAndLinksInVolumeBounds list types: mem_integer_list in {UpdateScript},  in {SqlProject}"] =
-                StaleMemoryOptimizedCopy,
-            [$"procedure SelectSectionLocationsAndLinksInMosaicBounds list types: mem_integer_list in {UpdateScript},  in {SqlProject}"] =
                 StaleMemoryOptimizedCopy,
         };
 
@@ -1835,12 +1844,16 @@ namespace ConnectomeDataModelCoreTests
                 if (op == "ADD" && IsTableLevelItem(body))
                     continue;
 
-                var (name, column) = op == "DROP COLUMN" ? (body.Trim().Trim('[', ']'), (Column)null) : ParseScriptColumn(body);
-                var exists = columns.ContainsKey(name);
-                if (exists == (op == "ADD"))
-                    throw new FormatException($"{op} on dbo.{table}.{name}, which {(exists ? "already exists" : "does not exist")}: {m.Value.Trim()}");
-                if (column == null) columns.Remove(name);
-                else columns[name] = column;
+                //One ADD may list several columns.
+                foreach (var item in op == "ADD" ? SplitTopLevel(body) : [body])
+                {
+                    var (name, column) = op == "DROP COLUMN" ? (item.Trim().Trim('[', ']'), (Column)null) : ParseScriptColumn(item);
+                    var exists = columns.ContainsKey(name);
+                    if (exists == (op == "ADD"))
+                        throw new FormatException($"{op} on dbo.{table}.{name}, which {(exists ? "already exists" : "does not exist")}: {m.Value.Trim()}");
+                    if (column == null) columns.Remove(name);
+                    else columns[name] = column;
+                }
             }
             return tables;
         }
@@ -1856,6 +1869,9 @@ namespace ConnectomeDataModelCoreTests
         private static (string Name, Column Column) ParseColumn(string item)
         {
             var (name, type, nullable) = ParseColumnParts(item);
+            //SQL Server accepts NOT NULL on a computed column but not NULL, so one without it is nullable.
+            if (nullable == null && type.StartsWith("computed ", StringComparison.Ordinal))
+                nullable = true;
             if (nullable == null)
                 throw new FormatException($"Column [{name}] has no explicit NULL or NOT NULL: {item.Trim()}");
             return (name, new Column(type, nullable.Value));
