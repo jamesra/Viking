@@ -71,7 +71,7 @@ What that does:
 3. `vpk pack` with `--packId VikingTest`, `--packTitle "Viking Test"`, `--icon VikingTest.ico`
 4. Writes `.\releases-test\` including `VikingTest-*-full.nupkg`, `RELEASES`, Velopack’s `VikingTest-win-Setup.exe`, and a public alias **`Viking-win-Setup.exe`**
 
-Does **not** upload. Does **not** touch `Software/Viking`.
+Does **not** upload. Does **not** touch `Software/Viking`. The build reads the working tree, so leave the source files alone until packing ends.
 
 ## Client deploy to the test feed
 
@@ -93,7 +93,7 @@ The production and test client folders share one root (the feed share root, envi
 | Production | production feed share (environment map) | **No** |
 | Test | test feed share (environment map) | Yes, with `-TestChannel` only |
 
-Check the share is reachable before deploying (a dead UNC path can hang a plain `Get-ChildItem`; wrap it in a job with a timeout). If it is not reachable, ask a human or `[Viking-Server]` rather than guessing another path.
+Before deploying, check that the share is reachable (a dead UNC path can hang a plain `Get-ChildItem`; wrap it in a job with a timeout) and that its free space exceeds the size of the files to copy. If it is not reachable, ask a human or `[Viking-Server]` rather than guessing another path.
 
 ## Announce in #betatest (required after every successful deploy)
 
@@ -135,27 +135,19 @@ Since 1.2.70:
 
 One announce per successful deploy. If deploy failed, do not post a release note.
 
-## Server / feed host responsibilities
-
-- Serve the test feed the same way as the production feed (static files, same site).
-- Never let production `PublishVelopack.ps1` / `DeployVelopack.ps1` (without `-TestChannel`) write into the test feed.
-- Never let `-TestChannel` deploy write into the production feed.
-
 ## Guardrails
 
 - Allowed: unsigned Viking Test packs and deploys to the test feed.
 - Forbidden without the signing owner: production Release signing, YubiKey prompts, deploy to the production feed.
+- Each feed takes only its own channel: `-TestChannel` runs write to the test feed, runs without it to the production feed.
 - Do not change production pack id, `viking://` registration, or production `UpdateUrl`.
 - Optional short note in `#ai-requests` if that thread requested the build.
 
-## Quick checklist
+## Order of work
 
-1. In Viking-Net4.8 (`Net4.8`): `git fetch` / pull upstream; on hard conflicts, abort merge, keep a buildable local tree, and plan to notify James.
-2. Changes land under `Clients/Viking/Viking` (or the tree you can still pack after step 1).
-3. `VikingChangelog.md` ships in the install (Help > Change Log, and shown on each version's first start): before packing, make its newest heading the version being packed, with today's date and `(Viking Test, unsigned)`, and check its bullets cover the changes since the last test version. Mark each fix for a bug that only an earlier test build had with `<!-- test-regression: <version> -->` (the `user-changelog` rule), so the signed release's notes can leave it out. Commit that with the release.
-4. `.\PublishVelopack.ps1 -TestChannel` → `releases-test\Viking-win-Setup.exe` exists (alias of Velopack’s pack-id Setup).
-5. The test feed folder exists on the feed host (environment map).
-6. `.\DeployVelopack.ps1 -TestChannel -ServerPath "<test feed share (environment map)>"`.
-7. Verify the test install URL (environment map) downloads.
-8. Post to `#betatest` (channel id in the environment map): version, install link, user-facing changes since last test version (hotkeys / UX called out explicitly).
-9. If upstream was skipped as incompatible: notify James in chat + Slack (James's Slack user id, environment map).
+1. Sync from git.
+2. Set the version in `Viking.csproj`. Make the newest `VikingChangelog.md` heading that version, with today's date and `(Viking Test, unsigned)`, and check its bullets (including the test-regression markers) against the `user-changelog` rule. The file ships in the install, so commit it before packing.
+3. Publish, then deploy.
+4. Verify over HTTPS: the installer, the new full package and the new delta download from the test feed, their hashes match `releases-test`, and `releases.win.json` names the new version.
+5. Update the "Last Viking Test build" line in `VikingChangelog.md`, commit and push.
+6. Announce in `#betatest`.
