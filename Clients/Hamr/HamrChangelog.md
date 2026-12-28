@@ -6,7 +6,7 @@ How to write it: .cursor/rules/user-changelog.mdc. The newest heading is <Versio
 (HamrChangelogTests checks this). The file was started with 0.6.0; versions before 0.4.0 are not listed.
 -->
 
-## 0.6.1 — 2026-12-24
+## 0.6.1 — 2026-12-28 (Hamr Test)
 
 * **Better branches.** Where a branch leaves a process sideways, the outline is now divided between the branches, in proportion to their sizes, and each part leads into its own branch. Many such places used to fail or shrink to a thin neck.
 * **Fix: open branch ends.** A branch that ended where its neighbour went on was left open. Every end is now closed.
