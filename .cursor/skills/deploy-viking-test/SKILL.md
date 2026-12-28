@@ -164,8 +164,9 @@ for the later signed release). From `Clients/Hamr/Hamr` on `dev`:
 ```
 
 Install link: `https://websvc.codepharm.net/Software/HamrTest/Hamr-win-Setup.exe`. Raise `<Version>` in
-`Hamr.csproj` before each release (deploy does not bump it). The signed release (pack id `Hamr`, feed
-`Software/Hamr`) is the same scripts without `-TestChannel`, and needs James and the YubiKey.
+`Hamr.csproj` before each release (deploy does not bump it). The signed release (pack id `VikingHamr`, so its
+install folder stays apart from the settings in `%LOCALAPPDATA%\Hamr`; feed `Software/Hamr`) is the same scripts
+without `-TestChannel`, and needs James and the YubiKey: tell him before the step that prompts for the PIN.
 
 ## Quick checklist
 
