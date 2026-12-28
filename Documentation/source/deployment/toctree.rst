@@ -19,5 +19,5 @@ Shared host layout and remote access: `Set up server hosts`_. ``stack.ps1`` comm
    IIS legacy services <iis_legacy_services>
    SQL <sql>
 
-.. _Set up server hosts: https://connectomes.pitt.edu/how-to/set-up-server-hosts.html
+.. _Set up server hosts: https://github.com/jamesra/connectomes-deploy/blob/main/guides/how-to/set-up-server-hosts.md
 .. _stack.ps1 command reference: https://connectomes.pitt.edu/reference/stack-commands.html

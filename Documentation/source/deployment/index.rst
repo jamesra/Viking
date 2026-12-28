@@ -99,5 +99,5 @@ It reads no env files and starts nothing. Its tests, including mutated compose f
 
 SQL Server backups: see :doc:`sql`.
 
-.. _Set up server hosts: https://connectomes.pitt.edu/how-to/set-up-server-hosts.html
+.. _Set up server hosts: https://github.com/jamesra/connectomes-deploy/blob/main/guides/how-to/set-up-server-hosts.md
 .. _stack.ps1 command reference: https://connectomes.pitt.edu/reference/stack-commands.html
