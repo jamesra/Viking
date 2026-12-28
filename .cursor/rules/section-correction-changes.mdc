@@ -1,0 +1,17 @@
+---
+description: Changes to the section correction fit or its parameters are judged by held-out outline overlap as well as smoothness, and need James's answer before a deploy
+globs: AnnotationVizLib/**/JointRegistrationField.cs,AnnotationVizLib/**/SectionCorrectionParameters.cs,AnnotationVizLib/**/NeighborCorrectionField.cs,Servers/SectionCorrection*/**,Servers/GrpcSectionCorrectionService/**
+alwaysApply: false
+---
+
+# Changing the section correction
+
+Smoothness along a process is what the fit minimises, so it can't show that a change does harm (James,
+2026-12-27: weigh every change against the history of this code).
+
+1. Read `Documentation/source/server/section-correction-parameters.md` first: what was tried, measured and withdrawn.
+2. Measure a change on structures the fit never saw: the second difference **and** the overlap of linked outlines, with the
+   count of pairs that get better and worse.
+3. Report the sparse and dense areas and the ends of the volume separately. Annotation density varies between sections and
+   within one.
+4. A change in results goes to James with those numbers before it is deployed. Update the page in the same commit.

@@ -16,7 +16,7 @@ For algorithm/paper context see [contours-to-mesh](../contours-to-mesh/SKILL.md)
 Prefer a **Release** x64 build for timing (`bin/x64/Release/net10.0-windows`). Structure **410** on RC1 (GAC Aii, ~3000 locations with polygons) is the standard benchmark; 476 is mostly circles and is a poor mesh-load stand-in. The `Hamr` project uses **Server GC** (`ServerGarbageCollection=true`); that setting is part of the measured configuration, not an optional extra. `--timings` **aborts** if `GCSettings.IsServerGC` is false so Workstation GC runs cannot be mistaken for parallelism bugs (on RC1 410, Workstation GC roughly doubles wall clock and collapses avg `coresUsed`).
 
 **Comparable runs only when:** same GC mode (Server), similar free RAM at start (see report `system RAM` line), and Release without `-v`.
-Neighbor discover (`--correction neighbor|all`) fail-fasts after repeated section-query failures (default 3 with no successes) and logs one summary line instead of per-Z spam. OData concurrency defaults to 4; override with `--odata-concurrent N` or env `VIKING_ODATA_MAX_CONCURRENT` only when the host can take it.
+OData concurrency defaults to 4; override with `--odata-concurrent N` or env `VIKING_ODATA_MAX_CONCURRENT` only when the host can take it.
 
 ```text
 dotnet build Clients\Hamr\Hamr\Hamr.csproj -c Release -p:Platform=x64
