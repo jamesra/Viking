@@ -300,6 +300,13 @@ namespace Viking.Identity.Data
         }
 
         /// <summary>
+        /// The accounts a review-site question can be assigned to: every account that can sign in, which needs a
+        /// confirmed email (IdentityPolicy RequireConfirmedEmail), ordered by <see cref="ListOrder.ByPerson"/>.
+        /// </summary>
+        public static async Task<List<ApplicationUser>> ReviewPeopleAsync(this ApplicationDbContext context) =>
+            (await context.Users.AsNoTracking().Where(u => u.EmailConfirmed).ToListAsync()).ByPerson().ToList();
+
+        /// <summary>
         /// Whether the user is a site-wide Domain Expert (a member of the site-defined group), and the names of the
         /// annotation contexts owned by the units in <see cref="DomainExpertOrgUnitIdsAsync"/>, sorted. A name that is
         /// also used by a context outside those units is left out: the caller knows a volume by its name only.

@@ -52,7 +52,7 @@ public class Program
     /// <summary>Authorization policy of POST /api/organizationalUnits (scope identity.organizations.create).</summary>
     public const string OrganizationCreatePolicy = "OrganizationCreate";
 
-    /// <summary>Policy of GET /api/review-scope: only the review site's own token.</summary>
+    /// <summary>Policy of GET /api/review-scope and GET /api/review-people: only the review site's own token.</summary>
     public const string ReviewScopePolicy = "ReviewScope";
 
     public static void Main(string[] args)
