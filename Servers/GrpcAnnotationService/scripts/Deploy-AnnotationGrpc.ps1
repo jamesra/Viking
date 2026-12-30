@@ -357,6 +357,17 @@ function Get-MissingComposeInputs([System.Collections.IDictionary] $Variables) {
 
 <#
 .SYNOPSIS
+    Returns the keys the service cannot start without that an env file's values do not set.
+.DESCRIPTION
+    Pure. The service throws at startup without its name in Identity (Startup.AnnotationServerNameKey), so the
+    deployment stops here, before the running container is replaced. Values are those of Read-EnvFileValues.
+#>
+function Get-MissingServiceKeys($Values) {
+    return @('IdentityServer__AnnotationServerName' | Where-Object { -not $Values[$_] })
+}
+
+<#
+.SYNOPSIS
     Runs `docker compose <Arguments>` for one project against the viking-annotation stack file.
 .DESCRIPTION
     Sets the given variables (plus the stack folders stack.ps1 would export, when unset) in
@@ -652,6 +663,12 @@ $productionTargets = @(Get-ProductionTargets (Read-EnvFileValues $envFull))
 if ($productionTargets.Count -gt 0 -and -not $ConfirmProduction) {
     throw ("Refusing: $envFull reaches production ($($productionTargets -join ', ')). " +
         'Re-run with -ConfirmProduction if that is intended.')
+}
+
+$missingKeys = @(Get-MissingServiceKeys (Read-EnvFileValues $envFull))
+if ($missingKeys.Count -gt 0) {
+    throw ("$envFull does not set $($missingKeys -join ', '), which the service needs to start. " +
+        'Set it to the name of the Identity annotation server whose BaseUrl is this service, then re-run.')
 }
 
 $composeVars = Get-ComposeVariables $Port $envFull

@@ -43,7 +43,7 @@ if ($errors.Count -gt 0) { throw "Cannot parse ${scriptPath}: $($errors[0].Messa
 $helperNames = 'Get-ProjectName', 'Find-FreePort', 'Get-UnfilledKeys', 'Get-ComposeVariables',
                'Invoke-ComposeService', 'Get-PublishedPort', 'Get-ServicePorts', 'Test-HttpsHealth',
                'Wait-ServiceReady', 'Start-ComposeProject', 'Get-StatusLine',
-               'Read-EnvFileValues', 'Get-HostComposeVariables', 'Get-MissingComposeInputs',
+               'Read-EnvFileValues', 'Get-HostComposeVariables', 'Get-MissingComposeInputs', 'Get-MissingServiceKeys',
                'Get-TemplateLinesForEnvironment', 'Get-ProductionTargets', 'Get-SourceRevision'
 $helperSource = $ast.FindAll({
         param($node)
@@ -147,8 +147,8 @@ function Stop-LoopbackTlsServer($Server) {
 }
 
 Describe 'Deploy-AnnotationGrpc helper loading' {
-    It 'finds all seventeen helpers and all five settings in the script' {
-        @($helperSource).Count | Should Be 17
+    It 'finds all eighteen helpers and all five settings in the script' {
+        @($helperSource).Count | Should Be 18
         @($settingSource).Count | Should Be 5
     }
 }
@@ -259,10 +259,10 @@ Describe 'Deploy-AnnotationGrpc helpers' {
             $keys = @($id | ForEach-Object { ($_ -split '=', 2)[0] })
             @($keys | Sort-Object -Unique).Count | Should Be $keys.Count
         }
-        It 'lists the Production introspection secret as unfilled, beside the template''s other placeholders' {
+        It 'lists the Production server name and introspection secret as unfilled, beside the template''s other placeholders' {
             # The client id is the fixed API resource name Viking.Annotation; only its secret is filled in.
             $keys = @(Get-UnfilledKeys @(Get-TemplateLinesForEnvironment $template 'Production'))
-            $keys -join ',' | Should BeExactly ((@(Get-UnfilledKeys $template) + 'VIKING_ANNOTATION_CLIENT_SECRET') -join ',')
+            $keys -join ',' | Should BeExactly ((@(Get-UnfilledKeys $template) + 'IdentityServer__AnnotationServerName' + 'VIKING_ANNOTATION_CLIENT_SECRET') -join ',')
         }
         It 'changes only IdentityServer__ lines, and only by adding or removing the comment marker' {
             $out = @(Get-TemplateLinesForEnvironment $sample 'Production')
@@ -283,6 +283,15 @@ Describe 'Deploy-AnnotationGrpc helpers' {
         It 'leaves a line alone when the IdentityServer__ key is not at its start' {
             $midLine = @('Other=1 # VIKING_IDENTITY_URL=https://prod/', 'Note=VIKING_IDENTITY_URL=http://devtest/')
             (@(Get-TemplateLinesForEnvironment $midLine 'Production') -join "`n") | Should BeExactly ($midLine -join "`n")
+        }
+    }
+
+    Context 'Get-MissingServiceKeys' {
+        It 'names the Identity server name when the env file does not set it' {
+            @(Get-MissingServiceKeys @{ VIKING_IDENTITY_URL = 'https://x/' }) -join ',' | Should BeExactly 'IdentityServer__AnnotationServerName'
+        }
+        It 'returns nothing when the name is set' {
+            @(Get-MissingServiceKeys @{ IdentityServer__AnnotationServerName = 'RC2' }).Count | Should Be 0
         }
     }
 
@@ -698,10 +707,10 @@ Describe 'Deploy-AnnotationGrpc start step (docker faked)' {
         if ($a -contains 'up') { $global:LASTEXITCODE = 1 }
     }
     $envPath = Join-Path $TestDrive 'Pester.env'
-    Set-Content -LiteralPath $envPath -Value @('ConnectionStrings__AnnotationConnection=Server=annotation-sql;Database=Pester;Password=x', 'VIKING_IDENTITY_URL=https://host.docker.internal:5020/', 'VIKING_ANNOTATION_CLIENT_SECRET=x')
+    Set-Content -LiteralPath $envPath -Value @('ConnectionStrings__AnnotationConnection=Server=annotation-sql;Database=Pester;Password=x', 'VIKING_IDENTITY_URL=https://host.docker.internal:5020/', 'IdentityServer__AnnotationServerName=Pester', 'VIKING_ANNOTATION_CLIENT_SECRET=x')
     # Same file pointed at a lab SQL server: it reaches production whatever -Environment says.
     $labEnvPath = Join-Path $TestDrive 'PesterLab.env'
-    Set-Content -LiteralPath $labEnvPath -Value @('ConnectionStrings__AnnotationConnection=Server=192.168.0.110,1433;Database=Pester;Password=x', 'VIKING_IDENTITY_URL=https://host.docker.internal:5020/', 'VIKING_ANNOTATION_CLIENT_SECRET=x')
+    Set-Content -LiteralPath $labEnvPath -Value @('ConnectionStrings__AnnotationConnection=Server=192.168.0.110,1433;Database=Pester;Password=x', 'VIKING_IDENTITY_URL=https://host.docker.internal:5020/', 'IdentityServer__AnnotationServerName=Pester', 'VIKING_ANNOTATION_CLIENT_SECRET=x')
     $composeCalls = { @($calls | Where-Object { $_.args[0] -eq 'compose' } | ForEach-Object { $_.args[5..($_.args.Count - 1)] -join ' ' }) }
 
     It 'refuses an env file that reaches production under the default -Environment Test, before any compose call' {
@@ -717,6 +726,13 @@ Describe 'Deploy-AnnotationGrpc start step (docker faked)' {
     It 'removes a test project without -ConfirmProduction' {
         $calls.Clear(); $fake.ps = ''
         { & $scriptPath -Database Pester -EnvFile $envPath -Remove -WhatIf 6>$null } | Should Not Throw
+    }
+    It 'refuses an env file without the Identity server name, before any compose call' {
+        $calls.Clear(); $fake.ps = ''
+        $namelessEnv = Join-Path $TestDrive 'PesterNameless.env'
+        Set-Content -LiteralPath $namelessEnv -Value @(Get-Content -LiteralPath $envPath | Where-Object { $_ -notlike 'IdentityServer__AnnotationServerName=*' })
+        { & $scriptPath -Database Pester -EnvFile $namelessEnv 6>$null } | Should Throw 'does not set IdentityServer__AnnotationServerName'
+        @(& $composeCalls).Count | Should Be 0
     }
     It 'accepts that env file with -ConfirmProduction' {
         $calls.Clear(); $fake.ps = ''
