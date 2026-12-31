@@ -501,8 +501,33 @@ namespace WebAnnotation.View
         /// </summary>
         private const float ProposalHoverAlphaScale = 0.5f;
 
+        /// <summary>
+        /// Width of the rim drawn around a circle whose fill has faded because it is large on screen, in screen pixels.
+        /// Chosen by eye: visible over tissue without hiding it.
+        /// </summary>
+        private const double FadedRimScreenPixels = 3.0;
+
+        /// <summary>Opacity of that rim, chosen by eye so the cell's edge reads as clearly as a polygon outline.</summary>
+        private const float FadedRimAlpha = 0.9f;
+
+        private RoundCurve.RoundCurve? _fadedRim;
+
+        /// <summary>
+        /// The rim of this circle, from the same polygon the overlap clip cuts other cells' outlines with
+        /// (<see cref="WebAnnotation.UI.AutoPolygonize.AutoPolygonizeSelection.CircleToPolygon"/>), so the edge drawn is
+        /// the edge an edit stops at. The ring's closing point is dropped: the curve closes itself.
+        /// </summary>
+        private RoundCurve.RoundCurve FadedRim => _fadedRim ??= CreateFadedRim();
+
+        private RoundCurve.RoundCurve CreateFadedRim()
+        {
+            Geometry.Vector2[] ring = WebAnnotation.UI.AutoPolygonize.AutoPolygonizeSelection.CircleToPolygon(_VolumeCircle.Center, _VolumeCircle.Radius).ExteriorRing;
+            return new RoundCurve.RoundCurve([.. ring.Take(ring.Length - 1)], true);
+        }
+
         public static void Draw(GraphicsDevice device,
                           VikingXNA.Scene scene,
+                          RoundCurve.CurveManager curveManager,
                           BasicEffect basicEffect,
                           OverlayShaderEffect overlayEffect,
                           LocationCircleView[] listToDraw)
@@ -511,12 +536,16 @@ namespace WebAnnotation.View
             float[] originalAlpha = new float[listToDraw.Length];
             CircleView[] backgroundCircles = new CircleView[listToDraw.Length];
             List<OverlappedLinkCircleView> overlappedLocations = [];
+            List<LocationCircleView> fadedCircles = [];
 
             for (int i = 0; i < listToDraw.Length; i++)
             {
                 LocationCircleView view = listToDraw[i];
                 originalAlpha[i] = view.Alpha;
-                float alpha = originalAlpha[i] * view.GetAlphaFadeScalarForScene(scene);
+                float fade = view.GetAlphaFadeScalarForScene(scene);
+                if (fade < 1f)
+                    fadedCircles.Add(view);
+                float alpha = originalAlpha[i] * fade;
                 if (overlay?.IsAutoPolygonizeHoverSource(view.ID) == true)
                     alpha *= ProposalHoverAlphaScale;
                 if (alpha != originalAlpha[i])
@@ -538,6 +567,12 @@ namespace WebAnnotation.View
                 if (listToDraw[i].Alpha != originalAlpha[i])
                     listToDraw[i].Alpha = originalAlpha[i];
             }
+
+            // A circle about the size of the screen fades its fill so the tissue shows through. Its rim stays drawn, so
+            // the user sees where the other cell is: an outline drawn into it is clipped at this rim.
+            float rimHalfWidth = (float)(FadedRimScreenPixels * scene.Camera.Downsample / 2.0);
+            foreach (LocationCircleView view in fadedCircles)
+                curveManager.Draw(view.FadedRim, rimHalfWidth, view.Color.SetAlpha(FadedRimAlpha), scene.ViewProj, 0, "Standard");
         }
 
         /// <summary>

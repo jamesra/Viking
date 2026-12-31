@@ -185,7 +185,7 @@ namespace WebAnnotation
             }
             else if (typeGroup.Type == typeof(LocationCircleView))
             {
-                LocationCircleView.Draw(graphicsDevice, Scene, basicEffect, overlayEffect, ToArray<LocationCircleView>(typeGroup.Views));
+                LocationCircleView.Draw(graphicsDevice, Scene, overlayCurveManager, basicEffect, overlayEffect, ToArray<LocationCircleView>(typeGroup.Views));
             }
             else if (typeGroup.Type == typeof(AdjacentLocationCircleView))
             {
