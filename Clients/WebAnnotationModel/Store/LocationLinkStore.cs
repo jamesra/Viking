@@ -48,7 +48,11 @@ namespace WebAnnotationModel
                     catch (Exception e)
                     {
                         Trace.WriteLine("Error creating link between locations, link not created: " + e);
-                        throw;
+                        if (!LinkExistsOnServer(A, B))
+                            throw new InvalidOperationException(CreateLinkFailureMessage(A, B, e), e);
+
+                        // The server already has this link (this view had not loaded it), so the request is met.
+                        Trace.WriteLine($"Link {A}-{B} already exists on the server; added to this view.");
                     }
                 }
 
@@ -56,6 +60,43 @@ namespace WebAnnotationModel
                 CallOnCollectionChanged(inventory);
             }
         }
+
+        /// <summary>
+        /// True when the server lists B among the locations linked to A. False when it does not, or when it cannot be
+        /// asked (the caller then reports the original failure).
+        /// </summary>
+        private bool LinkExistsOnServer(long A, long B)
+        {
+            try
+            {
+                IAnnotateLocations client = (IAnnotateLocations)CreateProxy();
+                return client.GetLinkedLocations(A).Contains(B);
+            }
+            catch (Exception e)
+            {
+                Trace.WriteLine($"Could not check whether link {A}-{B} exists: {e.Message}");
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// The message shown when the server refuses a link. A fault the service raised on purpose carries its reason; the
+        /// generic "internal error" fault does not, so the message says what was ruled out and where the reason is.
+        /// </summary>
+        private static string CreateLinkFailureMessage(long A, long B, Exception e)
+        {
+            string serverReason = e is FaultException fault && !IsGenericInternalFault(fault)
+                ? fault.Message
+                : "The annotation service gave no reason. It is in the service's own log.";
+            return $"The server did not link location {A} to location {B}. The link is not on the server. {serverReason}";
+        }
+
+        /// <summary>The fault WCF sends in place of an exception the service did not turn into a fault itself.</summary>
+        private static bool IsGenericInternalFault(FaultException fault) =>
+            fault.Code?.Name == InternalServiceFaultCode || fault.Code?.SubCode?.Name == InternalServiceFaultCode;
+
+        /// <summary>WCF's fault code for an unhandled service exception (SOAP 1.1 code, SOAP 1.2 subcode).</summary>
+        private const string InternalServiceFaultCode = "InternalServiceFault";
 
         /// <summary>
         /// Deletes the link A-B on the server, then drops it from the store and raises the delete event so views update.

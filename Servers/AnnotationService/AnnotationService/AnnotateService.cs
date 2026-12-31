@@ -2156,7 +2156,24 @@ namespace Annotation
         {
             DemandWritePermissions();
             using ConnectomeEntities db = new();
-            ConnectomeDataModel.LocationLink newLink = _CreateLocationLink(db, SourceID, TargetID, null);
+            if (SourceID == TargetID)
+                throw new FaultException($"Location {SourceID} cannot be linked to itself.");
+
+            // Either order: links are written smaller ID first, but older rows may not be.
+            if (db.LocationLinks.Any(l => (l.A == SourceID && l.B == TargetID) || (l.A == TargetID && l.B == SourceID)))
+                return; // Already linked: the request is met (the caller's view had not loaded the link).
+
+            ConnectomeDataModel.LocationLink newLink;
+            try
+            {
+                newLink = _CreateLocationLink(db, SourceID, TargetID, null);
+            }
+            catch (ArgumentException e)
+            {
+                // A refusal the caller can act on: send its reason, not the generic internal-error fault.
+                throw new FaultException(e.Message);
+            }
+
             db.LocationLinks.Add(newLink);
             db.SaveChanges();
 
