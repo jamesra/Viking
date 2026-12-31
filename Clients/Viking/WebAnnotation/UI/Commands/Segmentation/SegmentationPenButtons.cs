@@ -8,6 +8,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Viking.UI.Controls;
 using VikingXNAGraphics;
+using WebAnnotation.UI.AutoPolygonize;
 using GeometryCircle = Geometry.Circle;
 using GeometryVector2 = Geometry.Vector2;
 
@@ -48,12 +49,27 @@ namespace WebAnnotation.UI.Commands.Segmentation
         private const double TopPixels = PenCancelButton.ReservedTopPixels;
         private const double GlyphLineWidthPixels = 5;
 
+        /// <summary>Gap between a button's rim and the right end of its caption, in screen pixels. Chosen by eye.</summary>
+        private const double CaptionGapPixels = 10;
+
+        /// <summary>Caption font size in screen pixels; chosen by eye to match the cancel button's caption.</summary>
+        private const double CaptionFontPixels = 15;
+
         private readonly SectionViewerControl parent = parent ?? throw new ArgumentNullException(nameof(parent));
+
+        /// <summary>
+        /// Draws the accept button from the same check texture as the proposal and mask-edit accept buttons, so every
+        /// accept in Viking looks alike.
+        /// </summary>
+        private readonly ProposalButtonsView acceptView = new();
 
         /// <summary>The views drawn for <see cref="cachedKey"/>; rebuilt only when the screen frame or the button set changes.</summary>
         private (PenButtonStyle.ScreenFrame Frame, bool IncludeSkip, bool IncludePaintActions)? cachedKey;
         private CircleView[] discViews = [];
         private PolyLineView[] glyphViews = [];
+        private LabelView[] captionViews = [];
+        /// <summary>The accept button's disc in world space, drawn with <see cref="acceptView"/>; null when it is not shown.</summary>
+        private GeometryCircle? acceptDisc;
         /// <summary>Each drawn button's hover key and disc, for <see cref="PenButtonStyle.DrawEffects"/>.</summary>
         private (object Key, GeometryCircle Disc)[] effectDiscs = [];
 
@@ -118,7 +134,34 @@ namespace WebAnnotation.UI.Commands.Segmentation
 
             foreach (PolyLineView line in glyphViews)
                 line.Draw(graphicsDevice, scene, OverlayStyle.Alpha);
+
+            if (acceptDisc is GeometryCircle accept)
+            {
+                Viking.UI.CanvasButtonVisualState state = parent.ButtonLayer.StateOf(HoverKeyOf(SegmentationPenButton.Accept));
+                ProposalButtonPlacement placement = new(accept.Center, accept.Center, accept.Center, accept.Center, accept.Radius,
+                    Fade: 1, BesideCircle: false);
+                acceptView.Add(
+                    placement,
+                    _ => state == Viking.UI.CanvasButtonVisualState.Pressed ? ProposalButtonPhase.Pressed : ProposalButtonPhase.Idle,
+                    state == Viking.UI.CanvasButtonVisualState.Hovered ? ProposalButtonKind.Accept : null,
+                    1f,
+                    [ProposalButtonKind.Accept]);
+                acceptView.Flush(graphicsDevice, scene);
+            }
+
+            if (parent.spriteBatch is not null && parent.fontArial is not null && captionViews.Length > 0)
+                LabelView.Draw(parent.spriteBatch, parent.fontArial, scene, captionViews);
         }
+
+        /// <summary>What a button does, shown beside it so a pen user can read the choices without hovering.</summary>
+        internal static string Caption(SegmentationPenButton button) => button switch
+        {
+            SegmentationPenButton.Accept => "Accept outline",
+            SegmentationPenButton.Skip => "Keep drawn outline",
+            SegmentationPenButton.Resubmit => "Resend paint",
+            SegmentationPenButton.ClearMask => "Clear paint",
+            _ => throw new ArgumentOutOfRangeException(nameof(button), button, null),
+        };
 
         private void Rebuild(PenButtonStyle.ScreenFrame frame, bool includeSkip, bool includePaintActions)
         {
@@ -126,12 +169,28 @@ namespace WebAnnotation.UI.Commands.Segmentation
             double downsample = parent.Downsample;
             List<CircleView> discs = new(buttons.Count * 2);
             List<PolyLineView> glyphs = [];
+            List<LabelView> captions = new(buttons.Count);
             List<(object Key, GeometryCircle Disc)> drawnDiscs = new(buttons.Count);
+            acceptDisc = null;
 
             for (int i = 0; i < buttons.Count; i++)
             {
                 (double cx, double cy) = CenterOf(i, frame.ClientWidth, frame.Insets);
                 GeometryCircle circle = new(parent.ScreenToWorld(cx, cy), RadiusPixels * downsample);
+                captions.Add(new LabelView(Caption(buttons[i]), parent.ScreenToWorld(cx - RadiusPixels - CaptionGapPixels, cy),
+                    Color.White, Alignment.CenterRight, Anchor.CenterRight, scaleFontWithScene: true)
+                {
+                    FontSize = CaptionFontPixels * downsample,
+                    OutlineStyleOverride = LabelOutlineStyle.WhiteTextBlackOutline,
+                });
+
+                if (buttons[i] == SegmentationPenButton.Accept)
+                {
+                    // The shared texture has its own hover and press looks.
+                    acceptDisc = circle;
+                    continue;
+                }
+
                 Color color = DiscColor(buttons[i]);
                 discs.Add(new CircleView(circle, color) { Alpha = PenButtonStyle.DiscAlpha });
                 discs.Add(PenButtonStyle.RingFor(circle, color));
@@ -149,13 +208,13 @@ namespace WebAnnotation.UI.Commands.Segmentation
 
             discViews = [.. discs];
             glyphViews = [.. glyphs];
+            captionViews = [.. captions];
             effectDiscs = [.. drawnDiscs];
             cachedKey = (frame, includeSkip, includePaintActions);
         }
 
         private static Color DiscColor(SegmentationPenButton button) => button switch
         {
-            SegmentationPenButton.Accept => new Color(30, 150, 60),
             SegmentationPenButton.Resubmit => new Color(40, 110, 200),
             SegmentationPenButton.ClearMask => new Color(130, 70, 170),
             _ => new Color(200, 140, 20),
@@ -166,9 +225,6 @@ namespace WebAnnotation.UI.Commands.Segmentation
         {
             switch (button)
             {
-                case SegmentationPenButton.Accept:
-                    yield return [new(-13, 0), new(-4, 10), new(13, -11)];
-                    break;
                 case SegmentationPenButton.Resubmit:
                     // Three quarters of a circle, open at the top right, with its arrowhead there.
                     yield return [.. Enumerable.Range(0, 13).Select(i =>
