@@ -11,7 +11,7 @@ Notes for whoever updates this file. Comments like this one are not shown in Vik
   changes, rename the unreleased heading to the new version; when a version ships, replace "not yet released" with the date
   and channel, for example "2026-10-26 (Viking Test, unsigned)".
 
-Committed application version: 1.2.182.0. Last Viking Test build: 1.2.182 (2026-12-31).
+Committed application version: 1.2.183.0. Last Viking Test build: 1.2.183 (2026-12-31).
 Viking Test builds 1.2.153 to 1.2.157 and the 1.2.158 changes were folded into the 1.2.158 release on 2026-12-07, grouped
 by what an annotator does (### subheadings); none of their fixes was marked as a bug only those test builds had. The two
 Split bullets became one with the final behaviour; the 1.2.156 GrpcTrust bullet was dropped because that change was reverted.
@@ -33,7 +33,7 @@ version recorded in Clients/Viking/Viking/Viking.csproj when that work shipped. 
 Documentation/source/Client/versionhistory.rst.
 -->
 
-## 1.2.183 — not yet released
+## 1.2.183 — 2026-12-31 (Viking Test, unsigned)
 
 - **Circles give way to the outline you draw.** When you draw or edit an outline that runs into another cell's circle, the circle now shrinks, keeping its centre, until it just clears your outline, so the outline is saved as you drew it. Ctrl+Z restores both. A circle whose centre lies inside your outline, or that would become smaller than the minimum circle size, still cuts the outline as before, and so does a circle of a locked cell. <!-- James, review q002621 (2026-12-31), for Becca Pfeiffer's #ai-requests thread 1796927395.218079. OutlineOverlapClip.PlanCircleShrinks: volume radius = distance from the centre to the outline, >= Global.MinRadius; IOverlapSettlingExclusions applies. Saved by the edit's own save (plus a posted save), restored by the edit's Ctrl+Z step through UndoManager.AddToNextStep. -->
 - **Segmentation pen buttons are labelled.** The buttons down the right edge while segmenting now say what they do: "Accept outline", "Keep drawn outline", "Resend paint" and "Clear paint". The accept button uses the same green check as the other accept buttons. <!-- James, 2026-12-31: SegmentationPenButtons draws Accept from the ProposalButtonsView atlas and a caption left of every button. -->
