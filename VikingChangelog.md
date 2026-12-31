@@ -33,7 +33,7 @@ version recorded in Clients/Viking/Viking/Viking.csproj when that work shipped. 
 Documentation/source/Client/versionhistory.rst.
 -->
 
-## 1.2.182 — not yet released
+## 1.2.182 — 2026-12-31 (Viking Test, unsigned)
 
 - **Settled overlaps follow the membrane more closely.** When two cells of the same type overlap and the segmentation server settles the border, each cell is now judged from all of its own area next to the overlap, so the new border runs along the membrane between them. Where the server is nearly undecided, the cell that was there first keeps the area. The SAM2 mask threshold on the toolbar now applies to settling too. <!-- James Anderson approved batch overlap-settling-2026-12-23a (q002354-q002373) on 2026-12-27: the prototype rule in VikingSlackUsersAI overlap-settling-prototype/settle_overlaps.py (out_23final). Seeds = own area > 2 x LATTICE from the overlap; near tie (|dP| < 0.2) to the older outline B; near-touch, depth padding, own-run claim, normal-graph rebuild; halfway seeds, seed gate, size equalising and the 50% loss refusal removed (losses are traced). OverlapSettleRule holds the constants. Claim threshold = SegmentationMaskThreshold as a logit (James q002262). -->
 - **Default annotation hotkeys come from a new address.** Volumes that name no hotkey file of their own now download the shared one from websvc.codepharm.net. The hotkeys are the same. <!-- James, dispatcher item 390. Global.FallbackUserSettingsUri. -->
