@@ -65,8 +65,10 @@ namespace Viking.SectionCorrectionBuilder
         /// 2: process triples no longer use a branch node as A, B or C (JointRegistrationSolver.IsBranchTriple).
         /// 3: damaged sections (the blocks' NonStosSectionNumbers) correct no other section; each gets its own shift
         /// fitted against the corrected sections either side.
+        /// 4: one method for every volume: nested lattices (48 to 6 um) whose finer levels follow the annotations, published
+        /// as one 6 um lattice; the per-volume choice of spacing is gone.
         /// </remarks>
-        public const int BuilderVersion = 3;
+        public const int BuilderVersion = 4;
 
         /// <summary>Provenance method of sets built by <see cref="JointRegistrationSolver"/>.</summary>
         const string JointMethod = "joint-second-difference-v1";
@@ -219,7 +221,6 @@ namespace Viking.SectionCorrectionBuilder
                 try
                 {
                     CorrectionManifestDto manifest = PublishedCorrectionSet.LoadManifest(dest);
-                    joint.CurrentPitchNm = manifest.Provenance?.PitchNm;
                     reason = options.Force ? "forced" : RebuildReason(manifest, minLocations, joint, damagedSections);
                     if (reason is null)
                     {
@@ -271,7 +272,7 @@ namespace Viking.SectionCorrectionBuilder
                 return "existing set predates the joint registration fit";
             if (p.MinLocations != minLocations)
                 return $"min locations {p.MinLocations} -> {minLocations}";
-            if (!joint.PitchCandidatesNm.Contains(p.PitchNm) || p.KernelRadiusNm != JointRegistrationOptions.KernelRadiusFor(p.PitchNm))
+            if (p.PitchNm != JointRegistrationOptions.PitchNm || p.KernelRadiusNm != JointRegistrationOptions.KernelRadiusNm)
                 return "lattice parameters changed";
             if (damagedSections is not null && !new HashSet<int>(damagedSections).SetEquals(p.DamagedSections ?? []))
                 return "damaged sections changed";
@@ -326,7 +327,7 @@ namespace Viking.SectionCorrectionBuilder
             // field measured each section against uncorrected neighbours and made held-out structures less smooth.
             JointRegistrationResult joint = JointRegistrationSolver.Solve(load.Cells, jointOptions, msg => Log(options, $"{stosGroup}: {msg}"));
             NeighborResidualField field = joint.Field;
-            Log(options, $"{stosGroup}: {load.Cells.Count} structures, {joint.Triples} process triples, spatial {joint.ChosenSpatial} ridge {joint.ChosenRidge}, " +
+            Log(options, $"{stosGroup}: {load.Cells.Count} structures, {joint.Triples} process triples, spatial {joint.ChosenSpatial} ridge {joint.ChosenRidge} fine ridge {joint.ChosenFineRidge}, " +
                          $"held-out second difference {joint.HeldOutRawMedianNm:F1} -> {joint.HeldOutCorrectedMedianNm:F1} nm" +
                          (joint.Identity ? " (identity published)" : ""));
             foreach (string line in field.DescribeSections())
@@ -448,6 +449,7 @@ namespace Viking.SectionCorrectionBuilder
                     Joint = joint is null ? null : new JointFitDto
                     {
                         Ridge = joint.ChosenRidge,
+                        FineRidge = joint.ChosenFineRidge,
                         SpatialWeight = joint.ChosenSpatial,
                         PinSection = joint.PinSection,
                         Identity = joint.Identity,

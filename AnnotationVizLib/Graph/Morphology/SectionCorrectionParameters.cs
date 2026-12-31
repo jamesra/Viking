@@ -16,39 +16,40 @@ namespace AnnotationVizLib
         public const int MinStructureLocations = 3;
 
         /// <summary>
-        /// Lattice spacings tried per volume, nm; the one that best smooths the held-out structures is used, as with the
-        /// weights below (James's decision, 2026-12-23). Each is twice the one before: on eight volumes (3 to 64 um tried)
-        /// the best of these four is within 0.5% of the best of all. Finer ones never did better by more than 0.02 nm.
-        /// The median does not see tears and folds, which a wide spacing blurs; damaged sections use the same spacing.
+        /// Spacings of the nested lattices whose shifts add up to a section's correction, coarse to fine, nm. Every volume
+        /// and section uses the same levels (James, 2026-12-30: one method for all volumes). A finer level has nodes only
+        /// where annotations of that section lie in the cells around them, so dense areas get fine detail and sparse areas
+        /// (the ends of a volume, partly annotated regions) keep the coarse shift. Each spacing is a whole multiple of the
+        /// next, so the sum is exactly a bilinear lattice at the finest spacing, which is what is published.
+        /// <para>
+        /// 6 um finest: a 3 um finest level was no better on NM, CPED, RPC1 and RPC2 (held-out scan, 2026-12-28). 48 um
+        /// coarsest: the widest single spacing that was best on any volume tried was 32-64 um (NM, InferiorMonkey;
+        /// 2026-12-23). Evidence: <c>Documentation/source/server/section-correction-parameters.md</c>.
+        /// </para>
         /// </summary>
-        public double[] PitchCandidatesNm { get; set; } = [6000.0, 12000.0, 24000.0, 48000.0];
+        public static readonly double[] LevelPitchesNm = [48000.0, 24000.0, 12000.0, 6000.0];
+
+        /// <summary>Spacing of the published lattice: the finest level. Node (gx, gy) sits at (gx * PitchNm, gy * PitchNm).</summary>
+        public static double PitchNm => LevelPitchesNm[LevelPitchesNm.Length - 1];
 
         /// <summary>
-        /// The spacing the volume's published set has now, or null. It is kept unless another candidate lowers the held-out
-        /// error by <see cref="PitchChangeGain"/>, so a few edits do not move every published position.
-        /// </summary>
-        public double? CurrentPitchNm { get; set; }
-
-        /// <summary>
-        /// Share by which another spacing must lower the held-out error to replace the current one. Resampling whole
-        /// sections moved a difference between two spacings by up to 0.3% of the error (RC1, RPC1), so 0.5% is not chance.
-        /// </summary>
-        public const double PitchChangeGain = 0.005;
-
-        /// <summary>Lattice spacing of one fit: the unknown per-section shifts sit at (gx * Pitch, gy * Pitch).</summary>
-        public double PitchNm { get; set; } = 6000.0;
-
-        /// <summary>
-        /// Weights of the membrane penalty between neighbouring lattice nodes on one section, tried per volume
-        /// (larger: smoother registration across XY).
+        /// Weights of the membrane penalty between neighbouring nodes of one level on one section (larger: smoother
+        /// registration across XY). Every spatial x coarse ridge x fine ridge combination is fit on the non-held-out
+        /// structures; the one that best smooths the held-out structures is used. Grid of the 2026-12-28 scan.
         /// </summary>
         public double[] SpatialCandidates { get; set; } = [0.3, 3.0, 30.0];
 
+        /// <summary>Ridge weights of the coarsest level (larger: assumes smaller registration errors).</summary>
+        public double[] CoarseRidgeCandidates { get; set; } = [0.01, 0.1, 1.0];
+
         /// <summary>
-        /// Ridge weights tried per volume (larger: assumes smaller registration errors). Every spatial x ridge pair is
-        /// fit on the non-held-out structures; the pair that best smooths the held-out structures is used.
+        /// Ridge weights of the finer levels. Larger keeps the finer levels near zero, so a few annotations cannot pull a
+        /// local shift away from the coarse one.
         /// </summary>
-        public double[] RidgeCandidates { get; set; } = [0.0001, 0.001, 0.01, 0.1, 1.0];
+        public double[] FineRidgeCandidates { get; set; } = [0.1, 1.0, 10.0, 100.0];
+
+        /// <summary>A finer-level node exists when at least this many triples centred on its section lie in the cells around it.</summary>
+        public int MinFineLevelTriples { get; set; } = 1;
 
         /// <summary>Huber threshold on a process's second difference (nm) for the robust reweighting.</summary>
         public double HuberNm { get; set; } = 150.0;
@@ -78,7 +79,7 @@ namespace AnnotationVizLib
         public int? PinSection { get; set; }
 
         /// <summary>Reach of <see cref="Geometry.LatticeInterpolation"/>'s fallback for a point whose cell has no node, nm.</summary>
-        public double KernelRadiusNm => KernelRadiusFor(PitchNm);
+        public static double KernelRadiusNm => KernelRadiusFor(PitchNm);
 
         /// <summary>Two lattice steps, so a point one cell outside the annotated area still reaches a node.</summary>
         public static double KernelRadiusFor(double pitchNm) => 2.0 * pitchNm;

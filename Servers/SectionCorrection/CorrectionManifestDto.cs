@@ -73,8 +73,13 @@ namespace Viking.SectionCorrection
     /// <summary>How the joint fit was chosen and how it scored on structures held out of the fit.</summary>
     public sealed class JointFitDto
     {
+        /// <summary>Ridge weight of the coarsest lattice level.</summary>
         [JsonPropertyName("ridge")]
         public double Ridge { get; set; }
+
+        /// <summary>Ridge weight of the finer lattice levels.</summary>
+        [JsonPropertyName("fine_ridge")]
+        public double FineRidge { get; set; }
 
         [JsonPropertyName("spatial_weight")]
         public double SpatialWeight { get; set; }

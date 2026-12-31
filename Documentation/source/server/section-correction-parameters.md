@@ -30,23 +30,33 @@ removes them.
 The method can't see a slow drift that grows steadily with Z, because that looks the same as tissue that really leans.
 It leaves such drift alone.
 
-### Across XY: a lattice of shifts
+### Across XY: nested lattices of shifts
 
 ![Top view of one section with a square lattice of nodes, each with an arrow for its shift. Three sample points show the three ways a point gets a shift: from four corners, from the corners present, or from nodes within the kernel radius.](section-correction/how-xy.png)
 
-A section can be off by different amounts in different places, so each section has a square lattice of shifts instead of a
-single one. Neighbouring nodes are held close to each other, and shifts stay small where there are few annotations. A
-point gets its shift in one of three ways:
+A section can be off by different amounts in different places, so each section has lattices of shifts instead of a single
+one. There are four, nested, at 48, 24, 12 and 6 µm, and a point's shift is the sum of the four. The 48 µm lattice covers
+every place a section has annotations. A finer lattice has nodes only where that section has annotations in the cells
+around them. Where annotations are dense, the fine lattices follow local differences; where they are sparse (the ends of
+a volume, a partly traced region), the coarse shift stands alone. Every section and every volume uses the same four
+lattices, so the spacing follows the annotations without a setting per volume.
+
+Neighbouring nodes of each lattice are held close to each other, and shifts stay small where there are few annotations:
+the coarse lattice by one ridge weight, the finer lattices by a second, usually larger one, so a handful of annotations
+can't pull a local shift far from the coarse one.
+
+The service publishes the sum as one lattice at 6 µm. Each spacing is a whole multiple of the next, so that lattice gives
+exactly the sum inside every 48 µm cell that holds annotations. A point gets its shift from it in one of three ways:
 
 - **All four corners of its cell have a value:** a bilinear blend of the four.
 - **Some corners have a value:** the same blend over those present.
-- **No corner has a value:** an average of the nodes within the kernel radius, weighted by 1/distance². With no node in
-  reach, the point isn't corrected.
+- **No corner has a value:** an average of the nodes within the kernel radius (12 µm), weighted by 1/distance². With no
+  node in reach, the point isn't corrected.
 
 ### Holding structures out
 
-15% of the structures are left out of the fit. Each volume tries several lattice pitches and smoothing weights and keeps
-the combination that smooths the left-out structures best.
+15% of the structures are left out of the fit. Each volume tries every combination of three membrane weights, three
+coarse ridge weights and four fine ridge weights, and keeps the one that smooths the left-out structures best.
 
 ## Does it help?
 
@@ -72,8 +82,10 @@ was 4000 nm. Ranges in brackets are 95% intervals from resampling sections.
 
 | Parameter | Value | Verdict | Evidence |
 |---|---|---|---|
-| `PitchCandidatesNm` | 6, 12, 24 or 48 µm, chosen per volume (4000 nm until 2026-12-23) | changed on this evidence | 2000 is worse everywhere (+1.3 to +9.6 nm). 6000 against 4000: RC1 −0.2, RC2 −0.7 [−0.9, −0.4], RPC1 +0.2 (not distinguishable), InferiorMonkey −2.2 [−2.4, −2.0] |
-| `KernelRadiusNm` | 2 × pitch | works since 2026-12-23 | See below |
+| `LevelPitchesNm` | 48, 24, 12 and 6 µm, the same for every volume (one 4000 nm lattice until 2026-12-30) | changed on this evidence | See "Nested lattices against the published correction". A finest level of 3 µm gained nothing on NM, CPED, RPC1 and RPC2. A single lattice: 2000 is worse everywhere (+1.3 to +9.6 nm); the best single spacing differs by volume, below |
+| `SpatialCandidates`, `CoarseRidgeCandidates`, `FineRidgeCandidates` | 0.3, 3, 30; 0.01, 0.1, 1; 0.1, 1, 10, 100 | chosen per volume on held-out structures | Grid of the 2026-12-28 scan. Many volumes choose an end of a grid: spatial 30 on NM, RPC1, RPC2 and TemporalMonkey; coarse ridge 0.01 on NM; fine ridge 0.1 on CPED and TemporalMonkey and 100 on RPC2. Whether wider grids help is not yet measured |
+| `MinFineLevelTriples` | 1 | provisional | A finer node needs one annotation of its section in the cells around it; the fine ridge keeps a weakly supported node near the coarse shift |
+| `KernelRadiusNm` | 12 µm (2 × the finest spacing) | works since 2026-12-23 | See below |
 | `MinSupport` | 1 | justified | 3 is about the same; 10 is 0.1 to 12 nm worse and corrects only 41–75% of annotations |
 | `MaxSecondDifferenceNm` | 5000 nm | justified | 500 to 10,000 differ by at most 0.2 nm; no limit at all costs RPC1 1.1 nm |
 | `HuberNm` | 150 nm | good enough | 75 is 0.2–0.5 nm better, 300 is 0.3–0.8 nm worse |
@@ -100,11 +112,13 @@ of set-aside structures, compared the settings of 2026-12-22 with both changes a
 InferiorMonkey and RC2 improve. RC1 and RPC1 don't change measurably, and more of their annotations get a correction. The
 95th percentile doesn't rise on any of the four. The errors differ from the table above because the structures set aside are different.
 
-## The best pitch differs by volume
+## Why nested lattices: the best single spacing differs by volume
 
 Measured on 2026-12-23 on eight volumes, from 3 to 64 µm and with one shift for the whole section. James asked whether the
-pitch can follow from the density of annotations. Since 2026-12-23 each volume chooses among 6, 12, 24 and 48 µm with the
-check described below, and keeps its published pitch unless another lowers the held-out error by 0.5%.
+spacing can follow from the density of annotations. Density also differs between sections and within one: the ends of a
+volume can be very sparse and the middle very dense, and somas, neuropil and partly traced regions sit side by side. A
+spacing chosen per volume can't follow that, and a setting per volume makes results hard to compare. On 2026-12-30 James
+decided on one method for every volume: the nested lattices described above.
 
 ![Left: the predicted best pitch falls with the cube root of annotation density, as a band because volumes differ in noise and reach. Right: for eight volumes, the predicted pitch beside the measured best and the range within 0.5 percent of it.](section-correction/pitch-by-volume.png)
 
@@ -137,6 +151,37 @@ pitch or one within 0.02 nm of it on all eight.
 notices such jumps, so they were measured apart on RC1: 1,883 set-aside annotations that jump over
 500 nm together with their neighbours (median 1,065 nm). A pitch of 6 µm leaves 480 nm and 4 µm leaves 498 nm. Raising
 `HuberNm` from 150 to 500 leaves 342 nm, but the median over all annotations rises from 65.1 to 67.6 nm.
+
+## Nested lattices against the published correction
+
+Measured on 2026-12-30 on database copies of eight volumes. The published correction (a single 4 µm lattice, each
+volume's weights as published) is compared with the nested lattices, which chose their own weights on their own
+held-out structures. A fifth of the structures, by ID, was never used for fitting or choosing. Changes are new minus
+published, in nm of median second difference, with 95% intervals from resampling sections. *Sparse* and *dense* split
+the test annotations at the median count of fitted annotations within 10 µm on the same section; *ends* are the first
+and last tenth of the annotated sections. Overlap is the mean overlap of linked circles, as in the outline check below.
+
+| Volume | All | Sparse | Dense | Ends | 95th percentile | Overlap change | Outline pairs up / down |
+|---|---|---|---|---|---|---|---|
+| NM | −19.56 [−20.78, −18.36] | −23.96 | −13.05 | −60.48 | 365 to 346 | +0.0100 [+0.0080, +0.0121] | 7,012 / 4,489 |
+| RC2 | −2.76 [−3.18, −2.37] | −7.33 | +0.36 [+0.09, +0.62] | −10.24 | 341 to 328 | +0.0035 [+0.0028, +0.0041] | 1,868 / 980 |
+| InferiorMonkey | −2.71 [−2.92, −2.51] | −6.45 | −0.01 | −11.65 | 269 to 253 | +0.0044 [+0.0041, +0.0048] | 6,362 / 2,059 |
+| CPED | −0.85 [−1.30, −0.41] | −2.54 | −0.07 | −4.91 | 406 to 392 | +0.0007 [−0.0001, +0.0016] | 1,263 / 1,107 |
+| TemporalMonkey | −0.50 [−0.57, −0.45] | −1.06 | −0.15 | −9.13 | 190 to 185 | +0.0011 [+0.0010, +0.0012] | 1,329 / 416 |
+| RPC1 | −0.08 [−0.26, +0.12] | −0.49 | +0.04 | −0.52 | 291 to 291 | −0.0002 [−0.0003, −0.0001] | 11 / 8 |
+| RPC2 | +0.22 [−0.15, +0.49] | −0.01 | +0.11 | −0.40 | 267 to 269 | −0.0005 [−0.0008, −0.0001] | 161 / 149 |
+| RC1 | +0.29 [+0.03, +0.62] | +0.16 | +0.39 [+0.12, +0.64] | +0.35 | 419 to 390 | +0.0006 [−0.0006, +0.0020] | 3,746 / 3,624 |
+
+- **Sparse areas and the ends of a volume gain most.** There the single 4 µm lattice fits a few annotations too closely:
+  on RC2's sparse areas and at the ends of RC2 and TemporalMonkey the published correction is rougher than no
+  correction at all (RC2 sparse 91.0 to 95.9 nm, RC2 ends 81.3 to 90.2, TemporalMonkey ends 69.8 to 78.1). The nested
+  lattices bring these below no correction.
+- **Dense areas stay about the same:** within 0.4 nm everywhere except NM, whose annotations are sparse throughout.
+- **RC1 is slightly rougher at the median** (+0.29 nm), mostly in its dense areas, while its 95th percentile falls from
+  419 to 390 nm and its outlines don't change measurably. RPC1 and RPC2 don't change measurably along processes; their
+  overlap falls by 0.0002 and 0.0005.
+- The published lattice is larger: 0.25 to 2.7 million nodes per volume, because a 6 µm node is published across each
+  48 µm cell that holds annotations.
 
 ## The older pooled field, removed
 
@@ -199,17 +244,18 @@ overlap by 0.0014. A large jump that a whole section shares is better cured by r
 
 - The held-out error measures smoothness along processes, which is also what the fit aims for. It can't see a slow drift through the
   volume.
-- For InferiorMonkey, and for RC1 and RC2 apart from the pitch, the smoothing weights were held at the ones chosen for the
+- In the 2026-12-22 survey, for InferiorMonkey, and for RC1 and RC2 apart from the pitch, the smoothing weights were held at the ones chosen for the
   current values.
 
 ## Where this came from
 
 An audit of fixed numbers in the code found that no source was recorded for these parameters. James asked for evidence that
 justifies them (2026-12-22), and on 2026-12-23 decided to fix the kernel radius, use a 6000 nm pitch and retire the pooled
-field.
+field. On 2026-12-30 he chose one method for every volume, with spacing that follows the annotations, over a spacing
+chosen per volume.
 
 ## When you change a value
 
 Repeat the held-out comparison and the outline check on at least RC1, RC2, RPC1 and InferiorMonkey, and update the table here in the same commit.
-A new list of pitches makes the service rebuild the sets whose pitch is no longer on it. `section-correction/draw_diagrams.py` draws the two
+A change to the lattice levels or the kernel radius makes the service rebuild every set. `section-correction/draw_diagrams.py` draws the two
 diagrams.

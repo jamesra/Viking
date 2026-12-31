@@ -103,29 +103,79 @@ namespace AnnotationVizLibTests
             Assert.IsTrue(corrected < 1.6 * floor, $"joint {corrected:F1} should approach the noise floor {floor:F1}");
         }
 
-        /// <summary>The lowest held-out error wins; a spacing already published stays unless another is clearly better.</summary>
+        /// <summary>
+        /// The published 6 um lattice reproduces the sum of the nested levels exactly wherever the four corners of the
+        /// point's cell are published, whatever mix of levels has nodes there.
+        /// </summary>
         [TestMethod]
-        [DataRow(null, 100.0, 99.9, 12000.0)]
-        [DataRow(6000.0, 100.0, 99.9, 6000.0)]
-        [DataRow(6000.0, 100.0, 99.0, 12000.0)]
-        [DataRow(4000.0, 100.0, 99.9, 12000.0)] //No longer a candidate.
-        public void PitchChangesOnlyForAClearGain(double? current, double at6000, double at12000, double expected)
+        public void PublishedLattice_EqualsTheSumOfTheLevels()
         {
-            JointRegistrationSolver.Selection At(double pitch, double error) => new(new JointRegistrationOptions { PitchNm = pitch }, 3, 0.1, error, null);
-            Assert.AreEqual(expected, JointRegistrationSolver.ChoosePitch([At(6000, at6000), At(12000, at12000)], current).Options.PitchNm);
+            double[] P = JointRegistrationOptions.LevelPitchesNm;
+            Random rng = new(21);
+            Dictionary<(int L, int Z, int Gx, int Gy), (Vector2 Offset, int Support)> nodes = [];
+            for (int l = 0; l < P.Length; l++)
+            {
+                // Coarse levels cover the area; finer ones only a patch of it, as sparse annotation leaves them.
+                int reach = (int)Math.Round(60000 / P[l]);
+                for (int gx = 0; gx <= reach; gx++)
+                    for (int gy = 0; gy <= reach; gy++)
+                        if (l == 0 || rng.NextDouble() < 0.4)
+                            nodes[(l, 5, gx, gy)] = (new Vector2(200 * (rng.NextDouble() - 0.5), 200 * (rng.NextDouble() - 0.5)), 1 + rng.Next(5));
+            }
+            int coarse = (int)Math.Ceiling(60000 / P[0]);
+            NeighborResidualField published = JointRegistrationSolver.Publish(nodes,
+                from gx in Enumerable.Range(0, coarse) from gy in Enumerable.Range(0, coarse) select (5, gx, gy));
+
+            Vector2 Sum(Vector2 p)
+            {
+                Vector2 s = Vector2.Zero;
+                for (int l = 0; l < P.Length; l++)
+                {
+                    double fx = p.X / P[l], fy = p.Y / P[l];
+                    int gx = (int)Math.Floor(fx), gy = (int)Math.Floor(fy);
+                    double tx = fx - gx, ty = fy - gy;
+                    for (int i = 0; i < 4; i++)
+                        if (nodes.TryGetValue((l, 5, gx + (i & 1), gy + (i >> 1)), out var n))
+                            s += n.Offset * (((i & 1) == 1 ? tx : 1 - tx) * ((i >> 1) == 1 ? ty : 1 - ty));
+                }
+                return s;
+            }
+
+            for (int k = 0; k < 2000; k++)
+            {
+                Vector2 p = new(rng.NextDouble() * 60000, rng.NextDouble() * 60000);
+                (Vector2 offset, bool trusted) = published.SampleAlways(p, 5);
+                Assert.IsTrue(trusted, $"{p} lies inside the coarse level and must be corrected");
+                Vector2 expected = Sum(p);
+                Assert.AreEqual(expected.X, offset.X, 1e-6, $"x at {p}");
+                Assert.AreEqual(expected.Y, offset.Y, 1e-6, $"y at {p}");
+            }
+            Assert.AreEqual(JointRegistrationOptions.PitchNm, published.PitchNm);
+            Assert.AreEqual(JointRegistrationOptions.KernelRadiusNm, published.PublishedKernelRadiusNm);
         }
 
-        /// <summary>Few cells and sections that shift as one: a wide spacing smooths best. The field states the spacing it was fitted at.</summary>
+        /// <summary>
+        /// One section of a densely annotated volume has a local 600 nm misregistration inside a 10 um patch. The
+        /// coarse levels cannot follow it; the finer levels, which exist where the annotations are, take most of it out.
+        /// </summary>
         [TestMethod]
-        public void TheFieldIsPublishedAtTheChosenPitch()
+        public void LocalShiftInADenseArea_IsFollowedByTheFinerLevels()
         {
-            Synthetic s = Synthetic.Build(seed: 7, registrationSdNm: 150);
-            List<string> log = [];
-            JointRegistrationResult result = JointRegistrationSolver.Solve(s.Cells, new JointRegistrationOptions { PitchCandidatesNm = [6000, 24000], SpatialCandidates = [3], RidgeCandidates = [0.1] }, log.Add);
-            string best = log.Single(l => l.Contains("chosen, held-out"));
-            StringAssert.Contains(best, $"pitch {result.Field.PitchNm} nm chosen");
-            Assert.AreEqual(JointRegistrationOptions.KernelRadiusFor(result.Field.PitchNm), result.Field.PublishedKernelRadiusNm);
-            Assert.AreEqual(2, result.Scores.Count);
+            const int Bumped = 20;
+            Vector2 centre = new(30000, 30000);
+            Vector2 Bump(int z, Vector2 p) => z == Bumped && (p - centre).Magnitude < 5000 ? new Vector2(600, 0) : Vector2.Zero;
+            // Every section also carries the usual smooth registration error, so the fit is not the identity.
+            Synthetic s = Synthetic.Build(seed: 17, registrationSdNm: 150, sections: 30, processes: 2000, damage: Bump);
+            JointRegistrationOptions grid = new() { SpatialCandidates = [3], CoarseRidgeCandidates = [0.1], FineRidgeCandidates = [1, 10] };
+            JointRegistrationResult result = JointRegistrationSolver.Solve(s.Cells, grid, msg => Console.WriteLine(msg));
+
+            List<ProcessTriple> patch = [.. JointRegistrationSolver.CollectTriples(s.Cells)
+                .Where(t => t.ZB == Bumped && (t.B - centre).Magnitude < 4000)];
+            double raw = Median(patch.Select(t => t.SecondDifference.Magnitude));
+            double corrected = JointRegistrationSolver.HeldOutMedian(result.Field, patch);
+            Console.WriteLine($"{patch.Count} triples in the patch: raw {raw:F1}, corrected {corrected:F1} nm");
+            Assert.IsTrue(patch.Count >= 20, $"{patch.Count} triples in the patch");
+            Assert.IsTrue(corrected < 0.5 * raw, $"the patch's misfit {raw:F1} nm should at least halve, got {corrected:F1}");
         }
 
         [TestMethod]
@@ -261,14 +311,12 @@ namespace AnnotationVizLibTests
         public void TornSection_DoesNotPullItsNeighbours_AndGetsItsOwnShift()
         {
             const int Torn = 20;
-            // This volume picks 12 um or wider on its own, which blurs the tear: 219 of 439 nm stay.
-            double[] FinePitch = [6000];
             static Vector2 Tear(int z, Vector2 p) => z == Torn && p.X > Synthetic.Extent / 2 ? new Vector2(1500, -900) : Vector2.Zero;
             Synthetic s = Synthetic.Build(seed: 13, registrationSdNm: 150, damage: Tear);
 
             JointRegistrationResult told = JointRegistrationSolver.Solve(s.Cells,
-                new JointRegistrationOptions { DamagedSections = [Torn], PitchCandidatesNm = FinePitch }, msg => Console.WriteLine($"told: {msg}"));
-            JointRegistrationResult blind = JointRegistrationSolver.Solve(s.Cells, new JointRegistrationOptions { PitchCandidatesNm = FinePitch }, msg => Console.WriteLine($"blind: {msg}"));
+                new JointRegistrationOptions { DamagedSections = [Torn] }, msg => Console.WriteLine($"told: {msg}"));
+            JointRegistrationResult blind = JointRegistrationSolver.Solve(s.Cells, null, msg => Console.WriteLine($"blind: {msg}"));
 
             // Smoothness of the torn section's neighbours: triples centred on 18, 19, 21 and 22 that bridge the tear.
             List<ProcessTriple> neighbours = [.. JointRegistrationSolver.CollectTriples(s.Cells, 2, [Torn])
@@ -350,17 +398,17 @@ namespace AnnotationVizLibTests
                 List<MorphologyGraph> cells = LoadPositions(file, out List<(ulong A, ulong B)> links, out Dictionary<ulong, (ulong Sid, int Z, Vector2 P)> pos);
                 string name = System.IO.Path.GetFileNameWithoutExtension(file);
                 DateTime t0 = DateTime.UtcNow;
-                // Optional fixed candidates (comma lists) to skip the full grid, e.g. JOINT_REG_SPATIAL=30 JOINT_REG_RIDGE=0.01
+                // Optional fixed candidates (comma lists) to skip the full grid, e.g. JOINT_REG_SPATIAL=30 JOINT_REG_RIDGE=0.01 JOINT_REG_FINE_RIDGE=10
                 JointRegistrationOptions opts = new();
                 static double[] Parse(string s) => [.. s.Split(',').Select(v => double.Parse(v, CultureInfo.InvariantCulture))];
                 string sp = Environment.GetEnvironmentVariable("JOINT_REG_SPATIAL"), rg = Environment.GetEnvironmentVariable("JOINT_REG_RIDGE");
                 if (!string.IsNullOrWhiteSpace(sp))
                     opts.SpatialCandidates = Parse(sp);
                 if (!string.IsNullOrWhiteSpace(rg))
-                    opts.RidgeCandidates = Parse(rg);
-                string pt = Environment.GetEnvironmentVariable("JOINT_REG_PITCH");
-                if (!string.IsNullOrWhiteSpace(pt))
-                    opts.PitchCandidatesNm = Parse(pt);
+                    opts.CoarseRidgeCandidates = Parse(rg);
+                string fr = Environment.GetEnvironmentVariable("JOINT_REG_FINE_RIDGE");
+                if (!string.IsNullOrWhiteSpace(fr))
+                    opts.FineRidgeCandidates = Parse(fr);
                 JointRegistrationResult result = JointRegistrationSolver.Solve(cells, opts, msg => Console.WriteLine($"{name}: {msg}"));
                 double seconds = (DateTime.UtcNow - t0).TotalSeconds;
                 NeighborResidualField joint = result.SelectionField ?? result.Field;
@@ -374,7 +422,7 @@ namespace AnnotationVizLibTests
                     return (p.S + fs - ft - p.T).Magnitude;
                 }));
                 double Smooth(NeighborResidualField f) => f is null ? Median(held.Select(t => t.SecondDifference.Magnitude)) : JointRegistrationSolver.HeldOutMedian(f, held);
-                string line = $"{name}: {seconds:F0}s pitch {result.Field.PitchNm} spatial {result.ChosenSpatial} ridge {result.ChosenRidge} identity {result.Identity} | held-out carry median nm: raw {Carry(null):F1} joint {Carry(joint):F1}" +
+                string line = $"{name}: {seconds:F0}s pitch {result.Field.PitchNm} spatial {result.ChosenSpatial} ridge {result.ChosenRidge} fine ridge {result.ChosenFineRidge} identity {result.Identity} | held-out carry median nm: raw {Carry(null):F1} joint {Carry(joint):F1}" +
                               $" | held-out second difference median nm: raw {Smooth(null):F1} joint {Smooth(joint):F1}";
                 line += $" | shared (fixable) part after correction, <3 um: raw {Shared(held, null)} joint {Shared(held, joint)}";
                 Console.WriteLine(line);

@@ -5,11 +5,12 @@ using System.Linq;
 
 namespace AnnotationVizLib
 {
-    /// <summary>Score of one (spatial weight, ridge) candidate on the held-out structures.</summary>
-    public readonly struct RidgeScore(double spatial, double ridge, double heldOutMedianNm)
+    /// <summary>Score of one (spatial weight, coarse ridge, fine ridge) candidate on the held-out structures.</summary>
+    public readonly struct RidgeScore(double spatial, double ridge, double fineRidge, double heldOutMedianNm)
     {
         public readonly double Spatial = spatial;
         public readonly double Ridge = ridge;
+        public readonly double FineRidge = fineRidge;
         public readonly double HeldOutMedianNm = heldOutMedianNm;
     }
 
@@ -17,7 +18,12 @@ namespace AnnotationVizLib
     {
         /// <summary>The correction field. Empty (identity) when the fit did not improve the held-out structures.</summary>
         public NeighborResidualField Field { get; set; }
+
+        /// <summary>Ridge weight of the coarsest level.</summary>
         public double ChosenRidge { get; set; }
+
+        /// <summary>Ridge weight of the finer levels.</summary>
+        public double ChosenFineRidge { get; set; }
         public double ChosenSpatial { get; set; }
         public bool Identity { get; set; }
         public int PinSection { get; set; }
@@ -68,10 +74,13 @@ namespace AnnotationVizLib
     /// Per-section registration shifts solved jointly over every section, so that every process is as smooth in Z as
     /// possible after correction.
     /// <para>
-    /// Unknowns: one shift e(z, gx, gy) per lattice node; a point's shift is the bilinear blend of its four corner
-    /// nodes, the same blend <see cref="NeighborResidualField.SampleAlways"/> uses. For each triple the corrected
-    /// second difference (B + eB) - (1-a)(A + eA) - a(C + eC) should be zero. A membrane penalty ties neighbouring
-    /// nodes of a section, a ridge keeps shifts small where the data are weak, and the pin section is held at zero.
+    /// Unknowns: one shift e(level, z, gx, gy) per node of each nested lattice (<see cref="JointRegistrationOptions.LevelPitchesNm"/>);
+    /// a point's shift is the sum over the levels of the bilinear blend of its four corner nodes, a missing node counting as
+    /// zero. Finer levels have nodes only where that section has annotations nearby, so the detail follows annotation
+    /// density within each section. For each triple the corrected second difference (B + eB) - (1-a)(A + eA) - a(C + eC)
+    /// should be zero. A membrane penalty ties neighbouring nodes of a level, a ridge keeps shifts small where the data are
+    /// weak (a separate one for the finer levels), and the pin section is held at zero. The sum is published as one lattice
+    /// at the finest spacing (<see cref="Publish"/>), sampled with <see cref="NeighborResidualField.SampleAlways"/>.
     /// Second differences cannot see a shift that changes linearly with Z, so slow drift through the volume (which
     /// is indistinguishable from real tissue tilt) is left alone. Solved by Huber-reweighted least squares
     /// (Jacobi-preconditioned conjugate gradients on the normal equations); X and Y are independent.
@@ -228,7 +237,6 @@ namespace AnnotationVizLib
             log ??= _ => { };
             IReadOnlyCollection<int> damaged = options.DamagedSections ?? [];
             JointRegistrationResult result = Solve(CollectTriples(cells, options.MaxSectionGap, damaged), options, log);
-            options = AtPitch(options, result.Field.PitchNm);
             result.DamagedSections = [.. damaged.OrderBy(z => z)];
             if (damaged.Count == 0)
                 return result;
@@ -244,8 +252,8 @@ namespace AnnotationVizLib
             }
 
             ISet<int> damagedSet = AsSet(damaged);
-            NeighborResidualField own = Fit(damagedTriples, result.ChosenSpatial, result.ChosenRidge, int.MinValue, options, log,
-                isFixed: z => !damagedSet.Contains(z));
+            NeighborResidualField own = Fit(damagedTriples, new Weights(result.ChosenSpatial, result.ChosenRidge, result.ChosenFineRidge),
+                int.MinValue, options, log, isFixed: z => !damagedSet.Contains(z));
             double before = Median([.. damagedTriples.Select(t => t.SecondDifference.Magnitude)]);
             double after = HeldOutMedian(own, damagedTriples);
             result.DamagedRawMedianNm = before;
@@ -260,7 +268,7 @@ namespace AnnotationVizLib
 
             result.Field = NeighborResidualField.FromLattice(
                 [.. result.Field.EnumerateNodes(), .. own.EnumerateNodes().Where(n => damagedSet.Contains(n.Z))],
-                options.PitchNm, options.KernelRadiusNm);
+                JointRegistrationOptions.PitchNm, JointRegistrationOptions.KernelRadiusNm);
             return result;
         }
 
@@ -273,20 +281,18 @@ namespace AnnotationVizLib
             t.Alpha);
 
         /// <summary>
-        /// The field for <paramref name="allTriples"/>. Spacing, membrane weight and ridge are the candidates that best smooth
-        /// the held-out structures; the final fit then uses every structure.
+        /// The field for <paramref name="allTriples"/>. The membrane weight and the two ridges are the candidates that best
+        /// smooth the held-out structures; the final fit then uses every structure.
         /// </summary>
         public static JointRegistrationResult Solve(IReadOnlyList<ProcessTriple> allTriples, JointRegistrationOptions options = null, Action<string> log = null)
         {
             options ??= new JointRegistrationOptions();
             log ??= _ => { };
-            double[] pitches = options.PitchCandidatesNm is { Length: > 0 } ? options.PitchCandidatesNm : [options.PitchNm];
-            double current = options.CurrentPitchNm is { } p && pitches.Contains(p) ? p : pitches[0];
             List<ProcessTriple> triples = [.. allTriples.Where(t => t.SecondDifference.Magnitude <= options.MaxSecondDifferenceNm)];
             if (triples.Count == 0)
             {
                 log("joint registration: no process triples; publishing the identity");
-                return new JointRegistrationResult { Field = Empty(AtPitch(options, current)), Identity = true, Scores = [] };
+                return new JointRegistrationResult { Field = Empty(), Identity = true, Scores = [] };
             }
 
             int pin = options.PinSection ?? Median(triples.Select(t => (double)t.ZB).ToArray(), round: true);
@@ -294,23 +300,20 @@ namespace AnnotationVizLib
             List<ProcessTriple> held = [.. triples.Where(t => IsHeldOut(t.StructureID, options.HeldOutPercent))];
             double rawHeld = held.Count > 0 ? Median(held.Select(t => t.SecondDifference.Magnitude).ToArray()) : double.NaN;
             log($"joint registration: {triples.Count} triples ({train.Count} fit, {held.Count} held out), pin section {pin}, " +
-                $"pitches {string.Join(", ", pitches)} nm");
+                $"levels {string.Join(", ", JointRegistrationOptions.LevelPitchesNm)} nm");
 
             Selection chosen;
             List<RidgeScore> scores = [];
             // Even with a single candidate the held-out fit runs: it is the do-no-harm check.
             if (held.Count >= options.MinHeldOutTriples)
             {
-                List<Selection> best = [.. pitches.Select(pitch => SelectWeights(train, held, rawHeld, pin, AtPitch(options, pitch), scores, log))];
-                chosen = ChoosePitch(best, options.CurrentPitchNm);
-                log($"joint registration: pitch {chosen.Options.PitchNm} nm chosen, held-out median {chosen.HeldOutMedianNm:F2} nm " +
-                    $"(best per pitch: {string.Join(", ", best.Select(b => $"{b.Options.PitchNm}: {b.HeldOutMedianNm:F2}"))})");
+                chosen = SelectWeights(train, held, rawHeld, pin, options, scores, log);
             }
             else
             {
-                double[] ridges = Ridges(options), spatials = Spatials(options);
-                chosen = new Selection(AtPitch(options, current), spatials[spatials.Length - 1], ridges[ridges.Length / 2], double.NaN, null);
-                log($"joint registration: {held.Count} held-out triples is too few to choose from; using pitch {current} nm, spatial {chosen.Spatial} ridge {chosen.Ridge}");
+                chosen = new Selection(new Weights(Middle(options.SpatialCandidates, 30.0), Middle(options.CoarseRidgeCandidates, 0.1),
+                    Middle(options.FineRidgeCandidates, 10.0)), double.NaN, null);
+                log($"joint registration: {held.Count} held-out triples is too few to choose from; using {chosen.Weights}");
             }
 
             bool identity = held.Count >= options.MinHeldOutTriples && !(chosen.HeldOutMedianNm < rawHeld);
@@ -318,81 +321,131 @@ namespace AnnotationVizLib
             if (identity)
             {
                 log("joint registration: no candidate improves the held-out structures; publishing the identity");
-                field = Empty(chosen.Options);
+                field = Empty();
             }
             else
             {
-                field = Fit(triples, chosen.Spatial, chosen.Ridge, pin, chosen.Options, log);
-                log($"joint registration: final fit on all triples, pitch {chosen.Options.PitchNm} spatial {chosen.Spatial} ridge {chosen.Ridge}, {field.CellCount} lattice nodes");
+                field = Fit(triples, chosen.Weights, pin, options, log);
+                log($"joint registration: final fit on all triples, {chosen.Weights}, {field.CellCount} published nodes");
             }
 
             return new JointRegistrationResult
             {
-                Field = field, Identity = identity, ChosenRidge = chosen.Ridge, ChosenSpatial = chosen.Spatial, PinSection = pin, Triples = triples.Count,
-                HeldOutTriples = held.Count, HeldOutRawMedianNm = rawHeld, HeldOutCorrectedMedianNm = chosen.HeldOutMedianNm, Scores = scores,
-                SelectionField = chosen.Field
+                Field = field, Identity = identity, ChosenRidge = chosen.Weights.CoarseRidge, ChosenFineRidge = chosen.Weights.FineRidge,
+                ChosenSpatial = chosen.Weights.Spatial, PinSection = pin, Triples = triples.Count, HeldOutTriples = held.Count,
+                HeldOutRawMedianNm = rawHeld, HeldOutCorrectedMedianNm = chosen.HeldOutMedianNm, Scores = scores, SelectionField = chosen.Field
             };
         }
 
-        /// <summary>The best weights at one spacing, with their field from the non-held-out structures.</summary>
-        internal sealed class Selection(JointRegistrationOptions options, double spatial, double ridge, double heldOutMedianNm, NeighborResidualField field)
+        /// <summary>Membrane weight and ridges of one fit.</summary>
+        public readonly struct Weights(double spatial, double coarseRidge, double fineRidge)
         {
-            public JointRegistrationOptions Options { get; } = options;
             public double Spatial { get; } = spatial;
-            public double Ridge { get; } = ridge;
-            public double HeldOutMedianNm { get; } = heldOutMedianNm;
-            public NeighborResidualField Field { get; } = field;
+            public double CoarseRidge { get; } = coarseRidge;
+            public double FineRidge { get; } = fineRidge;
+
+            public override string ToString() => $"spatial {Spatial} ridge {CoarseRidge} fine ridge {FineRidge}";
         }
 
-        /// <summary>
-        /// The spacing with the lowest held-out error; the current one when no other lowers it by
-        /// <see cref="JointRegistrationOptions.PitchChangeGain"/>.
-        /// </summary>
-        internal static Selection ChoosePitch(IReadOnlyList<Selection> best, double? currentPitchNm)
+        /// <summary>The best weights, with their field from the non-held-out structures.</summary>
+        internal sealed class Selection(Weights weights, double heldOutMedianNm, NeighborResidualField field)
         {
-            Selection lowest = best.OrderBy(b => b.HeldOutMedianNm).First();
-            Selection current = best.FirstOrDefault(b => b.Options.PitchNm == currentPitchNm);
-            return current is not null && !(lowest.HeldOutMedianNm < current.HeldOutMedianNm * (1 - JointRegistrationOptions.PitchChangeGain)) ? current : lowest;
+            public Weights Weights { get; } = weights;
+            public double HeldOutMedianNm { get; } = heldOutMedianNm;
+            public NeighborResidualField Field { get; } = field;
         }
 
         static Selection SelectWeights(IReadOnlyList<ProcessTriple> train, IReadOnlyList<ProcessTriple> held, double rawHeld, int pin,
             JointRegistrationOptions options, List<RidgeScore> scores, Action<string> log)
         {
-            (double Spatial, double Ridge)[] grid = [.. Spatials(options).SelectMany(s => Ridges(options).Select(r => (s, r)))];
-            Selection[] trials = new Selection[grid.Length];
+            Weights[] grid = [.. from s in Candidates(options.SpatialCandidates, 30.0)
+                                 from c in Candidates(options.CoarseRidgeCandidates, 0.1)
+                                 from f in Candidates(options.FineRidgeCandidates, 10.0)
+                                 select new Weights(s, c, f)];
+            double[] heldOut = new double[grid.Length];
+            Selection best = null;
             object logLock = new();
             void Locked(string msg)
             {
                 lock (logLock)
                     log(msg);
             }
-            int parallel = Math.Max(1, Math.Min(grid.Length, Environment.ProcessorCount / 2));
+            int parallel = ParallelFits(grid.Length, train, log);
+            // Only the best field so far is kept: a published field holds about a hundred bytes per node.
             System.Threading.Tasks.Parallel.For(0, grid.Length, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = parallel }, k =>
             {
-                NeighborResidualField field = Fit(train, grid[k].Spatial, grid[k].Ridge, pin, options, Locked);
-                trials[k] = new Selection(options, grid[k].Spatial, grid[k].Ridge, HeldOutMedian(field, held), field);
+                NeighborResidualField field = Fit(train, grid[k], pin, options, Locked);
+                double median = HeldOutMedian(field, held);
+                lock (logLock)
+                {
+                    heldOut[k] = median;
+                    if (best == null || median < best.HeldOutMedianNm || (median == best.HeldOutMedianNm && k < Array.IndexOf(grid, best.Weights)))
+                        best = new Selection(grid[k], median, field);
+                }
             });
-            foreach (Selection t in trials)
+            for (int k = 0; k < grid.Length; k++)
             {
-                scores.Add(new RidgeScore(t.Spatial, t.Ridge, t.HeldOutMedianNm));
-                log($"joint registration: pitch {options.PitchNm} spatial {t.Spatial} ridge {t.Ridge}: held-out second difference median {t.HeldOutMedianNm:F1} nm (uncorrected {rawHeld:F1} nm)");
+                scores.Add(new RidgeScore(grid[k].Spatial, grid[k].CoarseRidge, grid[k].FineRidge, heldOut[k]));
+                log($"joint registration: {grid[k]}: held-out second difference median {heldOut[k]:F1} nm (uncorrected {rawHeld:F1} nm)");
             }
 
-            return trials.OrderBy(t => t.HeldOutMedianNm).First();
+            log($"joint registration: chosen {best.Weights}, held-out median {best.HeldOutMedianNm:F2} nm");
+            return best;
         }
 
-        static double[] Ridges(JointRegistrationOptions options) => options.RidgeCandidates is { Length: > 0 } r ? r : [0.01];
-
-        static double[] Spatials(JointRegistrationOptions options) => options.SpatialCandidates is { Length: > 0 } s ? s : [30.0];
-
-        static JointRegistrationOptions AtPitch(JointRegistrationOptions options, double pitchNm)
+        /// <summary>
+        /// Selection fits run side by side: at most half the processors (the other half serves requests), and no more than
+        /// half the free physical memory holds (net9.0 and later; net48 has no figure, so only the processor bound applies).
+        /// </summary>
+        static int ParallelFits(int fits, IReadOnlyList<ProcessTriple> train, Action<string> log)
         {
-            JointRegistrationOptions at = options.Clone();
-            at.PitchNm = pitchNm;
-            return at;
+            int byCpu = Math.Max(1, Environment.ProcessorCount / 2);
+            int parallel = Math.Min(fits, byCpu);
+#if NET
+            long perFit = EstimatedFitBytes(train);
+            GCMemoryInfo memory = GC.GetGCMemoryInfo();
+            long free = Math.Max(0, memory.TotalAvailableMemoryBytes - memory.MemoryLoadBytes) / 2;
+            int byMemory = (int)Math.Max(1, Math.Min(int.MaxValue, free / Math.Max(1, perFit)));
+            parallel = Math.Min(parallel, byMemory);
+            log($"joint registration: {parallel} fits in parallel ({byCpu} by processors, {byMemory} by memory: " +
+                $"{free / (1L << 30)} GB usable, about {perFit / (1L << 20)} MB per fit)");
+#else
+            log($"joint registration: {parallel} fits in parallel");
+#endif
+            return parallel;
         }
 
-        static NeighborResidualField Empty(JointRegistrationOptions options) => NeighborResidualField.FromLattice([], options.PitchNm, options.KernelRadiusNm);
+        /// <summary>
+        /// Peak memory of one fit: its row arrays (a column index and a coefficient for each of 12 corners per level) and
+        /// the published lattice, whose size follows from the coarse cells that hold annotations (<see cref="Publish"/>).
+        /// </summary>
+        static long EstimatedFitBytes(IReadOnlyList<ProcessTriple> triples)
+        {
+            double[] P = JointRegistrationOptions.LevelPitchesNm;
+            long rowBytes = 12L * P.Length * (sizeof(int) + sizeof(double));
+            HashSet<(int, int, int)> cells = [];
+            foreach (ProcessTriple t in triples)
+            {
+                cells.Add((t.ZA, (int)Math.Floor(t.A.X / P[0]), (int)Math.Floor(t.A.Y / P[0])));
+                cells.Add((t.ZB, (int)Math.Floor(t.B.X / P[0]), (int)Math.Floor(t.B.Y / P[0])));
+                cells.Add((t.ZC, (int)Math.Floor(t.C.X / P[0]), (int)Math.Floor(t.C.Y / P[0])));
+            }
+            long nodesPerCell = (long)Math.Pow(Math.Round(P[0] / P[P.Length - 1]) + 1, 2);
+            return triples.Count * rowBytes + cells.Count * nodesPerCell * BytesPerPublishedNode;
+        }
+
+        /// <summary>
+        /// Memory of one published node: two dictionary entries (offset and votes) keyed by (z, gx, gy). PROVISIONAL: from
+        /// the entry sizes; measure the working set of a published RC2 field to settle it.
+        /// </summary>
+        const long BytesPerPublishedNode = 128;
+
+        static double[] Candidates(double[] values, double fallback) => values is { Length: > 0 } ? values : [fallback];
+
+        static double Middle(double[] values, double fallback) => values is { Length: > 0 } ? values[values.Length / 2] : fallback;
+
+        static NeighborResidualField Empty() =>
+            NeighborResidualField.FromLattice([], JointRegistrationOptions.PitchNm, JointRegistrationOptions.KernelRadiusNm);
 
         /// <summary>Median corrected second difference of <paramref name="triples"/> under <paramref name="field"/>.</summary>
         public static double HeldOutMedian(NeighborResidualField field, IReadOnlyList<ProcessTriple> triples)
@@ -426,67 +479,81 @@ namespace AnnotationVizLib
         }
 
         /// <summary>
-        /// One robust least-squares fit; returns the published lattice as a field. A triple point on a section
-        /// <paramref name="isFixed"/> accepts adds no unknowns: its position is taken as already corrected.
+        /// One robust least-squares fit over the nested levels; returns the published lattice (<see cref="Publish"/>). A
+        /// triple point on a section <paramref name="isFixed"/> accepts adds no unknowns: its position is taken as already
+        /// corrected.
         /// </summary>
-        public static NeighborResidualField Fit(IReadOnlyList<ProcessTriple> triples, double spatial, double ridge, int pin, JointRegistrationOptions options,
+        public static NeighborResidualField Fit(IReadOnlyList<ProcessTriple> triples, Weights weights, int pin, JointRegistrationOptions options,
             Action<string> log = null, Func<int, bool> isFixed = null)
         {
-            double P = options.PitchNm;
-            Dictionary<(int Z, int Gx, int Gy), int> index = [];
-            List<(int Z, int Gx, int Gy)> keys = [];
+            double[] P = JointRegistrationOptions.LevelPitchesNm;
+            int L = P.Length, slotWidth = 4 * L, W = 3 * slotWidth;
+            Dictionary<(int L, int Z, int Gx, int Gy), int> index = [];
+            List<(int L, int Z, int Gx, int Gy)> keys = [];
             int R = triples.Count;
-            int[] cols = new int[R * 12];
-            double[] coef = new double[R * 12];
+            int[] cols = new int[R * W];
+            double[] coef = new double[R * W];
             double[] bx = new double[R], by = new double[R];
 
-            int Col(int z, int gx, int gy)
+            // A finer-level node exists only where enough triples centred on its section lie in the cells around it.
+            Dictionary<(int L, int Z, int Gx, int Gy), int> centred = [];
+            foreach (ProcessTriple t in triples)
             {
-                var k = (z, gx, gy);
-                if (!index.TryGetValue(k, out int i))
+                for (int l = 1; l < L; l++)
                 {
-                    i = keys.Count;
-                    index[k] = i;
-                    keys.Add(k);
+                    int gx = (int)Math.Floor(t.B.X / P[l]), gy = (int)Math.Floor(t.B.Y / P[l]);
+                    for (int i = 0; i < 4; i++)
+                    {
+                        var k = (l, t.ZB, gx + (i & 1), gy + (i >> 1));
+                        centred[k] = (centred.TryGetValue(k, out int n) ? n : 0) + 1;
+                    }
                 }
-                return i;
             }
 
+            // Coarsest cells holding a point of a section that is solved for: the published lattice covers these.
+            HashSet<(int Z, int Gx, int Gy)> occupied = [];
             void Corners(int row, int slot, int z, Vector2 p, double scale)
             {
-                double fx = p.X / P, fy = p.Y / P;
-                int gx = (int)Math.Floor(fx), gy = (int)Math.Floor(fy);
-                double tx = fx - gx, ty = fy - gy;
-                int o = row * 12 + slot * 4;
-                cols[o] = Col(z, gx, gy); coef[o] = scale * (1 - tx) * (1 - ty);
-                cols[o + 1] = Col(z, gx + 1, gy); coef[o + 1] = scale * tx * (1 - ty);
-                cols[o + 2] = Col(z, gx, gy + 1); coef[o + 2] = scale * (1 - tx) * ty;
-                cols[o + 3] = Col(z, gx + 1, gy + 1); coef[o + 3] = scale * tx * ty;
-            }
-
-            // A fixed point keeps valid column indices (B's) with zero coefficients, so every row still has 12 entries.
-            void FixedCorners(int row, int slot)
-            {
-                int o = row * 12 + slot * 4, b = row * 12 + 4;
-                for (int j = 0; j < 4; j++)
+                for (int l = 0; l < L; l++)
                 {
-                    cols[o + j] = cols[b + j];
-                    coef[o + j] = 0;
+                    double fx = p.X / P[l], fy = p.Y / P[l];
+                    int gx = (int)Math.Floor(fx), gy = (int)Math.Floor(fy);
+                    double tx = fx - gx, ty = fy - gy;
+                    if (l == 0)
+                        occupied.Add((z, gx, gy));
+                    for (int i = 0; i < 4; i++)
+                    {
+                        var k = (l, z, gx + (i & 1), gy + (i >> 1));
+                        if (l > 0 && (!centred.TryGetValue(k, out int n) || n < options.MinFineLevelTriples))
+                            continue;
+                        if (!index.TryGetValue(k, out int c))
+                        {
+                            c = keys.Count;
+                            index[k] = c;
+                            keys.Add(k);
+                        }
+                        int o = row * W + slot * slotWidth + l * 4 + i;
+                        cols[o] = c;
+                        coef[o] = scale * ((i & 1) == 1 ? tx : 1 - tx) * ((i >> 1) == 1 ? ty : 1 - ty);
+                    }
                 }
             }
 
+            // A fixed point, or a corner with no node, keeps a valid column index (B's coarsest corner) with a zero coefficient.
             for (int r = 0; r < R; r++)
             {
                 ProcessTriple t = triples[r];
                 Corners(r, 1, t.ZB, t.B, 1.0);
-                if (isFixed?.Invoke(t.ZA) == true)
-                    FixedCorners(r, 0);
-                else
+                if (isFixed?.Invoke(t.ZA) != true)
                     Corners(r, 0, t.ZA, t.A, -(1 - t.Alpha));
-                if (isFixed?.Invoke(t.ZC) == true)
-                    FixedCorners(r, 2);
-                else
+                if (isFixed?.Invoke(t.ZC) != true)
                     Corners(r, 2, t.ZC, t.C, -t.Alpha);
+                int b = cols[r * W + slotWidth];
+                for (int j = r * W; j < r * W + W; j++)
+                {
+                    if (coef[j] == 0)
+                        cols[j] = b;
+                }
                 Vector2 d = t.SecondDifference;
                 bx[r] = -d.X;
                 by[r] = -d.Y;
@@ -497,30 +564,28 @@ namespace AnnotationVizLib
             for (int r = 0; r < R; r++)
             {
                 HashSet<int> seen = [];
-                for (int j = 0; j < 12; j++)
-                    if (coef[r * 12 + j] != 0 && seen.Add(cols[r * 12 + j]))
-                        support[cols[r * 12 + j]]++;
+                for (int j = r * W; j < r * W + W; j++)
+                    if (coef[j] != 0 && seen.Add(cols[j]))
+                        support[cols[j]]++;
             }
 
             List<(int, int)> edges = [];
-            for (int i = 0; i < N; i++)
-            {
-                (int z, int gx, int gy) = keys[i];
-                if (index.TryGetValue((z, gx + 1, gy), out int j))
-                    edges.Add((i, j));
-                if (index.TryGetValue((z, gx, gy + 1), out j))
-                    edges.Add((i, j));
-            }
-
             double[] ridgeDiag = new double[N];
             for (int i = 0; i < N; i++)
-                ridgeDiag[i] = keys[i].Z == pin ? 1e4 : ridge;
+            {
+                (int l, int z, int gx, int gy) = keys[i];
+                if (index.TryGetValue((l, z, gx + 1, gy), out int j))
+                    edges.Add((i, j));
+                if (index.TryGetValue((l, z, gx, gy + 1), out j))
+                    edges.Add((i, j));
+                ridgeDiag[i] = z == pin ? PinRidge : l == 0 ? weights.CoarseRidge : weights.FineRidge;
+            }
 
             double[] w = new double[R];
             for (int r = 0; r < R; r++)
                 w[r] = 1.0;
             double[] ex = new double[N], ey = new double[N];
-            NormalOperator op = new(cols, coef, R, N, edges, spatial, ridgeDiag);
+            NormalOperator op = new(cols, coef, R, N, W, edges, weights.Spatial, ridgeDiag);
             for (int it = 0; it < Math.Max(1, options.IrlsIterations); it++)
             {
                 op.Weights = w;
@@ -532,34 +597,97 @@ namespace AnnotationVizLib
                 for (int r = 0; r < R; r++)
                 {
                     double ax = 0, ay = 0;
-                    for (int j = 0; j < 12; j++)
+                    for (int j = r * W; j < r * W + W; j++)
                     {
-                        int c = cols[r * 12 + j];
-                        ax += coef[r * 12 + j] * ex[c];
-                        ay += coef[r * 12 + j] * ey[c];
+                        ax += coef[j] * ex[cols[j]];
+                        ay += coef[j] * ey[cols[j]];
                     }
                     res[r] = Math.Sqrt((ax - bx[r]) * (ax - bx[r]) + (ay - by[r]) * (ay - by[r]));
                     w[r] = res[r] <= options.HuberNm ? 1.0 : options.HuberNm / res[r];
                 }
-                log?.Invoke($"joint registration: spatial {spatial} ridge {ridge} pass {it + 1}: {N} unknowns, {R} triples, CG {nx}/{ny} iterations, " +
+                log?.Invoke($"joint registration: {weights} pass {it + 1}: {N} unknowns, {R} triples, CG {nx}/{ny} iterations, " +
                             $"median corrected second difference {Median(res):F1} nm");
             }
 
-            List<(int Z, int Gx, int Gy, Vector2 Offset, int Votes)> nodes = [];
+            Dictionary<(int L, int Z, int Gx, int Gy), (Vector2 Offset, int Support)> nodes = [];
             for (int i = 0; i < N; i++)
             {
-                if (support[i] < options.MinSupport)
-                    continue;
-                nodes.Add((keys[i].Z, keys[i].Gx, keys[i].Gy, new Vector2(ex[i], ey[i]), support[i]));
+                if (support[i] >= options.MinSupport)
+                    nodes[keys[i]] = (new Vector2(ex[i], ey[i]), support[i]);
             }
-            return NeighborResidualField.FromLattice(nodes, P, options.KernelRadiusNm);
+            return Publish(nodes, occupied);
         }
 
+        /// <summary>Ridge of the pin section's nodes: large enough that the pin stays at zero shift.</summary>
+        const double PinRidge = 1e4;
+
         /// <summary>
-        /// x -> (A' W A + s L + diag(ridge)) x for the 12-entry triple rows A, the lattice graph Laplacian L and the
-        /// ridge; solved by Jacobi-preconditioned conjugate gradients.
+        /// The sum of the levels as one lattice at the finest spacing. Each spacing is a whole multiple of the next, so a
+        /// coarse cell's bilinear blend restricted to a finest cell is bilinear in it, and sampling the published lattice
+        /// inside an <paramref name="occupied"/> coarsest cell gives the sum exactly. Every finest node of those cells is
+        /// published; its offset is the sum of the levels there, a missing node counting as zero. Its votes are the triples
+        /// touching the finest-level node there, or 1 where only a coarser level reaches. Points outside those cells are
+        /// sampled from the published nodes nearby, as on any lattice.
         /// </summary>
-        sealed class NormalOperator(int[] cols, double[] coef, int rows, int n, List<(int A, int B)> edges, double spatial, double[] ridge)
+        internal static NeighborResidualField Publish(IReadOnlyDictionary<(int L, int Z, int Gx, int Gy), (Vector2 Offset, int Support)> nodes,
+            IEnumerable<(int Z, int Gx, int Gy)> occupied)
+        {
+            double[] P = JointRegistrationOptions.LevelPitchesNm;
+            int L = P.Length, finest = L - 1;
+            int[] ratio = new int[L];
+            for (int l = 0; l < L; l++)
+            {
+                double q = P[l] / P[finest];
+                ratio[l] = (int)Math.Round(q);
+                if (ratio[l] < 1 || Math.Abs(q - ratio[l]) > 1e-9 || (l > 0 && ratio[l - 1] % ratio[l] != 0))
+                    throw new InvalidOperationException($"Lattice levels {string.Join(", ", P)} nm must each be a whole multiple of the next.");
+            }
+
+            HashSet<(int Z, int Gx, int Gy)> published = [];
+            foreach ((int z, int gx, int gy) in occupied)
+            {
+                int k = ratio[0];
+                for (int fx = gx * k; fx <= (gx + 1) * k; fx++)
+                    for (int fy = gy * k; fy <= (gy + 1) * k; fy++)
+                        published.Add((z, fx, fy));
+            }
+
+            Vector2 At(int z, int fx, int fy)
+            {
+                double x = 0, y = 0;
+                for (int l = 0; l < L; l++)
+                {
+                    int k = ratio[l];
+                    int gx = FloorDiv(fx, k), gy = FloorDiv(fy, k);
+                    double tx = (fx - gx * k) / (double)k, ty = (fy - gy * k) / (double)k;
+                    for (int i = 0; i < 4; i++)
+                    {
+                        if (!nodes.TryGetValue((l, z, gx + (i & 1), gy + (i >> 1)), out var n))
+                            continue;
+                        double q = ((i & 1) == 1 ? tx : 1 - tx) * ((i >> 1) == 1 ? ty : 1 - ty);
+                        x += q * n.Offset.X;
+                        y += q * n.Offset.Y;
+                    }
+                }
+                return new Vector2(x, y);
+            }
+
+            List<(int Z, int Gx, int Gy, Vector2 Offset, int Votes)> lattice = new(published.Count);
+            foreach ((int z, int fx, int fy) in published)
+            {
+                int votes = nodes.TryGetValue((finest, z, fx, fy), out var fine) ? Math.Max(1, fine.Support) : 1;
+                lattice.Add((z, fx, fy, At(z, fx, fy), votes));
+            }
+            return NeighborResidualField.FromLattice(lattice, JointRegistrationOptions.PitchNm, JointRegistrationOptions.KernelRadiusNm);
+        }
+
+        static int FloorDiv(int a, int b) => a >= 0 ? a / b : -((-a + b - 1) / b);
+
+        /// <summary>
+        /// x -> (A' W A + s L + diag(ridge)) x for the triple rows A (<c>width</c> entries each: three points, four corners
+        /// per level), the lattice graph Laplacian L and the ridge; solved by Jacobi-preconditioned conjugate gradients.
+        /// </summary>
+        sealed class NormalOperator(int[] cols, double[] coef, int rows, int n, int width, List<(int A, int B)> edges, double spatial, double[] ridge)
         {
             public double[] Weights { get; set; }
 
@@ -569,12 +697,12 @@ namespace AnnotationVizLib
                     y[i] = ridge[i] * x[i];
                 for (int r = 0; r < rows; r++)
                 {
-                    int o = r * 12;
+                    int o = r * width;
                     double t = 0;
-                    for (int j = 0; j < 12; j++)
+                    for (int j = 0; j < width; j++)
                         t += coef[o + j] * x[cols[o + j]];
                     t *= Weights[r];
-                    for (int j = 0; j < 12; j++)
+                    for (int j = 0; j < width; j++)
                         y[cols[o + j]] += coef[o + j] * t;
                 }
                 foreach ((int a, int b) in edges)
@@ -592,8 +720,8 @@ namespace AnnotationVizLib
                     d[i] = ridge[i];
                 for (int r = 0; r < rows; r++)
                 {
-                    int o = r * 12;
-                    for (int j = 0; j < 12; j++)
+                    int o = r * width;
+                    for (int j = 0; j < width; j++)
                         d[cols[o + j]] += Weights[r] * coef[o + j] * coef[o + j];
                 }
                 foreach ((int a, int b) in edges)
@@ -610,9 +738,9 @@ namespace AnnotationVizLib
                 double[] b = new double[n];
                 for (int r = 0; r < rows; r++)
                 {
-                    int o = r * 12;
+                    int o = r * width;
                     double t = Weights[r] * rhsRows[r];
-                    for (int j = 0; j < 12; j++)
+                    for (int j = 0; j < width; j++)
                         b[cols[o + j]] += coef[o + j] * t;
                 }
                 double[] diag = Diagonal();

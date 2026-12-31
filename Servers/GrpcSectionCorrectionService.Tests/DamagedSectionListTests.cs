@@ -83,8 +83,8 @@ namespace GrpcSectionCorrectionService.Tests
             {
                 Method = "joint-second-difference-v1",
                 MinLocations = 3,
-                PitchNm = new JointRegistrationOptions().PitchNm,
-                KernelRadiusNm = new JointRegistrationOptions().KernelRadiusNm,
+                PitchNm = JointRegistrationOptions.PitchNm,
+                KernelRadiusNm = JointRegistrationOptions.KernelRadiusNm,
                 DamagedSections = damaged
             }
         };

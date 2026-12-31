@@ -122,6 +122,22 @@ trust for $\rho \le 0.5$, a cosine fall to 0 at $\rho = 0.95$ (`circle_diameter_
 
 ## Algorithmic decisions
 
+- **2026-12-30 Section correction: nested lattices whose fine levels follow the annotations, the same for every volume.**
+  (James Anderson: "We want all volumes running the same code whenever possible. Volume specific treatment is a
+  scientific nightmare for consistency.")
+  - **Why:** the best single lattice spacing differs by volume (6 to 64 µm), and annotation density also differs between
+    sections (sparse volume ends, dense middles) and within one (somas, neuropil, partly traced regions). A spacing
+    chosen per volume follows neither.
+  - **How:** a section's shift is the sum of lattices at 48, 24, 12 and 6 µm. Finer nodes exist only where the section
+    has annotations in the cells around them; a separate, larger ridge keeps them near the coarse shift. The weights are
+    chosen on held-out structures, as before. The sum is published as one 6 µm lattice, exact inside every 48 µm cell
+    that holds annotations because each spacing divides the next, so the clients and the published format are unchanged.
+  - **Measured** against the published single 4 µm lattice on eight volumes, held-out structures, in
+    `Documentation/source/server/section-correction-parameters.md` ("Nested lattices against the published correction").
+    Largest gains in sparse areas and at volume ends (NM −19.6 nm overall, RC2 ends −10.2); RC1's median +0.3 nm.
+  - Where: `AnnotationVizLib/Graph/Morphology/JointRegistrationField.cs` (`Fit`, `Publish`),
+    `SectionCorrectionParameters.cs` (`LevelPitchesNm`); builder version 4.
+
 - **2026-12-27 Forks with a branch beside its parent are split, not slid.** (James Anderson, reviews q002376, q002384, q002388,
   q002394.)
   - **Before:** each branch was moved over its parent, tiled there and moved back. Many slices failed, and others narrowed
