@@ -27,11 +27,20 @@ asks the segmentation server where the border between the two cells runs and sav
   database never holds an overlap at any step.
 - The preference "Settle overlaps with segmentation" (on by default) turns it off; then the trim stands.
 
+## Circles give way to edited outlines (James, review q002621, 2026-12-31)
+Before the clip, `OutlineOverlapClip.PlanCircleShrinks` shrinks another cell's circle that overlaps the edited outline:
+its centre stays and its volume radius becomes the centre's distance to the outline. It is saved with the edit, and one
+Ctrl+Z reverts both (`UndoManager.AddToNextStep`).
+- Only a circle whose centre lies outside the outline, whose structure is not locked or gold standard
+  (`IOverlapSettlingExclusions`), and whose new radius is at least the minimum circle radius. The outline is trimmed
+  around every other circle.
+- Proposals still clip against circles.
+
 ## What follows
-- **Existing annotations win, apart from settling.** A new or edited outline is clipped against every other cell's
-  polygon and circle disk on that section (`AutoPolygonizeSelection.SubtractOverlappingPolygons`,
-  `CollectOverlappingCircleDisks`). Only overlap settling above may move a neighbour's border, and only within the
-  overlap's crop; nothing else makes the other cell give way.
+- **Existing annotations win, apart from settling and circles.** A new or edited outline is clipped against every other
+  cell's polygon and circle disk on that section (`AutoPolygonizeSelection.SubtractOverlappingPolygons`,
+  `CollectOverlappingCircleDisks`). Only overlap settling and the circle shrink above may change a neighbour; nothing
+  else makes the other cell give way.
 - **Same cell is exempt.** Locations of one structure on one section may overlap; they are merged into one outline
   (`SameStructureMerge`), not clipped against each other. Child structures and their parent are not "other cells"
   (`IsRelatedStructure`).

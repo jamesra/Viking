@@ -95,6 +95,7 @@ namespace WebAnnotationTests.Commands
             OverlapResolutionQueue.StructureTypeOf = savedTypeOf;
             OverlapResolutionQueue.Post = savedPost;
             OverlapResolutionQueue.Exclusions = savedExclusions;
+            WebAnnotation.UndoManager.DropUnclaimed();
         }
 
         private static Polygon Square(double left, double bottom, double size) =>
@@ -119,6 +120,63 @@ namespace WebAnnotationTests.Commands
             });
             location.SetShapeFromGeometryInSection(Identity, square.ToSqlGeometry());
             return location;
+        }
+
+        private static LocationObj CircleOf(long structureId, Vector2 center, double radius)
+        {
+            LocationObj location = new(new AnnotationService.Types.Location
+            {
+                ID = nextLocationId++,
+                ParentID = structureId,
+                Section = Section,
+                TypeCode = (short)LocationType.CIRCLE
+            });
+            Assert.IsTrue(WebAnnotation.LocationActions.UpdateCircleLocationFromMosaicNoSaveCallback(location, Identity, center, radius));
+            return location;
+        }
+
+        [TestMethod]
+        public void ACircleWhoseCentreIsOutsideTheOutlineShrinksInsteadOfTrimmingIt()
+        {
+            // Review q002621 (James, 2026-12-31): the circle gives way; its centre stays and its radius becomes its distance to the outline.
+            LocationObj circle = CircleOf(11, new Vector2(130, 50), 50);
+            nearby = [circle];
+            LocationObj edited = Outline(10, Square(0, 0, 100));
+
+            Assert.IsTrue(OutlineOverlapClip.ClipBeforeSave(edited, Identity, Square(0, 0, 40).ToSqlGeometry(), LocationType.POLYGON, null));
+
+            Assert.AreEqual(10000, edited.MosaicShape.STArea().Value, 1, "the outline is saved as drawn");
+            Assert.AreEqual(30, circle.Radius, 1e-6, "130 - 100: the circle just clears the outline");
+            Assert.AreEqual(130, circle.Position.X, 1e-6, "the centre stays");
+            Assert.AreEqual(1, posted.Count, "the shrunk circle is saved after the edit");
+            StringAssert.Contains(statuses.Single(), "Structure 11");
+        }
+
+        [TestMethod]
+        public void ACircleWhoseCentreIsInsideTheOutlineStillTrimsIt()
+        {
+            LocationObj circle = CircleOf(11, new Vector2(90, 50), 20);
+            nearby = [circle];
+            LocationObj edited = Outline(10, Square(0, 0, 100));
+
+            Assert.IsTrue(OutlineOverlapClip.ClipBeforeSave(edited, Identity, Square(0, 0, 40).ToSqlGeometry(), LocationType.POLYGON, null));
+
+            Assert.AreEqual(20, circle.Radius, 1e-6, "the circle keeps its size");
+            Assert.IsTrue(edited.MosaicShape.STArea().Value < 10000 - 600, "the outline is cut around the disk");
+        }
+
+        [TestMethod]
+        public void ADeclinedMoveGivesAShrunkCircleItsSizeBack()
+        {
+            LocationObj circle = CircleOf(11, new Vector2(130, 50), 50);
+            nearby = [circle, Outline(12, Square(-50, 0, 60))];
+            answer = false;
+
+            Assert.IsFalse(OutlineOverlapClip.ClipBeforeSave(Outline(10, Square(0, 0, 100)), Identity, Square(-200, 0, 100).ToSqlGeometry(),
+                LocationType.POLYGON, null, wholeOutlineMove: true));
+
+            Assert.AreEqual(50, circle.Radius, 1e-6);
+            Assert.AreEqual(0, posted.Count);
         }
 
         [TestMethod]

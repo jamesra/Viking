@@ -23,6 +23,7 @@ namespace WebAnnotation.UI.AutoPolygonize
     /// structures are exempt (<see cref="AutoPolygonizeSelection.IsRelatedStructure"/>). Clipping is done in
     /// volume space, on the geometry the user sees, with the auto-polygonize clipper; the result is mapped back to mosaic by
     /// the inverse owner. A whole-outline move that would be clipped asks first; a clip that leaves nothing refuses the edit.
+    /// Before the clip, another cell's circle whose centre lies outside the outline shrinks to clear it (<see cref="PlanCircleShrinks"/>).
     /// </summary>
     internal static class OutlineOverlapClip
     {
@@ -97,6 +98,106 @@ namespace WebAnnotation.UI.AutoPolygonize
             return new ClipResult(clipped, changed, changed ? overlapped : []);
         }
 
+        /// <summary>A circle of another cell that gives way to an edited outline: its volume centre stays and its volume radius becomes <c>Radius</c>.</summary>
+        internal readonly record struct CircleShrink(LocationObj Circle, Vector2 Center, double Radius);
+
+        /// <summary>
+        /// The circles among <paramref name="candidates"/> that give way to <paramref name="volume"/> instead of trimming it
+        /// (James, review q002621, 2026-12-31): circles of other unrelated structures whose disk overlaps the outline, whose
+        /// centre lies outside it, whose structure may give way (not locked, not gold standard:
+        /// <see cref="OverlapResolutionQueue.Exclusions"/>), and whose radius that just clears the outline (the centre's
+        /// distance to it) is at least <paramref name="minRadius"/>. The outline is still trimmed around every other overlapping circle.
+        /// </summary>
+        /// <param name="minRadius">The smallest circle radius the viewer allows (<see cref="Global.MinRadius"/>).</param>
+        internal static List<CircleShrink> PlanCircleShrinks(Polygon volume, long structureId, IEnumerable<LocationObj> candidates,
+            IVolumeToSectionTransform transform, int sectionNumber, IReadOnlyCollection<long> excludeLocationIds, double minRadius,
+            Func<long, long?>? structureParentLookup = null)
+        {
+            List<CircleShrink> result = [];
+            foreach (LocationObj other in candidates)
+            {
+                if (other is null || other.TypeCode != LocationType.CIRCLE || other.ParentID is not long otherStructure)
+                    continue;
+
+                List<AutoPolygonizeSelection.CircleFootprint> footprint = AutoPolygonizeSelection.ToCircleFootprints([other], transform);
+                if (footprint.Count == 0 || AutoPolygonizeSelection.CollectOverlappingCircleDisks(footprint, volume, excludeLocationIds, sectionNumber,
+                        structureId, ownCenter: null, structureParentLookup).Count == 0)
+                    continue;
+
+                Vector2 center = footprint[0].Center;
+                if (volume.Contains(center) || OverlapResolutionQueue.Exclusions.IsExcluded(other.ID, otherStructure))
+                    continue;
+
+                double clear = volume.AllSegments.Min(segment => segment.DistanceToPoint(center));
+                if (clear >= minRadius && clear < footprint[0].Radius)
+                    result.Add(new CircleShrink(other, center, clear));
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// Sets each planned circle to its smaller radius (not saved) and returns the ones changed with their old shapes; a circle
+        /// that does not map back keeps its shape, and the outline is trimmed around it.
+        /// </summary>
+        private static List<(LocationObj Location, SqlGeometry OldShape, LocationType OldType)> ShrinkCircles(IEnumerable<CircleShrink> shrinks,
+            IVolumeToSectionTransform transform)
+        {
+            List<(LocationObj Location, SqlGeometry OldShape, LocationType OldType)> changed = [];
+            foreach (CircleShrink shrink in shrinks)
+            {
+                SqlGeometry oldShape = shrink.Circle.MosaicShape;
+                if (LocationActions.UpdateCircleLocationNoSaveCallback(shrink.Circle, transform, shrink.Center, shrink.Radius, out string failure))
+                    changed.Add((shrink.Circle, oldShape, LocationType.CIRCLE));
+                else
+                    System.Diagnostics.Trace.WriteLine($"Circle {shrink.Circle.ID} not shrunk to clear an outline, the outline is trimmed instead: {failure}", "WebAnnotation");
+            }
+
+            return changed;
+        }
+
+        /// <summary>
+        /// Keeps the shrunk circles with the edit: they are saved with it and one Ctrl+Z reverts both. After the caller's save
+        /// they are saved again in case its save covered only its own location, and an edit that pushed no Ctrl+Z step gets one for them.
+        /// </summary>
+        private static void KeepShrunkCircles(List<(LocationObj Location, SqlGeometry OldShape, LocationType OldType)> shrunk, IVolumeToSectionTransform transform)
+        {
+            if (shrunk.Count == 0)
+                return;
+
+            UndoManager.AddToNextStep(shrunk, transform);
+            OverlapResolutionQueue.Post(() =>
+            {
+                if (!OverlapResolutionQueue.Save())
+                    return;
+                UndoManager.PushUnclaimed(ShrinkUndoDescription);
+                foreach ((LocationObj circle, _, _) in shrunk)
+                    OverlapResolutionQueue.PushUpsert(circle);
+            });
+        }
+
+        /// <summary>Gives shrunk circles their old shapes back, for an edit that is not saved.</summary>
+        private static void RestoreCircles(List<(LocationObj Location, SqlGeometry OldShape, LocationType OldType)> shrunk, IVolumeToSectionTransform transform)
+        {
+            foreach ((LocationObj circle, SqlGeometry oldShape, LocationType oldType) in shrunk)
+                Restore(circle, transform, oldShape, oldType);
+        }
+
+        /// <summary>The Ctrl+Z step for shrunk circles when the edit itself pushed none.</summary>
+        internal const string ShrinkUndoDescription = "Shrink Circle";
+
+        /// <summary>" Circle of Cell 12 shrank to clear it." for the status line; empty when none shrank.</summary>
+        private static string ShrinkNote(List<(LocationObj Location, SqlGeometry OldShape, LocationType OldType)> shrunk)
+        {
+            List<long> structures = [.. shrunk.Select(s => s.Location.ParentID).OfType<long>().Distinct()];
+            return structures.Count switch
+            {
+                0 => string.Empty,
+                1 when shrunk.Count == 1 => $" The circle of {Names(structures)} shrank to clear it.",
+                _ => $" Circles of {Names(structures)} shrank to clear it.",
+            };
+        }
+
         /// <summary>A structure's parent id; null uses the local annotation store. Tests replace it.</summary>
         internal static Func<long, long?>? StructureParentLookup = null;
 
@@ -159,7 +260,11 @@ namespace WebAnnotation.UI.AutoPolygonize
                 return true;
 
             List<LocationObj> nearby = [.. NearbyLocations(location.Section, volume.BoundingBox)];
-            ClipResult result = ClipVolume(volume, structureId, nearby, transform, location.Section, [location.ID], StructureParentLookup);
+            // Other cells' circles whose centre lies outside the outline give way to it; the rest trim it (review q002621).
+            List<(LocationObj Location, SqlGeometry OldShape, LocationType OldType)> shrunk = ShrinkCircles(
+                PlanCircleShrinks(volume, structureId, nearby, transform, location.Section, [location.ID], Global.MinRadius, StructureParentLookup), transform);
+            ClipResult result = ClipVolume(volume, structureId, nearby, transform, location.Section, [location.ID, .. shrunk.Select(s => s.Location.ID)],
+                StructureParentLookup);
             if (ClipResultForTests is not null)
                 result = ClipResultForTests(result);
 
@@ -167,10 +272,14 @@ namespace WebAnnotation.UI.AutoPolygonize
             switch (decision)
             {
                 case ClipDecision.SaveAsDrawn:
+                    KeepShrunkCircles(shrunk, transform);
+                    if (shrunk.Count > 0)
+                        ShowStatus(owner, ShrinkNote(shrunk).Trim());
                     // Nothing overlaps, so nothing is settled; the call still cancels a settle this edit made stale.
                     OverlapResolutionQueue.Enqueue(location, structureId, transform, volume, drawnMosaic, nearby, owner);
                     return true;
                 case ClipDecision.Refuse:
+                    RestoreCircles(shrunk, transform);
                     Restore(location, transform, undoShape, undoType);
                     LocationActions.ShowWarning(owner!, $"The outline lies entirely inside {Names(result.OverlappedStructureIds)}, so it was not saved. " +
                         "Outlines of different structures never overlap.", Caption);
@@ -179,12 +288,15 @@ namespace WebAnnotation.UI.AutoPolygonize
                     if (!AskYesNo(owner, $"At its new place the outline overlaps {Names(result.OverlappedStructureIds)}. " +
                         "Outlines of different structures never overlap, so the overlapping part will be cut off.\n\nMove it and cut off the overlap?", Caption))
                     {
+                        RestoreCircles(shrunk, transform);
                         Restore(location, transform, undoShape, undoType);
                         return false;
                     }
 
                     break;
             }
+
+            KeepShrunkCircles(shrunk, transform);
 
             // A clipped outline that cannot be saved must not cost the user the edit (Slack, Becca, Test 1.2.161: every such
             // edit failed). The outline is saved as drawn, overlapping, and the status line says it was not trimmed.
@@ -199,7 +311,9 @@ namespace WebAnnotation.UI.AutoPolygonize
             System.Diagnostics.Trace.WriteLine($"Location {location.ID}: outline clipped against {string.Join(", ", result.OverlappedStructureIds)}", "WebAnnotation");
             // A clip saved without asking (a vertex edit, a pen stroke) says why the edge stops short; the asked move already said so.
             if (decision == ClipDecision.SaveClipped)
-                ShowStatus(owner, $"Outline cut back where it overlapped {Names(result.OverlappedStructureIds)}.");
+                ShowStatus(owner, $"Outline cut back where it overlapped {Names(result.OverlappedStructureIds)}.{ShrinkNote(shrunk)}");
+            else if (shrunk.Count > 0)
+                ShowStatus(owner, ShrinkNote(shrunk).Trim());
 
             // Same-type neighbours may give way: once the trimmed edit is saved, the overlap is settled by segmentation
             // (plan overlap-segmentation-resolution). Until then, and whenever that fails, the trim stands.

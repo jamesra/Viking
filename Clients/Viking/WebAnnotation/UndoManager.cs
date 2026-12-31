@@ -27,8 +27,45 @@ namespace WebAnnotation
         /// </summary>
         public static string NextUndoDescription => Entries.Last?.Value.Description;
 
+        /// <summary>Restores of locations an edit changed on the side, waiting for that edit's own step (<see cref="AddToNextStep"/>).</summary>
+        private static readonly List<Action> Riders = new();
+
+        /// <summary>
+        /// Adds the restore of <paramref name="edited"/>, locations an edit changed on the side before its save (a circle that
+        /// shrank to clear an edited outline), to the next step pushed, so one Ctrl+Z reverts the edit and them. An edit that
+        /// pushes no step of its own leaves them to <see cref="PushUnclaimed"/>.
+        /// </summary>
+        public static void AddToNextStep(IReadOnlyList<(LocationObj Location, SqlGeometry OldShape, LocationType OldType)> edited, IVolumeToSectionTransform transform)
+        {
+            if (edited.Count > 0)
+                Riders.Add(() => RestoreShapes(edited, transform));
+        }
+
+        /// <summary>Pushes the restores no step took (<see cref="AddToNextStep"/>) as a step of their own.</summary>
+        public static void PushUnclaimed(string description)
+        {
+            if (Riders.Count > 0)
+                Push(description, () => { });
+        }
+
+        /// <summary>Forgets restores no step took, for an edit that was not saved.</summary>
+        public static void DropUnclaimed() => Riders.Clear();
+
         public static void Push(string description, Action undo)
         {
+            if (Riders.Count > 0)
+            {
+                Action[] riders = [.. Riders];
+                Riders.Clear();
+                Action own = undo;
+                undo = () =>
+                {
+                    own();
+                    foreach (Action rider in riders)
+                        rider();
+                };
+            }
+
             Entries.AddLast(new UndoEntry(description, undo));
             while (Entries.Count > MaxEntries)
             {
@@ -75,15 +112,21 @@ namespace WebAnnotation
                         Store.Locations.Remove(current);
                 }
 
-                foreach ((LocationObj location, SqlGeometry oldShape, LocationType oldType) in edited)
-                {
-                    RestoreLocation(location.ID, location, loc =>
-                    {
-                        loc.TypeCode = oldType;
-                        loc.SetShapeFromGeometryInSection(transform, oldShape);
-                    });
-                }
+                RestoreShapes(edited, transform);
             });
+        }
+
+        /// <summary>Gives every location in <paramref name="edited"/> its old shape and type back, saving each.</summary>
+        private static void RestoreShapes(IReadOnlyList<(LocationObj Location, SqlGeometry OldShape, LocationType OldType)> edited, IVolumeToSectionTransform transform)
+        {
+            foreach ((LocationObj location, SqlGeometry oldShape, LocationType oldType) in edited)
+            {
+                RestoreLocation(location.ID, location, loc =>
+                {
+                    loc.TypeCode = oldType;
+                    loc.SetShapeFromGeometryInSection(transform, oldShape);
+                });
+            }
         }
 
         /// <summary>
