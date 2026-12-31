@@ -35,6 +35,8 @@ same way.
 | `.cursor/rules/contours-to-mesh.mdc` | `MorphologyMesh/**`, Hamr (`Clients/Hamr/**`), BajajTest files in MonogameTestbed, `Geometry/**/Meshing/**` |
 | `.cursor/rules/coordinate-precision.mdc` | `Geometry/Transforms`, `Primitives`, `CurveFitting`, `Meshing`, `Clients/VolumeModel` |
 | `.cursor/rules/coordinate-spaces.mdc` | `Geometry`, `Annotation*`, `WebAnnotation`, `Morphology*`, views/viewmodels (mosaic vs volume vs screen) |
+| `.cursor/rules/request-coordinate-space.mdc` | Server requests from the client: mosaic space for storage and every single-section request, viewer volume space mapped to mosaic at the request boundary, volume space only for cross-section requests (`WebAnnotation`, `VolumeModel`, `NGVV`, `SqlGeometryAnnotationExtensions`) |
+| `.cursor/rules/section-correction-changes.mdc` | Section correction fit and service (`JointRegistrationField`, `SectionCorrectionParameters`, `NeighborCorrectionField`, `Servers/SectionCorrection*`, `Servers/GrpcSectionCorrectionService`): read the parameters page, measure jump and outline overlap on unseen structures, results go to James before a deploy |
 | `.cursor/rules/curve-fit-link-length.mdc` | `MorphologyAlgorithms.cs`, CurveFit tests, FsCheck tests |
 | `.cursor/rules/difficult-cases.mdc` | `MorphologyMesh/**`, `MorphologyMeshTest/DifficultCases/**`, `Clients/Hamr/**`, Bajaj testbed files |
 | `.cursor/rules/deploy-hosts.mdc` | Which host runs which stack (see the environment map), that the dev box has no SSH to them (ask the host's session via the dispatcher), where image tags are pinned (`deploy/**`, `Servers/proxy`, `Servers/certbot`, compose files) |
@@ -64,6 +66,7 @@ Same `SKILL.md` format as Claude skills. Read the SKILL.md when the task matches
 | `sam2-grounding` | Pointer: the segmentation server and its SAM2 skill moved to Sam2Trainer (`SegmentationServer/`) |
 | `deploy-viking-test` | Publishing the VikingTest Velopack build and announcing in Slack #betatest |
 | `deploy-identity-server` | Rebuilding and restarting the Identity server / management site container on this workstation and checking it came back |
+| `deploy-iis-services` | Building and deploying the IIS-hosted services (OData, Export, the WCF AnnotationService from Viking-Net4.8) to the Debug and Release folders every volume runs from |
 | `docker-letsencrypt-sidecar` | Adding HTTPS to a container from the single `viking-certs` renewer (`/certs`, `viking.tls-reload`) |
 | `mosaic-annotation-remap` | Moving a section's annotations to a rebuilt `.mosaic` through tile coordinates (VikingAU `remap-to-tiles` / `remap-from-tiles`): checks, dry runs, report, undo |
 | `slack-ai-channel` | Posting/reading Slack #ai with the `[Viking-Server]` protocol |

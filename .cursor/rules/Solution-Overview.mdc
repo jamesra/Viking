@@ -17,7 +17,7 @@ In short, be practical: solve the problem we face today without precluding a mor
 **Where to edit:** Server and container work, `gRPC_Protos` and the gRPC clients (gRPC Viking, Jotunn) belong in this repo. WCF client work belongs in Viking-Net4.8, mirrored into this repo's `Clients/` tree where the code matches. See the repo-roles rule.
 
 **Clients**
-- **Viking** (`Clients/Viking/`) — current production WinForms client. Keep working until Jotunn covers daily tracing.
+- **Viking** (`Clients/Viking/`) — the gRPC port of the Viking client (not yet released; the production WCF client is built from Viking-Net4.8). Keep working until Jotunn covers daily tracing.
 - **VikingAU** (`Clients/VikingAU/`) — Same stack as Viking; auto-adjusts annotation positions in the DB.
 - **MonogameTestbed** (`Clients/MonogameTestbed/`) — keep in sync with Viking where they share code.
 - **Hamr** (`Clients/Hamr/`) — "Viking Mesh": WPF app that meshes whole cells from annotations (Bajaj contour tiling) and exports COLLADA; backend `Hamr.Core`.
