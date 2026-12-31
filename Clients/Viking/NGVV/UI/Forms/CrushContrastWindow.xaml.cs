@@ -4,6 +4,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using Viking.VolumeModel;
@@ -55,6 +57,7 @@ namespace Viking.UI.Forms
                 ? $"Section {section}, channel {_channel}"
                 : $"Section {section}, channel {_channel}: not a quantized channel Viking can adjust";
             BlackSlider.IsEnabled = WhiteSlider.IsEnabled = AutoGammaBox.IsEnabled = AutoButton.IsEnabled = adjustable;
+            BlackText.IsEnabled = WhiteText.IsEnabled = GammaText.IsEnabled = adjustable;
             GammaSlider.IsEnabled = adjustable && !AutoGammaOn;
 
             if (_crush is null)
@@ -203,6 +206,53 @@ namespace Viking.UI.Forms
         }
 
         private void OnCloseClick(object sender, RoutedEventArgs e) => Close();
+
+        /// <summary>Enter applies a typed value; Escape puts the current value back.</summary>
+        private void OnValueKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter)
+            {
+                ApplyTyped((TextBox)sender);
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Escape)
+            {
+                ShowValues();
+                e.Handled = true;
+            }
+        }
+
+        private void OnValueLostFocus(object sender, KeyboardFocusChangedEventArgs e) => ApplyTyped((TextBox)sender);
+
+        /// <summary>
+        /// Moves the slider to a typed value, so a typed number behaves exactly like the same slider move (clamped to the slider's
+        /// range, the window keeps its width, saved and redrawn). A typed gamma clears Auto, as moving the gamma slider requires.
+        /// Text that is not a number is replaced by the current value.
+        /// </summary>
+        private void ApplyTyped(TextBox box)
+        {
+            if (_crush is null || !double.TryParse(box.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out double value)
+                || double.IsNaN(value) || double.IsInfinity(value))
+            {
+                ShowValues();
+                return;
+            }
+
+            if (ReferenceEquals(box, GammaText))
+            {
+                if (AutoGammaOn)
+                    AutoGammaBox.IsChecked = false;
+                GammaSlider.Value = Math.Log(CrushContrastSetting.ClampGamma(value), 2);
+            }
+            else
+            {
+                var slider = ReferenceEquals(box, BlackText) ? BlackSlider : WhiteSlider;
+                slider.Value = Math.Min(Math.Max(Math.Round(value), slider.Minimum), slider.Maximum);
+            }
+
+            // A value equal to the slider's raises no change event, so the box is refreshed here either way.
+            ShowValues();
+        }
     }
 
     /// <summary>Counts per code on a log scale, with the codes outside the black and white points dimmed.</summary>

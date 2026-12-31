@@ -26,33 +26,35 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="48" />
+                <ColumnDefinition Width="64" />
             </Grid.ColumnDefinitions>
             <TextBlock Text="Black point" VerticalAlignment="Center" Margin="0,0,12,0" />
             <Slider x:Name="BlackSlider" Grid.Column="1" Minimum="0" Maximum="255" SmallChange="1" LargeChange="8"
                     TickFrequency="16" TickPlacement="BottomRight" IsMoveToPointEnabled="True" VerticalAlignment="Center"
                     ValueChanged="OnSliderChanged" />
-            <TextBlock x:Name="BlackText" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" />
+            <TextBox x:Name="BlackText" Grid.Column="2" HorizontalContentAlignment="Right" VerticalAlignment="Center" Margin="6,0,0,0"
+                     KeyDown="OnValueKeyDown" LostKeyboardFocus="OnValueLostFocus" ToolTip="Type a code and press Enter" />
         </Grid>
 
         <Grid Grid.Row="3" Margin="0,8,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="48" />
+                <ColumnDefinition Width="64" />
             </Grid.ColumnDefinitions>
             <TextBlock Text="White point" VerticalAlignment="Center" Margin="0,0,12,0" />
             <Slider x:Name="WhiteSlider" Grid.Column="1" Minimum="0" Maximum="255" SmallChange="1" LargeChange="8"
                     TickFrequency="16" TickPlacement="BottomRight" IsMoveToPointEnabled="True" VerticalAlignment="Center"
                     ValueChanged="OnSliderChanged" />
-            <TextBlock x:Name="WhiteText" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" />
+            <TextBox x:Name="WhiteText" Grid.Column="2" HorizontalContentAlignment="Right" VerticalAlignment="Center" Margin="6,0,0,0"
+                     KeyDown="OnValueKeyDown" LostKeyboardFocus="OnValueLostFocus" ToolTip="Type a code and press Enter" />
         </Grid>
 
         <Grid Grid.Row="4" Margin="0,8,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="48" />
+                <ColumnDefinition Width="64" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <TextBlock Text="Gamma" VerticalAlignment="Center" Margin="0,0,12,0"
@@ -60,7 +62,9 @@
             <Slider x:Name="GammaSlider" Grid.Column="1" Minimum="-2" Maximum="2" SmallChange="0.02" LargeChange="0.25"
                     TickFrequency="1" TickPlacement="BottomRight" IsMoveToPointEnabled="True" VerticalAlignment="Center"
                     ValueChanged="OnGammaChanged" />
-            <TextBlock x:Name="GammaText" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" />
+            <TextBox x:Name="GammaText" Grid.Column="2" HorizontalContentAlignment="Right" VerticalAlignment="Center" Margin="6,0,0,0"
+                     KeyDown="OnValueKeyDown" LostKeyboardFocus="OnValueLostFocus"
+                     ToolTip="Type a gamma and press Enter; typing one clears Auto" />
             <CheckBox x:Name="AutoGammaBox" Grid.Column="3" Content="Auto" VerticalAlignment="Center" Margin="12,0,0,0"
                       Checked="OnAutoGammaChanged" Unchecked="OnAutoGammaChanged"
                       ToolTip="Keep the gamma that shows the median pixel between the black and white points at mid grey, following the points as they move. Clear it to set the gamma yourself." />
