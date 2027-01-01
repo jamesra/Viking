@@ -346,6 +346,12 @@ namespace ServiceTest
             /* Test Delete */
             t.DBAction = DBACTION.DELETE;
 
+            // Deleting a structure type needs the review role: a writer without it is refused.
+            AddPrincipalToThread(Roles.Read, Roles.Write);
+            Assert.ThrowsException<System.Security.SecurityException>(() => target.UpdateStructureTypes([t]));
+            Assert.IsNotNull(target.GetStructureTypeByID(testID), "A writer without the review role deleted a structure type");
+
+            AddPrincipalToThread();
             target.UpdateStructureTypes([t]);
 
             allTypes = target.GetStructureTypes();
@@ -1080,10 +1086,14 @@ namespace ServiceTest
             Assert.IsNotNull(Data);
         }
 
-        private void AddPrincipalToThread()
+        /// <summary>
+        /// Runs the test as a user with the service's read, write and review roles, or with the roles given.
+        /// </summary>
+        private void AddPrincipalToThread(params string[] roles)
         {
             GenericIdentity ident = new("Test");
-            string[] roles = [@"Admin", @"Modify", @"Read"];
+            if (roles.Length == 0)
+                roles = [Roles.Read, Roles.Write, Roles.Review];
             GenericPrincipal principle = new(ident, roles);
 
             System.Threading.Thread.CurrentPrincipal = principle;
