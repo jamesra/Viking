@@ -191,17 +191,6 @@ namespace AnnotationService.Interfaces
         /// <returns>ID of new structure</returns>
         [OperationContract]
         Int64 SplitAtLocationLink(Int64 LocationIDOfKeepStructure, Int64 LocationIDOfSplitStructure);
-
-
-        /// <summary>
-        /// Return a list of location objects that have changed in the time interval
-        /// </summary>
-        /// <param name="structure_id">Optional ParentID</param>
-        /// <param name="begin_time">Optional begin time</param>
-        /// <param name="end_time">Optional end time</param>
-        /// <returns></returns>
-        [OperationContract]
-        Structure[] GetStructureChangeLog(Int64? structure_id, DateTime? begin_time, DateTime? end_time);
     }
 
 }

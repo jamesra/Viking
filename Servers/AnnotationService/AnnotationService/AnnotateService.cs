@@ -1302,10 +1302,6 @@ namespace Annotation
             return NewStructureID;
         }
 
-        [PrincipalPermission(SecurityAction.Demand, Role = nameof(Roles.Read))]
-        public AnnotationService.Types.Structure[] GetStructureChangeLog(long? structure_id, DateTime? begin_time, DateTime? end_time) =>
-            []; // Stub: was implemented via SelectStructureChangeLog; re-enable when needed.
-
 
 
         #endregion
