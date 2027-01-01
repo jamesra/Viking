@@ -12,27 +12,14 @@ using Xunit;
 namespace ConnectomeDataModelCoreTests
 {
     /// <summary>
-    /// Pins that the two change-log RPCs answer Unimplemented, naming the RPC, rather than an empty
+    /// Pins that the location change-log RPC answers Unimplemented, naming the RPC, rather than an empty
     /// list that clients would read as "no changes". No database is contacted.
     /// </summary>
     public class ChangeLogUnimplementedTests
     {
-        /// <summary>Unroutable endpoint; the change-log RPCs never touch the context.</summary>
+        /// <summary>Unroutable endpoint; the change-log RPC never touches the context.</summary>
         private const string UnreachableConnection =
             "Server=127.0.0.1,1;Database=None;Integrated Security=True;Connect Timeout=1;TrustServerCertificate=True";
-
-        [Fact]
-        public async Task StructureChangeLogIsUnimplementedAndNamesTheRpc()
-        {
-            using var db = NewContext();
-            var service = new StructureService(db, NullLogger<StructureService>.Instance);
-
-            var ex = await Assert.ThrowsAsync<RpcException>(() =>
-                service.GetStructureChangeLog(new GetStructureChangeLogRequest(), new NoOpCallContext()));
-
-            Assert.Equal(StatusCode.Unimplemented, ex.StatusCode);
-            Assert.Contains(nameof(StructureService.GetStructureChangeLog), ex.Status.Detail);
-        }
 
         [Fact]
         public async Task LocationChangeLogIsUnimplementedAndNamesTheRpc()

@@ -361,18 +361,6 @@ namespace gRPCAnnotationService
             catch (Exception e) { throw AnnotationRpc.Failure(_logger, nameof(GetUnfinishedLocationsWithPosition), e, context); }
         }
 
-        /// <summary>
-        /// Always throws Unimplemented; see the comment in the body.
-        /// </summary>
-        public override Task<GetStructureChangeLogResponse> GetStructureChangeLog(GetStructureChangeLogRequest request, ServerCallContext context)
-        {
-            // SelectStructureChangeLogResult was scaffolded with no columns, so the procedure's
-            // result set cannot be materialised. The WCF service disabled this endpoint for the
-            // same reason. Say so rather than returning an empty list that reads as "no changes".
-            throw new RpcException(new Status(StatusCode.Unimplemented,
-                $"{nameof(GetStructureChangeLog)} needs SelectStructureChangeLogResult to be scaffolded with its columns before it can return rows."));
-        }
-
         #endregion
 
         #region Writes

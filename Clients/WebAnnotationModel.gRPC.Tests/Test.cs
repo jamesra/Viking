@@ -388,19 +388,6 @@ namespace WebAnnotationModel.gRPC.Tests
         }
 
         [Test]
-        public async Task GetStructureChangeLog_ReturnsUnimplemented()
-        {
-            var accessToken = await RequestAccessTokenAsync();
-            using var channel = CreateAuthenticatedChannel(accessToken);
-            var client = new AnnotateStructures.AnnotateStructuresClient(channel);
-
-            var ex = Assert.ThrowsAsync<RpcException>(async () =>
-                await client.GetStructureChangeLogAsync(new GetStructureChangeLogRequest { StructureId = 1 }));
-
-            Assert.That(ex.StatusCode, Is.EqualTo(StatusCode.Unimplemented));
-        }
-
-        [Test]
         public async Task GetLocationByID_SeedLocation_ReturnsId1()
         {
             var accessToken = await RequestAccessTokenAsync();

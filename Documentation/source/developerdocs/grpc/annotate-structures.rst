@@ -86,5 +86,3 @@ Edits
 ``Split`` cuts ``id`` so that locations from ``first_location_id_of_split_structure`` onward become a new structure. The response is the new structure id.
 
 ``SplitAtLocationLink`` cuts the location link between ``location_id_of_keep_structure`` and ``location_id_of_split_structure``. The second location and the branch beyond it become a new structure.
-
-``GetStructureChangeLog`` returns structures whose rows changed. Filter with optional ``structure_id``, ``begin_time``, and ``end_time`` (UTC). Omit a bound to leave that side open.

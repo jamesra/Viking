@@ -39,7 +39,7 @@ namespace WebAnnotationModel.gRPC
                 "GetStructures", "GetStructuresForSection", "GetStructuresInMosaicRegion", "GetStructuresInVolumeRegion",
                 "GetStructureByID", "GetStructuresByID", "GetLinkedStructures", "GetNetworkedStructures",
                 "GetChildStructuresInNetwork", "GetStructureLinksInNetwork", "NumberOfLocations", "GetUnfinishedLocations",
-                "GetUnfinishedLocationsWithPosition", "GetStructuresOfType", "GetStructureChangeLog", "GetChildStructures",
+                "GetUnfinishedLocationsWithPosition", "GetStructuresOfType", "GetChildStructures",
             }),
             ("AnnotateStructureTypes", new[] { "GetStructureTypes", "GetStructureTypeByID", "GetStructureTypesByIDs" }),
             ("AnnotateMetaData", new[] { "Scale" }),
